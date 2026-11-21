@@ -892,6 +892,10 @@ impl SizedConstraintGrid {
                         return None;
                     }
                 }
+                SizedConstraint::TenLine { cells } => {
+                    ten_lines.resize_with(index + 1, || None);
+                    ten_lines[index] = Some(TenLine::compile(&layout, cells, value_offset)?);
+                }
                 SizedConstraint::Arrow { circle, cells } => {
                     arrows.resize_with(index + 1, || None);
                     arrows[index] = Some(Arrow::compile(&layout, *circle, cells, value_offset)?);
