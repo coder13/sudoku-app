@@ -1,4 +1,4 @@
-import { record, sourceHash } from './shared.ts'
+import { record, sourceHashPrefix } from './shared.ts'
 
 export type CoachCrustBoundaryClue = {
   side: 'top' | 'right' | 'bottom' | 'left'
@@ -89,8 +89,7 @@ export async function readReviewedCoachCrust(code: string, data: Record<string, 
   let baseConstraintCount = 0
   for (const count of [1, 2, 4]) {
     if (data.givenConstraints.length < count) continue
-    const base = { ...data, givenConstraints: data.givenConstraints.slice(0, count) }
-    const hash = await sourceHash(code, base)
+    const hash = await sourceHashPrefix(code, data, count)
     const match = hash && reviewedCrustExports.get(hash)
     if (match) { source = match; baseConstraintCount = count; break }
   }
