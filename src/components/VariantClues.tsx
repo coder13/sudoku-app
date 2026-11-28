@@ -106,6 +106,8 @@ const overlapColors: Partial<Record<VariantRule['type'], string>> = {
   'fast-thermometer': 'currentColor',
   'bulbless-thermometer': 'currentColor',
   whispers: '#72a54e',
+  'same-parity-line': '#7256a8',
+  'parity-line': '#c45673',
   entropic: '#bc6c27',
   modular: '#288e93',
   between: 'var(--board-ink)',
@@ -838,6 +840,10 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
             <polyline points={points(rule.cells)} />
           </g>
         }
+        case 'same-parity-line': case 'parity-line':
+          return <g key={index} className={`variant-${rule.type}`}>
+            <polyline points={points(rule.cells)} />
+          </g>
         case 'palindrome':
           return <g key={index} className="variant-palindrome">
             {(rule.segments ?? [rule.cells]).map((path, part) => <polyline key={part} points={points(path)} />)}

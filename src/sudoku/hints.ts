@@ -87,6 +87,8 @@ const TECHNIQUE_LABELS: Record<string, string> = {
   'group-order-contradiction': 'Group order contradiction',
   'group-order-elimination': 'Eliminations in both group orders',
   'whispers-house-support': 'Whispers and shared houses',
+  'same-parity-line': 'Same-Parity Line',
+  'parity-line': 'Alternating-Parity Line',
   'renban-locked-digit': 'Renban locked digit',
   'renban-house-support': 'Renban in one house',
   'renban-group-counts': 'Renban and group counts',

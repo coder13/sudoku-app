@@ -188,6 +188,10 @@ catalog! {
     LetteredQuadruples: "lettered-quadruples", 58, Hard;
     /// Find possible digit differences along a Whispers line.
     Whispers: "whispers", 27, Medium;
+    /// Apply the shared odd or even parity across one line.
+    SameParityLine: "same-parity-line", 12, Easy;
+    /// Apply alternating odd and even parity along one line.
+    ParityLine: "parity-line", 12, Easy;
     /// Apply the repeating low, medium and high groups along an Entropic line.
     Entropic: "entropic", 27, Medium;
     /// Apply the repeating remainder groups along a Modular line, including when a two-cell sum fixes or excludes a group.
@@ -2152,9 +2156,8 @@ impl CompiledVariant {
                 }));
             }
             AntiKing | AntiKnight | Clone | Inequality | Kropki | NonConsecutive | Palindrome
-            | Thermometer | SlowThermometer | Whispers | Xv | AdjacentTotal => {
-                self.direct_pair_proofs(position, technique, &mut proofs)
-            }
+            | Thermometer | SlowThermometer | Whispers | SameParityLine | ParityLine | Xv
+            | AdjacentTotal => self.direct_pair_proofs(position, technique, &mut proofs),
             WhispersHouseSupport => self.whispers_house_proofs(position, &mut proofs),
             RenbanLockedDigit => self.renban_locks(position, &mut proofs),
             RenbanGroupCounts => self.renban_group_counts(position, &mut proofs),

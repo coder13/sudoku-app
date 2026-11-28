@@ -531,6 +531,23 @@ impl PairCompiler {
                     a.abs_diff(b) >= *min_difference
                 }));
             }
+            PuzzleRule::SameParityLine { cells } | PuzzleRule::ParityLine { cells } => {
+                let same_parity = matches!(rule, PuzzleRule::SameParityLine { .. });
+                let technique = if same_parity {
+                    VariantTechnique::SameParityLine
+                } else {
+                    VariantTechnique::ParityLine
+                };
+                let source = source(technique);
+                if !(2..=CELLS + 1).contains(&cells.len())
+                    || cells.iter().any(|&cell| cell >= CELLS)
+                    || cells.windows(2).any(|pair| pair[0] == pair[1])
+                {
+                    return Err(invalid);
+                }
+                self.clues
+                    .push(path(&source, cells, |a, b| (a % 2 == b % 2) == same_parity));
+            }
             _ => unreachable!("other constraints compile separately"),
         }
         Ok(())

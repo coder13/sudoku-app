@@ -23,7 +23,7 @@ export const ANALYSIS_GROUPS = [
   ] },
   { title: 'Lines and matching digits', techniques: [
     'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer', 'slow-thermometer', 'bulbless-thermometer',
-    'whispers', 'entropic', 'modular', 'digit-order', 'renban',
+    'whispers', 'same-parity-line', 'parity-line', 'entropic', 'modular', 'digit-order', 'renban',
     'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban',
   ] },
   { title: 'Cages and sums', techniques: [

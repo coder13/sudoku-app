@@ -552,6 +552,16 @@ rules! {
         /// Minimum difference between consecutive cells on the line.
         min_difference: u8,
     }
+    /// Require every digit along the line to share one parity, either odd or even.
+    SameParityLine => "same-parity-line" {
+        /// Ordered walk; every adjacent pair has the same parity.
+        cells: Vec<usize>,
+    }
+    /// Require neighboring digits along the line to alternate odd and even.
+    ParityLine => "parity-line" {
+        /// Ordered walk; every adjacent pair has opposite parity.
+        cells: Vec<usize>,
+    }
     /// Require the path's digits to add to the digit in a circle.
     Arrow => "arrow" {
         /// Index of the circle cell.

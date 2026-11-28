@@ -66,6 +66,8 @@ fn key_impl(
                     if let PuzzleRule::Whispers { cells, .. }
                     | PuzzleRule::Entropic { cells }
                     | PuzzleRule::Modular { cells }
+                    | PuzzleRule::SameParityLine { cells }
+                    | PuzzleRule::ParityLine { cells }
                     | PuzzleRule::Renban { cells, .. } = rule
                     {
                         cells.sort_unstable();
@@ -403,6 +405,8 @@ impl SquareTransform {
             | Entropic { cells }
             | Modular { cells }
             | Whispers { cells, .. }
+            | SameParityLine { cells }
+            | ParityLine { cells }
             | DigitOrder { cells, .. }
             | Lockout { cells }
             | Between { cells } => self.path(cells),

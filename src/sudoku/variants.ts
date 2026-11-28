@@ -132,6 +132,14 @@ export const VARIANTS = {
 
 export const PUZZLE_VARIANTS = {
   ...VARIANTS,
+  'same-parity-line': {
+    name: 'Same-Parity Lines',
+    rule: 'All digits along each Same-Parity Line are odd or all are even. Each line chooses either parity, and different lines choose independently.',
+  },
+  'parity-line': {
+    name: 'Alternating-Parity Lines',
+    rule: 'Digits on each Alternating-Parity Line switch between odd and even in neighboring cells. Either end may start with either parity.',
+  },
   'pill-arrow': {
     name: 'Pill Arrows',
     rule: 'The digits on the arrow add to the two-digit number in the pill.',
@@ -202,6 +210,8 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'xv', label: 'XV' },
   { id: 'adjacent-total', label: 'Two-cell sums' },
   { id: 'whispers', label: 'Whispers' },
+  { id: 'same-parity-line', label: 'Same-Parity Lines' },
+  { id: 'parity-line', label: 'Alternating-Parity Lines' },
   { id: 'between', label: 'Between Lines' },
   { id: 'lockout', label: 'Lockout Lines' },
   { id: 'consecutive-run', label: 'Consecutive Lines' },
@@ -415,6 +425,8 @@ export function variantPeers(puzzle: VariantPuzzle | undefined, a: number, b: nu
     }
     if (rule.type === 'whispers') return rule.cells.some((cell, i) => i > 0 &&
       (cell === a && rule.cells[i - 1] === b || cell === b && rule.cells[i - 1] === a))
+    if (rule.type === 'parity-line') return rule.cells.some((cell, i) => i > 0 &&
+      (cell === a && rule.cells[i - 1] === b || cell === b && rule.cells[i - 1] === a))
     if (rule.type === 'entropic' || rule.type === 'modular') return rule.cells.includes(a) && rule.cells.includes(b) && rule.cells.indexOf(a) % 3 !== rule.cells.indexOf(b) % 3
     if ((rule.type === 'between' || rule.type === 'lockout') && rule.cells.includes(a) && rule.cells.includes(b)) {
       const ends = [rule.cells[0], rule.cells[rule.cells.length - 1]]
@@ -446,9 +458,11 @@ export function sumLabel(sum: number) {
   return ROMAN_TOTALS[sum - 3] ?? String(sum)
 }
 
-type CellExclusionRule = Extract<VariantRule, { type: 'entropic' | 'modular' | 'renban' | 'consecutive-run' | 'adjacent-total' | 'inequality' | 'palindrome' | 'whispers' | 'fast-thermometer' }>
+type CellExclusionRule = Extract<VariantRule, { type: 'entropic' | 'modular' | 'renban' | 'consecutive-run' | 'adjacent-total' | 'inequality' | 'palindrome' | 'whispers' | 'same-parity-line' | 'parity-line' | 'fast-thermometer' }>
 type EdgeExclusionRule = Extract<VariantRule, { type: 'non-consecutive' | 'xv' | 'minimum' | 'maximum' }>
 const noCellExclusions: readonly CellExclusionRule[] = []
+const ODD_DIGIT_MASK = 0b101010101
+const EVEN_DIGIT_MASK = 0b010101010
 const exclusionIndexes = new WeakMap<readonly VariantRule[], ReturnType<typeof indexExclusions>>()
 
 // Puzzle definitions share an immutable rule list across Play positions.
@@ -462,7 +476,7 @@ function indexExclusions(rules: readonly VariantRule[]) {
       case 'kropki': case 'labeled-dots': kropki.push(rule); continue
       case 'xv': case 'non-consecutive': case 'minimum': case 'maximum': edgeRules.push(rule); continue
       case 'clone': clones ??= cloneLayout(rules).at; continue
-      case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers': case 'fast-thermometer':
+      case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers': case 'same-parity-line': case 'parity-line': case 'fast-thermometer':
       case 'inequality': {
         const cells = rule.type === 'inequality' ? [rule.less, rule.greater] : new Set(rule.cells)
         for (const cell of cells) (byCell[cell] ??= []).push(rule)
@@ -524,6 +538,14 @@ export function variantDigitExclusions(puzzle: VariantPuzzle | undefined, from: 
     if (rule.type === 'whispers' && rule.cells.some((cell, i) => i > 0 &&
       (cell === from && rule.cells[i - 1] === to || cell === to && rule.cells[i - 1] === from))) {
       for (let other = 1; other <= 9; other++) if (Math.abs(digit - other) < rule.minDifference) excluded |= 1 << (other - 1)
+    }
+    if (rule.type === 'same-parity-line' && rule.cells.includes(from) && rule.cells.includes(to)) {
+      excluded |= digit % 2 ? EVEN_DIGIT_MASK : ODD_DIGIT_MASK
+    }
+    if (rule.type === 'parity-line' && rule.cells.includes(from) && rule.cells.includes(to)) {
+      const distance = Math.abs(rule.cells.indexOf(from) - rule.cells.indexOf(to))
+      const sameParity = distance % 2 === 0
+      excluded |= sameParity === (digit % 2 === 1) ? EVEN_DIGIT_MASK : ODD_DIGIT_MASK
     }
   }
   if (edgeRules.length && cellsShareEdge(from, to)) for (const rule of edgeRules) {
@@ -624,6 +646,8 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   entropic: ['type', 'cells'],
   modular: ['type', 'cells'],
   whispers: ['type', 'cells', 'minDifference'],
+  'same-parity-line': ['type', 'cells'],
+  'parity-line': ['type', 'cells'],
   thermometer: ['type', 'cells'],
   'slow-thermometer': ['type', 'cells'],
   'fast-thermometer': ['type', 'cells', 'minStep'],
@@ -777,6 +801,8 @@ function isPlayableRule(rule: VariantRule): boolean {
     case 'whispers': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
       rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1])) &&
       Number.isInteger(rule.minDifference) && rule.minDifference >= 1 && rule.minDifference <= 8
+    case 'same-parity-line': case 'parity-line': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
+      rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1]))
     case 'thermometer': case 'slow-thermometer': return validCells(rule.cells, 2)
     case 'bulbless-thermometer': return Object.keys(rule).length === 2 && validCells(rule.cells, 2) && rule.cells.length <= 9
     case 'fast-thermometer': return Object.keys(rule).length === 3 && (rule.minStep === 2 || rule.minStep === 3) &&
@@ -911,6 +937,8 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
   whispers: PUZZLE_VARIANTS.whispers.name,
+  'same-parity-line': PUZZLE_VARIANTS['same-parity-line'].name,
+  'parity-line': PUZZLE_VARIANTS['parity-line'].name,
   palindrome: PUZZLE_VARIANTS.palindrome.name,
   between: PUZZLE_VARIANTS.between.name,
   lockout: PUZZLE_VARIANTS.lockout.name,
@@ -1098,6 +1126,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         descriptions.push(`Whispers line from ${at(rule.cells[0])} to ${at(rule.cells.at(-1)!)}: neighboring digits along it must differ by at least ${rule.minDifference}. Cells farther apart on the line may repeat a digit if the other rules allow it.`)
         break
       }
+      case 'same-parity-line':
+        descriptions.push(PUZZLE_VARIANTS['same-parity-line'].rule)
+        break
+      case 'parity-line':
+        descriptions.push(PUZZLE_VARIANTS['parity-line'].rule)
+        break
       case 'palindrome':
         descriptions.push(PUZZLE_VARIANTS.palindrome.rule)
         if (rule.segments) descriptions.push(`This Palindrome clue pairs ${new Intl.ListFormat('en', { type: 'conjunction' }).format(

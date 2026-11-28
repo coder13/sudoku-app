@@ -208,7 +208,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
           ...mark, cells: [cell(mark.cells[0]), cell(mark.cells[1])] as const,
         })) }
         case 'non-consecutive': return { ...rule, ...(rule.except && { except: rule.except.map(([a, b]) => [cell(a), cell(b)] as const) }) }
-        case 'entropic': case 'modular': case 'whispers': return { ...rule, cells: rule.cells.map(cell) }
+        case 'entropic': case 'modular': case 'whispers': case 'same-parity-line': case 'parity-line': return { ...rule, cells: rule.cells.map(cell) }
         case 'palindrome': case 'renban': case 'region-sum': return { ...rule, cells: rule.cells.map(cell),
           ...(rule.segments && { segments: rule.segments.map(path => path.map(cell)) }) }
         case 'thermometer': case 'slow-thermometer': case 'fast-thermometer': case 'bulbless-thermometer': case 'between': case 'lockout': return { ...rule, cells: rule.cells.map(cell) }

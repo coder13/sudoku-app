@@ -136,6 +136,8 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
       rule.cells.forEach((cell, index) => labels[cell].add(index === 0 ? 'slow thermometer bulb' : index === rule.cells.length - 1 ? 'slow thermometer tip' : 'slow thermometer'))
     } else if (rule.type === 'whispers') {
       for (const cell of rule.cells) labels[cell].add(`Whispers line, neighboring digits differ by at least ${rule.minDifference}`)
+    } else if (rule.type === 'parity-line') {
+      for (const cell of new Set(rule.cells)) labels[cell].add('Alternating-Parity Line, neighboring digits alternate odd and even')
     } else if (rule.type === 'xv') {
       for (const [pairs, total, marker] of [[rule.five?.pairs ?? [], 5, 'V'], [rule.ten?.pairs ?? [], 10, 'X']] as const) {
         for (const [a, b] of pairs) {
@@ -284,6 +286,16 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
           const neighbors = new Set(rule.cells.flatMap((other, i) => i > 0
             ? other === cell ? [rule.cells[i - 1]] : rule.cells[i - 1] === cell ? [other] : [] : []))
           labels[cell].push(`Whispers line, minimum difference ${rule.minDifference} with ${[...neighbors].map(reference).join(' and ')}`)
+        }
+        break
+      case 'same-parity-line':
+        for (const cell of new Set(rule.cells)) labels[cell].push('Same-Parity Line, every digit is odd or every digit is even')
+        break
+      case 'parity-line':
+        for (const cell of new Set(rule.cells)) {
+          const neighbors = new Set(rule.cells.flatMap((other, i) => i > 0
+            ? other === cell ? [rule.cells[i - 1]] : rule.cells[i - 1] === cell ? [other] : [] : []))
+          labels[cell].push(`Alternating-Parity Line, neighboring digits alternate odd and even with ${[...neighbors].map(reference).join(' and ')}`)
         }
         break
       case 'entropic': {

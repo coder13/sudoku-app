@@ -197,6 +197,7 @@ const KILLER_RULES = [
   /^Killer cages: digits in a killer cage must sum to the number in the top left corner and cannot repeat\.?$/i,
 ]
 const WINDOKU_RULE = /^Windoku: there are 4 indicated additional 3x3 regions\.?$/i
+const SAME_PARITY_LINE_RULE = /^Digits along lines have the same parity\.?$/i
 const X_SUDOKU_RULE = /^X-sudoku: digits cannot repeat along major diagonals\.?$/i
 const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb to the end\.?$/i
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
@@ -259,6 +260,23 @@ function readDiagonalLines(lines: unknown) {
   if (!diagonals.has('main') || !diagonals.has('anti')) return reject('This SudokuPad X-Sudoku has incomplete diagonal markings.')
 }
 
+function readSameParityLines(lines: unknown): VariantRule[] {
+  if (!Array.isArray(lines) || !lines.length || lines.length > 128) {
+    return reject('This SudokuPad Same-Parity Lines puzzle is missing its line paths.')
+  }
+  return lines.map(line => {
+    if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
+      typeof line.color !== 'string' || typeof line.thickness !== 'number' || line.thickness <= 0) {
+      return reject('This SudokuPad export has an unsupported Same-Parity Line.')
+    }
+    const cells = readPath(line.wayPoints, 9, 82)
+    if (cells.length < 2 || new Set(cells).size !== cells.length) {
+      return reject('This SudokuPad Same-Parity Line has an invalid path.')
+    }
+    return { type: 'same-parity-line', cells }
+  })
+}
+
 export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (Object.keys(data).some(key => !FIELDS.has(key)) || data.id !== undefined && typeof data.id !== 'string' || !record(data.metadata) ||
     Object.keys(data.metadata).some(key => !METADATA.has(key)) ||
@@ -289,6 +307,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let fastMinimumStep: 2 | 3 = 2
   let hasWindoku = false
   let hasXSudoku = false
+  let hasSameParityLines = false
   for (const clause of clauses.slice(1)) {
     if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
       hasNonconsecutive = true
@@ -321,6 +340,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasWindoku = true
     } else if (X_SUDOKU_RULE.test(clause) && !hasXSudoku) {
       hasXSudoku = true
+    } else if (SAME_PARITY_LINE_RULE.test(clause) && !hasSameParityLines) {
+      hasSameParityLines = true
     } else return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   }
   if (hasWindoku !== (data.windoku === true) || hasXSudoku !== (data['diagonal+'] === true && data['diagonal-'] === true) ||
@@ -332,6 +353,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   }
   hasAntiKing ||= data.metadata.antiking === true
   hasAntiKnight ||= data.metadata.antiknight === true
+  if (hasSameParityLines && (hasXSudoku || hasThermometers || hasSlowThermometers || hasFastThermometers || hasBulblessThermometers)) {
+    return reject('This SudokuPad export combines line rules this importer cannot separate.')
+  }
   if (hasAntiKing) rules.push({ type: 'anti-king' })
   if (hasAntiKnight) rules.push({ type: 'anti-knight' })
   if (hasDutchFlatmates) rules.push({ type: 'conditional-neighbor', triggerDigit: 5, alternatives: [
@@ -374,6 +398,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
     }
     if (hasXSudoku && Array.isArray(data.lines) && data.lines.length) readDiagonalLines(data.lines)
+    else if (hasSameParityLines) rules.push(...readSameParityLines(data.lines))
     else if (data.lines !== undefined && (!Array.isArray(data.lines) || data.lines.length)) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
     }

@@ -5092,6 +5092,8 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .board-body[data-highlighted-rule="inequality"] :is(.variant-inequality-sign, .variant-inequality-connector),
 .board-body[data-highlighted-rule="palindrome"] :is(.variant-palindrome, .variant-palindrome-overlap) polyline,
 .board-body[data-highlighted-rule="whispers"] :is(.variant-whispers, .variant-whispers-overlap) :is(polyline, line),
+.board-body[data-highlighted-rule="same-parity-line"] :is(.variant-same-parity-line, .variant-same-parity-line-overlap) :is(polyline, line),
+.board-body[data-highlighted-rule="parity-line"] :is(.variant-parity-line, .variant-parity-line-overlap) :is(polyline, line),
 .board-body[data-highlighted-rule="renban"] :is(.variant-renban, .variant-renban-overlap) :is(polyline, line),
 .board-body[data-highlighted-rule="between"] :is(.variant-between, .variant-between-overlap) :is(polyline, line, circle),
 .board-body[data-highlighted-rule="region-sum"] :is(.variant-region-sum, .variant-region-sum-overlap) :is(polyline, line, circle),
@@ -5253,6 +5255,11 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
   opacity: .65;
 }
 .variant-whispers-overlap line { stroke-linecap: round; }
+.variant-same-parity-line polyline { fill: none; stroke: #7256a8; stroke-width: .12; stroke-linecap: round; stroke-linejoin: round; opacity: .72; }
+.variant-same-parity-line-overlap line { stroke-linecap: round; }
+.variant-parity-line polyline { fill: none; stroke: #c45673; stroke-width: .12; stroke-linecap: round; stroke-linejoin: round; opacity: .72; }
+.variant-parity-line-overlap line { stroke-linecap: round; }
+.variant-preview .variant-same-parity-line polyline, .variant-preview .variant-parity-line polyline { stroke-width: .23; opacity: 1; }
 .variant-whispers-gap, .variant-whispers-gap-halo {
   font-size: .2px;
   font-weight: 700;

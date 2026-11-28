@@ -314,7 +314,9 @@ impl VariantPuzzle {
                 | PuzzleRule::SlowThermometer { .. }
                 | PuzzleRule::FastThermometer { .. }
                 | PuzzleRule::Palindrome { .. }
-                | PuzzleRule::Whispers { .. } => {
+                | PuzzleRule::Whispers { .. }
+                | PuzzleRule::SameParityLine { .. }
+                | PuzzleRule::ParityLine { .. } => {
                     pairs.compile_rule(&mut compiled, index, rule)?;
                 }
             }

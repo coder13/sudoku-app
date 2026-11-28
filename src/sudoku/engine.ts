@@ -73,6 +73,7 @@ export type VariantRule =
   | { type: 'renban'; cells: readonly number[]; segments?: readonly (readonly number[])[] }
   | { type: 'entropic'; cells: readonly number[] }
   | { type: 'modular'; cells: readonly number[] }
+  | { type: 'same-parity-line' | 'parity-line'; cells: readonly number[] }
   | { type: 'global-entropy'; groups?: readonly (readonly number[])[] }
   | { type: 'entropy-window-group'; cells: readonly [number, number, number, number]; group: 'low' | 'middle' | 'high' }
   | { type: 'digit-order'; cells: readonly number[]; digits: readonly number[] }

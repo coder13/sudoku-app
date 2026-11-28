@@ -217,6 +217,24 @@ export const WhispersLineBasics: Story = { ...b5mtStory(false), parameters: { gr
 
 export const WhispersLineBasicsFinished: Story = { ...b5mtStory(true), parameters: { gridWidth: 360 } }
 
+const sameAndAlternatingParityPuzzle: VariantPuzzle = {
+  version: 1,
+  givens: '0'.repeat(81),
+  rules: [
+    { type: 'same-parity-line', cells: [2, 11, 20, 29, 38] },
+    { type: 'parity-line', cells: [18, 19, 20, 21, 22] },
+  ],
+}
+
+export const SameAndAlternatingParityLines: Story = {
+  args: {
+    content: { givens: sameAndAlternatingParityPuzzle.givens, values: sameAndAlternatingParityPuzzle.givens,
+      variantPuzzle: sameAndAlternatingParityPuzzle },
+    appearance: { label: 'Same-Parity and Alternating-Parity lines crossing at one cell' },
+  },
+  parameters: { gridWidth: 360 },
+}
+
 const cmdtStory = (finished: boolean): Story => ({
   args: {
     content: { givens: '0'.repeat(81), values: '0'.repeat(81) },

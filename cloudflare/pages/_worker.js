@@ -821,6 +821,8 @@ const ruleFields = {
   'region-sum': [{ cells }, { groupByRegion: boolean, segments }],
   renban: [{ cells: list(cell, 1, 9) }, { segments }],
   whispers: [{ cells: list(cell, 2, 82), minDifference: integer(1, 8) }],
+  'same-parity-line': [{ cells: list(cell, 2, 82) }],
+  'parity-line': [{ cells: list(cell, 2, 82) }],
   'x-sum': [{ direction, cells: house, sum: integer(1, 45) }],
   'terrain-sandwich': [{ direction, cells: house, maximum: integer(-14, 126), transforms: list(terrainTransform, 9, 9) }],
   'unknown-cage-sums': [{ cages: list(cage => list(cell, 1, 9)(cage), 15, 15),

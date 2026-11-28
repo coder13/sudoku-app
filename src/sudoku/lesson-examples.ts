@@ -67,6 +67,8 @@ export function variantLessonClues(puzzle: VariantPuzzle) {
       case 'pill-arrow': return [`Pill at ${cells(rule.pill)} · Arrow ${path(rule.cells)}`]
       case 'lockout': return [`Lockout line · ${path(rule.cells)}`]
       case 'whispers': return [`Whispers line · ${path(rule.cells)}. Minimum difference ${rule.minDifference}.`]
+      case 'same-parity-line': return [`Same-Parity Line · ${path(rule.cells)}. Every digit on it is odd or every digit is even.`]
+      case 'parity-line': return [`Alternating-Parity Line · ${path(rule.cells)}. Neighboring digits alternate odd and even.`]
       case 'entropic': return [`Entropic line · ${path(rule.cells)}. Every three positions use low, medium and high digits.`]
       case 'modular': return [`Modular line · ${path(rule.cells)}. Every three positions use one digit from each group {1, 4, 7}, {2, 5, 8} and {3, 6, 9}.`]
       case 'renban': return [`Renban line · ${path(rule.cells)}`]

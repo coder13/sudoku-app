@@ -292,6 +292,12 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'whispers':
       return { description: `Neighbors on this line must differ by at least ${rule.minDifference}.`,
         reason: 'A crossed-out digit leaves no way to keep that difference along the line.' }
+    case 'same-parity-line':
+      return { description: 'Every digit along this line must be odd, or every digit must be even.',
+        reason: 'The line may use either parity. Keep candidates that let all its cells share one parity.' }
+    case 'parity-line':
+      return { description: 'Neighboring digits along this line must alternate odd and even.',
+        reason: 'Either end may start with either parity. Each next cell must use the opposite parity.' }
     case 'lockout':
       return { description: `The diamonds at ${at(a)} and ${at(cells.at(-1)!)} need digits at least 4 apart. Interior digits must lie outside their range.`,
         reason: 'A crossed-out digit fits no pair of endpoints that works for the whole line.' }
