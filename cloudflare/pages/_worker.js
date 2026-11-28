@@ -894,6 +894,14 @@ const collection = value => fields(value, {
   collectionId: id => typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id),
   puzzleId: id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id),
 })
+const rollDefinition = value => fields(value, {
+  version: oneOf(1),
+  title: title => typeof title === 'string' && title.trim().length > 0 && title.length <= 72,
+  givens: digits => typeof digits === 'string' && /^[0-9]{108}$/.test(digits),
+  roll: definition => fields(definition, {
+    code: code => typeof code === 'string' && code.length <= 10_000 && /^(?:scl|ctc)[A-Za-z0-9+/=]+$/i.test(code),
+  }),
+})
 
 function canonicalDefinition(data) {
   return JSON.stringify(data, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
@@ -903,7 +911,7 @@ function canonicalDefinition(data) {
 async function sharePuzzle(request, db, path) {
   if (path === 'shares' && request.method === 'POST') {
     const data = await input(request, maxDefinitionBytes, 'This puzzle definition is too large to share.')
-    if (!fields(data, {
+    const valid = Object.hasOwn(data, 'roll') ? rollDefinition(data) : fields(data, {
       version: oneOf(1), title: title => typeof title === 'string' && title.trim().length > 0 && title.length <= 72,
       givens: value => givens(value, data.grid?.size),
     }, { grid: sizedGrid, algebraic: value => data.grid?.size === 4 && algebraic(value),
@@ -915,8 +923,9 @@ async function sharePuzzle(request, db, path) {
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => data.grid === undefined && data.variant && data.variant.fog === undefined && authoredArtwork(value),
-      whispersGuide: value => data.variant?.id === 'whispers' && value === true }) ||
-      (data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))) {
+      whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
+      !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))
+    if (!valid) {
       throw new HttpError(400, 'Invalid puzzle definition.')
     }
     const id = crypto.randomUUID()

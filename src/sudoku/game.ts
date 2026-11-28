@@ -86,6 +86,7 @@ export type Game = {
   fogRatingVersion?: number
   variantRatingVersion?: number
   variant?: VariantGame
+  roll?: { code: string; solution: string }
   grid?: SizedGrid
   algebraic?: AlgebraicGame
   sized?: SizedRuleGame
@@ -140,10 +141,10 @@ export function createGameId(): string {
   return createUuid()
 }
 
-export function makeGame(id: string, title: string, givens: string, source: Source, created = Date.now(), grid?: SizedGrid): Game {
-  const cellCount = (grid ?? CLASSIC_GRID).size ** 2
+export function makeGame(id: string, title: string, givens: string, source: Source, created = Date.now(), grid?: SizedGrid, roll?: Game['roll']): Game {
+  const cellCount = roll ? givens.length : (grid ?? CLASSIC_GRID).size ** 2
   return {
-    id, title, givens, source, created, ...(grid && { grid }),
+    id, title, givens, source, created, ...(grid && { grid }), ...(roll && { roll }),
     position: {
       entries: '0'.repeat(cellCount), center: Array(cellCount).fill(0), corner: Array(cellCount).fill(0), colors: Array(cellCount).fill(0),
       ...(source === 'draft' && grid && ('regions' in grid || 'noRegions' in grid) && { draftSizedRules: [], ...('regions' in grid && { draftRegions: grid.regions }) }),
@@ -162,7 +163,7 @@ export function setAqreShade(game: Game, cell: number, shade: 'unknown' | 'unsha
 
 export function restartGame(game: Game): Game {
   return {
-    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid),
+    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid, game.roll),
     difficulty: game.difficulty,
     collection: game.collection,
     sharedPuzzleId: game.sharedPuzzleId,
@@ -205,12 +206,14 @@ export function isPuzzleSaved(game: Game): boolean {
 }
 
 export function puzzleIdentity(game: Pick<Game, 'givens'> & {
+  roll?: Pick<NonNullable<Game['roll']>, 'code'>
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
   algebraic?: Pick<AlgebraicGame, 'rules'>
   grid?: SizedGrid
   sized?: Pick<SizedRuleGame, 'rules'>
   sizedRules?: SizedRuleGame['rules']
 }): string {
+  if (game.roll) return `roll:${game.givens}:two-overlapping-grids`
   if (game.grid && ('regions' in game.grid || game.grid.size !== 4 || game.sized || game.sizedRules?.length)) {
     const rules = game.sized?.rules ?? game.sizedRules ?? []
     const keys = [...new Set(rules.map(rule => JSON.stringify(orderedPuzzleFields(
@@ -471,7 +474,7 @@ function validCompletedAqre(values: string, shades: string,
 
 export function isSolved(game: Game): boolean {
   const values = gridValues(game.givens, game.position.entries)
-  const solution = game.sized?.solution ?? game.algebraic?.solution ?? game.variant?.solution
+  const solution = game.roll?.solution ?? game.sized?.solution ?? game.algebraic?.solution ?? game.variant?.solution
   const aqreRules = game.variant?.puzzle.rules?.filter(rule => rule.type === 'aqre') ?? []
   if (aqreRules.length) {
     const shades = [...(game.position.shades ?? '0'.repeat(game.givens.length))]

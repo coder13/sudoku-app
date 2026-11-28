@@ -5,6 +5,7 @@ import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
+import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
 import { record } from './shared.ts'
 import type { ImportResult, PuzzleImporter } from './types.ts'
 
@@ -15,6 +16,10 @@ export function fromSudokuPad(code: string): ImportResult {
   if (FP_CODE.test(code)) return fromFPuzzles(code.replace(FP_CODE, ''), 'SudokuPad')
   if (/^(scl|ctc)/i.test(code)) {
     const data = decodeSudokuPadEnvelope(code)
+    if (isRollSudokuPadEnvelope(data)) {
+      const puzzle = decodeRollSudokuPad(data)
+      return { givens: puzzle.position.digits.join(''), title: puzzle.title, roll: { code }, authoredSolution: puzzle.authoredSolution }
+    }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) {
       return readClassicSudokuPad(data)
     }

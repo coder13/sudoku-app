@@ -23,6 +23,7 @@ import { PhotoPuzzleReview, type PhotoImportOptions } from './PhotoPuzzleReview'
 import { PuzzleCamera } from './PuzzleCamera'
 import { PuzzleImportPreview } from './PuzzleImportPreview'
 import { usePuzzleImportPreview, type PreviewProgress } from './usePuzzleImportPreview'
+import { RollPuzzlePreview } from './RollPuzzle'
 export type { PuzzlePreview } from '../sudoku/puzzle-preview'
 
 const LazyFutoshikiImportPreview = lazy(async () => {
@@ -380,7 +381,8 @@ export function ImportPuzzle({
       error={error}
       summary={
         <>
-          <strong>{puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant)}</strong>
+          <strong>{puzzle.roll ? puzzle.title ?? 'Roll Sudoku'
+            : puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant)}</strong>
           {!puzzle.grid && (
             <span className="import-preview-rating" role="status">
               {originalSolutionStatus[proofStatus]}
@@ -437,7 +439,7 @@ export function ImportPuzzle({
         </>
       }
     >
-      <Board
+      {puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <Board
         content={{
           grid: puzzle.grid,
           whispersGuide: puzzle.whispersGuide,
@@ -456,7 +458,7 @@ export function ImportPuzzle({
           candidateLayout: 'center-corner',
           showGuides: false,
         }}
-      />
+      />}
       {preview?.game.algebraic ? (
         <>
           {preview.game.algebraic.source?.author && <p>By {preview.game.algebraic.source.author}</p>}

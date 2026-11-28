@@ -24,6 +24,7 @@ import { isImportedColor, validGivenCellColors, validImportedCellColors } from '
 import { validImportedDrawings } from './imported-drawings.ts'
 import { validAuthoredArtwork } from './authored-artwork.ts'
 import { hasPracticePuzzles, hasVariantPracticePuzzles } from './practice-play.ts'
+import { isRollPositionText, readRollCode, validRollSolution } from './roll-import.ts'
 
 export { GAME_PREFIX } from './puzzle-saves.ts'
 
@@ -68,7 +69,7 @@ function validCandidateColors(value: unknown, grid: PlayGrid, validShade: (shade
   })
 }
 
-function validPosition(value: unknown, grid: PlayGrid, draft: boolean, cageDraft: boolean): value is Position {
+function validPosition(value: unknown, grid: PlayGrid, draft: boolean, cageDraft: boolean, roll = false): value is Position {
   if (!value || typeof value !== 'object') return false
   const position = value as HistoryPosition & { draftSixRules?: Position['draftSizedRules'] }
   if (position.draftSixRules !== undefined) {
@@ -77,6 +78,14 @@ function validPosition(value: unknown, grid: PlayGrid, draft: boolean, cageDraft
     delete position.draftSixRules
   }
   const { entries, shades, center, corner, colors, cellColors, importedCellColors, candidateColors, importedCandidateColors, importedDrawings, eliminations, draftCages, draftSizedRules, draftRegions, chainSketch } = position
+  if (roll) {
+    const allowed = ['entries', 'center', 'corner', 'colors', 'eliminations']
+    const validDigits = (items: unknown, max: number) => Array.isArray(items) && items.length === 108 &&
+      items.every(item => Number.isInteger(item) && item >= 0 && item <= max)
+    return !draft && Object.keys(position).every(key => allowed.includes(key)) && isRollPositionText(entries) &&
+      validDigits(center, 511) && validDigits(corner, 511) && validDigits(colors, COLORS.length) &&
+      (eliminations === undefined || validDigits(eliminations, 511))
+  }
   if (draft && 'regions' in grid) {
     if (!draftRegions) return false
     const layout: JigsawGrid = { size: grid.size, regions: draftRegions, ...(grid.wrapAround && { wrapAround: true }) }
@@ -117,23 +126,31 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
     if (value.grid !== undefined && (!isSizedGrid(value.grid) || value.variant !== undefined)) return
     const grid = value.grid ?? CLASSIC_GRID
     const draft = value.source === 'draft'
+    const roll = value.roll !== undefined
     const cageDraft = draft && grid.size === 4 && value.position?.draftCages !== undefined
     if (value.six !== undefined) {
       if (grid.size !== 6 || value.sized !== undefined) return
       value.sized = value.six
       delete value.six
     }
+    if (roll) {
+      if (value.source !== 'imported' || value.grid || value.variant || value.algebraic || value.sized || !value.roll ||
+        Object.keys(value.roll).some(key => !['code', 'solution'].includes(key)) ||
+        typeof value.roll.code !== 'string' || typeof value.roll.solution !== 'string' || !isRollPositionText(value.givens)) return
+      const puzzle = readRollCode(value.roll.code)
+      if (puzzle.position.digits.join('') !== value.givens || !validRollSolution(puzzle, value.roll.solution)) return
+    }
     if (
       value.id === id && typeof value.title === 'string' && value.title.length <= 72 &&
-      sources.includes(value.source) && isGridText(value.givens, grid) &&
+      sources.includes(value.source) && (roll ? isRollPositionText(value.givens) : isGridText(value.givens, grid)) &&
       (value.variant === undefined || validVariantSave(value.variant, value.givens)) &&
       (value.whispersGuide === undefined || value.whispersGuide === true && value.variant?.id === 'whispers') &&
       (value.givenCellColors === undefined || !draft && !value.variant?.fog &&
         validGivenCellColors(value.givenCellColors, value.variant, value.grid)) &&
       (value.authoredArtwork === undefined || !draft && !value.grid && value.variant && !value.variant.fog && validAuthoredArtwork(value.authoredArtwork)) &&
-      validPosition(value.position, grid, draft, cageDraft) &&
-      Array.isArray(value.past) && value.past.every(position => validPosition(position, grid, draft, cageDraft)) &&
-      Array.isArray(value.future) && value.future.every(position => validPosition(position, grid, draft, cageDraft)) &&
+      validPosition(value.position, grid, draft, cageDraft, roll) &&
+      Array.isArray(value.past) && value.past.every(position => validPosition(position, grid, draft, cageDraft, roll)) &&
+      Array.isArray(value.future) && value.future.every(position => validPosition(position, grid, draft, cageDraft, roll)) &&
       Number.isSafeInteger(value.elapsed) && value.elapsed >= 0 && Number.isSafeInteger(value.created) &&
       typeof value.started === 'boolean' && typeof value.paused === 'boolean' &&
       (value.saved === undefined || typeof value.saved === 'boolean') &&

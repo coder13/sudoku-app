@@ -308,7 +308,34 @@ type SizedVariantRequest = { type: 'sized-variant'; position: SizedVariantPositi
   | { operation: 'cage-proof'; rule: number; eliminations?: readonly number[] }
 )
 
+export type CompositeSubgrid = { row: number; column: number } & (
+  { boxRows: number; boxColumns: number } | { regions: readonly (readonly number[])[] }
+)
+export type CompositePosition = {
+  version: 1
+  size: number
+  grids: readonly CompositeSubgrid[]
+  digits: readonly number[]
+  extraHouses?: readonly { grid: number; cells: readonly number[] }[]
+}
+export type CompositeLayout = {
+  coordinates: [number, number][]
+  grids: number[][]
+  houses: { cells: number[]; aliases: { grid: number; kind: 'row' | 'column' | 'box' | 'region' | 'extra'; index: number }[] }[]
+}
+export type CompositeDeduction = {
+  technique: 'naked-single' | 'hidden-single' | 'locked-candidate'
+  houses: number[]
+  candidates: Candidate[]
+  actions: DeductionAction[]
+}
+type CompositeRequest = { type: 'composite'; position: CompositePosition } & (
+  | { operation: 'layout' | 'candidates' | 'solve-unique' }
+  | { operation: 'hints' | 'trace'; eliminations?: readonly number[]; limit?: number }
+)
+
 export type EngineRequest =
+  | CompositeRequest
   | SizedClassicRequest
   | SizedVariantRequest
   | SizedConstraintRequest
@@ -779,6 +806,13 @@ type SizedUniqueSolution = { status: 'unique'; solution: SizedCompletion } | { s
 export type EngineResult<T extends EngineRequest> =
   T extends { type: 'capabilities' } ? EngineCapabilities :
   T extends VariantRequest ? VariantResult<T> :
+  T extends CompositeRequest ? (
+    T['operation'] extends 'layout' ? CompositeLayout :
+    T['operation'] extends 'solve-unique' ? { status: 'unique'; solution: number[] } | { status: Exclude<Analysis, 'unique'> } :
+    T['operation'] extends 'hints' ? { candidates: number[]; choices: CompositeDeduction[] } | null :
+    T['operation'] extends 'trace' ? { digits: number[]; steps: CompositeDeduction[] } | null :
+    number[] | null
+  ) :
   T extends SizedClassicRequest ? (
     T['operation'] extends 'analyze' ? Analysis :
     T['operation'] extends 'next-deduction' ? SizedClassicDeduction | null :

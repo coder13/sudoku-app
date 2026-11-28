@@ -63,7 +63,7 @@ function PuzzleRows({ puzzles, active, manage }: {
         const useRatingTitle = manageable && game.source === 'generated' && /\bPuzzle \d+$/.test(game.title)
         const name = useRatingTitle ? rating || 'Unrated' : game.title
         const variant = gameVariantId(game)
-        const variantLabel = variant === 'algebraic-cages' ? ALGEBRAIC_CAGES_NAME
+        const variantLabel = variant === 'roll' ? 'Roll Sudoku' : variant === 'algebraic-cages' ? ALGEBRAIC_CAGES_NAME
           : game.grid ? sizedGridName(game.grid)
           : variant === 'mixed' && !game.variant?.fog ? 'Mixed rules' : variantName(game.variant)
         const detail = (manage
@@ -71,9 +71,14 @@ function PuzzleRows({ puzzles, active, manage }: {
           : [variantLabel, rating || 'Unrated', !game.timeUntracked && formatTime(game.elapsed)]).filter(Boolean).join(' · ')
         return <li key={game.id} className={manageable ? 'game-row-with-options' : undefined}>
           <Link className="game-row" aria-current={game.id === active ? 'true' : undefined} to="/" search={{ puzzle: game.id }}>
-            <PuzzleRowContent values={valuesOf(game)} size={game.grid?.size} title={name} detail={detail}
+            {game.roll ? <>
+              <Grid3X3 size={26} aria-hidden="true" />
+              <span className="game-row-copy"><strong>{name}</strong><small>{detail}</small></span>
+              {game.id === active ? <span className="current-dot" aria-label="Current puzzle" />
+                : <ChevronRight className="row-arrow" size={18} aria-hidden="true" />}
+            </> : <PuzzleRowContent values={valuesOf(game)} size={game.grid?.size} title={name} detail={detail}
               trailing={game.id === active ? <span className="current-dot" aria-label="Current puzzle" />
-                : <ChevronRight className="row-arrow" size={18} aria-hidden="true" />} />
+                : <ChevronRight className="row-arrow" size={18} aria-hidden="true" />} />}
           </Link>
           {manageable && manage && <IconButton type="button" variant="quiet" className="game-row-options" aria-haspopup="dialog"
             aria-label={`Options for ${name}`} onClick={() => manage(game.id)}><MoreHorizontal size={19} aria-hidden="true" /></IconButton>}
@@ -113,6 +118,7 @@ function SolvedPuzzleLibrary({ games, active, loading }: { games: Game[]; active
         <option value="eight">{EIGHT_NAME}</option>
         <option value="boxless-seven">{SEVEN_BOXLESS_NAME}</option>
         <option value="algebraic-cages">{ALGEBRAIC_CAGES_NAME}</option>
+        <option value="roll">Roll Sudoku</option>
         <option value="mixed">Mixed rules</option>
       </SelectControl>
       <SelectControl aria-label="Difficulty" value={filters.difficulty ?? ''} onChange={({ currentTarget: { value } }) => {

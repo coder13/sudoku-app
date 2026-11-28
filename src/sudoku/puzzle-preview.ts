@@ -12,6 +12,7 @@ import { applyPuzzleGrade, needsPuzzleGrade, puzzleGradeIsStale, ratePuzzle, typ
 import { validation } from './puzzle-validation.ts'
 import { sizedGridName } from './new-puzzle.ts'
 import { variantName } from './variants.ts'
+import { readRollCode, validRollSolution } from './roll-import.ts'
 import { solveLatin } from '../latin/engine.ts'
 import type { FutoshikiEntry } from '../futoshiki/catalog.ts'
 import type { CalcudokuEntry } from '../calcudoku/catalog.ts'
@@ -33,7 +34,7 @@ export type PuzzlePreview = {
 
 export type PhotoProgress = { entries: string; candidates?: readonly number[] }
 
-export function findImportedPuzzle(games: readonly Game[], imported: Pick<ImportedPuzzle, 'givens' | 'variant' | 'algebraic' | 'grid' | 'sizedRules' | 'givenCellColors' | 'authoredArtwork'>) {
+export function findImportedPuzzle(games: readonly Game[], imported: Pick<ImportedPuzzle, 'givens' | 'variant' | 'algebraic' | 'grid' | 'sizedRules' | 'givenCellColors' | 'authoredArtwork' | 'roll'>) {
   const identity = puzzleIdentity(imported)
   return games.find(game => game.source !== 'draft' && puzzleIdentity(game) === identity &&
     sameImportedCellColors(game.givenCellColors, imported.givenCellColors) &&
@@ -134,9 +135,22 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
       ...((futoshiki?.initialPosition || calcudoku?.initialPosition) && { hasProgress: true }),
     }
   }
-  const { givens, variant, format, title, collection, sharedPuzzleId, grid, algebraic, sizedRules, sizedAuthor,
+  const { givens, variant, format, title, collection, sharedPuzzleId, grid, algebraic, sizedRules, sizedAuthor, roll,
     authoredSolution, authoredSolutionOnly, progress, whispersGuide, givenCellColors, authoredArtwork } = imported
   const existing = findImportedPuzzle(games, imported)
+  if (roll) {
+    const puzzle = readRollCode(roll.code)
+    let solution = existing?.roll?.solution
+    if (!solution) {
+      const result = await run({ type: 'composite', operation: 'solve-unique', position: puzzle.position })
+      if (result.status !== 'unique') throw new PuzzleVerificationError(result.status)
+      solution = result.solution.join('')
+    }
+    if (!validRollSolution(puzzle, solution)) throw new Error('The supplied solution conflicts with the Roll Sudoku rules.')
+    const game = makeGame(createGameId(), title ?? puzzle.title, givens, 'imported', undefined, undefined,
+      { code: roll.code, solution })
+    return { game: { ...game, sharedPuzzleId, difficulty: null, score: null }, format }
+  }
   const name = algebraic ? (algebraic.source?.title.trim().slice(0, 72) || 'Imported Algebraic Cages')
     : variant?.id === 'mixed' && !variant.fog ? 'Imported mixed-rule puzzle'
     : variant ? `Imported ${variantName(variant)} puzzle`

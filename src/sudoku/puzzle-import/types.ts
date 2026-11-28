@@ -11,6 +11,7 @@ import type { CalcudokuEntry } from '../../calcudoku/catalog.ts'
 
 export type ImportResult = {
   givens: string
+  roll?: { code: string }
   futoshiki?: FutoshikiEntry
   calcudoku?: CalcudokuEntry
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>

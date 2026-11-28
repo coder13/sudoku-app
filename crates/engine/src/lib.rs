@@ -1,6 +1,7 @@
 #![cfg_attr(all(feature = "variants", feature = "generation", feature = "teaching"), doc = include_str!("../README.md"))]
 #![cfg_attr(not(all(feature = "variants", feature = "generation", feature = "teaching")), doc = include_str!("../BUILD_FEATURES.md"))]
 
+mod composite;
 #[cfg(any(feature = "generation", test))]
 mod generation;
 mod hints;
@@ -21,6 +22,10 @@ mod technique;
 #[cfg(feature = "variants")]
 mod variant;
 
+pub use composite::{
+    CompositeDeduction, CompositeExtraHouse, CompositeGrid, CompositeHints, CompositeHouse,
+    CompositeHouseAlias, CompositeHouseKind, CompositeSubgrid, CompositeTrace,
+};
 #[cfg(any(feature = "generation", test))]
 pub use generation::{
     GeneratedPuzzle, GenerationConflict, GenerationConstraints, GenerationCriteria,
@@ -90,11 +95,11 @@ pub use technique::{ProfileError, SolverProfile, Technique};
 #[cfg(feature = "variants")]
 pub use variant::{
     AqreCount, AqreGivenShade, AqreKind, AqrePositionError, AqreRegion, AqreShade, ClueDirection,
-    CompiledVariant, DEFAULT_VARIANT_SEARCH_NODES, Diagonal, EntropyGroup, KillerCage,
-    ConditionalNeighborAlternative, LetteredQuadruple, MarkedPairs, NeighborMatchClue, Parity, PuzzleRule, RegionLayout,
-    VARIANT_FORMAT_VERSION, VARIANT_SCORING_VERSION, VariantClueScope, VariantConstraintCheck,
-    VariantConstraintScope, VariantDeduction, VariantDefinitionError, VariantEntropyAreaProof,
-    VariantEvidence, VariantExclusionPremise, VariantGroupLineHouseCase,
+    CompiledVariant, ConditionalNeighborAlternative, DEFAULT_VARIANT_SEARCH_NODES, Diagonal,
+    EntropyGroup, KillerCage, LetteredQuadruple, MarkedPairs, NeighborMatchClue, Parity,
+    PuzzleRule, RegionLayout, VARIANT_FORMAT_VERSION, VARIANT_SCORING_VERSION, VariantClueScope,
+    VariantConstraintCheck, VariantConstraintScope, VariantDeduction, VariantDefinitionError,
+    VariantEntropyAreaProof, VariantEvidence, VariantExclusionPremise, VariantGroupLineHouseCase,
     VariantGroupLineHouseConflict, VariantGroupLineHouseProof, VariantGroupOrderBranch,
     VariantGroupOrderCheck, VariantGroupOrderEliminationProof, VariantGroupOrderProof,
     VariantGroupOrderRefutation, VariantGroupOrderScope, VariantGroupSumChainProof,

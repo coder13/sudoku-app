@@ -2,6 +2,8 @@
 
 These fixtures test the complete imported puzzle definition. They include authored combination puzzles and a published Quadruple puzzle, with known completions and source-format inputs. They are not a difficulty corpus or a claim of support for every Sudoku Coach rule.
 
+`sudokupad-roll.scl` preserves the Roll Sudoku export linked from [Eevee's variant reference](https://eev.ee/fyi/variant-sudoku/), published on SudokuPad by clover!. Its 12 × 9 canvas contains two classic grids beginning at rows 1 and 4, so six rows share one set of physical cells. This is the source fixture for issue #611.
+
 `coach-mini-wrapped-jigsaw.json` preserves the published Sudoku Coach export for Mini Jigsaw 3, its 4 × 4 solution, and the author’s description of its wraparound regions. Import recognizes this reviewed export because disconnected region geometry alone cannot establish wraparound. The Rust/Wasm engine accepts the topology metadata, and sharing, Preview and Play preserve it. Finished and unfinished Storybook stories show the matching dashed seams beside the Whispers and Region Sum clues.
 
 `sudokupad-3-pointing-knights.fpuz` preserves the published SudokuPad export for Plok’s 6 × 6 *3 Pointing Knights*. The source link exports f-puzzles data with three Arrows and the Anti-Knight flag. The fixture verifies the short-link export through the shared sized engine.

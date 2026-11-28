@@ -8,11 +8,13 @@ import { isPlayablePuzzle, isPuzzleVariantId, type VariantGame } from './variant
 import { whispersLinkCounts } from './whispers-guide.ts'
 import { validGivenCellColors, type ImportedCellColors } from './imported-colors.ts'
 import { validAuthoredArtwork, type AuthoredMark } from './authored-artwork.ts'
+import { isRollPositionText, readRollCode } from './roll-import.ts'
 
 export type SharedPuzzleDefinition = {
   version: 1
   title: string
   givens: string
+  roll?: { code: string }
   grid?: SizedGrid
   sizedRules?: SizedRuleGame['rules']
   sizedAuthor?: string
@@ -43,6 +45,7 @@ export function sharedPuzzleLink(id: string, origin: string) {
 
 export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   if (game.source === 'draft') throw new Error('Save this puzzle before creating a share link.')
+  if (game.roll) return { version: 1, title: game.title, givens: game.givens, roll: { code: game.roll.code } }
   const variant = game.variant
   const { rules, regions } = variant?.puzzle ?? {}
   const collection = game.collection && { collectionId: game.collection.collectionId, puzzleId: game.collection.puzzleId }
@@ -122,12 +125,26 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
   }
   const data = value as Partial<SharedPuzzlePayload>
   const allowedKeys = [
-    'version', 'title', 'givens', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
+    'version', 'title', 'givens', 'roll', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
     'sizedRules', 'sizedAuthor', 'whispersGuide', 'givenCellColors', 'authoredArtwork',
     ...(source === 'export' ? ['format'] : []),
   ]
   if (Object.keys(data).some(key => !allowedKeys.includes(key))) throw new Error(unsupported)
-  const { version, title, givens, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork } = data
+  const { version, title, givens, roll, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork } = data
+  if (roll !== undefined) {
+    let matches = false
+    const code = roll && typeof roll === 'object' && !Array.isArray(roll) && Object.keys(roll).length === 1 &&
+      typeof roll.code === 'string' ? roll.code : undefined
+    if (code && isRollPositionText(givens)) {
+      try { matches = readRollCode(code).position.digits.join('') === givens } catch { matches = false }
+    }
+    if (version !== 1 || typeof title !== 'string' || !title.trim() || title.length > 72 || !code ||
+      !isRollPositionText(givens) || !matches ||
+      Object.keys(data).some(key => !['version', 'title', 'givens', 'roll', ...(source === 'export' ? ['format'] : [])].includes(key))) {
+      throw new Error(unsupported)
+    }
+    return { version, title, givens, roll: { code } }
+  }
   const legacy = sixRules !== undefined || sixAuthor !== undefined
   const sizedRules = legacy ? sixRules : data.sizedRules
   const sizedAuthor = legacy ? sixAuthor : data.sizedAuthor
