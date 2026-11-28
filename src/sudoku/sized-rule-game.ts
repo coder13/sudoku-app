@@ -165,6 +165,17 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
         return true
       })
     }
+    if (rule.type === 'chaos-construction') {
+      const validEdgePair = (value: unknown): value is readonly [number, number] => Array.isArray(value) && value.length === 2 &&
+        value.every(cell => Number.isInteger(cell) && cell >= 0 && cell < size ** 2) && value[0] !== value[1] &&
+        gridCellsShareEdge(value[0], value[1], size)
+      if (Object.keys(rule).some(key => !['type', 'boundaryClues'].includes(key)) ||
+        !('noRegions' in grid) || size !== 6 ||
+        rule.boundaryClues !== undefined && (!Array.isArray(rule.boundaryClues) || rule.boundaryClues.length > 2 * size * (size - 1) ||
+          !rule.boundaryClues.every(validEdgePair) ||
+          new Set(rule.boundaryClues.map(([a, b]: [number, number]) => `${Math.min(a, b)}:${Math.max(a, b)}`)).size !== rule.boundaryClues.length)) return false
+      return true
+    }
     if (rule.type === 'anti-knight' || rule.type === 'anti-king') return Object.keys(rule).length === 1
     if (rule.type === 'parity-line') return Object.keys(rule).length === 2 && Array.isArray(rule.cells) &&
       rule.cells.length >= 2 && rule.cells.length <= size ** 2 &&
@@ -662,6 +673,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
     }
     else if (rule.type === 'anti-sum') clues.add(`Digits in cells that share an edge cannot add to ${rule.sum}.`)
     else if (rule.type === 'crust') clues.add('Each row and column forms part of one inferred region. Outside totals add digits up to the first region boundary; an edge count gives how many region boundaries the line crosses before its total ends.')
+    else if (rule.type === 'chaos-construction') clues.add('In Chaos Construction: Seven, each connected region contains 1–6 once each. Two orthogonally adjacent cells belong to different regions exactly when their digits add to 7; otherwise they must share a region.')
     else if (rule.type === 'difference') clues.add('The number on each Difference marker gives the exact difference between its two digits.')
     else if (rule.type === 'labeled-dots') {
       if (rule.marks.length) clues.add(rule.relation === 'ratio'

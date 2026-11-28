@@ -1553,6 +1553,10 @@ svg { flex-shrink: 0; }
 .jigsaw-board { --cell-grid-line: color-mix(in srgb, var(--grid-line) 80%, var(--grid-strong)); }
 .cell[data-region-right] { --cell-right-line-width: 3px; }
 .cell[data-region-bottom] { --cell-bottom-line-width: 3px; }
+.cell[data-region-mark-right="boundary"] { --cell-right-line-width: 3px; --cell-right-line-color: var(--rule-accent, var(--board-selected-border)); border-right-style: dashed; }
+.cell[data-region-mark-right="join"] { --cell-right-line-width: 3px; --cell-right-line-color: var(--rule-accent, var(--board-selected-border)); border-right-style: dotted; }
+.cell[data-region-mark-bottom="boundary"] { --cell-bottom-line-width: 3px; --cell-bottom-line-color: var(--rule-accent, var(--board-selected-border)); border-bottom-style: dashed; }
+.cell[data-region-mark-bottom="join"] { --cell-bottom-line-width: 3px; --cell-bottom-line-color: var(--rule-accent, var(--board-selected-border)); border-bottom-style: dotted; }
 .cell:is([data-box-edge], [data-region-right]) { --cell-right-line-color: var(--cell-strong-line-color); }
 .grid-row[data-box-edge] .cell,
 .cell[data-region-bottom] { --cell-bottom-line-color: var(--cell-strong-line-color); }
@@ -5429,6 +5433,7 @@ a.game-row { text-decoration: none; color: inherit; }
 .board-outside-clues text.outside-clue-secondary { font-size: .24px; font-weight: 650; }
 .outside-diagonal-arrow { fill: none; stroke: currentColor; stroke-width: .035; stroke-linecap: round; }
 .variant-crust-fixed-edge { fill: none; stroke: var(--board-ink); stroke-width: .055; stroke-linecap: square; }
+.variant-chaos-boundary-clue { fill: none; stroke: var(--board-ink); stroke-width: .055; stroke-linecap: square; }
 .variant-crust-shared-region circle { fill: var(--board-bg); stroke: var(--board-ink); stroke-width: .025; }
 .variant-crust-shared-region text { fill: var(--board-ink); font-size: .16px; font-weight: 750; text-anchor: middle; dominant-baseline: central; }
 .outside-clues-top { grid-area: top; aspect-ratio: var(--board-columns, 9) / var(--outside-top); pointer-events: none; }

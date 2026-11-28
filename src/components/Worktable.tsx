@@ -52,6 +52,7 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { explainCandidateRecovery } from '../sudoku/candidate-recovery'
+import { chaosRegionEdgeKey, type ChaosRegionEdgeRelation } from '../sudoku/chaos-construction'
 import { recordAction, type ActionKind } from '../sudoku/action-history'
 import { PINNABLE_ACTIONS, type PinnedAction } from '../sudoku/pinned-actions'
 import { deviceSync } from '../sudoku/device-sync'
@@ -78,6 +79,7 @@ import {
   replaceCandidates,
   restartGame,
   setAqreShade,
+  setChaosRegionEdgeMark,
   setGamePaused,
   singleFromCandidates,
   toggleCandidateGroup,
@@ -91,7 +93,7 @@ import {
 import { sizedRuleDescriptions } from '../sudoku/sized-rule-game'
 import { algebraicRules } from '../sudoku/algebraic-play'
 import { ALGEBRAIC_CAGES_NAME, MINI_NAME, MINI_RULE, sizedGridName } from '../sudoku/new-puzzle'
-import { CLASSIC_GRID, sizedClassicPosition } from '../sudoku/grid'
+import { CLASSIC_GRID, gridCellsShareEdge, sizedClassicPosition } from '../sudoku/grid'
 import { cellReference, describeHintRemovals, hintChoiceKey, techniqueLabel, type CellReferenceStyle } from '../sudoku/hints'
 import { activeHighlightDigit, functionKeyDigit, givenDigitAt, nextIncompleteDigit } from '../sudoku/highlighting'
 import { lessonValues } from '../sudoku/lesson-diagram'
@@ -891,7 +893,9 @@ export function Worktable({
       changeHintVisuals,
     },
   })
-  const cellHold = useTouchHold(mobile && canHighlightCellCandidates)
+  const chaosConstructionBoard = Boolean(gridSize === 6 && game.grid && 'noRegions' in game.grid &&
+    game.sized?.rules.some(rule => rule.type === 'chaos-construction'))
+  const cellHold = useTouchHold(mobile && (canHighlightCellCandidates || chaosConstructionBoard))
   const cancelCellHold = cellHold.cancel
   const boardGestures = usePlayBoardGestures({
     boardRef,
@@ -906,6 +910,7 @@ export function Worktable({
       cellHighlightMask,
       cellAtPoint: (point) => gridCellAtPoint(boardRef.current, point),
       setPointerFocusedCell,
+      openCellContext: chaosConstructionBoard ? (target, point) => { openBoardContext(target, point) } : undefined,
     },
   })
   const {
@@ -2459,6 +2464,27 @@ export function Worktable({
     setBoardContext({ anchor: { ...(point ?? { x: bounds.left, y: bounds.bottom }), focusTarget: cell }, cells })
     return true
   }
+  function chaosBoundaryActions(cells: readonly number[]) {
+    if (!chaosConstructionBoard) return []
+    const pairs = cells.length === 2 && gridCellsShareEdge(cells[0], cells[1], gridSize)
+      ? [[cells[0], cells[1]] as const]
+      : cells.length === 1
+        ? [cells[0] - gridSize, cells[0] + gridSize, cells[0] - 1, cells[0] + 1]
+          .filter(other => other >= 0 && other < gridSize ** 2 && gridCellsShareEdge(cells[0], other, gridSize))
+          .map(other => [cells[0], other] as const)
+        : []
+    return pairs.flatMap(([a, b]) => {
+      const other = a === cells[0] ? b : a
+      const reference = `R${Math.floor(other / gridSize) + 1}C${other % gridSize + 1}`
+      const current = game.position.regionEdges?.[chaosRegionEdgeKey(a, b)]
+      const mark = (relation?: ChaosRegionEdgeRelation) => edit(current => setChaosRegionEdgeMark(current, a, b, relation))
+      return [
+        { label: `Mark boundary with ${reference}`, icon: X, run: () => mark('boundary') },
+        { label: `Join ${reference} to this region`, icon: Link2, run: () => mark('join') },
+        ...(current ? [{ label: `Clear edge to ${reference}`, icon: Eraser, run: () => mark() }] : []),
+      ]
+    })
+  }
   // Input mode is independent of the visible tool tab and never falls into a "no mode" state.
   // Paused/preview/finished puzzles retain their mode without showing editable controls.
   const gridInputMode = puzzleInputMode({
@@ -3029,13 +3055,16 @@ export function Worktable({
               ]
             : [puzzleMetadata, puzzleActions, puzzleStage]}
         {game.practiceTechnique ? <div className="puzzle-caption">{techniqueLabel(game.practiceTechnique)}</div> : <PuzzleCollectionCredit game={game} />}
-        {boardContext && boardContextAvailable && <BoardContextMenu anchor={boardContext.anchor} onClose={closeBoardContext} actions={[{
-          label: 'Make subset', icon: Layers,
-          unavailable: subsetMembershipMessage(subsetMembershipProblem(boardContext.cells, subsetContext), gridSize),
-          run: () => {
-            if (subsets.saveCells(boardContext.cells)) showPuzzleTool('subsets')
+        {boardContext && boardContextAvailable && <BoardContextMenu anchor={boardContext.anchor} onClose={closeBoardContext} actions={[
+          ...chaosBoundaryActions(boardContext.cells),
+          {
+            label: 'Make subset', icon: Layers,
+            unavailable: subsetMembershipMessage(subsetMembershipProblem(boardContext.cells, subsetContext), gridSize),
+            run: () => {
+              if (subsets.saveCells(boardContext.cells)) showPuzzleTool('subsets')
+            },
           },
-        }]} />}
+        ]} />}
         {candidateLinksOpen && <BoardContextMenu anchor={candidateLinks.anchor} label="Choose chain link" className="board-link-menu"
           onClose={closeCandidateLinks} actions={candidateLinks.choices.map(choice => ({
             label: choice.label, icon: choice.kind === 'candidate' ? Link2 : Layers, run: choice.run,

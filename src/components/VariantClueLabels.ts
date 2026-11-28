@@ -118,6 +118,11 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
         labels[a].add(`fixed Crust region edge with ${at(b)}`)
         labels[b].add(`fixed Crust region edge with ${at(a)}`)
       }
+    } else if (rule.type === 'chaos-construction') {
+      for (const [a, b] of rule.boundaryClues ?? []) {
+        labels[a].add(`authored Chaos Construction boundary with ${at(b)}`)
+        labels[b].add(`authored Chaos Construction boundary with ${at(a)}`)
+      }
     } else if (rule.type === 'kropki') {
       for (const [marks, color] of [[rule.consecutive, 'white'], [rule.ratioTwo, 'black']] as const) {
         for (const [a, b] of marks?.pairs ?? []) {

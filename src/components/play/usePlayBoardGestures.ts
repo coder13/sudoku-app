@@ -48,6 +48,7 @@ type Options = {
     cellHighlightMask: (cell: number) => number
     cellAtPoint: (point: { clientX: number; clientY: number }) => number | null
     setPointerFocusedCell: (cell: number | null) => void
+    openCellContext?: (target: Element, point: { x: number; y: number }) => void
   }
 }
 
@@ -58,7 +59,7 @@ export function usePlayBoardGestures({ boardRef, puzzle, selection, input, capab
   const { brush, pencilGroup, pencilPreviewMask, candidateMode, selectedDigit, temporaryPencil } = input
   const { mobile, desktop, canPreviewCandidates, canSelectCellsByDrag, canDragCandidates } = capability
   const { cellPaint, cellHold } = controllers
-  const { edit, highlightCellCandidates, cellHighlightMask, cellAtPoint, setPointerFocusedCell } = actions
+  const { edit, highlightCellCandidates, cellHighlightMask, cellAtPoint, setPointerFocusedCell, openCellContext } = actions
 
   const candidatePaint = useCandidatePaintDrag()
   const selectionDrag = useCellSelectionDrag()
@@ -127,13 +128,18 @@ export function usePlayBoardGestures({ boardRef, puzzle, selection, input, capab
     setPointerFocusedCell(index)
     suppressCellClick.current = false
     candidatePress.current = null
+    const maskToHighlight = mobile ? cellHighlightMask(index) : 0
+    const contextTarget = event.currentTarget
+    const contextPoint = { x: event.clientX, y: event.clientY }
+    const holdAction = mobile && openCellContext
+      ? () => openCellContext(contextTarget, contextPoint)
+      : maskToHighlight ? () => highlightCellCandidates(maskToHighlight) : undefined
+    cellHold.start(event, holdAction)
     if (desktop && event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) return
     if (brush !== null) {
       if (!event.shiftKey && !event.metaKey && !event.ctrlKey) cellPaint.begin(index, event.pointerId)
       return
     }
-    const maskToHighlight = mobile ? cellHighlightMask(index) : 0
-    cellHold.start(event, maskToHighlight ? () => highlightCellCandidates(maskToHighlight) : undefined)
     if (canSelectCellsByDrag) {
       selectionDrag.start(index, event.pointerId, selected, multi || event.metaKey || event.ctrlKey)
       return

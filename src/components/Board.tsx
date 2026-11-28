@@ -43,6 +43,7 @@ import { mergeRefs } from './merge-refs'
 import { navigateBoardCandidates } from './board-candidate-navigation'
 import { BoardCell, previewDigitsMask, type CandidateSlot, type CellGeometry } from './BoardCell'
 import { useCellReferenceHighlight } from './CellReferenceHighlight'
+import { chaosRegionEdgeExplanation, chaosRegionEdgeKey, type ChaosRegionEdgeRelation } from '../sudoku/chaos-construction'
 
 function candidateAtTarget(target: EventTarget): Candidate | undefined {
   const button = target instanceof Element ? target.closest<HTMLButtonElement>('button[data-candidate-digit]') : null
@@ -62,7 +63,7 @@ export type BoardContent = {
   values: string
   aqreShades?: string
   position?: Pick<Position, 'center' | 'corner'> &
-    Partial<Pick<Position, 'colors' | 'cellColors' | 'candidateColors' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings'>>
+    Partial<Pick<Position, 'colors' | 'cellColors' | 'candidateColors' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges'>>
   candidates?: readonly number[]
 }
 
@@ -362,6 +363,34 @@ export function Board(props: BoardProps) {
   const cellClues = useMemo(() => (variantRules ? variantCellLabels(variantRules, variantPuzzle?.regions) : undefined), [variantRules, variantPuzzle?.regions])
   const fragments = useMemo(() => (clipCells && drawingRules ? fogFragmentLabels(drawingRules, clipCells) : undefined), [clipCells, drawingRules])
   const sizedLabels = useMemo(() => (sizedGrid && sizedClueRules ? sizedRuleClueLabels(sizedClueRules, sizedGrid) : undefined), [sizedClueRules, sizedGrid])
+  const chaosEdges = useMemo(() => {
+    const edges = new Map<string, { relation: ChaosRegionEdgeRelation; description: string }>()
+    const descriptions = Array.from({ length: gridSize * gridSize }, () => [] as string[])
+    if (gridSize !== 6 || !sizedClueRules?.some(rule => rule.type === 'chaos-construction')) return { edges, descriptions }
+    for (let cell = 0; cell < gridSize * gridSize; cell++) {
+      const neighbors = [
+        ...(cell % gridSize < gridSize - 1 ? [cell + 1] : []),
+        ...(Math.floor(cell / gridSize) < gridSize - 1 ? [cell + gridSize] : []),
+      ]
+      for (const neighbor of neighbors) {
+        const key = chaosRegionEdgeKey(cell, neighbor)
+        const manual = position?.regionEdges?.[key]
+        const digitA = Number(fullValues[cell]), digitB = Number(fullValues[neighbor])
+        const digitRelation = digitA && digitB ? (digitA + digitB === 7 ? 'boundary' : 'join') : undefined
+        const relation = manual ?? digitRelation
+        if (!relation) continue
+        const description = manual
+          ? digitRelation && manual !== digitRelation
+            ? `${chaosRegionEdgeExplanation(cell, neighbor, digitA, digitB)} The provisional mark says ${manual === 'boundary' ? 'to separate' : 'to join'} these cells, so revise it.`
+            : `Provisional ${manual === 'boundary' ? 'boundary' : 'join'} mark between R${Math.floor(cell / gridSize) + 1}C${cell % gridSize + 1} and R${Math.floor(neighbor / gridSize) + 1}C${neighbor % gridSize + 1}.`
+          : chaosRegionEdgeExplanation(cell, neighbor, digitA, digitB)
+        edges.set(key, { relation, description })
+        descriptions[cell].push(description)
+        descriptions[neighbor].push(description)
+      }
+    }
+    return { edges, descriptions }
+  }, [gridSize, sizedClueRules, fullValues, position?.regionEdges])
   const cageTotals = useMemo(
     () =>
       new Map(
@@ -509,6 +538,8 @@ export function Board(props: BoardProps) {
         const cageTotal = cageTotals.get(index) ?? algebraicLabels.captions.get(index)
         const cageRules = drawingRules ?? sizedClueRules
         const cageInset = cageTotal !== undefined && cageRules ? cageLabelInset(index, cageRules, gridSize) : undefined
+        const rightRegionMark = column < gridSize ? chaosEdges.edges.get(chaosRegionEdgeKey(index, index + 1))?.relation : undefined
+        const bottomRegionMark = row < gridSize ? chaosEdges.edges.get(chaosRegionEdgeKey(index, index + gridSize))?.relation : undefined
         return {
           index,
           row,
@@ -528,8 +559,10 @@ export function Board(props: BoardProps) {
           boxEdge: rectangularBoxes && column % boxColumns === 0,
           regionRight: Boolean(regionsAt && column < gridSize && regionAtCell !== regionsAt[index + 1]),
           regionBottom: Boolean(regionsAt && row < gridSize && regionAtCell !== regionsAt[index + gridSize]),
+          regionMarkRight: rightRegionMark,
+          regionMarkBottom: bottomRegionMark,
           alternateBox: rectangularBoxes && (Math.floor((row - 1) / boxRows) + Math.floor((column - 1) / boxColumns)) % 2 === 1,
-          clues: [cellClues?.[index]?.join(', '), fragments?.[index].join(', '), sizedLabels?.[index], algebraicLabels.descriptions.get(index)?.join(', ')]
+          clues: [cellClues?.[index]?.join(', '), fragments?.[index].join(', '), sizedLabels?.[index], chaosEdges.descriptions[index].join(', '), algebraicLabels.descriptions.get(index)?.join(', ')]
             .filter(Boolean)
             .join(', '),
         }
@@ -552,6 +585,7 @@ export function Board(props: BoardProps) {
       cellClues,
       fragments,
       sizedLabels,
+      chaosEdges,
     ]
   )
 

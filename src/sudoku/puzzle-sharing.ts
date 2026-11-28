@@ -9,6 +9,7 @@ import { whispersLinkCounts } from './whispers-guide.ts'
 import { validGivenCellColors, type ImportedCellColors } from './imported-colors.ts'
 import { validAuthoredArtwork, type AuthoredMark } from './authored-artwork.ts'
 import { isRollPositionText, readRollCode } from './roll-import.ts'
+import { validChaosRegionEdgeMarks, type ChaosRegionEdgeMarks } from './chaos-construction.ts'
 
 export type SharedPuzzleDefinition = {
   version: 1
@@ -24,6 +25,7 @@ export type SharedPuzzleDefinition = {
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
   collection?: CollectionReference
+  progress?: { entries: string; regionEdges?: ChaosRegionEdgeMarks }
 }
 
 type SharedPuzzlePayload = SharedPuzzleDefinition & {
@@ -51,6 +53,13 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   const collection = game.collection && { collectionId: game.collection.collectionId, puzzleId: game.collection.puzzleId }
   const algebraic = game.algebraic?.source ? { sudokuPad: game.algebraic.source.code }
     : game.algebraic ? { rules: game.algebraic.rules } : undefined
+  const isChaosConstruction = game.grid?.size === 6 && 'noRegions' in game.grid &&
+    game.sized?.rules.some(rule => rule.type === 'chaos-construction')
+  const hasProgress = isChaosConstruction && (/[1-9]/.test(game.position.entries) || Object.keys(game.position.regionEdges ?? {}).length > 0)
+  const progress = hasProgress ? {
+    entries: game.position.entries,
+    ...(game.position.regionEdges && { regionEdges: game.position.regionEdges }),
+  } : undefined
   return {
     version: 1, title: game.title, givens: game.givens, grid: game.grid,
     variant: variant && { id: variant.id, puzzle: { version: variant.puzzle.version, givens: game.givens, rules, regions }, ...(variant.fog && { fog: variant.fog }) },
@@ -58,6 +67,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     ...(game.whispersGuide && { whispersGuide: true }),
     ...(game.givenCellColors && { givenCellColors: game.givenCellColors }),
     ...(game.authoredArtwork && { authoredArtwork: game.authoredArtwork }),
+    ...(progress && { progress }),
     ...(algebraic && { algebraic }),
     ...(game.sized && (game.grid?.size === 6 && 'boxRows' in game.grid
       ? { sixRules: game.sized.rules, ...(game.sized.author && { sixAuthor: game.sized.author }) }
@@ -127,10 +137,11 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
   const allowedKeys = [
     'version', 'title', 'givens', 'roll', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
     'sizedRules', 'sizedAuthor', 'whispersGuide', 'givenCellColors', 'authoredArtwork',
+    'progress',
     ...(source === 'export' ? ['format'] : []),
   ]
   if (Object.keys(data).some(key => !allowedKeys.includes(key))) throw new Error(unsupported)
-  const { version, title, givens, roll, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork } = data
+  const { version, title, givens, roll, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork, progress } = data
   if (roll !== undefined) {
     let matches = false
     const code = roll && typeof roll === 'object' && !Array.isArray(roll) && Object.keys(roll).length === 1 &&
@@ -156,6 +167,8 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     (sizedRules !== undefined && (!grid || algebraic !== undefined || !isSizedRuleList(sizedRules, grid) ||
       (grid.size === 4 && !('regions' in grid) && !sizedRules.length))) ||
     (sizedAuthor !== undefined && (!sizedRules || !isSizedRuleAuthor(sizedAuthor))) ||
+    (progress !== undefined && !validSharedProgress(progress, givens, grid,
+      Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')))) ||
     (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog']) || !isPuzzleVariantId(variant.id) ||
       !isPlayablePuzzle(variant.id, variant.puzzle, variant.fog) || variant.puzzle.givens !== givens)) ||
     (whispersGuide !== undefined && (whispersGuide !== true || variant?.id !== 'whispers' || !whispersLinkCounts(variant.puzzle))) ||
@@ -167,7 +180,15 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
   }
   return { version, title, givens, variant, collection, grid, sizedRules, sizedAuthor,
     ...(algebraic && { algebraic }), ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }),
-    ...(authoredArtwork && { authoredArtwork }) }
+    ...(authoredArtwork && { authoredArtwork }), ...(progress && { progress }) }
+}
+
+function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, chaos: boolean): value is NonNullable<SharedPuzzleDefinition['progress']> {
+  if (!chaos || grid?.size !== 6 || !('noRegions' in grid) || !value || typeof value !== 'object' || Array.isArray(value)) return false
+  const progress = value as Record<string, unknown>
+  if (Object.keys(progress).some(key => !['entries', 'regionEdges'].includes(key)) ||
+    !isGridText(progress.entries, grid) || [...String(progress.entries)].some((digit, cell) => givens[cell] !== '0' && digit !== '0')) return false
+  return progress.regionEdges === undefined || validChaosRegionEdgeMarks(progress.regionEdges, grid.size)
 }
 
 function hasOnlyKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {

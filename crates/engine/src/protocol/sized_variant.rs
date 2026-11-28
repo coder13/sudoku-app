@@ -156,6 +156,10 @@ enum SizedRule {
         #[serde(default, rename = "fixedEdges")]
         fixed_edges: Vec<[usize; 2]>,
     },
+    ChaosConstruction {
+        #[serde(default, rename = "boundaryClues")]
+        boundary_clues: Vec<[usize; 2]>,
+    },
 }
 
 #[derive(Deserialize, Serialize)]
@@ -424,6 +428,9 @@ impl TryFrom<Rule> for SizedConstraint {
                 shared_region,
                 fixed_edges,
             },
+            Rule::Sized(SizedRule::ChaosConstruction { boundary_clues }) => {
+                Self::ChaosConstruction { boundary_clues }
+            }
             Rule::Variant(_) => {
                 return Err((
                     "unsupported-rule",

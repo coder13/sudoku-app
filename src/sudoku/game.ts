@@ -7,7 +7,7 @@ import { STARTER } from './formats.ts'
 import { sizedKillerState } from './sized-killer.ts'
 import { sizedProductState } from './sized-product.ts'
 import { variantPlacedRuleState } from './variant-placed-rules.ts'
-import { CLASSIC_GRID, gridHouseCells, gridRegionIndex, isGridText, sizedGridIdentity, gridDiagonalCells, gridValueOffset, sizedArrowState, sizedDigitExclusions, type SizedGrid, type PlayGrid, type JigsawGrid } from './grid.ts'
+import { CLASSIC_GRID, gridCellsShareEdge, gridHouseCells, gridRegionIndex, isGridText, sizedGridIdentity, gridDiagonalCells, gridValueOffset, sizedArrowState, sizedDigitExclusions, type SizedGrid, type PlayGrid, type JigsawGrid } from './grid.ts'
 import { positionDigit, positionSymbol } from './digit-symbols.ts'
 import type { Candidate, DeductionAction, Difficulty, VariantPuzzle, VariantRule } from './engine.ts'
 import { globalEntropyState } from './global-entropy.ts'
@@ -33,6 +33,7 @@ import type { AlgebraicCage } from './algebraic-cages.ts'
 import type { CandidateColors, ImportedCellColors } from './imported-colors.ts'
 import type { ImportedDrawing } from './imported-drawings.ts'
 import type { AuthoredMark } from './authored-artwork.ts'
+import { chaosRegionEdgeKey, type ChaosRegionEdgeMarks, type ChaosRegionEdgeRelation } from './chaos-construction.ts'
 
 export type Mode = 'value' | 'candidate' | 'center' | 'corner' | 'color'
 export type CandidateLayout = 'grid' | 'center-corner'
@@ -53,6 +54,7 @@ export type Position = {
   candidateColors?: CandidateColors<number>
   importedCandidateColors?: CandidateColors<string>
   importedDrawings?: readonly ImportedDrawing[]
+  regionEdges?: ChaosRegionEdgeMarks
   eliminations?: number[]
   draftCages?: readonly AlgebraicCage[]
   draftSizedRules?: SizedRuleGame['rules']
@@ -159,6 +161,20 @@ export function setAqreShade(game: Game, cell: number, shade: 'unknown' | 'unsha
   const current = game.position.shades ?? '0'.repeat(game.position.entries.length)
   const next = current.slice(0, cell) + (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1)
   return next === current ? game : move(game, { ...game.position, shades: next })
+}
+
+export function setChaosRegionEdgeMark(game: Game, a: number, b: number, relation?: ChaosRegionEdgeRelation): Game {
+  if (!game.grid || game.grid.size !== 6 || !('noRegions' in game.grid) ||
+    !game.sized?.rules.some(rule => rule.type === 'chaos-construction') ||
+    !gridCellsShareEdge(a, b, game.grid.size)) return game
+  const key = chaosRegionEdgeKey(a, b)
+  const marks = { ...game.position.regionEdges }
+  if (relation) marks[key] = relation
+  else delete marks[key]
+  if (marks[key] === game.position.regionEdges?.[key] && Object.keys(marks).length === Object.keys(game.position.regionEdges ?? {}).length) return game
+  const position = { ...game.position, ...(Object.keys(marks).length ? { regionEdges: marks } : {}) }
+  if (!Object.keys(marks).length) delete position.regionEdges
+  return move(game, position)
 }
 
 export function restartGame(game: Game): Game {

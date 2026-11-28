@@ -58,17 +58,17 @@ type StoryArgs = Omit<Partial<BoardProps>, 'content' | 'appearance' | 'interacti
 type Story = Omit<StoryObj<typeof meta>, 'args'> & { args?: StoryArgs }
 
 type BoardExampleProps = Pick<BoardContent, 'givens' | 'values'> &
-  Partial<Pick<BoardContent, 'variantPuzzle' | 'fog' | 'whispersGuide' | 'givenCellColors' | 'grid' | 'algebraicCages' | 'sizedRules' | 'aqreShades' | 'candidates'>> &
+  Partial<Pick<BoardContent, 'variantPuzzle' | 'fog' | 'whispersGuide' | 'givenCellColors' | 'grid' | 'algebraicCages' | 'sizedRules' | 'aqreShades' | 'candidates' | 'position'>> &
   Partial<Pick<BoardAppearance, 'authoredArtwork' | 'showGuides' | 'label'>> &
   Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade'>>
 
 /** Keep Storybook fixture props flat while exercising Board's grouped public API. */
 function BoardExample({
-  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, candidates,
+  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, candidates, position,
   authoredArtwork, showGuides, label, selected, onCell, onAqreShade,
 }: BoardExampleProps) {
   return <Board
-    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, candidates }}
+    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, candidates, position }}
     appearance={{ authoredArtwork, showGuides, label }}
     interaction={{ selected, onCell, onAqreShade }}
   />
@@ -157,6 +157,19 @@ function SizedAdjacentTotalBoard({ finished = false }: { finished?: boolean }) {
 
 export const SizedAdjacentTotalUnfinished: Story = { render: () => <SizedAdjacentTotalBoard /> }
 export const SizedAdjacentTotalFinished: Story = { render: () => <SizedAdjacentTotalBoard finished /> }
+
+export const ChaosConstructionRegionEdges: Story = {
+  render: () => {
+    const givens = '0'.repeat(36)
+    const values = '123456234561345612456123561234612345'
+    const rules: SizedConstraintRule[] = [{ type: 'chaos-construction' }]
+    return <div>
+      <p>Dashed edges mark a region boundary. Dotted edges mark a join. Placed digits can explain the forced edge relation.</p>
+      <BoardExample grid={SIX_BOXLESS_GRID} givens={givens} values={values} sizedRules={rules} showGuides
+        position={{ center: Array(36).fill(0), corner: Array(36).fill(0), regionEdges: { '0:1': 'join', '12:18': 'boundary' } }} />
+    </div>
+  },
+}
 
 function CoachLittleKillerBetweenBoard({ finished = false }: { finished?: boolean }) {
   const [puzzle, setPuzzle] = useState<{ givens: string; grid: SizedGrid; rules: readonly SizedConstraintRule[] }>()

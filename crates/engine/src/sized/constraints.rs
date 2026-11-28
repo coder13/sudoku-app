@@ -1,4 +1,5 @@
 mod arrow;
+mod chaos_construction;
 mod coupled_sums;
 mod crust;
 mod double_arrow;
@@ -27,6 +28,7 @@ pub use crate::variant::{Diagonal as SizedDiagonal, MarkedPairs, Parity as Sized
 use crate::{Analysis, Candidate, ClueDirection, HintAction, House};
 
 use self::arrow::Arrow;
+use self::chaos_construction::ChaosConstruction;
 use self::coupled_sums::CoupledSums;
 use self::crust::Crust;
 pub use self::crust::CrustClue;
@@ -379,6 +381,9 @@ pub enum SizedConstraint {
         shared_region: Option<[usize; 2]>,
         fixed_edges: Vec<[usize; 2]>,
     },
+    ChaosConstruction {
+        boundary_clues: Vec<[usize; 2]>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
@@ -573,6 +578,7 @@ pub struct SizedConstraintGrid {
     x_sums: Vec<Option<XSum>>,
     x_sum_dots: Vec<Option<XSumDot>>,
     crust: Option<Crust>,
+    chaos_construction: Option<ChaosConstruction>,
     global_entropy: Vec<Option<([u16; 3], Vec<[usize; 4]>)>>,
     entropic_lines: Vec<Option<EntropicLine>>,
     zippers: Vec<Option<ZipperLine>>,
@@ -696,6 +702,7 @@ impl SizedConstraintGrid {
         let mut x_sums = Vec::new();
         let mut x_sum_dots = Vec::new();
         let mut crust = None;
+        let mut chaos_construction = None;
         let mut global_entropy = Vec::new();
         let mut entropic_lines = Vec::new();
         let mut zippers = Vec::new();
@@ -1067,10 +1074,16 @@ impl SizedConstraintGrid {
                     shared_region,
                     fixed_edges,
                 } => {
-                    if crust.is_some() || layout.has_regions() {
+                    if crust.is_some() || chaos_construction.is_some() || layout.has_regions() {
                         return None;
                     }
                     crust = Some(Crust::compile(&layout, clues, *shared_region, fixed_edges)?);
+                }
+                SizedConstraint::ChaosConstruction { boundary_clues } => {
+                    if chaos_construction.is_some() || crust.is_some() {
+                        return None;
+                    }
+                    chaos_construction = Some(ChaosConstruction::compile(&layout, boundary_clues)?);
                 }
             }
         }
@@ -1124,6 +1137,7 @@ impl SizedConstraintGrid {
             x_sums,
             x_sum_dots,
             crust,
+            chaos_construction,
             global_entropy,
             entropic_lines,
             zippers,
@@ -1153,17 +1167,20 @@ impl SizedConstraintGrid {
         self.search(digits, budget, 1).1
     }
 
-    /// Recover the connected inferred region partition for a complete Crust grid.
+    /// Recover the connected inferred region partition for a complete inferred-region grid.
     pub fn inferred_regions(
         &self,
         digits: &[u8],
         budget: u32,
     ) -> Result<Vec<Vec<usize>>, Analysis> {
-        let crust = self.crust.as_ref().ok_or(Analysis::Conflict)?;
         if digits.contains(&0) || self.layout.used_digits(digits).is_none() || !self.permits(digits)
         {
             return Err(Analysis::Conflict);
         }
+        if let Some(chaos) = &self.chaos_construction {
+            return chaos.partition(digits).ok_or(Analysis::Conflict);
+        }
+        let crust = self.crust.as_ref().ok_or(Analysis::Conflict)?;
         let mut remaining = budget;
         crust
             .partition(digits, &mut remaining)?
@@ -1196,6 +1213,12 @@ impl SizedConstraintGrid {
                 Some(_) => {}
                 None => return Ok(None),
             }
+        }
+        if let Some(chaos) = &self.chaos_construction
+            && !digits.contains(&0)
+            && chaos.partition(digits).is_none()
+        {
+            return Ok(None);
         }
         for (cell, &digit) in digits.iter().enumerate() {
             if digit != 0 {
@@ -1523,6 +1546,12 @@ impl SizedConstraintGrid {
             }
             if let Some(crust) = &self.crust {
                 let Some(narrowed) = crust.restrict(candidates) else {
+                    return false;
+                };
+                changed |= narrowed;
+            }
+            if let Some(chaos) = &self.chaos_construction {
+                let Some(narrowed) = chaos.restrict(candidates) else {
                     return false;
                 };
                 changed |= narrowed;
@@ -2114,6 +2143,16 @@ impl SizedConstraintGrid {
                         eliminations_for(cell, candidate & !supported, &mut actions);
                     }
                 }
+                SizedConstraint::ChaosConstruction { .. } => {
+                    let chaos = self.chaos_construction.as_ref()?;
+                    let mut support = domains.clone();
+                    chaos.restrict(&mut support)?;
+                    for (cell, (&candidate, &supported)) in
+                        candidates.iter().zip(&support).enumerate()
+                    {
+                        eliminations_for(cell, candidate & !supported, &mut actions);
+                    }
+                }
             }
             if !actions.is_empty() {
                 choices.push(SizedConstraintStep::Rule { rule, actions });
@@ -2400,6 +2439,11 @@ impl SizedConstraintGrid {
                     let mut support = domains.clone();
                     crust.restrict(&mut support).is_none()
                 }
+                SizedConstraint::ChaosConstruction { .. } => {
+                    let chaos = self.chaos_construction.as_ref()?;
+                    let mut support = domains.clone();
+                    chaos.restrict(&mut support).is_none()
+                }
                 SizedConstraint::Arrow { .. } => {
                     self.arrows[rule].as_ref()?.support(&domains).0 == 0
                 }
@@ -2579,6 +2623,12 @@ impl SizedConstraintGrid {
                             Ok(Some(_)) => {}
                         }
                     }
+                    if let Some(chaos) = &self.chaos_construction
+                        && !digits.contains(&0)
+                        && chaos.partition(digits).is_none()
+                    {
+                        return false;
+                    }
                     for (cell, &digit) in digits.iter().enumerate() {
                         domains[cell] = if digit == 0 {
                             self.layout.available(cell, used)
@@ -2603,6 +2653,14 @@ impl SizedConstraintGrid {
     }
 
     fn permits(&self, digits: &[u8]) -> bool {
+        if !digits.contains(&0)
+            && self
+                .chaos_construction
+                .as_ref()
+                .is_some_and(|chaos| chaos.partition(digits).is_none())
+        {
+            return false;
+        }
         self.parity
             .iter()
             .all(|&(cell, mask)| digits[cell] == 0 || mask & (1 << (digits[cell] - 1)) != 0)

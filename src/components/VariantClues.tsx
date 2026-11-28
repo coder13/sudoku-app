@@ -294,6 +294,14 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
         <text x={x(cell, size) + .18} y={y(cell, size) + .18}>A</text>
       </g>)}
     </g>)}
+    {rules.map((rule, index) => rule.type === 'chaos-construction' && <g key={index} className="variant-chaos-construction">
+      {rule.boundaryClues?.map(([a, b], edgeIndex) => {
+        const ax = x(a, size), ay = y(a, size)
+        const bx = x(b, size), by = y(b, size)
+        return <path key={edgeIndex} className="variant-chaos-boundary-clue"
+          d={ay === by ? `M${Math.max(ax, bx)},${ay}v1` : `M${ax},${Math.max(ay, by)}h1`} />
+      })}
+    </g>)}
     {rules.map((rule, index) => rule.type === 'parity' && <ParityClue key={index} {...rule} size={size} />)}
     {rules.map((rule, index) => rule.type === 'digit-restriction' && <DigitRestrictionClue key={index} {...rule} size={size} />)}
     {rules.map((rule, index) => (rule.type === 'thermometer' || rule.type === 'slow-thermometer') &&

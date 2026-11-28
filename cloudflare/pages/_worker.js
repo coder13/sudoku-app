@@ -554,6 +554,9 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     return rule.paths.every((path, index) => rule.paths.slice(0, index).every(previous =>
       !samePath(path, previous) && !samePath(path, [...previous].reverse())))
   }
+  const chaosConstruction = rule => noRegions && size === 6 &&
+    fields(rule, { type: oneOf('chaos-construction') }, { boundaryClues: list(pair, 0, 60) }) &&
+    (!rule.boundaryClues || new Set(rule.boundaryClues.map(([a, b]) => Math.min(a, b) * size ** 2 + Math.max(a, b))).size === rule.boundaryClues.length)
   const validCage = cage => {
     if (!fields(cage, { cells: list(cell, 1, size), sum: integer(1, size * (size + 1) / 2) })) return false
     const count = cage.cells.length
@@ -565,7 +568,7 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     return true
   }
   valid = rule => fields(rule, { type: oneOf('diagonal'), diagonal: oneOf('main', 'anti') }) ||
-    outsideText(rule) || sumModulo(rule) || alternatives(rule) ||
+    outsideText(rule) || sumModulo(rule) || alternatives(rule) || chaosConstruction(rule) ||
     fields(rule, { type: oneOf('anti-king', 'anti-knight') }) ||
     (fields(rule, { type: oneOf('inequality'), less: cell, greater: cell }) && rule.less !== rule.greater && sharesGridEdge(rule.less, rule.greater, size)) ||
     (fields(rule, { type: oneOf('minimum', 'maximum'), cells: list(cell, 1, size * size) },
@@ -908,6 +911,25 @@ function canonicalDefinition(data) {
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
 }
 
+function validChaosProgress(progress, data) {
+  const givenText = data.givens
+  const grid = data.grid
+  const rules = data.sizedRules
+  if (grid?.size !== 6 || grid.noRegions !== true || !Array.isArray(rules) ||
+    !rules.some(rule => rule?.type === 'chaos-construction') ||
+    !fields(progress, { entries: value => givens(value, 6) }, {
+      regionEdges: value => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length <= 60 &&
+        Object.entries(value).every(([key, relation]) => {
+          const match = /^(0|[1-9]\d*):(0|[1-9]\d*)$/.exec(key)
+          if (!match || relation !== 'boundary' && relation !== 'join') return false
+          const a = Number(match[1]), b = Number(match[2])
+          return a < b && b < 36 && sharesGridEdge(a, b, 6)
+        }),
+    })) return false
+  if ([...progress.entries].some((digit, cell) => givenText[cell] !== '0' && digit !== '0')) return false
+  return true
+}
+
 async function sharePuzzle(request, db, path) {
   if (path === 'shares' && request.method === 'POST') {
     const data = await input(request, maxDefinitionBytes, 'This puzzle definition is too large to share.')
@@ -923,6 +945,7 @@ async function sharePuzzle(request, db, path) {
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => data.grid === undefined && data.variant && data.variant.fog === undefined && authoredArtwork(value),
+      progress: value => validChaosProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
       !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))
     if (!valid) {

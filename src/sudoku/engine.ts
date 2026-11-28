@@ -222,6 +222,7 @@ export type SizedOutsideTextRule = {
   type: 'outside-text'; direction: 'north-east' | 'south-east' | 'south-west' | 'north-west'; cells: readonly number[]; label: string
   firstThreeDigits?: readonly number[]
 }
+export type ChaosConstructionRule = { type: 'chaos-construction'; boundaryClues?: readonly (readonly [number, number])[] }
 export type EquationOperator = 'join' | 'add' | 'subtract' | 'multiply' | 'divide' | 'equals'
 export type SizedLineType =
   | { type: 'entropic'; groups: readonly (readonly number[])[] }
@@ -246,6 +247,7 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'fractional-regions'; pieces: readonly { quarters: readonly number[]; color: string }[] }
   | { type: 'double-arrow'; ends: readonly [number, number]; cells: readonly number[] }
   | { type: 'crust'; clues: readonly { direction: 'north' | 'east' | 'south' | 'west'; cells: readonly number[]; sum: number; crossed?: number }[]; sharedRegion?: readonly [number, number]; fixedEdges?: readonly (readonly [number, number])[] }
+  | ChaosConstructionRule
 export type SizedConstraintPosition = SizedClassicPosition & { zeroBased?: true; rules: readonly SizedConstraintRule[] }
 type SizedConstraintRequest = { type: 'sized-variant'; position: SizedConstraintPosition } & (
   | { operation: 'analyze' | 'solve' | 'solve-unique' | 'candidates' }

@@ -7,6 +7,7 @@ import { type CellAnnotation, type CandidateAnnotation } from './BoardAnnotation
 import { colorTone, colorToneStyle } from './color-tone'
 import { cellColorGradient } from './cell-color-gradient'
 import { candidateMarkDescriptions } from './board-mark-resolution'
+import type { ChaosRegionEdgeRelation } from '../sudoku/chaos-construction.ts'
 
 export type CandidateSlot = Candidate & { slotted: boolean }
 
@@ -40,6 +41,8 @@ export type CellGeometry = {
   boxEdge: boolean
   regionRight: boolean
   regionBottom: boolean
+  regionMarkRight?: ChaosRegionEdgeRelation
+  regionMarkBottom?: ChaosRegionEdgeRelation
   wrapTop: boolean
   wrapRight: boolean
   wrapBottom: boolean
@@ -372,8 +375,10 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
     data-whispers-links={geometry.whispersLinks} data-pointer-focused={pointerFocused || undefined}
     aria-description={preview ? `${previewAction === 'add' ? 'Add' : 'Remove'} ${previewDigits.length === 1 ? 'candidate' : 'candidates'} ${previewDigits.join(', ')}` : undefined}
     data-box-edge={geometry.boxEdge || undefined} data-region-right={geometry.regionRight || undefined}
+    data-region-mark-right={geometry.regionMarkRight}
     data-rule-highlighted={ruleHighlighted || undefined} data-selection-edge={selectionEdges || undefined}
     data-region-bottom={geometry.regionBottom || undefined} data-alternate-box={geometry.alternateBox || undefined}
+    data-region-mark-bottom={geometry.regionMarkBottom}
     data-wrap-top={geometry.wrapTop || undefined} data-wrap-right={geometry.wrapRight || undefined}
     data-wrap-bottom={geometry.wrapBottom || undefined} data-wrap-left={geometry.wrapLeft || undefined}
     data-cage-total={cageTotal !== undefined || undefined}
