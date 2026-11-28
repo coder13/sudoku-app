@@ -58,7 +58,7 @@ test('older highlight preferences keep the automatic toggles and discard the can
   })
 })
 
-test('pinned digits stay highlighted while each tap replaces the preview digit', () => {
+test('pinned digit taps toggle membership and collapse back to a single selection', () => {
   const pinTwo = togglePinnedDigit(defaultDigitHighlight, 2)
   const previewFive = previewPinnedDigit(pinTwo, 5)
   assert.deepEqual(previewFive, { mask: 18, pinnedMask: 2, previewDigit: 5, match: 'all' })
@@ -68,7 +68,10 @@ test('pinned digits stay highlighted while each tap replaces the preview digit',
   const pinSeven = togglePinnedDigit(previewSeven, 7)
   assert.deepEqual(pinSeven, { mask: 66, pinnedMask: 66, match: 'all' })
   assert.deepEqual(previewPinnedDigit(previewPinnedDigit(pinSeven, 4), 2), pinSeven)
-  assert.deepEqual(togglePinnedDigit(pinSeven, 7), pinTwo)
+  assert.deepEqual(togglePinnedDigit(pinSeven, 7), { mask: 2, match: 'all' })
+  const pinFive = togglePinnedDigit(pinTwo, 5)
+  assert.deepEqual(pinFive, { mask: 18, pinnedMask: 18, match: 'all' })
+  assert.deepEqual(togglePinnedDigit(pinFive, 5), { mask: 2, match: 'all' })
   assert.deepEqual(togglePinnedDigit(pinTwo, 2), defaultDigitHighlight)
 })
 

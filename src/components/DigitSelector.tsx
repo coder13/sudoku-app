@@ -20,6 +20,7 @@ export function DigitSelector(props: DigitSelectorProps) {
   const toggleDigitHighlight = togglePin ?? (highlightEnabled ? props.digits.onToggleDigitHighlight : undefined)
   const canHighlightDigits = Boolean(toggleDigitHighlight)
   const highlightedDigitMask = props.digits.highlightedDigitMask ?? 0
+  const multiSelectMode = Boolean(togglePin && props.digits.pinnedDigitMask)
   const digitHold = useTouchHold(canHighlightDigits, Boolean(togglePin))
   const gridSize = props.digits.gridSize ?? 9
   const counts = useMemo(() => placedDigitCounts(props.digits.values), [props.digits.values])
@@ -30,6 +31,8 @@ export function DigitSelector(props: DigitSelectorProps) {
     if (toggleDigitHighlight && (event.shiftKey || event.ctrlKey || event.metaKey)) {
       digitHold.rememberClick(event.currentTarget)
       toggleDigitHighlight(digit, event.shiftKey ? 'any' : 'all')
+    } else if (multiSelectMode && togglePin) {
+      togglePin(digit)
     } else if (!props.tools.chainDrawing && props.digits.digitPaintColor !== undefined) {
       props.digits.onPaintDigit?.(digit)
     } else if (!props.tools.chainDrawing && props.digits.mode === 'color') {
@@ -84,15 +87,17 @@ export function DigitSelector(props: DigitSelectorProps) {
           const candidateColorLabel = mixedCandidateColors?.length
             ? `, candidates colored ${mixedCandidateColors.map(({ color, count }) => `${count} ${COLORS[color - 1].toLowerCase()}`).join(' and ')}${unpaintedCandidateCount ? `; ${unpaintedCandidateCount} uncolored` : ''} of ${candidateColorSummary!.candidateCount}`
             : ''
-          const digitLabel = props.tools.chainDrawing
-            ? `${armed ? 'Clear highlight for' : 'Highlight'} ${digit}`
-            : props.digits.digitPaintColor === 0
-              ? `Erase candidate colors for ${digit}`
-              : props.digits.digitPaintColor !== undefined
-                ? `Paint candidates for ${digit}`
-                : props.digits.mode === 'color'
-                  ? `${armed ? 'Deselect' : 'Select'} ${digit}`
-                  : `${props.digits.hasCellSelection ? 'Enter' : armed && !pinned ? 'Deselect' : 'Select'} ${digit}`
+          const digitLabel = multiSelectMode
+            ? `${pinned ? 'Unpin' : 'Pin'} ${digit}`
+            : props.tools.chainDrawing
+              ? `${armed ? 'Clear highlight for' : 'Highlight'} ${digit}`
+              : props.digits.digitPaintColor === 0
+                ? `Erase candidate colors for ${digit}`
+                : props.digits.digitPaintColor !== undefined
+                  ? `Paint candidates for ${digit}`
+                  : props.digits.mode === 'color'
+                    ? `${armed ? 'Deselect' : 'Select'} ${digit}`
+                    : `${props.digits.hasCellSelection ? 'Enter' : armed && !pinned ? 'Deselect' : 'Select'} ${digit}`
           return (
             <button
               type="button"
@@ -107,7 +112,9 @@ export function DigitSelector(props: DigitSelectorProps) {
               disabled={props.layout.disabled}
               data-no-panel-hold={canHighlightDigits || undefined}
               data-pinned-digit={pinned || undefined}
-              title={togglePin ? `Hold to ${pinned ? 'unpin' : 'pin'} ${digit}` : undefined}
+              title={togglePin
+                ? multiSelectMode ? `Tap to ${pinned ? 'unpin' : 'pin'} ${digit}` : `Hold to ${pinned ? 'unpin' : 'pin'} ${digit}`
+                : undefined}
               onPointerDown={(event) => digitHold.start(event, toggleDigitHighlight && (() => {
                 if (togglePin) togglePin(digit)
                 else toggleDigitHighlight(digit, props.layout.compact ? props.digits.digitHighlightMatch ?? 'all' : 'all')
