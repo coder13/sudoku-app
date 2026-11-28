@@ -259,6 +259,7 @@ test('imports line-wrapped Sudoku Coach codes without changing their decoded puz
   assert.deepEqual(await detectPuzzle(wrapped), expected)
   assert.deepEqual(await detectPuzzle(`\n${wrapped}\n`), expected)
   assert.deepEqual(await decodeSudokuCoachPayload(wrapped), await decodeSudokuCoachPayload(killerCode))
+  assert.deepEqual(await detectPuzzle(`https://sudoku.coach/en/play/%53Cv7_32_${killerCode.slice('SCv7_32_'.length)}`), expected)
 })
 
 test('imports the supplied Killer grid from a Sudoku Coach code or link', async () => {
@@ -752,6 +753,11 @@ test('malformed formats reject invalid dimensions, regions, rules, givens, and U
     coach({ givenConstraints: [{ type: 'arrow', segments: [{ cells: [0], parameters: {} }] }] }),
   ]
   for (const input of invalid) await assert.rejects(detectPuzzle(input), Error, input.slice(0, 100))
+})
+
+test('malformed percent escapes in Sudoku Coach puzzle links return an import error', async () => {
+  await assert.rejects(detectPuzzle('https://sudoku.coach/en/play/SCv7_32_%E0%A4%A'),
+    /Sudoku Coach code could not be opened/)
 })
 
 test('compressed puzzles enforce the decoded-size limit without committing a partial grid', async () => {

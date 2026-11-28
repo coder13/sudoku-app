@@ -73,6 +73,14 @@ const COACH_FIELDS = new Set([
 const COACH_PROGRESS_FIELDS = new Set(['userDigits', 'userCellCandidates', 'userBoxCandidates', 'userColours', 'userCellCandidatesColours'])
 const COACH_DRAWINGS = ['quickDrawLineSegments', 'quickDrawSymbols', 'cells']
 
+function decodeCoachPathCode(code: string) {
+  try {
+    return decodeURIComponent(code)
+  } catch {
+    throw new Error('This Sudoku Coach code could not be opened. Copy the full puzzle code and try again.')
+  }
+}
+
 const CLUE_STYLING = new Set(['opacity', 'colour', 'shapeSize', 'borderColour', 'borderThickness'])
 const LINE_STYLING = new Set(['colour', 'colourSync', 'lineThickness', 'lineEndOffset', 'borderColour', 'borderThickness', 'opacity'])
 const COACH_CONSTRAINT_TYPES = new Set([
@@ -1959,9 +1967,10 @@ export const sudokuCoach = {
         return fromCoach(code, readPublication(coach))
       }
       const code = url.pathname.match(/^\/(?:[a-z]{2}\/)?(?:play|solver|construct)\/([^/]+)\/?$/i)?.[1] ?? ''
-      if (code.toLowerCase().startsWith('scv') || COACH_WHOLE_PROGRESS.test(code)) return fromCoach(decodeURIComponent(code))
-      if (/^[0-4.]{16}$/.test(code)) return { givens: code.replaceAll('.', '0'), grid: MINI_GRID }
-      if (/^[0-9.]{81}$/.test(code)) return { givens: normalizeGivens(code) }
+      const decodedCode = decodeCoachPathCode(code)
+      if (decodedCode.toLowerCase().startsWith('scv') || COACH_WHOLE_PROGRESS.test(decodedCode)) return fromCoach(decodedCode)
+      if (/^[0-4.]{16}$/.test(decodedCode)) return { givens: decodedCode.replaceAll('.', '0'), grid: MINI_GRID }
+      if (/^[0-9.]{81}$/.test(decodedCode)) return { givens: normalizeGivens(decodedCode) }
       throw new Error('This Sudoku Coach link does not contain a puzzle code. Open it and use Copy → Puzzle.')
     },
   },
