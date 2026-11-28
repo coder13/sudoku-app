@@ -65,9 +65,10 @@ function PuzzleRows({ puzzles, active, manage }: {
         const useRatingTitle = manageable && game.source === 'generated' && /\bPuzzle \d+$/.test(game.title)
         const name = useRatingTitle ? rating || 'Unrated' : game.title
         const variant = gameVariantId(game)
-        const variantLabel = variant === 'roll' ? 'Roll Sudoku' : variant === 'deconstruction' ? 'Deconstruction Sudoku' : variant === 'algebraic-cages' ? ALGEBRAIC_CAGES_NAME
+        const variantLabel = game.customMode?.name ?? (variant === 'roll' ? 'Roll Sudoku'
+          : variant === 'deconstruction' ? 'Deconstruction Sudoku' : variant === 'algebraic-cages' ? ALGEBRAIC_CAGES_NAME
           : game.grid ? sizedGridName(game.grid)
-          : variant === 'mixed' && !game.variant?.fog ? 'Mixed rules' : variantName(game.variant)
+          : variant === 'mixed' && !game.variant?.fog ? 'Mixed rules' : variantName(game.variant))
         const detail = (manage
           ? [useRatingTitle && variant !== 'classic' && variantLabel, !useRatingTitle && rating, puzzleStatus(game)]
           : [variantLabel, rating || 'Unrated', !game.timeUntracked && formatTime(game.elapsed)]).filter(Boolean).join(' · ')

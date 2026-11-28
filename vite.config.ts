@@ -16,6 +16,8 @@ import { lessonCatalog, type LearnContent } from './src/sudoku/lesson-content.ts
 
 const productionDevHost = '127.0.0.1'
 const productionDevPort = 8768
+const buildCommit = process.env.CF_PAGES_COMMIT_SHA ?? process.env.GITHUB_SHA
+const buildVersion = buildCommit ? buildCommit.slice(0, 7) : 'development'
 const productionDevAuthorities = new Set([productionDevHost, 'localhost'].map(host => `${host}:${productionDevPort}`))
 const productionSyncProxy: ProxyOptions = {
   target: PRODUCTION_SYNC_ORIGIN,
@@ -98,6 +100,7 @@ function prerenderPages() {
     '/settings/solving',
     '/settings/hints',
     '/settings/shortcuts',
+    '/settings/app-storage',
     '/learn',
     ...[...lessonRoutes.keys()].map((id) => `/learn/${id}`),
   ].map((path) => ({ path }))
@@ -119,7 +122,10 @@ export default defineConfig(({ command, mode, isPreview }) => {
       react(),
     ],
     cacheDir: productionSync ? 'node_modules/.vite-prod-sync' : undefined,
-    define: { 'import.meta.env.SUDOKU_PRODUCTION_SYNC': JSON.stringify(productionSync) },
+    define: {
+      'import.meta.env.SUDOKU_PRODUCTION_SYNC': JSON.stringify(productionSync),
+      'import.meta.env.VITE_APP_BUILD_VERSION': JSON.stringify(buildVersion),
+    },
     server: {
       host: productionSync ? productionDevHost : '0.0.0.0',
       port: productionSync ? productionDevPort : 8766,

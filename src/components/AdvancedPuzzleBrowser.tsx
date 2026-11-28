@@ -13,9 +13,9 @@ export type PuzzleBrowserView = 'active' | 'past' | 'saved'
 function puzzleStatus(game: Game) {
   if (game.source === 'draft') return game.editingId ? 'Editing saved puzzle' : 'Draft puzzle'
   const rating = game.difficulty ? formatPuzzleRating(game.difficulty, game.score) : 'Unrated'
-  if (isSolved(game)) return game.timeUntracked ? `${rating} · Solved` : `${rating} · Solved in ${formatTime(game.elapsed)}`
-  if (game.started) return `${rating} · ${game.timeUntracked ? 'In progress' : formatTime(game.elapsed)}`
-  return `${rating} · Not started`
+  const status = isSolved(game) ? game.timeUntracked ? 'Solved' : `Solved in ${formatTime(game.elapsed)}`
+    : game.started ? game.timeUntracked ? 'In progress' : formatTime(game.elapsed) : 'Not started'
+  return [game.customMode?.name, rating, status].filter(Boolean).join(' · ')
 }
 
 export function AdvancedPuzzleBrowser({ games, active, view, onViewChange, onSelect, onNew, onImport, onSave,
