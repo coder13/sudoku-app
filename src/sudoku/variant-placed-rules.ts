@@ -6,14 +6,14 @@ import { isQuadrupleRule, quadrupleCells } from './variants.ts'
 const ALL_DIGITS = 511
 const digitMask = (digit: number) => 1 << (digit - 1)
 
-function thermometerSupport(cells: readonly number[], values: string) {
+function thermometerSupport(cells: readonly number[], values: string, slow = false) {
   const low: number[] = []
   let minimum = 1
   for (const cell of cells) {
     const placed = Number(values[cell])
     if (placed && placed < minimum || minimum > 9) return
     low.push(placed || minimum)
-    minimum = (placed || minimum) + 1
+    minimum = (placed || minimum) + (slow ? 0 : 1)
   }
   const masks: number[] = []
   let maximum = 9
@@ -22,7 +22,7 @@ function thermometerSupport(cells: readonly number[], values: string) {
     const high = placed || maximum
     if (high > maximum || low[i] > high) return
     masks[i] = (1 << high) - digitMask(low[i])
-    maximum = high - 1
+    maximum = high - (slow ? 0 : 1)
   }
   return masks
 }
@@ -90,12 +90,12 @@ function quadrupleSupport(cells: readonly number[], required: readonly number[],
   return support[0] ? support : undefined
 }
 
-type PlacedRule = Extract<VariantRule, { type: 'parity' | 'digit-restriction' | 'thermometer' | 'inside-grid' | 'consecutive-run' | 'quadruple' | 'quadruple-sum' | 'lettered-quadruples' }>
+type PlacedRule = Extract<VariantRule, { type: 'parity' | 'digit-restriction' | 'thermometer' | 'slow-thermometer' | 'inside-grid' | 'consecutive-run' | 'quadruple' | 'quadruple-sum' | 'lettered-quadruples' }>
 
 /** Local restrictions from placed digits. Other rules still contribute their own checks. */
 export function variantPlacedRuleState(puzzle: VariantPuzzle | undefined, values: string) {
   const conditionalNeighbors = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'conditional-neighbor' }> => rule.type === 'conditional-neighbor') ?? []
-  const rules = puzzle?.rules?.filter((rule): rule is PlacedRule => rule.type === 'parity' || rule.type === 'digit-restriction' || rule.type === 'thermometer' || rule.type === 'inside-grid' || rule.type === 'lettered-quadruples' ||
+  const rules = puzzle?.rules?.filter((rule): rule is PlacedRule => rule.type === 'parity' || rule.type === 'digit-restriction' || rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'inside-grid' || rule.type === 'lettered-quadruples' ||
     rule.type === 'consecutive-run' && rule.fromBulb || isQuadrupleRule(rule))
   if (!rules?.length && !conditionalNeighbors.length) return
   const allowed = Array<number>(81).fill(ALL_DIGITS)
@@ -165,9 +165,11 @@ export function variantPlacedRuleState(puzzle: VariantPuzzle | undefined, values
       }
       continue
     }
-    const cells = rule.type === 'thermometer' ? rule.cells : quadrupleCells(rule.topLeft)
-    const support = rule.type === 'thermometer'
-      ? thermometerSupport(cells, values) : quadrupleSupport(cells, rule.digits, values, puzzle?.regions, rule.type === 'quadruple-sum')
+    const isThermometer = rule.type === 'thermometer' || rule.type === 'slow-thermometer'
+    const cells = isThermometer ? rule.cells : quadrupleCells(rule.topLeft)
+    const support = isThermometer
+      ? thermometerSupport(cells, values, rule.type === 'slow-thermometer')
+      : quadrupleSupport(cells, rule.digits, values, puzzle?.regions, rule.type === 'quadruple-sum')
     for (const [i, cell] of cells.entries()) {
       if (!support && values[cell] !== '0') conflicts.add(cell)
       else if (support && values[cell] === '0') allowed[cell] &= support[i]

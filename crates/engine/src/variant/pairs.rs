@@ -483,6 +483,11 @@ impl PairCompiler {
                 valid_cells(cells, 2..=9)?;
                 self.clues.push(path(&source, cells, |a, b| a < b));
             }
+            PuzzleRule::SlowThermometer { cells } => {
+                let source = source(VariantTechnique::SlowThermometer);
+                valid_cells(cells, 2..=CELLS)?;
+                self.clues.push(path(&source, cells, |a, b| a <= b));
+            }
             PuzzleRule::Palindrome { cells, segments } => {
                 let source = source(VariantTechnique::Palindrome);
                 valid_cells(cells, 2..=CELLS)?;

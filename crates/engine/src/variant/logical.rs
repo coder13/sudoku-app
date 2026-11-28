@@ -178,6 +178,8 @@ catalog! {
     DigitOrder: "digit-order", 35, Medium;
     /// Find increasing assignments along a thermometer.
     Thermometer: "thermometer", 26, Easy;
+    /// Fit non-decreasing assignments along a Slow Thermometer.
+    SlowThermometer: "slow-thermometer", 26, Easy;
     /// Require every printed digit occurrence in the four cells touching a circle.
     Quadruple: "quadruple", 27, Medium;
     /// Use the shared digit key of a puzzle's lettered circles.
@@ -2148,7 +2150,7 @@ impl CompiledVariant {
                 }));
             }
             AntiKing | AntiKnight | Clone | Inequality | Kropki | NonConsecutive | Palindrome
-            | Thermometer | Whispers | Xv | AdjacentTotal => {
+            | Thermometer | SlowThermometer | Whispers | Xv | AdjacentTotal => {
                 self.direct_pair_proofs(position, technique, &mut proofs)
             }
             WhispersHouseSupport => self.whispers_house_proofs(position, &mut proofs),

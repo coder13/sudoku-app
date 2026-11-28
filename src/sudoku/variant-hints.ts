@@ -232,6 +232,9 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'thermometer':
       return { description: `The thermometer rises from ${at(a)} to ${at(cells[cells.length - 1])}.`,
         reason: 'Each digit must exceed the one before it. No increasing sequence through these cells includes the crossed-out candidates.' }
+    case 'slow-thermometer':
+      return { description: `Digits on the Slow Thermometer stay the same or increase from the bulb at ${at(cells[0])} to the tip at ${at(cells[cells.length - 1])}.`,
+        reason: 'Check which non-decreasing sequence fits the whole Slow Thermometer. Remove candidates that fit none of those sequences.' }
     case 'palindrome': {
       const pairs = rule.cells.slice(0, Math.floor(rule.cells.length / 2))
         .map((left, i) => [left, rule.cells[rule.cells.length - 1 - i]] as const)

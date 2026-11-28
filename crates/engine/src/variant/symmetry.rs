@@ -397,6 +397,7 @@ impl SquareTransform {
                 }
             }
             Thermometer { cells }
+            | SlowThermometer { cells }
             | Entropic { cells }
             | Modular { cells }
             | Whispers { cells, .. }

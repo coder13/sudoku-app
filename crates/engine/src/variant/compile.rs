@@ -299,6 +299,7 @@ impl VariantPuzzle {
                 | PuzzleRule::Xv { .. }
                 | PuzzleRule::AdjacentTotal { .. }
                 | PuzzleRule::Thermometer { .. }
+                | PuzzleRule::SlowThermometer { .. }
                 | PuzzleRule::Palindrome { .. }
                 | PuzzleRule::Whispers { .. } => {
                     pairs.compile_rule(&mut compiled, index, rule)?;

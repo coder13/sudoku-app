@@ -22,7 +22,7 @@ export const ANALYSIS_GROUPS = [
     'hidden-triple', 'naked-quadruple', 'hidden-quadruple', 'direct-hidden-pair', 'direct-hidden-triple',
   ] },
   { title: 'Lines and matching digits', techniques: [
-    'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer',
+    'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer', 'slow-thermometer',
     'whispers', 'entropic', 'modular', 'digit-order', 'renban',
     'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban',
   ] },

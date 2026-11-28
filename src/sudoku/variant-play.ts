@@ -59,12 +59,13 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
   const hasLinkedClues = hasBetweenAndPairClues(rules, layouts) || hasMatchingAndPairClues(rules, layouts)
   const hasKropki = hasPrintedKropki(rules) || layouts?.some(layout => layout.type === 'markers' && layout.family === 'kropki')
   const hasThermometer = rules.some(rule => rule.type === 'thermometer')
+  const hasSlowThermometer = rules.some(rule => rule.type === 'slow-thermometer')
   const hasMiracleArrows = puzzle?.extendedLogic && puzzle.givens === EMPTY && rules.some(rule => rule.type === 'arrow')
   const hasGroupLine = rules.some(rule => rule.type === 'entropic' || rule.type === 'modular')
   const hasGroupPairs = hasGroupLine && (rules.some(rule =>
     rule.type === 'kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
     layouts?.some(layout => layout.type === 'markers' || layout.type === 'adjacent-total' || layout.type === 'inequality'))
-  if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
+  if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasSlowThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
 
   const joined = rays.filter(ray =>
     renbans.some(renban => renban.cells.every(cell => ray.cells.includes(cell))))
@@ -98,6 +99,7 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
     ]
     const techniqueOrder = withMediumVariantTechniques(withLateChecks, tiers, [
       ...(hasThermometer ? ['thermometer-house-support'] : []),
+      ...(hasSlowThermometer ? ['slow-thermometer'] : []),
       ...(hasMiracleArrows ? ['arrow-house-support'] : []),
       ...(hasKropki ? ['kropki-house-support'] : []),
     ])

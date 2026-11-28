@@ -517,6 +517,11 @@ rules! {
         /// Cell indices in order, starting at the bulb.
         cells: Vec<usize>,
     }
+    /// Require digits to stay the same or increase from the bulb to the tip.
+    SlowThermometer => "slow-thermometer" {
+        /// Cell indices in order, starting at the bulb.
+        cells: Vec<usize>,
+    }
     /// Require an ordered line to read the same in both directions.
     Palindrome => "palindrome" {
         /// Distinct cell indices in logical order, paired from opposite ends.

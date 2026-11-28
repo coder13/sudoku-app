@@ -333,11 +333,12 @@ export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | und
       const allowed = (lower >= 1 ? 1 << (lower - 1) : 0) | (upper <= size ? 1 << (upper - 1) : 0)
       excluded |= ((1 << size) - 1) & ~allowed
     }
-    if (rule.type !== 'thermometer') continue
+    if (rule.type !== 'thermometer' && rule.type !== 'slow-thermometer') continue
     const offset = rule.cells.indexOf(cell)
     const otherOffset = rule.cells.indexOf(other)
     if (offset === -1 || otherOffset === -1 || offset === otherOffset) continue
-    const bound = digit + otherOffset - offset
+    const step = rule.type === 'slow-thermometer' ? 0 : 1
+    const bound = digit + (otherOffset - offset) * step
     if (otherOffset > offset) excluded |= (1 << Math.min(size, bound - 1)) - 1
     else excluded |= ((1 << size) - 1) & ~((1 << Math.max(0, bound)) - 1)
   }

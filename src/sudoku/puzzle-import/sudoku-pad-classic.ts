@@ -47,7 +47,14 @@ function readRegions(regions: unknown) {
   if (seen.size !== 81) return reject('This SudokuPad puzzle has invalid 3 × 3 boxes.')
 }
 
-function readThermometers(lines: unknown, underlays: unknown): VariantRule[] {
+function readThermometers(
+  lines: unknown,
+  underlays: unknown,
+  defaultType: 'thermometer' | 'slow-thermometer',
+  requireExplicitTypes = false,
+  hasStandardRule = defaultType === 'thermometer',
+  hasSlowRule = defaultType === 'slow-thermometer',
+): VariantRule[] {
   if (!Array.isArray(lines) || !lines.length || lines.length > 128 || !Array.isArray(underlays) ||
     !underlays.length || underlays.length > 128) {
     return reject('This SudokuPad thermometer is missing its line or bulb.')
@@ -64,11 +71,16 @@ function readThermometers(lines: unknown, underlays: unknown): VariantRule[] {
   })
   if (new Set(bulbs.map(bulb => bulb.cell)).size !== bulbs.length) return reject('Two SudokuPad thermometer bulbs overlap.')
   const rules = lines.map(line => {
-    if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
+    if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness', 'slow', 'type'].includes(key)) ||
+      line.slow !== undefined && typeof line.slow !== 'boolean' ||
+      line.type !== undefined && line.type !== 'thermometer' && line.type !== 'slow-thermometer' ||
       typeof line.color !== 'string' || typeof line.thickness !== 'number' || line.thickness <= 0) {
       return reject('This SudokuPad export has an unsupported thermometer line.')
     }
-    const path = readPath(line.wayPoints, 9)
+    const explicitType = line.type ?? (line.slow === true ? 'slow-thermometer' : line.slow === false ? 'thermometer' : undefined)
+    if (requireExplicitTypes && !explicitType) return reject('This SudokuPad puzzle needs a type for each thermometer path.')
+    const type = explicitType ?? defaultType
+    const path = readPath(line.wayPoints, 9, type === 'slow-thermometer' ? 81 : 9)
     if (path.length < 2 || new Set(path).size !== path.length) return reject('This SudokuPad thermometer has an invalid path.')
     const color = line.color.toLowerCase()
     const ends = [path[0], path[path.length - 1]]
@@ -76,9 +88,13 @@ function readThermometers(lines: unknown, underlays: unknown): VariantRule[] {
     if (matching.length !== 1) return reject('Each SudokuPad thermometer needs one matching bulb at an end of its line.')
     const [bulbIndex] = matching
     const [bulb] = bulbs.splice(bulbIndex, 1)
-    return { type: 'thermometer' as const, cells: bulb.cell === path[0] ? path : path.reverse() }
+    return { type, cells: bulb.cell === path[0] ? path : path.reverse() }
   })
   if (bulbs.length) return reject('A SudokuPad thermometer bulb is missing its line.')
+  if (rules.some(rule => rule.type === 'thermometer') !== hasStandardRule ||
+    rules.some(rule => rule.type === 'slow-thermometer') !== hasSlowRule) {
+    return reject('This SudokuPad export has inconsistent thermometer rules and paths.')
+  }
   return rules
 }
 
@@ -158,7 +174,7 @@ function readQuadruples(overlays: unknown) {
   })
 }
 
-const BASE_RULE = /^(?:standard|normal)(?: 9\s*[x×]\s*9)? sudoku rules apply\.?$/i
+const BASE_RULE = /^(?:standard|normal|regular)(?: 9\s*[x×]\s*9)? sudoku rules apply[.:]?$/i
 const NONCONSECUTIVE_RULE = /^Nonconsecutive: Any two orthogonally adjacent cells cannot contain consecutive digits\.?$/i
 const ANTI_KNIGHT_RULE = /^(?:Anti-Knight: ?)?Cells one chess knight['’]s move apart may not have the same digit\.?$/i
 const DUTCH_FLATMATES_RULE = /^Dutch Flatmates: Every 5 in the grid must have a ['’]?1['’]? directly above it or a ['’]?9['’]? directly below it\. It may have both, but it doesn['’]?t need both\.?$/i
@@ -169,6 +185,15 @@ const KILLER_RULES = [
 ]
 const WINDOKU_RULE = /^Windoku: there are 4 indicated additional 3x3 regions\.?$/i
 const X_SUDOKU_RULE = /^X-sudoku: digits cannot repeat along major diagonals\.?$/i
+const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb to the end\.?$/i
+const SLOW_THERMOMETER_RULES = [
+  /^Slow[- ]Thermo(?:meters?)?$/i,
+  /^\(O\) Bulbs\s*(?:<=|≤)\s*Tips\s*\(\s*I\s*\)$/i,
+  /^Digits mustn['’]?t decrease along thermometers from bulb to tip\.?$/i,
+  /^(?:\.\.\.|…)\s*Digits may therefore repeat along thermometers\.?$/i,
+  /^Colours are merely aesthetic and not part of the puzzle\.?$/i,
+  /^Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease\.?$/i,
+]
 
 function readWindokuUnderlays(underlays: unknown) {
   if (!Array.isArray(underlays) || underlays.length !== WINDOKU_REGIONS.length) {
@@ -238,6 +263,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasDutchFlatmates = false
   let hasKropki = false
   let hasThermometers = false
+  let hasSlowThermometers = false
   let hasWindoku = false
   let hasXSudoku = false
   for (const clause of clauses.slice(1)) {
@@ -255,8 +281,10 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasDutchFlatmates = true
     } else if (/^Digits separated by a white dot are consecutive\. All dots are given\.?$/i.test(clause) && !hasKropki) {
       hasKropki = true
-    } else if (/^Digits on a thermometer must increase from the bulb to the end\.?$/i.test(clause) && !hasThermometers) {
+    } else if (THERMOMETER_RULE.test(clause) && !hasThermometers) {
       hasThermometers = true
+    } else if (SLOW_THERMOMETER_RULES.some(pattern => pattern.test(clause))) {
+      hasSlowThermometers = true
     } else if (QUADRUPLE_RULE.test(clause) && !hasQuadruples) {
       hasQuadruples = true
     } else if (KILLER_RULES.some(pattern => pattern.test(clause)) && !hasKillerCages) {
@@ -290,7 +318,13 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     }
     rules.push(dots)
   }
-  if (hasThermometers) rules.push(...readThermometers(data.lines, data.underlays))
+  if (hasThermometers || hasSlowThermometers) rules.push(...readThermometers(
+    data.lines, data.underlays,
+    hasSlowThermometers && !hasThermometers ? 'slow-thermometer' : 'thermometer',
+    hasSlowThermometers && hasThermometers,
+    hasThermometers,
+    hasSlowThermometers,
+  ))
   else {
     if (hasWindoku && Array.isArray(data.underlays) && data.underlays.length) readWindokuUnderlays(data.underlays)
     else if (data.underlays !== undefined && (!Array.isArray(data.underlays) || data.underlays.length)) {

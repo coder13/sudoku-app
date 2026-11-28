@@ -226,7 +226,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
 
 const lineFragments = {
   between: 'Between line', lockout: 'Lockout Line', 'consecutive-run': 'Consecutive Line', entropic: 'Entropic line', modular: 'Modular line', palindrome: 'Palindrome line',
-  renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', whispers: 'Whispers line',
+  renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', 'slow-thermometer': 'Slow Thermometer', whispers: 'Whispers line',
 } as const
 
 /** Describe visible fragments without inferring the clues' covered digits or cells. */
@@ -252,7 +252,7 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         }
         break
       case 'between': case 'lockout': case 'consecutive-run': case 'entropic': case 'modular': case 'palindrome':
-      case 'renban': case 'region-sum': case 'thermometer': case 'whispers':
+      case 'renban': case 'region-sum': case 'thermometer': case 'slow-thermometer': case 'whispers':
         addFragment(rule.cells, `part of a ${lineFragments[rule.type]}`)
         break
       case 'lettered-quadruples':

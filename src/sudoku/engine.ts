@@ -64,6 +64,7 @@ export type VariantRule =
   | { type: 'xv'; five?: MarkedPairs; ten?: MarkedPairs }
   | { type: 'adjacent-total'; cells: readonly [number, number]; sum: number }
   | { type: 'thermometer'; cells: readonly number[] }
+  | { type: 'slow-thermometer'; cells: readonly number[] }
   | { type: 'between'; cells: readonly number[] }
   | { type: 'lockout'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[]; segments?: readonly (readonly number[])[] }
@@ -237,7 +238,7 @@ export type SizedLineType =
   | { type: 'region-sum' }
   | { type: 'renban' }
 
-export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
+export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'slow-thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean; shaded?: true }
   | { type: 'parity-line'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[] }
@@ -246,7 +247,6 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'anti-knight' | 'anti-king' }
   | { type: 'zipper'; cells: readonly number[] }
   | { type: 'entropic'; cells: readonly number[]; groups: readonly (readonly number[])[] }
-  | { type: 'slow-thermometer'; cells: readonly number[] }
   | SizedDifferenceRule | SizedLabeledDotsRule | SizedLinkedDoubleArrow | SizedXSumDot | SizedCornerKropkiRule | SizedNonogramRule | SizedSkyscrapersRule
   | SizedProductCageRule | SizedDigitCountRule | SizedConstraintAlternativesRule | SizedSumModuloRule | SizedOutsideTextRule
   | { type: 'anti-sum'; sum: number }

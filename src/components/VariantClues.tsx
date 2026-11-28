@@ -100,6 +100,7 @@ const regionSumColors = ['#258fbd', '#5875bd', '#3b8ac4', '#5975d0']
 const regionSumEndGap = .28
 const overlapColors: Partial<Record<VariantRule['type'], string>> = {
   thermometer: 'currentColor',
+  'slow-thermometer': 'currentColor',
   whispers: '#72a54e',
   entropic: '#bc6c27',
   modular: '#288e93',
@@ -730,7 +731,7 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker }: {
       if (overlay === 'whispers-label' && rule.type === 'whispers') return <WhispersLabel key={`${index}-whispers-label`} rule={rule} markedEdges={markedEdges} />
       if (overlay === 'colored-line') {
         const endpoints = rule.type === 'between' || rule.type === 'lockout' ? [rule.cells[0], rule.cells[rule.cells.length - 1]]
-          : rule.type === 'thermometer' ? [rule.cells[0]] : undefined
+          : rule.type === 'thermometer' || rule.type === 'slow-thermometer' ? [rule.cells[0]] : undefined
         const dashed = (rule.type === 'between' || rule.type === 'lockout') && lineSkipsCells(rule.cells) || rule.type === 'region-sum' && (rule.segments ?? [rule.cells]).some(path => lineSkipsCells(path))
         const color = rule.type === 'region-sum' ? regionSumColor(index) : overlapColors[rule.type] ?? renbanColor(index)
         return <g key={`${index}-line-overlap`} className={`variant-${rule.type}-overlap`} data-renban={rule.type === 'renban' ? renbanIndices.get(index)! + 1 : undefined}
@@ -826,6 +827,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker }: {
           return <RegionSumClue key={index} rule={rule} color={regionSumColor(index)} number={regionSumIndices.get(index)! + 1} sharedEnds={sumEnds.get(index)} />
         case 'thermometer':
           return <ThermometerClue key={index} cells={rule.cells} />
+        case 'slow-thermometer':
+          return <ThermometerClue key={index} cells={rule.cells} slow />
         case 'arrow':
           return <ArrowClue key={index} {...rule} marker={marker} />
         case 'pill-arrow':

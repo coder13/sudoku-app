@@ -836,6 +836,7 @@ const ruleFields = {
   sandwich: [{ direction, cells: house, sum: integer(0, 35) }],
   skyscrapers: [{ direction, cells: house, count: integer(1, 9) }],
   thermometer: [{ cells: list(cell, 2, 81) }],
+  'slow-thermometer': [{ cells: list(cell, 2, 81) }],
 }
 const rule = value => {
   if (value?.type === 'labeled-dots') return numberedDotRule(value, 9)

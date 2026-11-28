@@ -289,6 +289,7 @@ export const CloneOverlappingCopies: Story = {
           { type: 'clone', groups: [[40, 80]] },
           { type: 'killer-cages', cages: [{ cells: [0, 1], sum: 7 }] },
           { type: 'thermometer', cells: [8, 17, 26] },
+          { type: 'slow-thermometer', cells: [6, 15, 24] },
         ],
       },
       'Clone labels with overlapping clues'
@@ -311,7 +312,7 @@ export const CloneOverlappingCopies: Story = {
     docs: {
       description: {
         story:
-          'Overlapping Clone sets link R1C1, R5C5 and R9C9 under one letter. Another letter matches three cells. Cages and thermometers retain their own meaning. Candidate links follow the space reserved for letters and cage totals.',
+          'Overlapping Clone sets link R1C1, R5C5 and R9C9 under one letter. Another letter matches three cells. Cages, Thermometers and Slow Thermometers retain their own meaning. Candidate links follow the space reserved for letters and cage totals.',
       },
     },
   },

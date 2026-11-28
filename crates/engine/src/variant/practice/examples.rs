@@ -1568,6 +1568,38 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 ],
             ),
         ],
+        SlowThermometer => [
+            seed(
+                "001502370060003900382690005090300082608900001005078069209460003400000010003700094",
+                23,
+                1,
+                [PuzzleRule::SlowThermometer {
+                    cells: vec![33, 32, 23],
+                }],
+            ),
+            seed(
+                "002000567048050000007010000801607350004108970600005002006090020300072000000501080",
+                28,
+                2,
+                [PuzzleRule::SlowThermometer {
+                    cells: vec![31, 30, 20, 28],
+                }],
+            ),
+            seed(
+                "500000910002104350914030000300786000006002500000040806000279100051460000070050000",
+                61,
+                3,
+                [
+                    PuzzleRule::SlowThermometer {
+                        cells: vec![78, 79, 69, 61, 70],
+                    },
+                    PuzzleRule::Parity {
+                        cells: vec![70],
+                        parity: CellParity::Odd,
+                    },
+                ],
+            ),
+        ],
         LockedCandidates => [
             seed(
                 "500960002010387006003012478000000627020000384000008500000890043209740005064200710",

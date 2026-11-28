@@ -140,6 +140,10 @@ export const PUZZLE_VARIANTS = {
     name: 'Lockout Lines',
     rule: 'The two diamonds differ by at least 4. Every interior digit is smaller than both diamonds or larger than both.',
   },
+  'slow-thermometer': {
+    name: 'Slow Thermometer',
+    rule: 'Digits along each Slow Thermometer may stay the same or increase from the bulb to the tip.',
+  },
 } as const
 
 export function isQuadrupleRule(rule: VariantRule | undefined): rule is Extract<VariantRule, { type: 'quadruple' | 'quadruple-sum' }> {
@@ -180,6 +184,7 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'anti-king', label: 'Anti-King' },
   { id: 'non-consecutive', label: 'Non-Consecutive' },
   { id: 'thermometer', label: 'Thermometer' },
+  { id: 'slow-thermometer', label: 'Slow Thermometer' },
   { id: 'arrow', label: 'Arrow' },
   { id: 'pill-arrow', label: 'Pill Arrows' },
   { id: 'kropki', label: 'Kropki' },
@@ -603,6 +608,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   modular: ['type', 'cells'],
   whispers: ['type', 'cells', 'minDifference'],
   thermometer: ['type', 'cells'],
+  'slow-thermometer': ['type', 'cells'],
   between: ['type', 'cells'],
   lockout: ['type', 'cells'],
   'region-sum': ['type', 'cells', 'groupByRegion', 'segments'],
@@ -752,7 +758,7 @@ function isPlayableRule(rule: VariantRule): boolean {
     case 'whispers': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
       rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1])) &&
       Number.isInteger(rule.minDifference) && rule.minDifference >= 1 && rule.minDifference <= 8
-    case 'thermometer': return validCells(rule.cells, 2)
+    case 'thermometer': case 'slow-thermometer': return validCells(rule.cells, 2)
     case 'between': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && validCells(rule.cells, 3)
     case 'lockout': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && validCells(rule.cells, 2)
     case 'region-sum': return Object.keys(rule).every(key => ['type', 'cells', 'groupByRegion', 'segments'].includes(key)) &&
@@ -876,6 +882,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'killer-cages': VARIANTS['killer-cages'].name,
   'anti-knight': VARIANTS['anti-knight'].name,
   thermometer: VARIANTS.thermometer.name,
+  'slow-thermometer': PUZZLE_VARIANTS['slow-thermometer'].name,
   arrow: VARIANTS.arrow.name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
@@ -1010,6 +1017,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         descriptions.push(rule.fromBulb
           ? 'Digits along a Consecutive Thermometer increase by one at each step from the bulb to the tip.'
           : 'Digits along a Consecutive Line increase by one from one end to the other.')
+        break
+      case 'slow-thermometer':
+        descriptions.push(PUZZLE_VARIANTS['slow-thermometer'].rule)
         break
       case 'inside-grid':
         descriptions.push(`The diamonds form a rotated ${rule.rows.length} × ${rule.rows.length} grid. Every row and column of that grid uses the same set of ${rule.rows.length} different digits.`)
