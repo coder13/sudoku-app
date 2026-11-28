@@ -1,4 +1,4 @@
-import { sourceHash } from './shared.ts'
+import { sourceHashPrefix } from './shared.ts'
 
 type Point = readonly [number, number]
 
@@ -207,8 +207,7 @@ export async function readReviewedCoachAqre(code: string, data: Record<string, u
   if (!Array.isArray(data.givenConstraints)) return
   let spec: Spec | undefined
   for (let count = data.givenConstraints.length; count > 0; count -= 1) {
-    const base = { ...data, givenConstraints: data.givenConstraints.slice(0, count) }
-    const hash = await sourceHash(code, base)
+    const hash = await sourceHashPrefix(code, data, count)
     const match = hash && SOURCES.get(hash)
     if (match) { spec = match; break }
   }

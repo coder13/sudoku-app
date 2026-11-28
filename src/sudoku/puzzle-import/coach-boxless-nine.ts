@@ -1,5 +1,5 @@
 import type { AuthoredMark } from '../authored-artwork.ts'
-import { record, sourceHash } from './shared.ts'
+import { record, sourceHashPrefix } from './shared.ts'
 
 const reviewedExport = 'aca968ce1ec9789e736c9a944b02bb5ed2743354399f78039a01a44d896eb2d0'
 
@@ -14,7 +14,7 @@ export async function readReviewedCoachBoxlessNine(
   data: Record<string, unknown>,
 ): Promise<ReviewedCoachBoxlessNine | undefined> {
   if (!Array.isArray(data.givenConstraints) || data.givenConstraints.length < 8 ||
-    await sourceHash(code, { ...data, givenConstraints: data.givenConstraints.slice(0, 8) }) !== reviewedExport ||
+    await sourceHashPrefix(code, data, 8) !== reviewedExport ||
     data.gridSize !== 9 || !Array.isArray(data.regions) || data.regions.length !== 0 ||
     data.givenDigits !== undefined && data.givenDigits !== '0'.repeat(81)) return
 

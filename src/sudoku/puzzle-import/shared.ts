@@ -8,6 +8,11 @@ export const MAX_IMPORT_LENGTH = 20_000
 export const MAX_DECODED_LENGTH = 128_000
 
 const sourceHashes = new WeakMap<object, { fingerprint: string; hash: Promise<string> }>()
+const sourceHashPrefixes = new WeakMap<object, Map<string, { fingerprint: string; hash: Promise<string | undefined> }>>()
+const sharedSourceHashes = new Map<string, { hash: Promise<string>; weight: number }>()
+const MAX_SHARED_SOURCE_HASHES = 64
+const MAX_SHARED_SOURCE_HASH_BYTES = 512 * 1024
+let sharedSourceHashBytes = 0
 const coachProgressFields = new Set([
   'userDigits', 'userCellCandidates', 'userBoxCandidates', 'userColours', 'userCellCandidatesColours',
   'quickDrawLineSegments', 'quickDrawSymbols',
@@ -51,26 +56,88 @@ function stableCoachSource(value: unknown, topLevel = false): string {
   return JSON.stringify(source) ?? 'null'
 }
 
+function coachSourceFingerprint(code: string, payload: object) {
+  const header = /^SCv([0-9]+)_([0-9]+)_/i.exec(code)
+  const legacyHeader = /^SCv([3-6])_/i.exec(code)
+  return header
+    ? `SCv${header[1]}_${header[2]}_${stableCoachSource(payload, true)}`
+    : legacyHeader ? `SCv${legacyHeader[1]}_${stableCoachSource(payload, true)}`
+    : canonicalCoachCode(code)
+}
+
+function sharedSourceHash(fingerprint: string) {
+  const cached = sharedSourceHashes.get(fingerprint)
+  if (!cached) return
+  sharedSourceHashes.delete(fingerprint)
+  sharedSourceHashes.set(fingerprint, cached)
+  return cached.hash
+}
+
+function rememberSharedSourceHash(fingerprint: string, hash: Promise<string>) {
+  const weight = fingerprint.length * 2
+  if (weight > MAX_SHARED_SOURCE_HASH_BYTES) return
+  const previous = sharedSourceHashes.get(fingerprint)
+  if (previous) {
+    sharedSourceHashBytes -= previous.weight
+    sharedSourceHashes.delete(fingerprint)
+  }
+  sharedSourceHashes.set(fingerprint, { hash, weight })
+  sharedSourceHashBytes += weight
+  while (sharedSourceHashes.size > MAX_SHARED_SOURCE_HASHES || sharedSourceHashBytes > MAX_SHARED_SOURCE_HASH_BYTES) {
+    const oldest = sharedSourceHashes.entries().next().value as [string, { hash: Promise<string>; weight: number }] | undefined
+    if (!oldest) break
+    sharedSourceHashes.delete(oldest[0])
+    sharedSourceHashBytes -= oldest[1].weight
+  }
+}
+
 /** Hash puzzle semantics once across reviewed-import checks, ignoring supported player progress. */
 export function sourceHash(code: string, payload: object): Promise<string | undefined> {
   if (!globalThis.crypto?.subtle) return Promise.resolve(undefined)
   // Keep the Coach format version in the digest, but hash decoded puzzle data
   // so adding player progress does not disable source-specific import rules.
-  const header = /^SCv([0-9]+)_([0-9]+)_/i.exec(code)
-  const legacyHeader = /^SCv([3-6])_/i.exec(code)
-  const fingerprint = header
-    ? `SCv${header[1]}_${header[2]}_${stableCoachSource(payload, true)}`
-    : legacyHeader ? `SCv${legacyHeader[1]}_${stableCoachSource(payload, true)}`
-    : canonicalCoachCode(code)
+  const fingerprint = coachSourceFingerprint(code, payload)
   const cached = sourceHashes.get(payload)
   if (cached?.fingerprint === fingerprint) return cached.hash
+  const shared = sharedSourceHash(fingerprint)
+  if (shared) {
+    sourceHashes.set(payload, { fingerprint, hash: shared })
+    return shared
+  }
   const digest = crypto.subtle.digest('SHA-256', new TextEncoder().encode(fingerprint)).then(bytes =>
     Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join(''))
   const hash = digest.catch(error => {
     if (sourceHashes.get(payload)?.hash === hash) sourceHashes.delete(payload)
+    const sharedCacheEntry = sharedSourceHashes.get(fingerprint)
+    if (sharedCacheEntry?.hash === hash) {
+      sharedSourceHashes.delete(fingerprint)
+      sharedSourceHashBytes -= sharedCacheEntry.weight
+    }
     throw error
   })
   sourceHashes.set(payload, { fingerprint, hash })
+  rememberSharedSourceHash(fingerprint, hash)
+  return hash
+}
+
+/** Reuse reviewed constraint-prefix hashes across source-specific import checks. */
+export function sourceHashPrefix(code: string, payload: Record<string, unknown>, count: number): Promise<string | undefined> {
+  const constraints = payload.givenConstraints
+  if (!Number.isSafeInteger(count) || count < 0 || !Array.isArray(constraints) || constraints.length < count) {
+    return Promise.resolve(undefined)
+  }
+  let hashes = sourceHashPrefixes.get(payload)
+  if (!hashes) {
+    hashes = new Map()
+    sourceHashPrefixes.set(payload, hashes)
+  }
+  const key = `${code}\0${count}`
+  const prefixPayload = { ...payload, givenConstraints: constraints.slice(0, count) }
+  const fingerprint = coachSourceFingerprint(code, prefixPayload)
+  const cached = hashes.get(key)
+  if (cached?.fingerprint === fingerprint) return cached.hash
+  const hash = sourceHash(code, prefixPayload)
+  hashes.set(key, { fingerprint, hash })
   return hash
 }
 

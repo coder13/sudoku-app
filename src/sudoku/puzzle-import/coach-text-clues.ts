@@ -1,6 +1,6 @@
 import type { AuthoredMark } from '../authored-artwork.ts'
 import type { VariantRule } from '../engine.ts'
-import { sourceHash } from './shared.ts'
+import { sourceHashPrefix } from './shared.ts'
 
 type Point = readonly [number, number]
 
@@ -37,8 +37,7 @@ export async function readReviewedCoachTextClues(code: string, data: Record<stri
   title: string
 } | undefined> {
   if (!Array.isArray(data.givenConstraints) || data.givenConstraints.length < 2) return
-  const base = { ...data, givenConstraints: data.givenConstraints.slice(0, 2) }
-  const hash = await sourceHash(code, base)
+  const hash = await sourceHashPrefix(code, data, 2)
   if (!hash) return
   if (hash !== '2ee02d4f7c79da6f4a4497472c22e7bfde6b0064f7f8103728a0d6517b0e2cf5') return
   if (!data.givenConstraints.every(record)) return
