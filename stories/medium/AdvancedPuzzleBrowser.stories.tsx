@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { fn } from 'storybook/test'
 import { AdvancedPuzzleBrowser } from '../../src/components/AdvancedPuzzleBrowser'
 import type { Game } from '../../src/sudoku/game'
+import type { CustomModeDefinition } from '../../src/sudoku/custom-modes'
 import { namedDraft, solved, starter } from '../support/fixtures'
 import { Width } from '../support/frames'
 
@@ -28,6 +29,13 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+const customMode: CustomModeDefinition = { name: 'Star Sudoku', rules: ['anti-knight'] }
+const activeNamedMode: Game = {
+  ...starter, id: 'active-named-mode', title: 'Hard (5354)', source: 'generated', difficulty: 'hard', score: 5354,
+  started: true, elapsed: 1967, customMode,
+}
+const solvedNamedMode: Game = { ...solved, id: 'solved-named-mode', title: 'Hard (5354)', customMode }
+
 export const RowActionsAcrossViews: Story = {
   render: (args) => {
     const [games, setGames] = useState<Game[]>(args.games)
@@ -46,3 +54,6 @@ export const RowActionsAcrossViews: Story = {
       onRestorePuzzle={id => { args.onRestorePuzzle(id); update(id, game => ({ ...game, archived: false })) }} />
   },
 }
+
+export const NamedModeActive: Story = { args: { games: [activeNamedMode], active: activeNamedMode.id, view: 'active' } }
+export const NamedModeSolved: Story = { args: { games: [solvedNamedMode], active: null, view: 'past' } }
