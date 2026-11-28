@@ -320,13 +320,13 @@ function readArrowCircles(overlays: unknown[]) {
   })
 }
 
-function readArrows(arrows: unknown, overlays: unknown[], size: number, maxShaftLength = size) {
+export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[], size: number, maxShaftLength = size) {
   if (!Array.isArray(arrows) || arrows.length === 0 || arrows.length > 128) {
     throw new Error('This SudokuPad export has invalid arrows.')
   }
   const bulbs = readArrowCircles(overlays)
   const used = new Set<number>()
-  const rules = arrows.map((arrow: unknown): SizedConstraintRule => {
+  const paths = arrows.map((arrow: unknown) => {
     if (!record(arrow) || Object.keys(arrow).some(key => !['wayPoints', 'headLength', 'color', 'thickness'].includes(key)) ||
       !Array.isArray(arrow.wayPoints) || arrow.wayPoints.length < 2 || !arrow.wayPoints.every(isPoint) ||
       typeof arrow.color !== 'string' || typeof arrow.thickness !== 'number' || arrow.thickness <= 0 ||
@@ -351,9 +351,15 @@ function readArrows(arrows: unknown, overlays: unknown[], size: number, maxShaft
     }
     used.add(bulb.index)
     const [circle, ...cells] = readPath([bulb.center, ...shaft], size, maxShaftLength + 1)
-    return { type: 'arrow', circle, cells }
+    return { circle, cells }
   })
-  return { rules, unused: overlays.filter((_, index) => !used.has(index)) }
+  return { paths, unused: overlays.filter((_, index) => !used.has(index)) }
+}
+
+function readArrows(arrows: unknown, overlays: unknown[], size: number, maxShaftLength = size) {
+  const parsed = readSudokuPadArrowGeometry(arrows, overlays, size, maxShaftLength)
+  const rules = parsed.paths.map(({ circle, cells }): SizedConstraintRule => ({ type: 'arrow', circle, cells }))
+  return { rules, unused: parsed.unused }
 }
 
 /** Import the reviewed padded Penpa exports for the 4×4 X-Sum Twins puzzles. */

@@ -200,6 +200,8 @@ catalog! {
     CageCombinations: "cage-combinations", 34, Easy;
     /// Find assignments whose path digits add to the digit in the circle.
     Arrow: "arrow", 36, Easy;
+    /// Find assignments whose path average equals the digit in the circle.
+    AverageArrow: "average-arrow", 36, Easy;
     /// Match the path sum with the tens and ones digits in a pill.
     PillArrow: "pill-arrow", 34, Easy;
     /// Check a Whispers line together with the houses shared by its cells.
@@ -2178,9 +2180,9 @@ impl CompiledVariant {
             ThermometerHouseSupport => self.thermometer_house_proofs(position, &mut proofs),
             ArrowHouseSupport => self.arrow_house_proofs(position, &mut proofs),
             KropkiHouseSupport => self.kropki_house_proofs(position, &mut proofs),
-            Arrow | PillArrow | Between | Lockout | ConsecutiveRun | BulblessThermometer
-            | InsideGrid | DistinctCells | Entropic | Modular | DigitOrder | LittleKiller
-            | RegionSum | Renban | Sandwich | Skyscrapers | XSum => {
+            Arrow | AverageArrow | PillArrow | Between | Lockout | ConsecutiveRun
+            | BulblessThermometer | InsideGrid | DistinctCells | Entropic | Modular
+            | DigitOrder | LittleKiller | RegionSum | Renban | Sandwich | Skyscrapers | XSum => {
                 self.direct_line_proofs(position, technique, &mut proofs);
             }
         }

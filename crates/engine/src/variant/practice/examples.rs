@@ -2745,6 +2745,9 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
         SameParityLine | ParityLine => {
             unreachable!("the practice dispatcher skips these unseeded techniques")
         }
+        AverageArrow => {
+            unreachable!("the practice dispatcher skips this unseeded technique")
+        }
     }
 }
 

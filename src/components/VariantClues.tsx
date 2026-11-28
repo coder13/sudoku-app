@@ -553,17 +553,18 @@ function arrowHead(marker: string) {
   </defs>
 }
 
-function ArrowClue({ circle, cells, marker, size = 9, pill }: {
-  circle: number; cells: readonly number[]; marker: string; size?: number; pill?: readonly [number, number]
+function ArrowClue({ circle, cells, marker, size = 9, pill, average = false }: {
+  circle: number; cells: readonly number[]; marker: string; size?: number; pill?: readonly [number, number]; average?: boolean
 }) {
   const [cx, cy] = center(circle, size)
   const [nx, ny] = center(cells[0], size)
   const length = Math.hypot(nx - cx, ny - cy)
   const start = [cx + (nx - cx) * .33 / length, cy + (ny - cy) * .33 / length]
-  return <>
+  return <g data-average-arrow={average || undefined}>
     <polyline className="variant-arrow-line" points={`${start.join(',')} ${points(cells, size)}`} markerEnd={`url(#${marker})`} />
     {pill ? <PillClue cells={pill} /> : <circle className="variant-arrow-circle" cx={cx} cy={cy} r=".33" />}
-  </>
+    {average && !pill && <circle className="variant-average-arrow-ring" cx={cx} cy={cy} r=".22" />}
+  </g>
 }
 
 function PillClue({ cells: [tens, ones] }: { cells: readonly [number, number] }) {
@@ -739,7 +740,7 @@ export function VariantClues({ rules, viewBox = '0 0 9 9', visibleCells, cageCap
   const clip = useMemo(() => visibleCells && visibleCellPath(visibleCells), [visibleCells])
   const drawing = <VariantClueDrawing rules={rules} marker={marker} cageCaptionOffsets={cageCaptionOffsets} />
   return <svg className="variant-clues" viewBox={viewBox} aria-hidden="true" focusable="false">
-    {rules.some(rule => rule.type === 'arrow' || rule.type === 'pill-arrow') && arrowHead(marker)}
+    {rules.some(rule => rule.type === 'arrow' || rule.type === 'average-arrow' || rule.type === 'pill-arrow') && arrowHead(marker)}
     {clip === undefined ? drawing : <>
       <defs><clipPath id={clipId}><path d={clip} /></clipPath></defs>
       <g clipPath={`url(#${clipId})`}>{drawing}</g>
@@ -873,6 +874,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           return <ThermometerClue key={index} cells={rule.cells} bulbless />
         case 'arrow':
           return <ArrowClue key={index} {...rule} marker={marker} />
+        case 'average-arrow':
+          return <ArrowClue key={index} {...rule} marker={marker} average />
         case 'pill-arrow':
           return <g key={index} className="variant-pill-arrow">
             <ArrowClue circle={rule.pill[rule.fromTens ? 0 : 1]} cells={rule.cells} pill={rule.pill} marker={marker} />

@@ -4996,6 +4996,12 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
   opacity: .64;
 }
 .variant-arrow-head { stroke-width: .11; }
+.variant-average-arrow-ring {
+  fill: none;
+  stroke: var(--board-ink);
+  stroke-width: .047;
+  opacity: .64;
+}
 .variant-arrow-pill { fill: var(--board-bg); opacity: .86; }
 .variant-arrow-tens { fill: var(--board-ink); font-size: .17px; text-anchor: middle; }
 .variant-dot { stroke-width: .033; }
@@ -5011,6 +5017,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .variant-dot-black { fill: #161616; stroke: #eee; }
 .variant-preview .variant-dot { r: .23px; }
 .variant-preview .variant-arrow-line, .variant-preview .variant-arrow-circle { stroke-width: .13; }
+.variant-preview .variant-average-arrow-ring { stroke-width: .13; }
 .variant-rules-button { margin-right: auto; }
 .variant-rules-copy { display: grid; gap: var(--space-10); line-height: 1.55; }
 .dialog.variant-rules-dialog { width: min(760px, calc(100vw - 28px)); }

@@ -1,6 +1,6 @@
 import type { VariantRule } from '../engine.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
-import { readKropkiDots, readPath } from '../sized-rule-sudoku-pad.ts'
+import { readKropkiDots, readPath, readSudokuPadArrowGeometry } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -199,6 +199,12 @@ const KILLER_RULES = [
 const WINDOKU_RULE = /^Windoku: there are 4 indicated additional 3x3 regions\.?$/i
 const SAME_PARITY_LINE_RULE = /^Digits along lines have the same parity\.?$/i
 const X_SUDOKU_RULE = /^X-sudoku: digits cannot repeat along major diagonals\.?$/i
+const AVERAGE_ARROW_RULES = [
+  /^Some arrow shapes are in the grid; the number in the circled cell is equal to the average of all numbers along the arrow\.?(?:\s*\(For example,[^)]+\))?\.?$/i,
+  /^(?:Average Arrows?:\s*)?(?:The )?(?:digit|number) (?:in|inside) (?:each )?(?:circle|bulb) (?:is|equals) the average of the digits (?:along|on|in) (?:each )?arrow(?: shaft)?s?\.?$/i,
+  /^(?:The )?circled (?:digit|number) (?:is|equals) the average of the digits (?:along|on|in) (?:each )?arrow(?: shaft)?s?\.?$/i,
+  /^Digits (?:along|on|in) (?:each )?arrows? average to the (?:digit|number) (?:in|inside) (?:each )?(?:circle|bulb)\.?$/i,
+]
 const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb to the end\.?$/i
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
@@ -308,6 +314,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasWindoku = false
   let hasXSudoku = false
   let hasSameParityLines = false
+  let hasAverageArrow = false
   for (const clause of clauses.slice(1)) {
     if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
       hasNonconsecutive = true
@@ -342,7 +349,18 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasXSudoku = true
     } else if (SAME_PARITY_LINE_RULE.test(clause) && !hasSameParityLines) {
       hasSameParityLines = true
+    } else if (AVERAGE_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasAverageArrow) {
+      hasAverageArrow = true
     } else return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
+  }
+  let remainingOverlays = data.overlays
+  if (hasAverageArrow) {
+    if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
+      return reject('This SudokuPad Average Arrow is missing its circle.')
+    }
+    const parsed = readSudokuPadArrowGeometry(data.arrows, data.overlays, 9)
+    rules.push(...parsed.paths.map(({ circle, cells }) => ({ type: 'average-arrow' as const, circle, cells })))
+    remainingOverlays = parsed.unused
   }
   if (hasWindoku !== (data.windoku === true) || hasXSudoku !== (data['diagonal+'] === true && data['diagonal-'] === true) ||
     (data['diagonal+'] === true) !== (data['diagonal-'] === true)) {
@@ -364,7 +382,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (hasWindoku) rules.push(...WINDOKU_REGIONS.map(cells => ({ type: 'extra-house' as const, cells })))
   if (data['diagonal+'] === true) rules.push({ type: 'diagonal', diagonal: 'anti' }, { type: 'diagonal', diagonal: 'main' })
   if (hasKropki) {
-    const dots = readKropkiDots(data.overlays, 9)
+    const dots = readKropkiDots(remainingOverlays, 9)
     if (dots.type !== 'kropki' || !dots.consecutive?.pairs?.length || dots.ratioTwo?.pairs?.length) {
       return reject('This SudokuPad puzzle has unsupported Kropki dots.')
     }
@@ -403,11 +421,11 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
     }
   }
-  if (hasQuadruples) rules.push(...readQuadruples(data.overlays))
-  else if (!hasKropki && data.overlays !== undefined && (!Array.isArray(data.overlays) || data.overlays.length)) {
+  if (hasQuadruples) rules.push(...readQuadruples(remainingOverlays))
+  else if (!hasKropki && remainingOverlays !== undefined && (!Array.isArray(remainingOverlays) || remainingOverlays.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
-  if (data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
+  if (!hasAverageArrow && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (hasKillerCages) rules.push(readCages(data.cages))

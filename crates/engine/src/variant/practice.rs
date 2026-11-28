@@ -70,7 +70,9 @@ pub fn variant_practice_examples(
     // practice seeds yet.
     if matches!(
         technique,
-        VariantTechnique::SameParityLine | VariantTechnique::ParityLine
+        VariantTechnique::SameParityLine
+            | VariantTechnique::ParityLine
+            | VariantTechnique::AverageArrow
     ) {
         return Ok(Vec::new());
     }

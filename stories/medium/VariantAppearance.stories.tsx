@@ -604,3 +604,25 @@ export const PillArrows: Story = {
   ),
   parameters: { gridWidth: 290 },
 }
+
+export const AverageAndSumArrows: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'average-arrow', circle: 22, cells: [23, 24] },
+        { type: 'arrow', circle: 57, cells: [48, 39] },
+      ],
+    },
+    'Average and sum arrows',
+  ),
+  parameters: {
+    gridWidth: 290,
+    docs: {
+      description: {
+        story: 'The inset ring marks an Average Arrow: the shaft digits average to the circle digit. A single ring marks a standard Arrow: the shaft digits sum to the circle digit.',
+      },
+    },
+  },
+}

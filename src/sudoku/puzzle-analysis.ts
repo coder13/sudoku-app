@@ -27,7 +27,7 @@ export const ANALYSIS_GROUPS = [
     'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban',
   ] },
   { title: 'Cages and sums', techniques: [
-    'xv', 'adjacent-total', 'cage-combinations', 'pill-arrow', 'arrow', 'region-sum',
+    'xv', 'adjacent-total', 'cage-combinations', 'pill-arrow', 'average-arrow', 'arrow', 'region-sum',
     'cage-house-sum', 'algebraic-cage-bounds', 'sized-xv', 'sized-anti-sum', 'sized-killer-cages',
     'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum',
   ] },

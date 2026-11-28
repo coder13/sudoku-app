@@ -271,6 +271,7 @@ impl VariantPuzzle {
                         )?);
                 }
                 PuzzleRule::Arrow { .. }
+                | PuzzleRule::AverageArrow { .. }
                 | PuzzleRule::PillArrow { .. }
                 | PuzzleRule::Renban { .. }
                 | PuzzleRule::BulblessThermometer { .. }

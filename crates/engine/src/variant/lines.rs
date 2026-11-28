@@ -37,6 +37,7 @@ enum LineKind {
         parts: Vec<Range<usize>>,
         distinct_parts: bool,
     },
+    AverageArrow,
     PillArrow,
     Sum(u16),
     Renban,
@@ -180,6 +181,19 @@ impl LineConstraint {
                         distinct_parts: false,
                     },
                     VariantTechnique::Arrow,
+                )
+            }
+            PuzzleRule::AverageArrow { circle, cells } => {
+                if !(1..=9).contains(&cells.len()) {
+                    return Err(invalid);
+                }
+                let cells: Vec<_> = std::iter::once(*circle)
+                    .chain(cells.iter().copied())
+                    .collect();
+                (
+                    cells,
+                    LineKind::AverageArrow,
+                    VariantTechnique::AverageArrow,
                 )
             }
             PuzzleRule::PillArrow { pill, cells, .. } => {
@@ -608,6 +622,7 @@ impl LineConstraint {
                     }
                 }
             }
+            LineKind::AverageArrow => average_arrow_support(domains, support),
             LineKind::PillArrow => pill_arrow_support(domains, support),
             LineKind::Sum(total) => sum_support(domains, 1 << total, support),
             LineKind::Renban => renban_support::<9, 512>(domains, support),
@@ -1327,6 +1342,29 @@ fn pill_arrow_support(domains: &[u16], support: &mut [u16]) {
             support[1] |= trailing;
         }
     }
+}
+
+fn average_arrow_support(domains: &[u16], support: &mut [u16]) {
+    let shaft = &domains[1..];
+    let shaft_length = shaft.len();
+    let mut circle_support = 0;
+    let mut shaft_support = vec![0; shaft_length];
+
+    for circle in digits(domains[0]) {
+        let total = usize::from(circle) * shaft_length;
+        let mut support_for_total = vec![0; shaft_length];
+        sum_support(shaft, 1 << total, &mut support_for_total);
+        if support_for_total.iter().all(|&mask| mask == 0) {
+            continue;
+        }
+        circle_support |= digit_bit(circle);
+        for (supported, candidate_support) in shaft_support.iter_mut().zip(support_for_total) {
+            *supported |= candidate_support;
+        }
+    }
+
+    support[0] = circle_support;
+    support[1..].copy_from_slice(&shaft_support);
 }
 
 fn endpoint_support(domains: &[u16], support: &mut [u16], lockout: bool) {
