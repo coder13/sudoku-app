@@ -39,7 +39,7 @@ import { closedRegionSumCells, regionIndex } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
 import { cellsShareEdge } from '../variants.ts'
 import { fetchPublishedExport } from './published-link.ts'
-import { MAX_DECODED_LENGTH, MAX_IMPORT_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, sourceHash } from './shared.ts'
+import { MAX_DECODED_LENGTH, MAX_IMPORT_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, sourceHash, sourceHashPrefix } from './shared.ts'
 import type { ImportResult, PuzzleImporter } from './types.ts'
 
 const BASE32HEX = '0123456789abcdefghijklmnopqrstuv'
@@ -246,13 +246,12 @@ const authoredAsnFXSumsCoachExport = '40049b467057c5860aea9fd909abd6eba8f1ea3694
 const allBlackDotsCoachExport = 'd23c1148acfca2fe7c543a29fc3c4b52bd1aa70d9287fab8088333239d54d4e0'
 
 async function coachConstraintPrefixHash(code: string, data: Record<string, unknown>, count: number) {
-  if (!Array.isArray(data.givenConstraints) || data.givenConstraints.length < count) return
-  return sourceHash(code, { ...data, givenConstraints: data.givenConstraints.slice(0, count) })
+  return sourceHashPrefix(code, data, count)
 }
 
 async function readCoachInsideDigitGroups(code: string, data: Record<string, unknown>) {
   if (!Array.isArray(data.givenConstraints) || data.givenConstraints.length < 3 ||
-    await sourceHash(code, { ...data, givenConstraints: data.givenConstraints.slice(0, 3) }) !== coachInsideDigitGroupsExport) return
+    await coachConstraintPrefixHash(code, data, 3) !== coachInsideDigitGroupsExport) return
   const invalid = () => new Error('The Symmetrical Inside export does not match its reviewed outside-digit clues.')
   if (data.gridSize !== 9) throw invalid()
   const [arrows, labels, renbans] = data.givenConstraints
@@ -330,7 +329,7 @@ async function readCoachInsideDigitGroups(code: string, data: Record<string, unk
 
 async function readCoachMagicSquare(code: string, data: Record<string, unknown>) {
   if (!Array.isArray(data.givenConstraints) || data.givenConstraints.length < 1 ||
-    await sourceHash(code, { ...data, givenConstraints: data.givenConstraints.slice(0, 1) }) !== magicSquareCoachExport || data.gridSize !== 9) return
+    await coachConstraintPrefixHash(code, data, 1) !== magicSquareCoachExport || data.gridSize !== 9) return
   const [layer] = data.givenConstraints
   if (!record(layer) || layer.type !== 'cage' || !Array.isArray(layer.segments) || layer.segments.length !== 13) return
   const unnumbered = layer.segments.filter(segment => record(segment) && record(segment.parameters) &&
@@ -341,7 +340,7 @@ async function readCoachMagicSquare(code: string, data: Record<string, unknown>)
 
 async function readCoachUnknownCageSums(code: string, data: Record<string, unknown>) {
   if (!Array.isArray(data.givenConstraints) || data.givenConstraints.length < 4 ||
-    await sourceHash(code, { ...data, givenConstraints: data.givenConstraints.slice(0, 4) }) !== unknownCageSumsCoachExport || data.gridSize !== 9) return
+    await coachConstraintPrefixHash(code, data, 4) !== unknownCageSumsCoachExport || data.gridSize !== 9) return
   const layers = data.givenConstraints.filter(record)
   if (layers.length !== data.givenConstraints.length || layers.length < 4) return
   const cageLayers = layers.filter(layer => layer.type === 'cage')
@@ -410,7 +409,7 @@ async function readCoachUnknownCageSums(code: string, data: Record<string, unkno
 
 async function readCoachDistantNeighbors(code: string, data: Record<string, unknown>) {
   if (!Array.isArray(data.givenConstraints) || data.givenConstraints.length < 2 ||
-    await sourceHash(code, { ...data, givenConstraints: data.givenConstraints.slice(0, 2) }) !== distantNeighborsCoachExport || data.gridSize !== 9) return
+    await coachConstraintPrefixHash(code, data, 2) !== distantNeighborsCoachExport || data.gridSize !== 9) return
   const layers = data.givenConstraints.filter(record)
   if (layers.length !== data.givenConstraints.length) return
   const [region] = layers.filter(layer => layer.type === 'region')
@@ -1134,7 +1133,9 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const hasShapeLayer = constraints.some(layer => record(layer) && layer.type === 'cosmeticShape')
   const declaredInsideGrid = publication?.authoredRule === 'inside-grid'
   const exportHash = (!publication && hasQuadruples || declaredInsideGrid || declaredLettered || hasShapeLayer || !fog && cellColours?.some(Boolean))
-    ? await sourceHash(code, data) : undefined
+    ? await (Array.isArray(data.givenConstraints)
+      ? sourceHashPrefix(code, data, data.givenConstraints.length)
+      : sourceHash(code, data)) : undefined
   const entropyLayers = sunnyEntropyMatch
     ? constraints.slice(0, 6).filter(layer => record(layer) && layer.type === 'cosmeticShape') : []
   const entropyGroups = entropyLayers.length ? parseCoachEntropyWindowGroups(entropyLayers) : undefined
