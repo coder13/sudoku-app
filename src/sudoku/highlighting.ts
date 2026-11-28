@@ -13,6 +13,11 @@ export function togglePinnedDigit(current: DigitHighlight, digit: number, active
   const bit = 1 << (digit - 1)
   const pinnedMask = (current.pinnedMask ?? 0) ^ bit
   const previous = current.pinnedMask ? current.previewDigit : activeDigit ?? undefined
+  // Once a multi-selection shrinks to one pinned digit, keep that digit selected
+  // but return to normal single-digit selection mode.
+  if (current.pinnedMask && pinnedMask && (pinnedMask & (pinnedMask - 1)) === 0) {
+    return { mask: pinnedMask, match }
+  }
   return highlightWithPins(pinnedMask, previous === digit ? undefined : previous, match)
 }
 

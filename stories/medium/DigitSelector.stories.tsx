@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, fn } from 'storybook/test'
 import { DigitSelector, type DigitSelectorProps } from '../../src/components/DigitSelector'
-import { defaultDigitHighlight, previewPinnedDigit, togglePinnedDigit } from '../../src/sudoku/highlighting'
+import { defaultDigitHighlight, togglePinnedDigit } from '../../src/sudoku/highlighting'
 import { DEFAULT_ADVANCED_MODES } from '../../src/sudoku/preferences'
 import { starter } from '../support/fixtures'
 import { Width } from '../support/frames'
@@ -34,27 +34,29 @@ export const PinnedDigits: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
   render: function PinnedKeypad(args) {
     const [highlight, setHighlight] = useState(() => togglePinnedDigit(defaultDigitHighlight, 2))
+    const [selectedDigit, setSelectedDigit] = useState<number | null>(null)
     return <Width width={320}><DigitSelector {...args} digits={{ ...args.digits,
+      selectedDigit,
       highlightedDigitMask: highlight.mask,
       pinnedDigitMask: highlight.pinnedMask,
-      onTogglePinnedDigit: (digit, match) => setHighlight(current => togglePinnedDigit(current, digit, null, match)),
-      input: digit => setHighlight(current => previewPinnedDigit(current, digit)),
+      onTogglePinnedDigit: (digit, match) => {
+        setHighlight(current => togglePinnedDigit(current, digit, selectedDigit, match))
+        setSelectedDigit(null)
+      },
+      input: digit => setSelectedDigit(current => current === digit ? null : digit),
     }} /></Width>
   },
   play: async ({ canvas, userEvent }) => {
-    const pin = canvas.getByRole('button', { name: 'Select 2, pinned' })
-    const five = canvas.getByRole('button', { name: 'Select 5' })
-    const seven = canvas.getByRole('button', { name: 'Select 7' })
+    const five = canvas.getByRole('button', { name: 'Pin 5' })
     await userEvent.click(five)
-    await expect(five).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(seven)
-    await expect(pin).toHaveAttribute('aria-pressed', 'true')
-    await expect(five).toHaveAttribute('aria-pressed', 'false')
-    await expect(seven).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.keyboard('{Shift>}')
-    await userEvent.click(seven)
-    await userEvent.keyboard('{/Shift}')
-    await expect(canvas.getByRole('button', { name: 'Select 7, pinned' })).toHaveAttribute('data-pinned-digit', 'true')
+    await expect(canvas.getByRole('button', { name: 'Unpin 5, pinned' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(canvas.getByRole('button', { name: 'Pin 7' }))
+    await expect(canvas.getByRole('button', { name: 'Unpin 7, pinned' })).toHaveAttribute('data-pinned-digit', 'true')
+    await userEvent.click(canvas.getByRole('button', { name: 'Unpin 7, pinned' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Unpin 5, pinned' }))
+    await expect(canvas.getByRole('button', { name: 'Deselect 2' })).not.toHaveAttribute('data-pinned-digit')
+    await userEvent.click(canvas.getByRole('button', { name: 'Select 5' }))
+    await expect(canvas.getByRole('button', { name: 'Deselect 5' })).toHaveAttribute('aria-pressed', 'true')
   },
 }
 export const PaintingCandidates: Story = {
