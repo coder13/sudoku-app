@@ -25,11 +25,17 @@ mod played;
 
 #[cfg(any(feature = "generation", test))]
 pub(super) fn generation_key(puzzle: &VariantPuzzle) -> VariantPuzzle {
-    played::key(puzzle)
+    let mut key = played::key(puzzle);
+    key.extended_logic = false;
+    key.logic_version = None;
+    key
 }
 
 pub(super) fn key(puzzle: &VariantPuzzle) -> VariantPuzzle {
-    key_impl(puzzle, false, |_| {})
+    key_impl(puzzle, false, |key| {
+        key.extended_logic = false;
+        key.logic_version = None;
+    })
 }
 
 fn digit_invariant(rule: &PuzzleRule) -> bool {
