@@ -7,7 +7,7 @@ use super::{
     CompiledUnknownCageSums, CompiledVariant, LetteredQuadruples, LineConstraint, PuzzleRule,
     Quadruple, RegionLayout, VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse,
     VariantHouseKind, VariantPuzzle, cell_mask, cells_in,
-    lines::compile_line_sums,
+    lines::{TerrainSandwichCache, compile_line_sums},
     pairs::{PairCompiler, positive_sums},
 };
 use crate::{CELLS, DIGITS};
@@ -112,6 +112,7 @@ impl VariantPuzzle {
         }
         let mut occupied_cages = 0;
         let mut pairs = PairCompiler::default();
+        let mut terrain_sandwich_cache = TerrainSandwichCache::new();
         pairs.exempt_edges(xv_exemptions, kropki_exemptions);
         for (index, rule) in self.rules.iter().enumerate() {
             match rule {
@@ -189,8 +190,13 @@ impl VariantPuzzle {
                     compiled.entropy_window_groups.push((index, *cells, *group));
                 }
                 PuzzleRule::DigitOrder { .. } | PuzzleRule::ForbiddenEntropicConnection { .. } => {
-                    let line =
-                        LineConstraint::compile(&mut compiled, index, rule, enforce_regions)?;
+                    let line = LineConstraint::compile(
+                        &mut compiled,
+                        index,
+                        rule,
+                        enforce_regions,
+                        &mut terrain_sandwich_cache,
+                    )?;
                     compiled.lines.push(line);
                 }
                 PuzzleRule::Aqre {
@@ -280,8 +286,13 @@ impl VariantPuzzle {
                 | PuzzleRule::LittleKiller { .. }
                 | PuzzleRule::XSum { .. }
                 | PuzzleRule::Skyscrapers { .. } => {
-                    let line =
-                        LineConstraint::compile(&mut compiled, index, rule, enforce_regions)?;
+                    let line = LineConstraint::compile(
+                        &mut compiled,
+                        index,
+                        rule,
+                        enforce_regions,
+                        &mut terrain_sandwich_cache,
+                    )?;
                     compiled.lines.push(line);
                 }
                 PuzzleRule::Parity { .. }
