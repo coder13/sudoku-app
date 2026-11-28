@@ -1,16 +1,18 @@
-import { IconButton, iconButtonClassName } from './Button'
-import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react'
+import { Button, IconButton, iconButtonClassName } from './Button'
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useCanGoBack, useLocation, useRouter } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight, Eye, Highlighter, Keyboard, Lightbulb, Monitor, Palette, PenTool, Pin, SlidersHorizontal } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, HardDrive, Highlighter, Keyboard, Lightbulb, Monitor, Palette, PenTool, Pin, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { type ErrorMode } from '../sudoku/game'
 import { type CellReferenceStyle } from '../sudoku/hints'
 import { puzzleTiming } from '../sudoku/puzzle-timing'
+import { clearOfflineAppFiles, readAppStorage, type AppStorageSnapshot } from '../sudoku/app-storage'
 import { type AdvancedModes, type AppearancePreferences, type HighlightPreferences, type WorkspaceMode } from '../sudoku/preferences'
 import { syncStepTitles, type SyncStep } from '../sudoku/sync-steps'
 import { ChainSwatches } from './ChainsPanel'
 import { DeviceSyncSettings } from './DeviceSyncSettings'
 import { KeyboardShortcutSettings } from './KeyboardShortcutSettings'
 import { Modal } from './Modal'
+import { checkForAppUpdate as runAppUpdateCheck, type AppUpdateCheckResult } from './OfflineUpdates'
 import { AppearanceSettings } from './SettingsAppearance'
 import { GeneralSettings, type GeneralSettingsSection } from './SettingsGeneral'
 import { ChainColorSettings, HighlightSettings, PuzzleButtonSettings } from './SettingsPanels'
@@ -26,6 +28,7 @@ const sections = [
   { id: 'hints', label: 'Hints', description: 'Help while solving', icon: Lightbulb },
   { id: 'shortcuts', label: 'Keyboard shortcuts', description: 'View and customize key bindings', icon: Keyboard },
   { id: 'device-sync', label: 'Device sync', description: 'Link and manage devices', icon: Monitor },
+  { id: 'app-storage', label: 'App & storage', description: 'Updates, version, and storage', icon: HardDrive },
 ] as const satisfies readonly { id: string; label: string; description: string; icon: typeof Eye }[]
 
 export type SettingsSection = (typeof sections)[number]['id']
@@ -57,6 +60,136 @@ function SettingsNavigation({ overview = false }: { overview?: boolean }) {
 
 const screenIds = new Set<Section>(sections.map(({ id }) => id))
 
+const updateMessages: Record<AppUpdateCheckResult, string> = {
+  available: 'A newer version is ready. Reload the app to use it.',
+  current: 'You’re up to date.',
+  unavailable: 'Update checks aren’t available in this browser.',
+  error: 'Couldn’t check for updates. Check your connection and try again.',
+}
+
+function formatStorageBytes(bytes: number) {
+  if (bytes < 1000) return `${Math.round(bytes)} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1000
+  let unit = 0
+  while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++ }
+  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)} ${units[unit]}`
+}
+
+function AppStorageSettings({ checkForAppUpdate = runAppUpdateCheck, getAppStorage = readAppStorage,
+  clearOfflineFiles = clearOfflineAppFiles }: {
+  checkForAppUpdate?: () => Promise<AppUpdateCheckResult>
+  getAppStorage?: () => Promise<AppStorageSnapshot>
+  clearOfflineFiles?: () => Promise<void>
+}) {
+  const [checkResult, setCheckResult] = useState<AppUpdateCheckResult | 'idle' | 'checking'>('idle')
+  const [storage, setStorage] = useState<AppStorageSnapshot | null>(null)
+  const [storageLoading, setStorageLoading] = useState(true)
+  const [storageError, setStorageError] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const [storageMessage, setStorageMessage] = useState('')
+  const checking = checkResult === 'checking'
+  const version = import.meta.env.VITE_APP_BUILD_VERSION || 'development'
+  const hasEstimate = storage?.usage !== null && storage?.usage !== undefined &&
+    storage?.quota !== null && storage?.quota !== undefined && storage.quota > 0
+  const usagePercent = hasEstimate ? Math.min(100, storage.usage! / storage.quota! * 100) : 0
+
+  async function refreshStorage() {
+    setStorageLoading(true)
+    setStorageError(false)
+    try { setStorage(await getAppStorage()) }
+    catch { setStorageError(true) }
+    finally { setStorageLoading(false) }
+  }
+
+  useEffect(() => { void refreshStorage() }, [])
+
+  async function clearOfflineAppStorage() {
+    setClearing(true)
+    setStorageMessage('')
+    try {
+      await clearOfflineFiles()
+      setConfirmClear(false)
+      await refreshStorage()
+      setStorageMessage('Offline app files cleared. The app needs an internet connection until it installs a later update.')
+    } catch {
+      setStorageMessage('Couldn’t clear offline app files. Try again.')
+    } finally { setClearing(false) }
+  }
+
+  async function checkUpdates() {
+    setCheckResult('checking')
+    try {
+      setCheckResult(await checkForAppUpdate())
+    } catch {
+      setCheckResult('error')
+    }
+  }
+
+  return <div className="settings-section app-storage-settings">
+    <section className="app-storage-subsection">
+      <h3>Updates</h3>
+      <div className="settings-version-row">
+        <span><strong>Version</strong><small>Build ID for this installed copy.</small></span>
+        <output aria-label="Version">{version}</output>
+      </div>
+      <Button variant="primary" className="settings-update-button" disabled={checking} onClick={checkUpdates}>
+        {checking ? <>Checking…</>
+          : <><RefreshCw size={16} aria-hidden="true" /> Check for updates</>}
+      </Button>
+      {checkResult !== 'idle' && <p className="settings-intro" role="status">
+        {checking ? 'Checking for updates…' : updateMessages[checkResult]}
+      </p>}
+    </section>
+
+    <section className="app-storage-subsection" aria-labelledby="app-storage-heading">
+      <h3 id="app-storage-heading">Storage</h3>
+      {storageLoading ? <p className="settings-intro" role="status">Measuring storage…</p>
+        : storageError ? <p className="settings-intro" role="status">Couldn’t read storage details. Try refreshing.</p>
+          : <>
+            {hasEstimate ? <div className="settings-storage-meter">
+              <div className="settings-storage-meter-label"><strong>{formatStorageBytes(storage.usage!)} used</strong>
+                <span>of {formatStorageBytes(storage.quota!)}</span></div>
+              <progress aria-label="Storage used" max={100} value={usagePercent} />
+              <p className="settings-intro">Approximate storage used by this app in this browser, including saved progress, settings, and offline files.</p>
+            </div> : <p className="settings-intro">This browser doesn’t report an estimate of app storage.</p>}
+            <div className="settings-version-row settings-offline-storage-row">
+              <span><strong>Offline app files</strong><small>Downloaded files used to open the app without a connection.</small></span>
+              <output aria-label="Offline app files">
+                {storage?.offlineFileCount === null || storage?.offlineFileCount === undefined ? 'Unavailable'
+                  : `${storage.offlineFileCount} ${storage.offlineFileCount === 1 ? 'file' : 'files'}`}
+              </output>
+            </div>
+          </>}
+      <div className="settings-storage-actions">
+        <Button variant="secondary" className="settings-update-button" disabled={storageLoading || clearing} onClick={() => void refreshStorage()}>
+          <RefreshCw size={16} aria-hidden="true" /> Refresh storage
+        </Button>
+        <Button variant="danger" className="settings-update-button" disabled={storageLoading || clearing || !storage?.offlineFileCount}
+          onClick={() => setConfirmClear(true)}>
+          <Trash2 size={16} aria-hidden="true" /> Clear offline files
+        </Button>
+      </div>
+      <p className="settings-intro">Manage puzzle progress separately from offline app files.</p>
+      <Link to="/puzzles/browse" className="settings-storage-puzzles-link">
+        Manage your puzzles <ChevronRight size={16} aria-hidden="true" />
+      </Link>
+      {storageMessage && <p className="settings-intro" role="status">{storageMessage}</p>}
+    </section>
+
+    <Modal title="Clear offline app files?" open={confirmClear} onClose={() => setConfirmClear(false)}>
+      <p>This removes the downloaded app files. You’ll need an internet connection until a later app update downloads them again. Saved puzzles and settings stay on this device.</p>
+      <div className="dialog-actions">
+        <Button disabled={clearing} onClick={() => setConfirmClear(false)}>Cancel</Button>
+        <Button variant="danger" disabled={clearing} onClick={() => void clearOfflineAppStorage()}>
+          {clearing ? 'Clearing…' : 'Clear offline files'}
+        </Button>
+      </div>
+    </Modal>
+  </div>
+}
+
 export function isSettingsSection(value: unknown): value is SettingsSection {
   return typeof value === 'string' && screenIds.has(value as Section)
 }
@@ -81,12 +214,15 @@ type SettingsProps = {
   workspaceMode: WorkspaceMode
   setWorkspaceMode?: (mode: WorkspaceMode) => void
   onResetLayout: () => void
+  checkForAppUpdate?: () => Promise<AppUpdateCheckResult>
+  getAppStorage?: () => Promise<AppStorageSnapshot>
+  clearOfflineFiles?: () => Promise<void>
 }
 
 export function Settings({
   close, section = null, syncStep = null, advancedModes, setAdvancedModes, appearance, setAppearance, highlighting, setHighlighting, errorMode, setErrorMode,
   inputSize, setInputSize, draft, cellReferenceStyle, setCellReferenceStyle, workspaceMode, setWorkspaceMode,
-  onResetLayout,
+  onResetLayout, checkForAppUpdate, getAppStorage, clearOfflineFiles,
 }: SettingsProps) {
   const router = useRouter()
   const [chainColorPairs, setChainColorPairs] = usePlayPreference('chainColorPairs')
@@ -158,6 +294,8 @@ export function Settings({
     highlighting: () => <HighlightSettings highlighting={highlighting} setHighlighting={setHighlighting} />,
     'chain-colors': () => <ChainColorSettings pairs={chainColorPairs} setPairs={setChainColorPairs} />,
     shortcuts: () => <KeyboardShortcutSettings />,
+    'app-storage': () => <AppStorageSettings checkForAppUpdate={checkForAppUpdate}
+      getAppStorage={getAppStorage} clearOfflineFiles={clearOfflineFiles} />,
   }
   function renderSection(screen: Exclude<Section, 'device-sync'>) { return sectionRenderers[screen]() }
 

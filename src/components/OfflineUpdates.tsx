@@ -3,6 +3,79 @@ import { Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MotionSurface } from './Presence'
 
+export type AppUpdateCheckResult = 'available' | 'current' | 'unavailable' | 'error'
+
+export async function checkForAppUpdate(): Promise<AppUpdateCheckResult> {
+  if (!('serviceWorker' in navigator)) return 'unavailable'
+
+  try {
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (!registration) return 'unavailable'
+    if (registration.waiting) return 'available'
+
+    let foundUpdate = false
+    let resolveInstall!: (result: AppUpdateCheckResult) => void
+    const installResult = new Promise<AppUpdateCheckResult>((resolve) => { resolveInstall = resolve })
+    const workerListeners = new Map<ServiceWorker, () => void>()
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    let settled = false
+
+    const cleanup = () => {
+      registration.removeEventListener('updatefound', handleUpdateFound)
+      workerListeners.forEach((remove, worker) => worker.removeEventListener('statechange', remove))
+      workerListeners.clear()
+      if (timeout !== undefined) clearTimeout(timeout)
+    }
+    const finish = (result: AppUpdateCheckResult) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolveInstall(result)
+    }
+    const watchWorker = (worker: ServiceWorker | null) => {
+      if (!worker || workerListeners.has(worker)) return
+      foundUpdate = true
+      const onStateChange = () => {
+        if (worker.state === 'installed') {
+          finish(registration.waiting ? 'available' : 'current')
+        } else if (worker.state === 'redundant') {
+          finish('error')
+        }
+      }
+      worker.addEventListener('statechange', onStateChange)
+      workerListeners.set(worker, onStateChange)
+      onStateChange()
+    }
+    const handleUpdateFound = () => watchWorker(registration.installing)
+    registration.addEventListener('updatefound', handleUpdateFound)
+    timeout = setTimeout(() => finish('error'), 30_000)
+    watchWorker(registration.installing)
+
+    const updateResult = await Promise.race([
+      registration.update().then(() => null, () => 'error' as const),
+      installResult,
+    ])
+    if (updateResult !== null) {
+      finish(updateResult)
+      return await installResult
+    }
+
+    if (registration.waiting) {
+      finish('available')
+      return await installResult
+    }
+    watchWorker(registration.installing)
+    if (!foundUpdate) {
+      finish('current')
+      return await installResult
+    }
+
+    return await installResult
+  } catch {
+    return 'error'
+  }
+}
+
 export function OfflineUpdates() {
   const [updateWorker, setUpdateWorker] = useState<ServiceWorker | null>(null)
   const [updating, setUpdating] = useState(false)
