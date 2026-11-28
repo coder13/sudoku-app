@@ -235,6 +235,9 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'slow-thermometer':
       return { description: `Digits on the Slow Thermometer stay the same or increase from the bulb at ${at(cells[0])} to the tip at ${at(cells[cells.length - 1])}.`,
         reason: 'Check which non-decreasing sequence fits the whole Slow Thermometer. Remove candidates that fit none of those sequences.' }
+    case 'fast-thermometer':
+      return { description: `Digits on the Fast Thermometer increase by at least ${rule.minStep} at each step from the bulb at ${at(cells[0])} to the tip at ${at(cells[cells.length - 1])}.`,
+        reason: `Each step must rise by at least ${rule.minStep}. Remove candidates that cannot fit that minimum increase across the whole Fast Thermometer.` }
     case 'palindrome': {
       const pairs = rule.cells.slice(0, Math.floor(rule.cells.length / 2))
         .map((left, i) => [left, rule.cells[rule.cells.length - 1 - i]] as const)
@@ -1075,13 +1078,17 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
     case 'thermometer-house': {
       const house = houseLabel(evidence.house)
       const shared = evidence.lineCells.filter(cell => evidence.cells.includes(cell))
+      const lineRule = puzzle.rules?.[evidence.rule]
+      const fastMinimum = lineRule?.type === 'fast-thermometer' ? lineRule.minStep : undefined
       cells = [...new Set([...evidence.cells, ...evidence.lineCells])]
-      description = `Read the Thermometer cells in ${house} from ${nameCell(shared[0])} to ${nameCell(shared[shared.length - 1])}. Fit the remaining digits into ${house}.`
+      description = fastMinimum === undefined
+        ? `Read the Thermometer cells in ${house} from ${nameCell(shared[0])} to ${nameCell(shared[shared.length - 1])}. Fit the remaining digits into ${house}.`
+        : `On the Fast Thermometer, each step rises by at least ${fastMinimum}. Read its cells in ${house} from ${nameCell(shared[0])} to ${nameCell(shared[shared.length - 1])}. Fit the remaining digits into ${house}.`
       const blocked = evidence.rejected.slice(0, 2).map(mask => Array.from({ length: 9 }, (_, i) => i + 1)
         .filter(digit => mask & (1 << (digit - 1))).join('–'))
       reason = [blocked.length
         ? `The sequence${blocked.length === 1 ? '' : 's'} ${alternatives.format(blocked)} leave${blocked.length === 1 ? 's' : ''} too few places for the remaining digits in ${house}.`
-        : `Check where the remaining digits can go for each set on the Thermometer.`,
+        : `Check where the remaining digits can go for each sequence on the ${fastMinimum === undefined ? 'Thermometer' : `Fast Thermometer with a minimum increase of ${fastMinimum}`}.`,
       `None of the assignments that fill ${house} uses the crossed-out candidates.`].join(' ')
       break
     }

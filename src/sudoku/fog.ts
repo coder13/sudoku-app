@@ -255,6 +255,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
       case 'renban': case 'region-sum': case 'thermometer': case 'slow-thermometer': case 'whispers':
         addFragment(rule.cells, `part of a ${lineFragments[rule.type]}`)
         break
+      case 'fast-thermometer':
+        addFragment(rule.cells, `part of a Fast Thermometer with a minimum increase of ${rule.minStep} per step`)
+        break
       case 'lettered-quadruples':
         for (const clue of rule.clues) addFragment(quadrupleCells(clue.topLeft), 'part of a lettered Quadruple')
         break

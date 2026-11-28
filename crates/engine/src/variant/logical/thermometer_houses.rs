@@ -9,10 +9,11 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
-fn increasing_assignments(domains: &[u16]) -> Vec<[u8; 9]> {
+fn increasing_assignments(domains: &[u16], minimum_step: u8) -> Vec<[u8; 9]> {
     fn visit(
         domains: &[u16],
         last: u8,
+        minimum_step: u8,
         prefix: usize,
         digits_so_far: &mut [u8; 9],
         assignments: &mut Vec<[u8; 9]>,
@@ -21,15 +22,23 @@ fn increasing_assignments(domains: &[u16]) -> Vec<[u8; 9]> {
             assignments.push(*digits_so_far);
             return;
         };
-        for digit in
-            digits(domain).filter(|&digit| digit > last && digit as usize + rest.len() <= 9)
-        {
+        for digit in digits(domain).filter(|&digit| {
+            digit >= last + minimum_step
+                && usize::from(digit) + usize::from(minimum_step) * rest.len() <= 9
+        }) {
             digits_so_far[prefix] = digit;
-            visit(rest, digit, prefix + 1, digits_so_far, assignments);
+            visit(
+                rest,
+                digit,
+                minimum_step,
+                prefix + 1,
+                digits_so_far,
+                assignments,
+            );
         }
     }
     let mut assignments = Vec::new();
-    visit(domains, 0, 0, &mut [0; 9], &mut assignments);
+    visit(domains, 0, minimum_step, 0, &mut [0; 9], &mut assignments);
     assignments
 }
 
@@ -53,7 +62,7 @@ impl CompiledVariant {
                 continue;
             }
             let line_domains: Vec<_> = line.iter().map(|&cell| position.domain(cell)).collect();
-            let assignments = increasing_assignments(&line_domains);
+            let assignments = increasing_assignments(&line_domains, clue.minimum_step.unwrap_or(1));
             if assignments.is_empty() {
                 continue;
             }

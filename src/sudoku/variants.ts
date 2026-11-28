@@ -144,6 +144,10 @@ export const PUZZLE_VARIANTS = {
     name: 'Slow Thermometer',
     rule: 'Digits along each Slow Thermometer may stay the same or increase from the bulb to the tip.',
   },
+  'fast-thermometer': {
+    name: 'Fast Thermometer',
+    rule: 'Digits along each Fast Thermometer increase from the bulb to the tip by at least the stated minimum at every step.',
+  },
 } as const
 
 export function isQuadrupleRule(rule: VariantRule | undefined): rule is Extract<VariantRule, { type: 'quadruple' | 'quadruple-sum' }> {
@@ -185,6 +189,7 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'non-consecutive', label: 'Non-Consecutive' },
   { id: 'thermometer', label: 'Thermometer' },
   { id: 'slow-thermometer', label: 'Slow Thermometer' },
+  { id: 'fast-thermometer', label: 'Fast Thermometer' },
   { id: 'arrow', label: 'Arrow' },
   { id: 'pill-arrow', label: 'Pill Arrows' },
   { id: 'kropki', label: 'Kropki' },
@@ -410,7 +415,7 @@ export function variantPeers(puzzle: VariantPuzzle | undefined, a: number, b: nu
       const ends = [rule.cells[0], rule.cells[rule.cells.length - 1]]
       return ends.includes(a) || ends.includes(b)
     }
-    if (rule.type === 'thermometer' || rule.type === 'renban' || rule.type === 'consecutive-run') return rule.cells.includes(a) && rule.cells.includes(b)
+    if (rule.type === 'thermometer' || rule.type === 'fast-thermometer' || rule.type === 'renban' || rule.type === 'consecutive-run') return rule.cells.includes(a) && rule.cells.includes(b)
     return false
   })
 }
@@ -436,7 +441,7 @@ export function sumLabel(sum: number) {
   return ROMAN_TOTALS[sum - 3] ?? String(sum)
 }
 
-type CellExclusionRule = Extract<VariantRule, { type: 'entropic' | 'modular' | 'renban' | 'consecutive-run' | 'adjacent-total' | 'inequality' | 'palindrome' | 'whispers' }>
+type CellExclusionRule = Extract<VariantRule, { type: 'entropic' | 'modular' | 'renban' | 'consecutive-run' | 'adjacent-total' | 'inequality' | 'palindrome' | 'whispers' | 'fast-thermometer' }>
 type EdgeExclusionRule = Extract<VariantRule, { type: 'non-consecutive' | 'xv' | 'minimum' | 'maximum' }>
 const noCellExclusions: readonly CellExclusionRule[] = []
 const exclusionIndexes = new WeakMap<readonly VariantRule[], ReturnType<typeof indexExclusions>>()
@@ -452,7 +457,7 @@ function indexExclusions(rules: readonly VariantRule[]) {
       case 'kropki': case 'labeled-dots': kropki.push(rule); continue
       case 'xv': case 'non-consecutive': case 'minimum': case 'maximum': edgeRules.push(rule); continue
       case 'clone': clones ??= cloneLayout(rules).at; continue
-      case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers':
+      case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers': case 'fast-thermometer':
       case 'inequality': {
         const cells = rule.type === 'inequality' ? [rule.less, rule.greater] : new Set(rule.cells)
         for (const cell of cells) (byCell[cell] ??= []).push(rule)
@@ -489,6 +494,13 @@ export function variantDigitExclusions(puzzle: VariantPuzzle | undefined, from: 
         excluded |= expected >= 1 && expected <= 9 ? 511 & ~(1 << (expected - 1)) : 511
       } else {
         for (let other = 1; other <= 9; other++) if (Math.abs(digit - other) !== Math.abs(gap)) excluded |= 1 << (other - 1)
+      }
+    }
+    if (rule.type === 'fast-thermometer' && rule.cells.includes(to)) {
+      const steps = rule.cells.indexOf(to) - rule.cells.indexOf(from)
+      const bound = digit + steps * rule.minStep
+      for (let other = 1; other <= 9; other++) {
+        if (steps > 0 ? other < bound : other > bound) excluded |= 1 << (other - 1)
       }
     }
     if (rule.type === 'adjacent-total' && (rule.cells[0] === from && rule.cells[1] === to || rule.cells[1] === from && rule.cells[0] === to)) {
@@ -609,6 +621,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   whispers: ['type', 'cells', 'minDifference'],
   thermometer: ['type', 'cells'],
   'slow-thermometer': ['type', 'cells'],
+  'fast-thermometer': ['type', 'cells', 'minStep'],
   between: ['type', 'cells'],
   lockout: ['type', 'cells'],
   'region-sum': ['type', 'cells', 'groupByRegion', 'segments'],
@@ -759,6 +772,8 @@ function isPlayableRule(rule: VariantRule): boolean {
       rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1])) &&
       Number.isInteger(rule.minDifference) && rule.minDifference >= 1 && rule.minDifference <= 8
     case 'thermometer': case 'slow-thermometer': return validCells(rule.cells, 2)
+    case 'fast-thermometer': return Object.keys(rule).length === 3 && (rule.minStep === 2 || rule.minStep === 3) &&
+      validCells(rule.cells, 2) && rule.cells.length <= Math.floor(8 / rule.minStep) + 1
     case 'between': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && validCells(rule.cells, 3)
     case 'lockout': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && validCells(rule.cells, 2)
     case 'region-sum': return Object.keys(rule).every(key => ['type', 'cells', 'groupByRegion', 'segments'].includes(key)) &&
@@ -883,6 +898,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'anti-knight': VARIANTS['anti-knight'].name,
   thermometer: VARIANTS.thermometer.name,
   'slow-thermometer': PUZZLE_VARIANTS['slow-thermometer'].name,
+  'fast-thermometer': PUZZLE_VARIANTS['fast-thermometer'].name,
   arrow: VARIANTS.arrow.name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
@@ -1020,6 +1036,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'slow-thermometer':
         descriptions.push(PUZZLE_VARIANTS['slow-thermometer'].rule)
+        break
+      case 'fast-thermometer':
+        descriptions.push(`Fast Thermometer: digits increase by at least ${rule.minStep} at each step from the bulb to the tip.`)
         break
       case 'inside-grid':
         descriptions.push(`The diamonds form a rotated ${rule.rows.length} × ${rule.rows.length} grid. Every row and column of that grid uses the same set of ${rule.rows.length} different digits.`)

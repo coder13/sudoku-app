@@ -65,6 +65,7 @@ export type VariantRule =
   | { type: 'adjacent-total'; cells: readonly [number, number]; sum: number }
   | { type: 'thermometer'; cells: readonly number[] }
   | { type: 'slow-thermometer'; cells: readonly number[] }
+  | { type: 'fast-thermometer'; cells: readonly number[]; minStep: 2 | 3 }
   | { type: 'between'; cells: readonly number[] }
   | { type: 'lockout'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[]; segments?: readonly (readonly number[])[] }

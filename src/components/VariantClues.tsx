@@ -52,12 +52,13 @@ function DiagonalClue({ diagonal, size = 9 }: { diagonal: 'main' | 'anti'; size?
     x2={diagonal === 'main' ? size : 0} y2={size} />
 }
 
-function ThermometerClue({ cells, size = 9, consecutive, color, slow }: {
-  cells: readonly number[]; size?: number; consecutive?: boolean; color?: string; slow?: boolean
+function ThermometerClue({ cells, size = 9, consecutive, color, slow, fastMinimumStep }: {
+  cells: readonly number[]; size?: number; consecutive?: boolean; color?: string; slow?: boolean; fastMinimumStep?: number
 }) {
   const [bulbX, bulbY] = center(cells[0], size)
   return <g className="variant-thermometer" data-consecutive-thermometer={consecutive || undefined}
     data-slow-thermometer={slow || undefined}
+    data-fast-minimum-step={fastMinimumStep}
     style={color ? { '--line-clue-color': color } as CSSProperties : undefined}>
     <polyline points={points(cells, size)} />
     <circle cx={bulbX} cy={bulbY} r=".32" />
@@ -101,6 +102,7 @@ const regionSumEndGap = .28
 const overlapColors: Partial<Record<VariantRule['type'], string>> = {
   thermometer: 'currentColor',
   'slow-thermometer': 'currentColor',
+  'fast-thermometer': 'currentColor',
   whispers: '#72a54e',
   entropic: '#bc6c27',
   modular: '#288e93',
@@ -756,7 +758,7 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
       if (overlay === 'whispers-label' && rule.type === 'whispers') return <WhispersLabel key={`${index}-whispers-label`} rule={rule} markedEdges={markedEdges} />
       if (overlay === 'colored-line') {
         const endpoints = rule.type === 'between' || rule.type === 'lockout' ? [rule.cells[0], rule.cells[rule.cells.length - 1]]
-          : rule.type === 'thermometer' || rule.type === 'slow-thermometer' ? [rule.cells[0]] : undefined
+          : rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' ? [rule.cells[0]] : undefined
         const dashed = (rule.type === 'between' || rule.type === 'lockout') && lineSkipsCells(rule.cells) || rule.type === 'region-sum' && (rule.segments ?? [rule.cells]).some(path => lineSkipsCells(path))
         const color = rule.type === 'region-sum' ? regionSumColor(index) : overlapColors[rule.type] ?? renbanColor(index)
         return <g key={`${index}-line-overlap`} className={`variant-${rule.type}-overlap`} data-renban={rule.type === 'renban' ? renbanIndices.get(index)! + 1 : undefined}
@@ -857,6 +859,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           return <ThermometerClue key={index} cells={rule.cells} />
         case 'slow-thermometer':
           return <ThermometerClue key={index} cells={rule.cells} slow />
+        case 'fast-thermometer':
+          return <ThermometerClue key={index} cells={rule.cells} fastMinimumStep={rule.minStep} />
         case 'arrow':
           return <ArrowClue key={index} {...rule} marker={marker} />
         case 'pill-arrow':

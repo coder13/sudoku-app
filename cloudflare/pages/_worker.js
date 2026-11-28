@@ -589,6 +589,8 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     (fields(rule, { type: oneOf('parity-line'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
       rule.cells.every((index, offset) => offset === 0 || sharesGridEdge(index, rule.cells[offset - 1], size))) ||
     (fields(rule, { type: oneOf('slow-thermometer'), cells: list(cell, 2, size) }) && new Set(rule.cells).size === rule.cells.length) ||
+    (size === 9 && fields(rule, { type: oneOf('fast-thermometer'), cells: list(cell, 2, size), minStep: integer(2, 3) }) &&
+      new Set(rule.cells).size === rule.cells.length && rule.cells.length <= Math.floor((size - 1) / rule.minStep) + 1) ||
     (fields(rule, { type: oneOf('corner-kropki') }, { consecutive: cornerMarks, ratioTwo: cornerMarks }) &&
       ((rule.consecutive?.length ?? 0) > 0 || (rule.ratioTwo?.length ?? 0) > 0)) ||
     (fields(rule, { type: oneOf('nonogram'), axis: oneOf('row', 'column'), index: integer(0, size - 1),
@@ -843,6 +845,7 @@ const ruleFields = {
   skyscrapers: [{ direction, cells: house, count: integer(1, 9) }],
   thermometer: [{ cells: list(cell, 2, 81) }],
   'slow-thermometer': [{ cells: list(cell, 2, 81) }],
+  'fast-thermometer': [{ cells: list(cell, 2, 5), minStep: integer(2, 3) }],
 }
 const rule = value => {
   if (value?.type === 'labeled-dots') return numberedDotRule(value, 9)
@@ -850,6 +853,8 @@ const rule = value => {
   if (typeof value?.type !== 'string' || !Object.hasOwn(ruleFields, value.type)) return false
   const [required, optional] = ruleFields[value.type]
   if (!fields(value, { type: oneOf(value.type), ...required }, optional)) return false
+  if (value.type === 'fast-thermometer' && (new Set(value.cells).size !== value.cells.length ||
+    value.cells.length > Math.floor(8 / value.minStep) + 1)) return false
   if (value.type === 'terrain-sandwich') return outsideNineRay(value.cells, value.direction)
   if (value.type === 'digit-order') {
     if (new Set(value.cells).size !== 9 || ![[1, 2, 3], [4, 5, 6], [7, 8, 9]].some(group =>

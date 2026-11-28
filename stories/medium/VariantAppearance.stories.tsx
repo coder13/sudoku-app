@@ -356,6 +356,28 @@ export const CloneOverlappingCopies: Story = {
   },
 }
 
+export const FastThermometersMixed: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'fast-thermometer', cells: [0, 10, 20, 30, 40], minStep: 2 },
+        { type: 'thermometer', cells: [8, 17, 26] },
+        { type: 'fast-thermometer', cells: [80, 70, 60], minStep: 3 },
+      ],
+    },
+    'Fast and regular Thermometers'
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story: 'Fast Thermometers increase by at least their stated minimum at every step from bulb to tip. This mixed example shows minimum steps of 2 and 3 beside a regular Thermometer.',
+      },
+    },
+  },
+}
+
 export const Sandwich: Story = {
   args: candidateGrid(sandwichMurphy.puzzle as VariantPuzzle, 'Sandwich Sudoku grid'),
   parameters: {

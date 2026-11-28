@@ -336,6 +336,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
             `thermometer cell ${index + 1} of ${rule.cells.length} from the bulb at ${reference(rule.cells[0])}`)
         })
         break
+      case 'fast-thermometer':
+        rule.cells.forEach((cell, index) => {
+          const position = index === 0 ? 'bulb' : index === rule.cells.length - 1 ? 'tip' : `cell ${index + 1} of ${rule.cells.length}`
+          labels[cell].push(`Fast Thermometer ${position}, minimum increase ${rule.minStep} per step, from the bulb at ${reference(rule.cells[0])}`)
+        })
+        break
       case 'arrow':
         labels[rule.circle].push(`arrow circle, path through ${rule.cells.map(reference).join('; ')}`)
         for (const cell of rule.cells) labels[cell].push(`arrow path from the circle at ${reference(rule.circle)}`)

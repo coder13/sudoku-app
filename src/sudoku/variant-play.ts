@@ -58,7 +58,7 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
   const hasMatchingCells = rules.some(rule => rule.type === 'palindrome' || rule.type === 'clone')
   const hasLinkedClues = hasBetweenAndPairClues(rules, layouts) || hasMatchingAndPairClues(rules, layouts)
   const hasKropki = hasPrintedKropki(rules) || layouts?.some(layout => layout.type === 'markers' && layout.family === 'kropki')
-  const hasThermometer = rules.some(rule => rule.type === 'thermometer')
+  const hasThermometer = rules.some(rule => rule.type === 'thermometer' || rule.type === 'fast-thermometer')
   const hasSlowThermometer = rules.some(rule => rule.type === 'slow-thermometer')
   const hasMiracleArrows = puzzle?.extendedLogic && puzzle.givens === EMPTY && rules.some(rule => rule.type === 'arrow')
   const hasGroupLine = rules.some(rule => rule.type === 'entropic' || rule.type === 'modular')

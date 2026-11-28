@@ -522,6 +522,13 @@ rules! {
         /// Cell indices in order, starting at the bulb.
         cells: Vec<usize>,
     }
+    /// Require digits to increase by a fixed minimum from the bulb to the tip.
+    FastThermometer => "fast-thermometer" {
+        /// Cell indices in order, starting at the bulb.
+        cells: Vec<usize>,
+        /// Minimum increase between each pair of successive cells.
+        min_step: u8,
+    }
     /// Require an ordered line to read the same in both directions.
     Palindrome => "palindrome" {
         /// Distinct cell indices in logical order, paired from opposite ends.
