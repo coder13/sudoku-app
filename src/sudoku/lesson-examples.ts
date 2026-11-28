@@ -65,6 +65,7 @@ export function variantLessonClues(puzzle: VariantPuzzle) {
       case 'palindrome': return [`Palindrome · ${path(rule.cells)}`]
       case 'between': return [`Between line · ${path(rule.cells)}`]
       case 'pill-arrow': return [`Pill at ${cells(rule.pill)} · Arrow ${path(rule.cells)}`]
+      case 'product-arrow': return [`Product Arrow · Circle ${cellName(rule.circle)} · Shaft ${path(rule.cells)}`]
       case 'lockout': return [`Lockout line · ${path(rule.cells)}`]
       case 'whispers': return [`Whispers line · ${path(rule.cells)}. Minimum difference ${rule.minDifference}.`]
       case 'same-parity-line': return [`Same-Parity Line · ${path(rule.cells)}. Every digit on it is odd or every digit is even.`]

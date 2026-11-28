@@ -307,6 +307,9 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'average-arrow':
       return { description: `The average of the digits on the arrow equals the digit in ${at(rule.circle)}.`,
         reason: 'A crossed-out candidate fits no shaft sum equal to the circle digit multiplied by the shaft length.' }
+    case 'product-arrow':
+      return { description: `The digits on the arrow multiply to the digit in ${at(rule.circle)}.`,
+        reason: 'A crossed-out candidate fits no product of shaft digits that matches the circle.' }
     case 'pill-arrow':
       return { description: `The arrow adds to the two-digit number with tens in ${at(a)} and ones in ${at(b)}.`,
         reason: 'A crossed-out candidate fits no arrow sum that matches the pill.' }

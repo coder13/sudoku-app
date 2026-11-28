@@ -108,9 +108,9 @@ pub(super) fn key(puzzle: &VariantPuzzle) -> VariantPuzzle {
 fn normalize_sum_paths(rules: &mut [PuzzleRule]) {
     for rule in rules {
         match rule {
-            PuzzleRule::Arrow { cells, .. } | PuzzleRule::AverageArrow { cells, .. } => {
-                cells.sort_unstable()
-            }
+            PuzzleRule::Arrow { cells, .. }
+            | PuzzleRule::AverageArrow { cells, .. }
+            | PuzzleRule::ProductArrow { cells, .. } => cells.sort_unstable(),
             PuzzleRule::RegionSum { cells, .. } if cells.first() > cells.last() => cells.reverse(),
             PuzzleRule::LittleKiller {
                 cells, direction, ..

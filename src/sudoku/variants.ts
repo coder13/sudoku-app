@@ -148,6 +148,10 @@ export const PUZZLE_VARIANTS = {
     name: 'Average Arrow',
     rule: 'The digit in each circle equals the average of the digits along its arrow.',
   },
+  'product-arrow': {
+    name: 'Product Arrows',
+    rule: 'The digits along each arrow multiply to the digit in its circle. Digits may repeat if the other puzzle rules allow it.',
+  },
   lockout: {
     name: 'Lockout Lines',
     rule: 'The two diamonds differ by at least 4. Every interior digit is smaller than both diamonds or larger than both.',
@@ -209,6 +213,7 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'bulbless-thermometer', label: 'Bulbless Thermometer' },
   { id: 'arrow', label: 'Arrow' },
   { id: 'average-arrow', label: 'Average Arrow' },
+  { id: 'product-arrow', label: 'Product Arrows' },
   { id: 'pill-arrow', label: 'Pill Arrows' },
   { id: 'kropki', label: 'Kropki' },
   { id: 'numbered-dots', label: 'Numbered dots' },
@@ -664,6 +669,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   renban: ['type', 'cells', 'segments'],
   arrow: ['type', 'circle', 'cells'],
   'average-arrow': ['type', 'circle', 'cells'],
+  'product-arrow': ['type', 'circle', 'cells'],
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
@@ -826,7 +832,7 @@ function isPlayableRule(rule: VariantRule): boolean {
       rule.segments.every(path => Array.isArray(path) && path.length > 0 &&
         path.every(cell => Number.isInteger(cell) && rule.cells.includes(cell))) &&
       new Set(rule.segments.flat()).size === rule.cells.length)
-    case 'arrow': case 'average-arrow': return validCells([rule.circle, ...(Array.isArray(rule.cells) ? rule.cells : [])], 2)
+    case 'arrow': case 'average-arrow': case 'product-arrow': return validCells([rule.circle, ...(Array.isArray(rule.cells) ? rule.cells : [])], 2)
     case 'pill-arrow': return Object.keys(rule).every(key => ['type', 'pill', 'cells', 'fromTens'].includes(key)) &&
       Array.isArray(rule.pill) && rule.pill.length === 2 && Array.isArray(rule.cells) && validCells([...rule.pill, ...rule.cells], 3) &&
       Math.abs(Math.floor(rule.pill[0] / 9) - Math.floor(rule.pill[1] / 9)) <= 1 && Math.abs(rule.pill[0] % 9 - rule.pill[1] % 9) <= 1 &&
@@ -941,6 +947,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'bulbless-thermometer': PUZZLE_VARIANTS['bulbless-thermometer'].name,
   arrow: VARIANTS.arrow.name,
   'average-arrow': PUZZLE_VARIANTS['average-arrow'].name,
+  'product-arrow': PUZZLE_VARIANTS['product-arrow'].name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
   whispers: PUZZLE_VARIANTS.whispers.name,
@@ -1052,6 +1059,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'average-arrow':
         descriptions.push(PUZZLE_VARIANTS['average-arrow'].rule)
+        break
+      case 'product-arrow':
+        descriptions.push(PUZZLE_VARIANTS['product-arrow'].rule)
         break
       case 'lockout':
         descriptions.push(PUZZLE_VARIANTS.lockout.rule)

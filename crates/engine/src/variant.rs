@@ -576,6 +576,13 @@ rules! {
         /// Distinct cell indices in path order, excluding the circle.
         cells: Vec<usize>,
     }
+    /// Require the product of the path digits to equal the digit in its circle.
+    ProductArrow => "product-arrow" {
+        /// Index of the circle cell.
+        circle: usize,
+        /// Distinct cell indices in path order, excluding the circle.
+        cells: Vec<usize>,
+    }
     /// Require the path sum to equal the two-digit number in a pill.
     PillArrow => "pill-arrow" {
         /// The tens cell followed by the ones cell.

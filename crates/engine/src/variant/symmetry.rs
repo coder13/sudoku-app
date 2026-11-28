@@ -378,7 +378,9 @@ impl SquareTransform {
                 self.markers(ten);
             }
             AdjacentTotal { cells, .. } => self.unordered(cells),
-            Arrow { circle, cells } | AverageArrow { circle, cells } => {
+            Arrow { circle, cells }
+            | AverageArrow { circle, cells }
+            | ProductArrow { circle, cells } => {
                 *circle = self.cell(*circle);
                 self.path(cells);
             }

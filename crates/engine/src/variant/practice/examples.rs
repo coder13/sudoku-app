@@ -2748,6 +2748,9 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
         AverageArrow => {
             unreachable!("the practice dispatcher skips this unseeded technique")
         }
+        ProductArrow => {
+            unreachable!("the practice dispatcher skips this unseeded technique")
+        }
     }
 }
 

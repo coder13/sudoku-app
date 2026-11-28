@@ -73,6 +73,7 @@ pub fn variant_practice_examples(
         VariantTechnique::SameParityLine
             | VariantTechnique::ParityLine
             | VariantTechnique::AverageArrow
+            | VariantTechnique::ProductArrow
     ) {
         return Ok(Vec::new());
     }

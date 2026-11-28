@@ -188,7 +188,9 @@ pub(super) fn deduction_cost(deduction: &VariantDeduction, puzzle: &VariantPuzzl
         Kropki | Xv | AdjacentTotal | Thermometer | Between | Lockout | Whispers
         | SameParityLine | ParityLine | Entropic | Modular | DigitOrder | GlobalEntropy
         | Quadruple => 14 + span + choices,
-        CageCombinations | Arrow | PillArrow | LittleKiller => 24 + span + 2 * choices,
+        CageCombinations | Arrow | ProductArrow | PillArrow | LittleKiller => {
+            24 + span + 2 * choices
+        }
         Renban | RegionSum => 28 + span + 2 * choices,
         RenbanLockedDigit => 24 + span + choices,
         RenbanHouseSupport => 22 + span + 2 * choices,

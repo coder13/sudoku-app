@@ -38,6 +38,7 @@ enum LineKind {
         distinct_parts: bool,
     },
     AverageArrow,
+    ProductArrow,
     PillArrow,
     Sum(u16),
     Renban,
@@ -194,6 +195,19 @@ impl LineConstraint {
                     cells,
                     LineKind::AverageArrow,
                     VariantTechnique::AverageArrow,
+                )
+            }
+            PuzzleRule::ProductArrow { circle, cells } => {
+                if !(1..=9).contains(&cells.len()) {
+                    return Err(invalid);
+                }
+                let cells: Vec<_> = std::iter::once(*circle)
+                    .chain(cells.iter().copied())
+                    .collect();
+                (
+                    cells,
+                    LineKind::ProductArrow,
+                    VariantTechnique::ProductArrow,
                 )
             }
             PuzzleRule::PillArrow { pill, cells, .. } => {
@@ -623,6 +637,7 @@ impl LineConstraint {
                 }
             }
             LineKind::AverageArrow => average_arrow_support(domains, support),
+            LineKind::ProductArrow => product_arrow_support(domains, support),
             LineKind::PillArrow => pill_arrow_support(domains, support),
             LineKind::Sum(total) => sum_support(domains, 1 << total, support),
             LineKind::Renban => renban_support::<9, 512>(domains, support),
@@ -1365,6 +1380,72 @@ fn average_arrow_support(domains: &[u16], support: &mut [u16]) {
 
     support[0] = circle_support;
     support[1..].copy_from_slice(&shaft_support);
+}
+
+fn product_arrow_support(domains: &[u16], support: &mut [u16]) {
+    let shaft = &domains[1..];
+    let mut prefix = vec![0u16; shaft.len() + 1];
+    let mut suffix = vec![0u16; shaft.len() + 1];
+    prefix[0] = 1 << 1;
+    for (index, &domain) in shaft.iter().enumerate() {
+        for product in 1..=9 {
+            if prefix[index] & (1 << product) == 0 {
+                continue;
+            }
+            for digit in digits(domain) {
+                let next = product * usize::from(digit);
+                if next <= 9 {
+                    prefix[index + 1] |= 1 << next;
+                }
+            }
+        }
+    }
+    suffix[shaft.len()] = 1 << 1;
+    for index in (0..shaft.len()).rev() {
+        for product in 1..=9 {
+            if suffix[index + 1] & (1 << product) == 0 {
+                continue;
+            }
+            for digit in digits(shaft[index]) {
+                let next = product * usize::from(digit);
+                if next <= 9 {
+                    suffix[index] |= 1 << next;
+                }
+            }
+        }
+    }
+
+    let mut circle_support = 0;
+    for circle in digits(domains[0]) {
+        if prefix[shaft.len()] & (1 << usize::from(circle)) != 0 {
+            circle_support |= digit_bit(circle);
+        }
+    }
+    support[0] |= circle_support;
+
+    for (index, &domain) in shaft.iter().enumerate() {
+        for digit in digits(domain) {
+            let mut supported = false;
+            'products: for circle in digits(circle_support) {
+                for left in 1..=9 {
+                    if prefix[index] & (1 << left) == 0 {
+                        continue;
+                    }
+                    for right in 1..=9 {
+                        if suffix[index + 1] & (1 << right) != 0
+                            && left * usize::from(digit) * right == usize::from(circle)
+                        {
+                            supported = true;
+                            break 'products;
+                        }
+                    }
+                }
+            }
+            if supported {
+                support[index + 1] |= digit_bit(digit);
+            }
+        }
+    }
 }
 
 fn endpoint_support(domains: &[u16], support: &mut [u16], lockout: bool) {

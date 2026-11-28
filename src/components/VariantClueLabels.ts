@@ -366,6 +366,10 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         labels[rule.circle].push(`Average Arrow circle, path through ${rule.cells.map(reference).join('; ')}`)
         for (const cell of rule.cells) labels[cell].push(`Average Arrow path from the circle at ${reference(rule.circle)}`)
         break
+      case 'product-arrow':
+        labels[rule.circle].push(`Product Arrow circle, product of path through ${rule.cells.map(reference).join('; ')}`)
+        for (const cell of rule.cells) labels[cell].push(`Product Arrow path from the circle at ${reference(rule.circle)}`)
+        break
       case 'pill-arrow': {
         const [tens, ones] = rule.pill
         labels[tens].push(`Pill Arrow tens digit, ones digit at ${reference(ones)}`)

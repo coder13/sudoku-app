@@ -205,6 +205,10 @@ const AVERAGE_ARROW_RULES = [
   /^(?:The )?circled (?:digit|number) (?:is|equals) the average of the digits (?:along|on|in) (?:each )?arrow(?: shaft)?s?\.?$/i,
   /^Digits (?:along|on|in) (?:each )?arrows? average to the (?:digit|number) (?:in|inside) (?:each )?(?:circle|bulb)\.?$/i,
 ]
+const PRODUCT_ARROW_RULES = [
+  /^(?:The )?digits (?:along|on|in) (?:each )?arrows? multiply to (?:produce|give|equal) (?:the )?(?:product|digit) shown in (?:its|their|the) (?:circle|bulb)s?\.?$/i,
+  /^(?:Product Arrows?:\s*)?(?:The )?(?:digit|number|product) (?:in|inside|shown in) (?:each )?(?:circle|bulb) (?:is|equals) the product of the digits (?:along|on|in) (?:each )?arrow(?: shaft)?s?\.?$/i,
+]
 const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb to the end\.?$/i
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
@@ -315,6 +319,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasXSudoku = false
   let hasSameParityLines = false
   let hasAverageArrow = false
+  let hasProductArrow = false
   for (const clause of clauses.slice(1)) {
     if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
       hasNonconsecutive = true
@@ -351,15 +356,20 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasSameParityLines = true
     } else if (AVERAGE_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasAverageArrow) {
       hasAverageArrow = true
+    } else if (PRODUCT_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasProductArrow) {
+      hasProductArrow = true
     } else return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   }
+  if (hasAverageArrow && hasProductArrow) {
+    return reject('This SudokuPad export does not identify which arrows use each operation.')
+  }
   let remainingOverlays = data.overlays
-  if (hasAverageArrow) {
+  if (hasAverageArrow || hasProductArrow) {
     if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
-      return reject('This SudokuPad Average Arrow is missing its circle.')
+      return reject(`This SudokuPad ${hasProductArrow ? 'Product Arrow' : 'Average Arrow'} is missing its circle.`)
     }
     const parsed = readSudokuPadArrowGeometry(data.arrows, data.overlays, 9)
-    rules.push(...parsed.paths.map(({ circle, cells }) => ({ type: 'average-arrow' as const, circle, cells })))
+    rules.push(...parsed.paths.map(({ circle, cells }) => ({ type: hasProductArrow ? 'product-arrow' as const : 'average-arrow' as const, circle, cells })))
     remainingOverlays = parsed.unused
   }
   if (hasWindoku !== (data.windoku === true) || hasXSudoku !== (data['diagonal+'] === true && data['diagonal-'] === true) ||
@@ -425,7 +435,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   else if (!hasKropki && remainingOverlays !== undefined && (!Array.isArray(remainingOverlays) || remainingOverlays.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
-  if (!hasAverageArrow && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
+  if (!hasAverageArrow && !hasProductArrow && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (hasKillerCages) rules.push(readCages(data.cages))

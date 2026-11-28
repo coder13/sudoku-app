@@ -188,7 +188,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
             }))
           : [])
       }
-      case 'arrow': case 'average-arrow':
+      case 'arrow': case 'average-arrow': case 'product-arrow':
         return visible.has(rule.circle) && allVisible(rule.cells) ? [rule] : []
       case 'pill-arrow':
         return allVisible(rule.pill) && allVisible(rule.cells) ? [rule] : []
@@ -273,8 +273,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
       case 'pill-arrow':
         addFragment([...rule.pill, ...rule.cells], 'part of a Pill Arrow clue')
         break
-      case 'arrow': case 'average-arrow':
-        addFragment([rule.circle, ...rule.cells], rule.type === 'average-arrow' ? 'part of an Average Arrow clue' : 'part of an Arrow clue')
+      case 'arrow': case 'average-arrow': case 'product-arrow':
+        addFragment([rule.circle, ...rule.cells], rule.type === 'average-arrow' ? 'part of an Average Arrow clue' :
+          rule.type === 'product-arrow' ? 'part of a Product Arrow clue' : 'part of an Arrow clue')
         break
       case 'minimum': case 'maximum':
         if (!extremaVisible(rule.cells, visible)) {

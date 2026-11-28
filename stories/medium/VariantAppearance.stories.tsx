@@ -626,3 +626,25 @@ export const AverageAndSumArrows: Story = {
     },
   },
 }
+
+export const ProductAndSumArrows: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'product-arrow', circle: 22, cells: [23, 24] },
+        { type: 'arrow', circle: 57, cells: [48, 39] },
+      ],
+    },
+    'Product and sum arrows',
+  ),
+  parameters: {
+    gridWidth: 290,
+    docs: {
+      description: {
+        story: 'A dashed shaft marks a Product Arrow: its shaft digits multiply to the circle digit. The solid shaft marks a standard Arrow: its shaft digits add to the circle digit.',
+      },
+    },
+  },
+}
