@@ -1,6 +1,6 @@
 import type { VariantRule } from '../engine.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
-import { readKropkiDots, readPath, readSudokuPadArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -209,6 +209,9 @@ const PRODUCT_ARROW_RULES = [
   /^(?:The )?digits (?:along|on|in) (?:each )?arrows? multiply to (?:produce|give|equal) (?:the )?(?:product|digit) shown in (?:its|their|the) (?:circle|bulb)s?\.?$/i,
   /^(?:Product Arrows?:\s*)?(?:The )?(?:digit|number|product) (?:in|inside|shown in) (?:each )?(?:circle|bulb) (?:is|equals) the product of the digits (?:along|on|in) (?:each )?arrow(?: shaft)?s?\.?$/i,
 ]
+const PILL_ARROW_RULES = [
+  /^(?:The )?digits (?:along|on) (?:each )?arrows?(?: shaft)? (?:sum to|add to) (?:the )?(?:(?:two|three|2|3)-digit )?number (?:shown )?(?:in|inside) (?:the )?(?:attached )?pills?\.?$/i,
+]
 const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb to the end\.?$/i
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
@@ -320,6 +323,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasSameParityLines = false
   let hasAverageArrow = false
   let hasProductArrow = false
+  let hasPillArrows = false
   for (const clause of clauses.slice(1)) {
     if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
       hasNonconsecutive = true
@@ -358,13 +362,22 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasAverageArrow = true
     } else if (PRODUCT_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasProductArrow) {
       hasProductArrow = true
+    } else if (PILL_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasPillArrows) {
+      hasPillArrows = true
     } else return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   }
-  if (hasAverageArrow && hasProductArrow) {
+  if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
   }
   let remainingOverlays = data.overlays
-  if (hasAverageArrow || hasProductArrow) {
+  if (hasPillArrows) {
+    if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
+      return reject('This SudokuPad Pill Arrow is missing its capsule.')
+    }
+    const parsed = readSudokuPadPillArrowGeometry(data.arrows, data.overlays, 9)
+    rules.push(...parsed.paths)
+    remainingOverlays = parsed.unused
+  } else if (hasAverageArrow || hasProductArrow) {
     if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
       return reject(`This SudokuPad ${hasProductArrow ? 'Product Arrow' : 'Average Arrow'} is missing its circle.`)
     }
@@ -435,7 +448,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   else if (!hasKropki && remainingOverlays !== undefined && (!Array.isArray(remainingOverlays) || remainingOverlays.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
-  if (!hasAverageArrow && !hasProductArrow && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
+  if (!hasAverageArrow && !hasProductArrow && !hasPillArrows && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (hasKillerCages) rules.push(readCages(data.cages))

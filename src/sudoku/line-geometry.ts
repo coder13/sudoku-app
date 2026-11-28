@@ -1,4 +1,5 @@
 import type { VariantRule } from './engine.ts'
+import { pillArrowAttachmentCell } from './pill-arrow.ts'
 
 /** Mark a connection that passes over cells absent from the logical path. */
 export function lineSkipsCells(cells: readonly number[], size = 9) {
@@ -13,7 +14,7 @@ function paths(rule: VariantRule): readonly (readonly number[])[] {
     case 'palindrome': case 'renban': case 'region-sum': return rule.segments ?? [rule.cells]
     case 'thermometer': case 'slow-thermometer': case 'fast-thermometer': case 'bulbless-thermometer': case 'between': case 'lockout': case 'whispers': case 'same-parity-line': case 'parity-line': case 'entropic': case 'modular': return [rule.cells]
     case 'arrow': case 'average-arrow': case 'product-arrow': return [[rule.circle, ...rule.cells]]
-    case 'pill-arrow': return [[rule.pill[rule.fromTens ? 0 : 1], ...rule.cells]]
+    case 'pill-arrow': return [[pillArrowAttachmentCell(rule), ...rule.cells]]
     default: return []
   }
 }

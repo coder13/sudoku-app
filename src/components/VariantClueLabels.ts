@@ -371,10 +371,11 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of rule.cells) labels[cell].push(`Product Arrow path from the circle at ${reference(rule.circle)}`)
         break
       case 'pill-arrow': {
-        const [tens, ones] = rule.pill
-        labels[tens].push(`Pill Arrow tens digit, ones digit at ${reference(ones)}`)
-        labels[ones].push(`Pill Arrow ones digit, tens digit at ${reference(tens)}`)
-        for (const cell of rule.cells) labels[cell].push(`Pill Arrow path, sum equals the two-digit number in ${reference(tens)} and ${reference(ones)}`)
+        const places = rule.pill.length === 3 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']
+        rule.pill.forEach((cell, index) => labels[cell].push(`Pill Arrow ${places[index]} digit, other pill digits at ${rule.pill
+          .filter((_, other) => other !== index).map(reference).join(' and ')}`))
+        const number = rule.pill.length === 3 ? 'three-digit' : 'two-digit'
+        for (const cell of rule.cells) labels[cell].push(`Pill Arrow path, sum equals the ${number} number in ${rule.pill.map(reference).join(', ')}`)
         break
       }
       case 'kropki':

@@ -88,7 +88,7 @@ export type VariantRule =
   | { type: 'arrow'; circle: number; cells: readonly number[] }
   | { type: 'average-arrow'; circle: number; cells: readonly number[] }
   | { type: 'product-arrow'; circle: number; cells: readonly number[] }
-  | { type: 'pill-arrow'; pill: readonly [number, number]; cells: readonly number[]; fromTens?: boolean }
+  | { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number]; cells: readonly number[]; fromTens?: boolean; fromHundreds?: boolean }
   | { type: 'region-sum'; cells: readonly number[]; groupByRegion?: boolean; segments?: readonly (readonly number[])[] }
   | { type: 'sandwich'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'terrain-sandwich'; direction: ClueDirection; cells: readonly number[]; maximum: number; transforms: readonly { multiplier: number; offset: number }[] }

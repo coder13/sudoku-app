@@ -605,6 +605,37 @@ export const PillArrows: Story = {
   parameters: { gridWidth: 290 },
 }
 
+export const ThreeCellPillArrows: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'pill-arrow', pill: [4, 3, 2], cells: [13, 22], fromHundreds: true },
+        { type: 'pill-arrow', pill: [41, 50, 59], cells: [32, 23], fromHundreds: true },
+        { type: 'pill-arrow', pill: [71, 70, 69], cells: [62, 53], fromTens: true },
+      ],
+    },
+    'Horizontal and vertical three-cell Pill Arrows with authored place-value order'
+  ),
+  parameters: { gridWidth: 290 },
+}
+
+export const MixedPillArrowLengths: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'pill-arrow', pill: [4, 3], cells: [13, 22] },
+        { type: 'pill-arrow', pill: [41, 50, 59], cells: [32, 23], fromHundreds: true },
+      ],
+    },
+    'Pill Arrows with two-cell and three-cell targets'
+  ),
+  parameters: { gridWidth: 290 },
+}
+
 export const AverageAndSumArrows: Story = {
   args: candidateGrid(
     {

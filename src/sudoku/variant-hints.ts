@@ -310,9 +310,13 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'product-arrow':
       return { description: `The digits on the arrow multiply to the digit in ${at(rule.circle)}.`,
         reason: 'A crossed-out candidate fits no product of shaft digits that matches the circle.' }
-    case 'pill-arrow':
-      return { description: `The arrow adds to the two-digit number with tens in ${at(a)} and ones in ${at(b)}.`,
+    case 'pill-arrow': {
+      const places = rule.pill.length === 3 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']
+      const number = rule.pill.length === 3 ? 'three-digit' : 'two-digit'
+      const order = rule.pill.map((cell, index) => places[index] + ' in ' + at(cell)).join(', ')
+      return { description: 'The arrow adds to the ' + number + ' number with ' + order + '.',
         reason: 'A crossed-out candidate fits no arrow sum that matches the pill.' }
+    }
     case 'entropic': case 'modular': {
       const sumRule = rules[1]
       const sum = sumRule?.type === 'adjacent-total' ? sumRule.sum : sumRule?.type === 'xv'

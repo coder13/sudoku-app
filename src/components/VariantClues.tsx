@@ -5,6 +5,7 @@ import { isQuadrupleRule, quadrupleCells, sumLabel } from '../sudoku/variants'
 import { coloredLineOverlapLanes, lineSkipsCells, sharedPalindromeEdges, sharedRegionSumEnds } from '../sudoku/line-geometry'
 import { sizedRegionSumParts } from '../sudoku/region-sum'
 import { fractionalRegionEdges } from '../sudoku/fractional-regions'
+import { pillArrowAttachmentCell } from '../sudoku/pill-arrow'
 import { buildVariantClueModel, kropkiDots, pairKey } from './variant-clue-model'
 
 // Keep these exports available to the frozen renderer used for performance comparisons.
@@ -554,7 +555,7 @@ function arrowHead(marker: string) {
 }
 
 function ArrowClue({ circle, cells, marker, size = 9, pill, average = false, product = false }: {
-  circle: number; cells: readonly number[]; marker: string; size?: number; pill?: readonly [number, number]; average?: boolean; product?: boolean
+  circle: number; cells: readonly number[]; marker: string; size?: number; pill?: readonly number[]; average?: boolean; product?: boolean
 }) {
   const [cx, cy] = center(circle, size)
   const [nx, ny] = center(cells[0], size)
@@ -567,15 +568,16 @@ function ArrowClue({ circle, cells, marker, size = 9, pill, average = false, pro
   </g>
 }
 
-function PillClue({ cells: [tens, ones] }: { cells: readonly [number, number] }) {
-  const [tx, ty] = center(tens)
-  const [ox, oy] = center(ones)
+function PillClue({ cells }: { cells: readonly number[] }) {
+  const [tx, ty] = center(cells[0])
+  const [ox, oy] = center(cells.at(-1)!)
   const angle = Math.atan2(oy - ty, ox - tx) * 180 / Math.PI
+  const highPlace = cells.length === 3 ? '100s' : '10s'
   return <>
     <rect className="variant-arrow-pill" x={tx - .33} y={ty - .33}
       width={Math.hypot(ox - tx, oy - ty) + .66} height=".66" rx=".33"
       transform={`rotate(${angle} ${tx} ${ty})`} />
-    {tens > ones && <text x={tx} y={ty - .35} className="variant-arrow-tens">10s</text>}
+    {cells[0] > cells.at(-1)! && <text x={tx} y={ty - .35} className="variant-arrow-place-value">{highPlace}</text>}
   </>
 }
 
@@ -880,7 +882,7 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           return <ArrowClue key={index} {...rule} marker={marker} product />
         case 'pill-arrow':
           return <g key={index} className="variant-pill-arrow">
-            <ArrowClue circle={rule.pill[rule.fromTens ? 0 : 1]} cells={rule.cells} pill={rule.pill} marker={marker} />
+            <ArrowClue circle={pillArrowAttachmentCell(rule)} cells={rule.cells} pill={rule.pill} marker={marker} />
           </g>
         case 'labeled-dots': {
           const kind = rule.relation === 'ratio' ? 1 : 0

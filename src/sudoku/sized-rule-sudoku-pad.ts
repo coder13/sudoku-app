@@ -356,6 +356,89 @@ export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[],
   return { paths, unused: overlays.filter((_, index) => !used.has(index)) }
 }
 
+/** Import SudokuPad arrows whose rounded pill spans two or three ordered cells. */
+export function readSudokuPadPillArrowGeometry(arrows: unknown, overlays: unknown[], size: number) {
+  if (!Array.isArray(arrows) || !arrows.length || arrows.length > 128 || !Array.isArray(overlays) || overlays.length > 256) {
+    throw new Error('This SudokuPad Pill Arrow is missing its pill or shaft.')
+  }
+  const capsules = overlays.flatMap((overlay, index) => {
+    if (!record(overlay) || overlay.rounded !== true || typeof overlay.width !== 'number' ||
+      typeof overlay.height !== 'number' || overlay.width === overlay.height) return []
+    const allowed = ['center', 'width', 'height', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'borderSize', 'thickness', 'color', 'stroke']
+    if (Object.keys(overlay).some(key => !allowed.includes(key)) || !isPoint(overlay.center) ||
+      !overlay.center.every(coordinate => coordinate >= .5 && coordinate <= size - .5) ||
+      typeof overlay.borderColor !== 'string' || overlay.angle !== undefined &&
+        (typeof overlay.angle !== 'number' || !Number.isFinite(overlay.angle))) {
+      throw new Error('This SudokuPad export has an unsupported Pill Arrow capsule.')
+    }
+    const angle = ((Number(overlay.angle ?? 0) % 180) + 180) % 180
+    const rotated = Math.abs(angle - 90) < .01
+    if (Math.abs(angle) > .01 && !rotated) throw new Error('This SudokuPad export has an unsupported Pill Arrow angle.')
+    const horizontal = (overlay.width > overlay.height) !== rotated
+    const longSide = horizontal ? (rotated ? overlay.height : overlay.width) : (rotated ? overlay.width : overlay.height)
+    const shortSide = horizontal ? (rotated ? overlay.width : overlay.height) : (rotated ? overlay.height : overlay.width)
+    const length = Math.round(longSide + .1)
+    if ((length !== 2 && length !== 3) || Math.abs(longSide - (length - .1)) > .06 || Math.abs(shortSide - .9) > .06) {
+      throw new Error('This SudokuPad export has an unsupported Pill Arrow capsule size.')
+    }
+    const [row, column] = overlay.center
+    const alignedAxis = (coordinate: number) => Number.isInteger(coordinate - (length % 2 ? .5 : 0))
+    if (horizontal && (!Number.isInteger(row - .5) || !alignedAxis(column)) ||
+      !horizontal && (!Number.isInteger(column - .5) || !alignedAxis(row))) {
+      throw new Error('This SudokuPad Pill Arrow capsule does not align with the grid.')
+    }
+    const cells = horizontal
+      ? Array.from({ length }, (_, step) => Math.floor(row) * size + Math.round(column - .5 - (length - 1) / 2) + step)
+      : Array.from({ length }, (_, step) => (Math.round(row - .5 - (length - 1) / 2) + step) * size + Math.floor(column))
+    if (cells.some(cell => cell < 0 || cell >= size ** 2 ||
+      horizontal && Math.floor(cell / size) !== Math.floor(row) || !horizontal && cell % size !== Math.floor(column))) {
+      throw new Error('This SudokuPad Pill Arrow capsule crosses the grid edge.')
+    }
+    return [{ index, cells, color: overlay.borderColor.toLowerCase() }]
+  })
+  if (!capsules.length) throw new Error('This SudokuPad Pill Arrow is missing its capsule.')
+  const usedCapsules = new Set<number>()
+  const pathCells = new Set<number>()
+  const paths = arrows.map(arrow => {
+    if (!record(arrow) || Object.keys(arrow).some(key => !['wayPoints', 'headLength', 'color', 'thickness'].includes(key)) ||
+      !Array.isArray(arrow.wayPoints) || arrow.wayPoints.length < 2 || !arrow.wayPoints.every(isPoint) ||
+      typeof arrow.color !== 'string' || typeof arrow.thickness !== 'number' || arrow.thickness <= 0 ||
+      typeof arrow.headLength !== 'number' || arrow.headLength <= 0) {
+      throw new Error('This SudokuPad export has an unsupported Pill Arrow shaft.')
+    }
+    const [start, ...shaft] = arrow.wayPoints as [number, number][]
+    const arrowColor = (arrow.color as string).toLowerCase()
+    const matches = capsules.flatMap(capsule => {
+      if (usedCapsules.has(capsule.index) || capsule.color !== arrowColor) return []
+      const closest = capsule.cells.map(cell => ({ cell, distance: Math.hypot(
+        start[0] - Math.floor(cell / size) - .5, start[1] - cell % size - .5,
+      ) })).sort((left, right) => left.distance - right.distance)[0]
+      return closest.distance <= .48 ? [{ capsule, closest }] : []
+    }).sort((left, right) => left.closest.distance - right.closest.distance)
+    if (!matches.length || matches[1]?.closest.distance === matches[0].closest.distance) {
+      throw new Error('Each SudokuPad Pill Arrow must begin at one matching capsule.')
+    }
+    const { capsule, closest } = matches[0]
+    const row = Math.floor(closest.cell / size), column = closest.cell % size
+    const expanded = readPath([[row + .5, column + .5], ...shaft], size, size ** 2)
+    const cells = expanded.slice(1)
+    if (!cells.length || new Set(expanded).size !== expanded.length ||
+      cells.some(cell => capsule.cells.includes(cell) || pathCells.has(cell))) {
+      throw new Error('This SudokuPad Pill Arrow has an invalid or overlapping shaft.')
+    }
+    const attachIndex = capsule.cells.indexOf(closest.cell)
+    const fromHundreds = capsule.cells.length === 3 && attachIndex === 0
+    const fromTens = attachIndex === capsule.cells.length - 2
+    usedCapsules.add(capsule.index)
+    cells.forEach(cell => pathCells.add(cell))
+    return { type: 'pill-arrow' as const, pill: capsule.cells as [number, number] | [number, number, number], cells,
+      ...(fromHundreds && { fromHundreds: true }), ...(!fromHundreds && fromTens && { fromTens: true }) }
+  })
+  if (usedCapsules.size !== capsules.length) throw new Error('A SudokuPad Pill Arrow capsule is missing its shaft.')
+  const used = new Set(capsules.map(capsule => capsule.index))
+  return { paths, unused: overlays.filter((_, index) => !used.has(index)) }
+}
+
 function readArrows(arrows: unknown, overlays: unknown[], size: number, maxShaftLength = size) {
   const parsed = readSudokuPadArrowGeometry(arrows, overlays, size, maxShaftLength)
   const rules = parsed.paths.map(({ circle, cells }): SizedConstraintRule => ({ type: 'arrow', circle, cells }))

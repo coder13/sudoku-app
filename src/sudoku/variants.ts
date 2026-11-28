@@ -142,7 +142,7 @@ export const PUZZLE_VARIANTS = {
   },
   'pill-arrow': {
     name: 'Pill Arrows',
-    rule: 'The digits on the arrow add to the two-digit number in the pill.',
+    rule: 'The arrow digits add to the number in the pill, read from hundreds to ones or tens to ones.',
   },
   'average-arrow': {
     name: 'Average Arrow',
@@ -670,7 +670,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   arrow: ['type', 'circle', 'cells'],
   'average-arrow': ['type', 'circle', 'cells'],
   'product-arrow': ['type', 'circle', 'cells'],
-  'pill-arrow': ['type', 'pill', 'cells', 'fromTens'],
+  'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
@@ -833,10 +833,21 @@ function isPlayableRule(rule: VariantRule): boolean {
         path.every(cell => Number.isInteger(cell) && rule.cells.includes(cell))) &&
       new Set(rule.segments.flat()).size === rule.cells.length)
     case 'arrow': case 'average-arrow': case 'product-arrow': return validCells([rule.circle, ...(Array.isArray(rule.cells) ? rule.cells : [])], 2)
-    case 'pill-arrow': return Object.keys(rule).every(key => ['type', 'pill', 'cells', 'fromTens'].includes(key)) &&
-      Array.isArray(rule.pill) && rule.pill.length === 2 && Array.isArray(rule.cells) && validCells([...rule.pill, ...rule.cells], 3) &&
-      Math.abs(Math.floor(rule.pill[0] / 9) - Math.floor(rule.pill[1] / 9)) <= 1 && Math.abs(rule.pill[0] % 9 - rule.pill[1] % 9) <= 1 &&
-      (rule.fromTens === undefined || typeof rule.fromTens === 'boolean')
+    case 'pill-arrow': {
+      if (!Object.keys(rule).every(key => ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'].includes(key)) ||
+        !Array.isArray(rule.pill) || ![2, 3].includes(rule.pill.length) || !Array.isArray(rule.cells) ||
+        !validCells([...rule.pill, ...rule.cells], 3) || rule.cells.length === 0 ||
+        rule.fromTens !== undefined && typeof rule.fromTens !== 'boolean' ||
+        rule.fromHundreds !== undefined && typeof rule.fromHundreds !== 'boolean' ||
+        rule.fromHundreds === true && rule.pill.length !== 3 || rule.fromHundreds === true && rule.fromTens === true) return false
+      const [first, second, third] = rule.pill
+      if (rule.pill.length === 2) return Math.abs(Math.floor(first / 9) - Math.floor(second / 9)) <= 1 &&
+        Math.abs(first % 9 - second % 9) <= 1
+      return Math.floor(first / 9) === Math.floor(second / 9) && Math.floor(second / 9) === Math.floor(third / 9) &&
+        Math.abs(first % 9 - second % 9) === 1 && Math.abs(second % 9 - third % 9) === 1 ||
+        first % 9 === second % 9 && second % 9 === third % 9 &&
+        Math.abs(Math.floor(first / 9) - Math.floor(second / 9)) === 1 && Math.abs(Math.floor(second / 9) - Math.floor(third / 9)) === 1
+    }
     case 'killer-cages': return (rule.coverGrid === undefined || typeof rule.coverGrid === 'boolean') &&
       Array.isArray(rule.cages) && rule.cages.length > 0 && rule.cages.every((cage) =>
       cage && Object.keys(cage).every(key => ['cells', 'sum', 'showSum'].includes(key)) && validCells(cage.cells, 1) &&

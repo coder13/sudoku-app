@@ -1033,9 +1033,10 @@ fn line_and_outside_clue_definitions_require_valid_geometry_and_values() {
 fn pill_arrow_uses_ordered_digits_and_supports_sums_above_eighty_one() {
     let mut puzzle = VariantPuzzle::classic(EMPTY);
     puzzle.rules = vec![PuzzleRule::PillArrow {
-        pill: [7, 8],
+        pill: vec![7, 8],
         cells: vec![16, 17],
         from_tens: false,
+        from_hundreds: false,
     }];
     let compiled = puzzle.compile().unwrap();
     let mut entries = EMPTY;
@@ -1061,9 +1062,10 @@ fn pill_arrow_uses_ordered_digits_and_supports_sums_above_eighty_one() {
         87
     );
     puzzle.rules = vec![PuzzleRule::PillArrow {
-        pill: [5, 4],
+        pill: vec![5, 4],
         cells: cells.into(),
         from_tens: true,
+        from_hundreds: false,
     }];
     assert_eq!(
         puzzle.compile().unwrap().analyze(&full, &NO_REMOVALS, 100),

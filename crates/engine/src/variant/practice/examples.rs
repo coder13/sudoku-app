@@ -1930,9 +1930,10 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 16,
                 3,
                 [PuzzleRule::PillArrow {
-                    pill: [7, 8],
+                    pill: vec![7, 8],
                     cells: vec![16, 17],
                     from_tens: false,
+                    from_hundreds: false,
                 }],
             ),
             seed(
@@ -1940,9 +1941,10 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 25,
                 2,
                 [PuzzleRule::PillArrow {
-                    pill: [32, 33],
+                    pill: vec![32, 33],
                     cells: vec![25, 17],
                     from_tens: false,
+                    from_hundreds: false,
                 }],
             ),
             seed(
@@ -1950,9 +1952,10 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 38,
                 2,
                 [PuzzleRule::PillArrow {
-                    pill: [46, 47],
+                    pill: vec![46, 47],
                     cells: vec![38, 30],
                     from_tens: false,
+                    from_hundreds: false,
                 }],
             ),
         ],

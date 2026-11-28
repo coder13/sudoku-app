@@ -583,15 +583,18 @@ rules! {
         /// Distinct cell indices in path order, excluding the circle.
         cells: Vec<usize>,
     }
-    /// Require the path sum to equal the two-digit number in a pill.
+    /// Require the path sum to equal the ordered number in a two- or three-cell pill.
     PillArrow => "pill-arrow" {
-        /// The tens cell followed by the ones cell.
-        pill: [usize; 2],
+        /// The hundreds/tens/ones cells in place-value order (or tens/ones for a two-cell pill).
+        pill: Vec<usize>,
         /// Distinct path cells in drawing order, excluding the pill cells.
         cells: Vec<usize>,
         /// The arrow leaves the tens cell instead of the ones cell when true.
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
         from_tens: bool,
+        /// The arrow leaves the hundreds cell instead of the ones cell when true.
+        #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+        from_hundreds: bool,
     }
     /// Require a set of consecutive digits in any order without repetition.
     Renban => "renban" {

@@ -7356,7 +7356,7 @@
         {
           "id": "pill-arrow",
           "title": "Pill arrows",
-          "summary": "The arrow digits add to the two-digit number in its pill. A pill with 1 in the tens cell and 2 in the ones cell gives a total of 12.",
+          "summary": "Digits on a Pill Arrow shaft add to the number in the pill. The pill sets the target total using tens and ones, or hundreds, tens, and ones. Follow the place-value label when its cells run in reverse order.",
           "blocks": [
             {
               "type": "heading",
@@ -7366,15 +7366,15 @@
             {
               "type": "text",
               "paragraphs": [
-                "Read the pill as a two-digit number. A short arrow can reach only small totals, so start by checking the tens digit.",
-                "If you know some arrow digits, subtract their sum from the pill number. The empty arrow cells must supply the rest."
+                "Read a two-cell pill as tens then ones. Read a three-cell pill as hundreds, tens, then ones in its authored order. The shaft digits must add to that number.",
+                "Check how many shaft cells remain and the smallest and largest totals they can make. If some shaft digits are known, subtract their sum from the pill number to find the total for the empty cells."
               ]
             },
             {
               "type": "diagram",
               "example": "pill-arrow",
               "copy": {
-                "description": "The pill reads 12. The arrow already has 8 in R2C9, so the other arrow cell needs 4. Remove 3 from R2C8."
+                "description": "The pill reads 12. The arrow already has 8 in R2C9, so Place 4 in R2C8. Remove 3 from R2C8."
               }
             },
             {
@@ -7383,8 +7383,8 @@
                 { "example": "pill-arrow", "title": "Pill arrows" }
               ],
               "guide": {
-                "start": "Find the two pill cells and follow the shaft to the tip.",
-                "check": "Add the arrow digits. Compare the total with the two-digit number in the pill.",
+                "start": "Find the pill cells and read their digits in place-value order. Follow the shaft to its tip.",
+                "check": "Add the shaft digits. Compare their total with the number shown by the pill's place values.",
                 "reason": "Remove a candidate if no matching total uses it in that cell."
               }
             }

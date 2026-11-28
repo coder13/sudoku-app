@@ -39,7 +39,9 @@ enum LineKind {
     },
     AverageArrow,
     ProductArrow,
-    PillArrow,
+    PillArrow {
+        pill_len: usize,
+    },
     Sum(u16),
     Renban,
     ConsecutiveRun {
@@ -210,16 +212,42 @@ impl LineConstraint {
                     VariantTechnique::ProductArrow,
                 )
             }
-            PuzzleRule::PillArrow { pill, cells, .. } => {
-                let [tens, ones] = *pill;
-                if cells.is_empty()
-                    || (tens / 9).abs_diff(ones / 9) > 1
-                    || (tens % 9).abs_diff(ones % 9) > 1
+            PuzzleRule::PillArrow {
+                pill,
+                cells,
+                from_tens,
+                from_hundreds,
+            } => {
+                let valid_pill = match pill.as_slice() {
+                    [tens, ones] => {
+                        (tens / 9).abs_diff(ones / 9) <= 1 && (tens % 9).abs_diff(ones % 9) <= 1
+                    }
+                    [hundreds, tens, ones] => {
+                        (hundreds / 9 == tens / 9
+                            && tens / 9 == ones / 9
+                            && (hundreds % 9).abs_diff(tens % 9) == 1
+                            && (tens % 9).abs_diff(ones % 9) == 1)
+                            || (hundreds % 9 == tens % 9
+                                && tens % 9 == ones % 9
+                                && (hundreds / 9).abs_diff(tens / 9) == 1
+                                && (tens / 9).abs_diff(ones / 9) == 1)
+                    }
+                    _ => false,
+                };
+                if !valid_pill
+                    || cells.is_empty()
+                    || *from_hundreds && (pill.len() != 3 || *from_tens)
                 {
                     return Err(invalid);
                 }
                 let cells = pill.iter().chain(cells).copied().collect();
-                (cells, LineKind::PillArrow, VariantTechnique::PillArrow)
+                (
+                    cells,
+                    LineKind::PillArrow {
+                        pill_len: pill.len(),
+                    },
+                    VariantTechnique::PillArrow,
+                )
             }
             PuzzleRule::Renban { cells, segments } => {
                 if !(1..=9).contains(&cells.len()) || !super::drawing_paths_cover(cells, segments) {
@@ -638,7 +666,7 @@ impl LineConstraint {
             }
             LineKind::AverageArrow => average_arrow_support(domains, support),
             LineKind::ProductArrow => product_arrow_support(domains, support),
-            LineKind::PillArrow => pill_arrow_support(domains, support),
+            LineKind::PillArrow { pill_len } => pill_arrow_support(domains, support, *pill_len),
             LineKind::Sum(total) => sum_support(domains, 1 << total, support),
             LineKind::Renban => renban_support::<9, 512>(domains, support),
             LineKind::ConsecutiveRun { from_bulb } => {
@@ -1340,21 +1368,57 @@ pub(crate) fn sum_support_with_prefix_and_offset<const WORDS: usize>(
     matched
 }
 
-fn pill_arrow_support(domains: &[u16], support: &mut [u16]) {
-    let ones = u128::from(domains[1]);
-    let shift = |tens: u8| 10 * tens + 1;
-    let totals = digits(domains[0]).fold(0, |totals, tens| totals | (ones << shift(tens)));
-    let [matched] = sum_support_with_prefix(
-        &domains[2..],
-        [totals],
-        &mut support[2..],
-        &mut [[0]; CELLS],
-    );
-    for tens in digits(domains[0]) {
-        let trailing = ((matched >> shift(tens)) & ones) as u16;
-        if trailing != 0 {
-            support[0] |= digit_bit(tens);
-            support[1] |= trailing;
+fn pill_arrow_support(domains: &[u16], support: &mut [u16], pill_len: usize) {
+    if pill_len == 2 {
+        let mut totals = 0u128;
+        for tens in digits(domains[0]) {
+            for ones in digits(domains[1]) {
+                totals |= 1 << (10 * usize::from(tens) + usize::from(ones));
+            }
+        }
+        let [matched] = sum_support_with_prefix(
+            &domains[2..],
+            [totals],
+            &mut support[2..],
+            &mut [[0]; CELLS],
+        );
+        for tens in digits(domains[0]) {
+            for ones in digits(domains[1]) {
+                if matched & (1 << (10 * usize::from(tens) + usize::from(ones))) != 0 {
+                    support[0] |= digit_bit(tens);
+                    support[1] |= digit_bit(ones);
+                }
+            }
+        }
+    } else {
+        let mut totals = [0u128; 8];
+        for hundreds in digits(domains[0]) {
+            for tens in digits(domains[1]) {
+                for ones in digits(domains[2]) {
+                    let total =
+                        100 * usize::from(hundreds) + 10 * usize::from(tens) + usize::from(ones);
+                    totals[total / 128] |= 1 << (total % 128);
+                }
+            }
+        }
+        let matched = sum_support_with_prefix(
+            &domains[3..],
+            totals,
+            &mut support[3..],
+            &mut [[0; 8]; CELLS],
+        );
+        for hundreds in digits(domains[0]) {
+            for tens in digits(domains[1]) {
+                for ones in digits(domains[2]) {
+                    let total =
+                        100 * usize::from(hundreds) + 10 * usize::from(tens) + usize::from(ones);
+                    if matched[total / 128] & (1 << (total % 128)) != 0 {
+                        support[0] |= digit_bit(hundreds);
+                        support[1] |= digit_bit(tens);
+                        support[2] |= digit_bit(ones);
+                    }
+                }
+            }
         }
     }
 }
