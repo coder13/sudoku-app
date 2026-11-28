@@ -650,6 +650,8 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     (fields(rule, { type: oneOf('little-killer'), direction: diagonalDirection,
       cells: value => littleKillerRay(value, rule.direction), sum: value => Number.isInteger(value) && value >= rule.cells.length && value <= size * rule.cells.length })) ||
     (fields(rule, { type: oneOf('thermometer'), cells: list(cell, 2, size) }) && new Set(rule.cells).size === rule.cells.length) ||
+    (fields(rule, { type: oneOf('bulbless-thermometer'), cells: list(cell, 2, 9) }) &&
+      new Set(rule.cells).size === rule.cells.length) ||
     (fields(rule, { type: oneOf('palindrome'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
       rule.cells.every((index, offset) => offset === 0 || sharesGridEdge(index, rule.cells[offset - 1], size))) ||
     (fields(rule, { type: oneOf('renban'), cells: list(cell, 1, size) }, { segments: drawing }) && coversCells(rule)) ||
@@ -846,6 +848,7 @@ const ruleFields = {
   thermometer: [{ cells: list(cell, 2, 81) }],
   'slow-thermometer': [{ cells: list(cell, 2, 81) }],
   'fast-thermometer': [{ cells: list(cell, 2, 5), minStep: integer(2, 3) }],
+  'bulbless-thermometer': [{ cells: list(cell, 2, 9) }],
 }
 const rule = value => {
   if (value?.type === 'labeled-dots') return numberedDotRule(value, 9)
@@ -855,6 +858,7 @@ const rule = value => {
   if (!fields(value, { type: oneOf(value.type), ...required }, optional)) return false
   if (value.type === 'fast-thermometer' && (new Set(value.cells).size !== value.cells.length ||
     value.cells.length > Math.floor(8 / value.minStep) + 1)) return false
+  if (value.type === 'bulbless-thermometer' && new Set(value.cells).size !== value.cells.length) return false
   if (value.type === 'terrain-sandwich') return outsideNineRay(value.cells, value.direction)
   if (value.type === 'digit-order') {
     if (new Set(value.cells).size !== 9 || ![[1, 2, 3], [4, 5, 6], [7, 8, 9]].some(group =>

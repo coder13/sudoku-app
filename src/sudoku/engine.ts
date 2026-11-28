@@ -66,6 +66,7 @@ export type VariantRule =
   | { type: 'thermometer'; cells: readonly number[] }
   | { type: 'slow-thermometer'; cells: readonly number[] }
   | { type: 'fast-thermometer'; cells: readonly number[]; minStep: 2 | 3 }
+  | { type: 'bulbless-thermometer'; cells: readonly number[] }
   | { type: 'between'; cells: readonly number[] }
   | { type: 'lockout'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[]; segments?: readonly (readonly number[])[] }

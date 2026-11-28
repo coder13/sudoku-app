@@ -52,16 +52,17 @@ function DiagonalClue({ diagonal, size = 9 }: { diagonal: 'main' | 'anti'; size?
     x2={diagonal === 'main' ? size : 0} y2={size} />
 }
 
-function ThermometerClue({ cells, size = 9, consecutive, color, slow, fastMinimumStep }: {
-  cells: readonly number[]; size?: number; consecutive?: boolean; color?: string; slow?: boolean; fastMinimumStep?: number
+function ThermometerClue({ cells, size = 9, consecutive, color, slow, fastMinimumStep, bulbless }: {
+  cells: readonly number[]; size?: number; consecutive?: boolean; color?: string; slow?: boolean; fastMinimumStep?: number; bulbless?: boolean
 }) {
   const [bulbX, bulbY] = center(cells[0], size)
   return <g className="variant-thermometer" data-consecutive-thermometer={consecutive || undefined}
     data-slow-thermometer={slow || undefined}
+    data-bulbless-thermometer={bulbless || undefined}
     data-fast-minimum-step={fastMinimumStep}
     style={color ? { '--line-clue-color': color } as CSSProperties : undefined}>
     <polyline points={points(cells, size)} />
-    <circle cx={bulbX} cy={bulbY} r=".32" />
+    {!bulbless && <circle cx={bulbX} cy={bulbY} r=".32" />}
   </g>
 }
 
@@ -103,6 +104,7 @@ const overlapColors: Partial<Record<VariantRule['type'], string>> = {
   thermometer: 'currentColor',
   'slow-thermometer': 'currentColor',
   'fast-thermometer': 'currentColor',
+  'bulbless-thermometer': 'currentColor',
   whispers: '#72a54e',
   entropic: '#bc6c27',
   modular: '#288e93',
@@ -861,6 +863,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           return <ThermometerClue key={index} cells={rule.cells} slow />
         case 'fast-thermometer':
           return <ThermometerClue key={index} cells={rule.cells} fastMinimumStep={rule.minStep} />
+        case 'bulbless-thermometer':
+          return <ThermometerClue key={index} cells={rule.cells} bulbless />
         case 'arrow':
           return <ArrowClue key={index} {...rule} marker={marker} />
         case 'pill-arrow':

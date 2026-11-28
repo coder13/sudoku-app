@@ -43,6 +43,7 @@ enum LineKind {
     ConsecutiveRun {
         from_bulb: bool,
     },
+    BulblessThermometer,
     DistinctCells,
     InsideGrid(inside_grid::InsideGrid),
     ThreeGroups(groups::GroupLine),
@@ -223,6 +224,17 @@ impl LineConstraint {
                     _ => (LineKind::DistinctCells, VariantTechnique::DistinctCells),
                 };
                 (cells.clone(), kind, technique)
+            }
+            PuzzleRule::BulblessThermometer { cells } => {
+                if !(2..=9).contains(&cells.len()) {
+                    return Err(invalid);
+                }
+                puzzle.add_peers(cell_mask(cells).ok_or(invalid)?);
+                (
+                    cells.clone(),
+                    LineKind::BulblessThermometer,
+                    VariantTechnique::BulblessThermometer,
+                )
             }
             PuzzleRule::InsideGrid { rows } => {
                 let grid = inside_grid::InsideGrid::compile(puzzle, rows).ok_or(invalid)?;
@@ -602,6 +614,7 @@ impl LineConstraint {
             LineKind::ConsecutiveRun { from_bulb } => {
                 consecutive_run_support(domains, support, *from_bulb)
             }
+            LineKind::BulblessThermometer => bulbless_thermometer_support(domains, support),
             LineKind::InsideGrid(grid) => grid.support(domains, support),
             LineKind::DistinctCells => {
                 let union = domains.iter().fold(0, |union, mask| union | mask);
@@ -638,6 +651,51 @@ impl LineConstraint {
                 terrain_sandwich_support(satisfying_rows, domains, support)
             }
         }
+    }
+}
+
+fn bulbless_thermometer_support(domains: &[u16], support: &mut [u16]) {
+    let mut increasing = [0; 9];
+    increasing_support(domains, &mut increasing[..domains.len()]);
+
+    let mut reversed_domains = [0; 9];
+    for (target, &source) in reversed_domains.iter_mut().zip(domains.iter().rev()) {
+        *target = source;
+    }
+    let mut decreasing = [0; 9];
+    increasing_support(
+        &reversed_domains[..domains.len()],
+        &mut decreasing[..domains.len()],
+    );
+
+    for index in 0..domains.len() {
+        support[index] |= increasing[index] | decreasing[domains.len() - index - 1];
+    }
+}
+
+fn increasing_support(domains: &[u16], support: &mut [u16]) {
+    let mut forward = [0; 9];
+    let mut backward = [0; 9];
+    forward[0] = domains[0];
+    for index in 1..domains.len() {
+        for digit in digits(domains[index]) {
+            let smaller = digit_bit(digit) - 1;
+            if forward[index - 1] & smaller != 0 {
+                forward[index] |= digit_bit(digit);
+            }
+        }
+    }
+    backward[domains.len() - 1] = domains[domains.len() - 1];
+    for index in (0..domains.len() - 1).rev() {
+        for digit in digits(domains[index]) {
+            let larger = DIGITS & !(digit_bit(digit) | (digit_bit(digit) - 1));
+            if backward[index + 1] & larger != 0 {
+                backward[index] |= digit_bit(digit);
+            }
+        }
+    }
+    for index in 0..domains.len() {
+        support[index] |= forward[index] & backward[index];
     }
 }
 

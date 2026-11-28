@@ -378,6 +378,29 @@ export const FastThermometersMixed: Story = {
   },
 }
 
+export const BulblessThermometers: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: `${'1'}${'0'.repeat(79)}9`,
+      rules: [
+        { type: 'bulbless-thermometer', cells: [0, 1, 10, 19] },
+        { type: 'bulbless-thermometer', cells: [80, 71, 62] },
+        { type: 'bulbless-thermometer', cells: [34, 35, 44] },
+        { type: 'kropki', consecutive: { pairs: [[0, 1]] } },
+      ],
+    },
+    'Bulbless Thermometers with Kropki'
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story: 'No endpoint has a bulb marker. The given 1 forces the first line to increase away from R1C1; the given 9 forces the second line to decrease from R9C9. The third line has no fixed direction, and the first line turns partway through its path.',
+      },
+    },
+  },
+}
+
 export const Sandwich: Story = {
   args: candidateGrid(sandwichMurphy.puzzle as VariantPuzzle, 'Sandwich Sudoku grid'),
   parameters: {

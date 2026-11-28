@@ -273,6 +273,7 @@ impl VariantPuzzle {
                 PuzzleRule::Arrow { .. }
                 | PuzzleRule::PillArrow { .. }
                 | PuzzleRule::Renban { .. }
+                | PuzzleRule::BulblessThermometer { .. }
                 | PuzzleRule::ConsecutiveRun { .. }
                 | PuzzleRule::DistinctCells { .. }
                 | PuzzleRule::InsideGrid { .. }

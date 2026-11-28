@@ -27,6 +27,13 @@ function thermometerSupport(cells: readonly number[], values: string, minimumSte
   return masks
 }
 
+function bulblessThermometerSupport(cells: readonly number[], values: string) {
+  const rising = thermometerSupport(cells, values)
+  const falling = thermometerSupport([...cells].reverse(), values)
+  if (!rising && !falling) return
+  return cells.map((_, index) => (rising?.[index] ?? 0) | (falling?.[cells.length - index - 1] ?? 0))
+}
+
 const quadrupleSums = (() => {
   const assignments: number[][] = []
   for (let a = 1; a <= 7; a++) for (let b = 1; b <= 8 - a; b++) for (let c = 1; c <= 9 - a - b; c++) {
@@ -90,12 +97,12 @@ function quadrupleSupport(cells: readonly number[], required: readonly number[],
   return support[0] ? support : undefined
 }
 
-type PlacedRule = Extract<VariantRule, { type: 'parity' | 'digit-restriction' | 'thermometer' | 'slow-thermometer' | 'fast-thermometer' | 'inside-grid' | 'consecutive-run' | 'quadruple' | 'quadruple-sum' | 'lettered-quadruples' }>
+type PlacedRule = Extract<VariantRule, { type: 'parity' | 'digit-restriction' | 'thermometer' | 'slow-thermometer' | 'fast-thermometer' | 'bulbless-thermometer' | 'inside-grid' | 'consecutive-run' | 'quadruple' | 'quadruple-sum' | 'lettered-quadruples' }>
 
 /** Local restrictions from placed digits. Other rules still contribute their own checks. */
 export function variantPlacedRuleState(puzzle: VariantPuzzle | undefined, values: string) {
   const conditionalNeighbors = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'conditional-neighbor' }> => rule.type === 'conditional-neighbor') ?? []
-  const rules = puzzle?.rules?.filter((rule): rule is PlacedRule => rule.type === 'parity' || rule.type === 'digit-restriction' || rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' || rule.type === 'inside-grid' || rule.type === 'lettered-quadruples' ||
+  const rules = puzzle?.rules?.filter((rule): rule is PlacedRule => rule.type === 'parity' || rule.type === 'digit-restriction' || rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' || rule.type === 'bulbless-thermometer' || rule.type === 'inside-grid' || rule.type === 'lettered-quadruples' ||
     rule.type === 'consecutive-run' && rule.fromBulb || isQuadrupleRule(rule))
   if (!rules?.length && !conditionalNeighbors.length) return
   const allowed = Array<number>(81).fill(ALL_DIGITS)
@@ -165,10 +172,11 @@ export function variantPlacedRuleState(puzzle: VariantPuzzle | undefined, values
       }
       continue
     }
-    const isThermometer = rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer'
+    const isThermometer = rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' || rule.type === 'bulbless-thermometer'
     const cells = isThermometer ? rule.cells : quadrupleCells(rule.topLeft)
     const support = isThermometer
-      ? thermometerSupport(cells, values, rule.type === 'slow-thermometer' ? 0 : rule.type === 'fast-thermometer' ? rule.minStep : 1)
+      ? rule.type === 'bulbless-thermometer' ? bulblessThermometerSupport(cells, values)
+        : thermometerSupport(cells, values, rule.type === 'slow-thermometer' ? 0 : rule.type === 'fast-thermometer' ? rule.minStep : 1)
       : quadrupleSupport(cells, rule.digits, values, puzzle?.regions, rule.type === 'quadruple-sum')
     for (const [i, cell] of cells.entries()) {
       if (!support && values[cell] !== '0') conflicts.add(cell)

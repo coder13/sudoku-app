@@ -10,6 +10,20 @@ type ConstraintEvidence = Extract<VariantDeduction['evidence'], { type: 'constra
 const alternatives = new Intl.ListFormat('en', { type: 'disjunction' })
 const conjunction = new Intl.ListFormat('en', { type: 'conjunction' })
 
+function hasIncreasingAssignment(domains: readonly number[]) {
+  if (!domains.length) return false
+  let reachable = domains[0]
+  for (const domain of domains.slice(1)) {
+    let next = 0
+    for (const digit of DIGITS) {
+      const bit = 1 << (digit - 1)
+      if (domain & bit && reachable & (bit - 1)) next |= bit
+    }
+    reachable = next
+  }
+  return reachable !== 0
+}
+
 function simpleBorderReason(rule: VariantRule | undefined, cell: number, digit: number, at: (cell: number) => string) {
   if (rule?.type === 'x-sum' && rule.cells[0] === cell) {
     if (rule.sum === 3) return `An X-Sum of 3 puts 2 in ${at(cell)} and 1 in the next cell.`
@@ -238,6 +252,22 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'fast-thermometer':
       return { description: `Digits on the Fast Thermometer increase by at least ${rule.minStep} at each step from the bulb at ${at(cells[0])} to the tip at ${at(cells[cells.length - 1])}.`,
         reason: `Each step must rise by at least ${rule.minStep}. Remove candidates that cannot fit that minimum increase across the whole Fast Thermometer.` }
+    case 'bulbless-thermometer': {
+      const rising = hasIncreasingAssignment(domains)
+      const falling = hasIncreasingAssignment([...domains].reverse())
+      if (rising !== falling) {
+        const from = rising ? cells[0] : cells[cells.length - 1]
+        const to = rising ? cells[cells.length - 1] : cells[0]
+        return {
+          description: `The digits on the Bulbless Thermometer must increase from ${at(from)} to ${at(to)}.`,
+          reason: `The reverse direction has no increasing assignment. Remove candidates that do not fit a complete increasing sequence from ${at(from)} to ${at(to)}.`,
+        }
+      }
+      return {
+        description: `The digits on the Bulbless Thermometer must increase in one direction along the line from ${at(cells[0])} to ${at(cells.at(-1)!)}.`,
+        reason: 'Check both possible directions. Remove candidates that do not fit a complete increasing sequence in either direction.',
+      }
+    }
     case 'palindrome': {
       const pairs = rule.cells.slice(0, Math.floor(rule.cells.length / 2))
         .map((left, i) => [left, rule.cells[rule.cells.length - 1 - i]] as const)

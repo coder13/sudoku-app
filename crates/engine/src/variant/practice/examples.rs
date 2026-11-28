@@ -338,6 +338,27 @@ fn region_sum_house_seed(
 // is verified against the current detector and the unique completion.
 pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
     use VariantTechnique::*;
+    const EMPTY: &str = concat!(
+        "00000000000000000000",
+        "00000000000000000000",
+        "00000000000000000000",
+        "00000000000000000000",
+        "0",
+    );
+    const ONE_AT_START: &str = concat!(
+        "1",
+        "00000000000000000000",
+        "00000000000000000000",
+        "00000000000000000000",
+        "00000000000000000000",
+    );
+    const NINE_AT_END: &str = concat!(
+        "00000000000000000000",
+        "00000000000000000000",
+        "00000000000000000000",
+        "00000000000000000000",
+        "9",
+    );
     match technique {
         ArrowHouseSupport => [
             arrow_house_seed(
@@ -1566,6 +1587,32 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                         parity: CellParity::Odd,
                     },
                 ],
+            ),
+        ],
+        BulblessThermometer => [
+            seed(
+                ONE_AT_START,
+                40,
+                2,
+                [PuzzleRule::BulblessThermometer {
+                    cells: vec![0, 30, 40],
+                }],
+            ),
+            seed(
+                NINE_AT_END,
+                40,
+                8,
+                [PuzzleRule::BulblessThermometer {
+                    cells: vec![80, 50, 40],
+                }],
+            ),
+            seed(
+                EMPTY,
+                30,
+                1,
+                [PuzzleRule::BulblessThermometer {
+                    cells: vec![0, 30, 40, 60],
+                }],
             ),
         ],
         SlowThermometer => [

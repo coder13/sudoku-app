@@ -180,6 +180,8 @@ catalog! {
     Thermometer: "thermometer", 26, Easy;
     /// Fit non-decreasing assignments along a Slow Thermometer.
     SlowThermometer: "slow-thermometer", 26, Easy;
+    /// Fit increasing assignments in either direction along a Bulbless Thermometer.
+    BulblessThermometer: "bulbless-thermometer", 26, Easy;
     /// Require every printed digit occurrence in the four cells touching a circle.
     Quadruple: "quadruple", 27, Medium;
     /// Use the shared digit key of a puzzle's lettered circles.
@@ -2173,9 +2175,9 @@ impl CompiledVariant {
             ThermometerHouseSupport => self.thermometer_house_proofs(position, &mut proofs),
             ArrowHouseSupport => self.arrow_house_proofs(position, &mut proofs),
             KropkiHouseSupport => self.kropki_house_proofs(position, &mut proofs),
-            Arrow | PillArrow | Between | Lockout | ConsecutiveRun | InsideGrid | DistinctCells
-            | Entropic | Modular | DigitOrder | LittleKiller | RegionSum | Renban | Sandwich
-            | Skyscrapers | XSum => {
+            Arrow | PillArrow | Between | Lockout | ConsecutiveRun | BulblessThermometer
+            | InsideGrid | DistinctCells | Entropic | Modular | DigitOrder | LittleKiller
+            | RegionSum | Renban | Sandwich | Skyscrapers | XSum => {
                 self.direct_line_proofs(position, technique, &mut proofs);
             }
         }

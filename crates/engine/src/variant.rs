@@ -529,6 +529,11 @@ rules! {
         /// Minimum increase between each pair of successive cells.
         min_step: u8,
     }
+    /// Require digits on a bulb-less thermometer to increase in either direction.
+    BulblessThermometer => "bulbless-thermometer" {
+        /// Cell indices along the line; either endpoint may be the bulb.
+        cells: Vec<usize>,
+    }
     /// Require an ordered line to read the same in both directions.
     Palindrome => "palindrome" {
         /// Distinct cell indices in logical order, paired from opposite ends.
