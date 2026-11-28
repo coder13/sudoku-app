@@ -6,6 +6,7 @@ import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
 import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
+import { isDeconstructionSudokuPadEnvelope, readDeconstructionSudokuPad } from '../deconstruction.ts'
 import { record } from './shared.ts'
 import type { ImportResult, PuzzleImporter } from './types.ts'
 
@@ -34,6 +35,10 @@ export function fromSudokuPad(code: string): ImportResult {
     if (isRollSudokuPadEnvelope(data)) {
       const puzzle = decodeRollSudokuPad(data)
       return { givens: puzzle.position.digits.join(''), title: puzzle.title, roll: { code }, authoredSolution: puzzle.authoredSolution }
+    }
+    if (isDeconstructionSudokuPadEnvelope(data)) {
+      const puzzle = readDeconstructionSudokuPad(data, code)
+      return { givens: puzzle.givens, title: puzzle.title, deconstruction: { code } }
     }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) {
       return readClassicSudokuPad(data)

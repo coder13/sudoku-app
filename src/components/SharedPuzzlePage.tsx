@@ -15,6 +15,7 @@ import { Button, buttonClassName } from './Button'
 import { finishImport } from './ImportPuzzle'
 import { PuzzleCollectionCredit } from './PuzzleCollections'
 import { RollPuzzlePreview } from './RollPuzzle'
+import { DeconstructionPuzzlePreview } from './DeconstructionPuzzle'
 
 export function SharedPuzzlePage({ id, games, linked, syncReady }: { id: string; games: readonly Game[]; linked: boolean; syncReady: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -56,7 +57,9 @@ export function SharedPuzzlePage({ id, games, linked, syncReady }: { id: string;
           <div className="import-preview">
             <p className="import-preview-meta">
               <strong>
-                {puzzle.roll
+                {puzzle.deconstruction
+                  ? `${puzzle.title} · Deconstruction Sudoku · 11 × 11`
+                  : puzzle.roll
                   ? puzzle.title
                   : puzzle.algebraic
                   ? `${ALGEBRAIC_CAGES_NAME} · 4 × 4`
@@ -67,7 +70,7 @@ export function SharedPuzzlePage({ id, games, linked, syncReady }: { id: string;
                       : variantName(puzzle.variant)}
               </strong>
             </p>
-            {puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <Board
+            {puzzle.deconstruction ? <DeconstructionPuzzlePreview code={puzzle.deconstruction.code} /> : puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <Board
               content={{
                 grid: puzzle.grid,
                 whispersGuide: puzzle.whispersGuide,

@@ -34,6 +34,7 @@ import type { CandidateColors, ImportedCellColors } from './imported-colors.ts'
 import type { ImportedDrawing } from './imported-drawings.ts'
 import type { AuthoredMark } from './authored-artwork.ts'
 import { chaosRegionEdgeKey, type ChaosRegionEdgeMarks, type ChaosRegionEdgeRelation } from './chaos-construction.ts'
+import { DECONSTRUCTION_SIZE, readDeconstructionCode, validDeconstructionCompletion } from './deconstruction.ts'
 
 export type Mode = 'value' | 'candidate' | 'center' | 'corner' | 'color'
 export type CandidateLayout = 'grid' | 'center-corner'
@@ -55,6 +56,8 @@ export type Position = {
   importedCandidateColors?: CandidateColors<string>
   importedDrawings?: readonly ImportedDrawing[]
   regionEdges?: ChaosRegionEdgeMarks
+  boxOrigins?: number[]
+  emptyCells?: number[]
   eliminations?: number[]
   draftCages?: readonly AlgebraicCage[]
   draftSizedRules?: SizedRuleGame['rules']
@@ -89,6 +92,7 @@ export type Game = {
   variantRatingVersion?: number
   variant?: VariantGame
   roll?: { code: string; solution: string }
+  deconstruction?: { code: string }
   grid?: SizedGrid
   algebraic?: AlgebraicGame
   sized?: SizedRuleGame
@@ -143,12 +147,14 @@ export function createGameId(): string {
   return createUuid()
 }
 
-export function makeGame(id: string, title: string, givens: string, source: Source, created = Date.now(), grid?: SizedGrid, roll?: Game['roll']): Game {
-  const cellCount = roll ? givens.length : (grid ?? CLASSIC_GRID).size ** 2
+export function makeGame(id: string, title: string, givens: string, source: Source, created = Date.now(), grid?: SizedGrid,
+  roll?: Game['roll'], deconstruction?: Game['deconstruction']): Game {
+  const cellCount = roll ? givens.length : deconstruction ? DECONSTRUCTION_SIZE ** 2 : (grid ?? CLASSIC_GRID).size ** 2
   return {
-    id, title, givens, source, created, ...(grid && { grid }), ...(roll && { roll }),
+    id, title, givens, source, created, ...(grid && { grid }), ...(roll && { roll }), ...(deconstruction && { deconstruction }),
     position: {
       entries: '0'.repeat(cellCount), center: Array(cellCount).fill(0), corner: Array(cellCount).fill(0), colors: Array(cellCount).fill(0),
+      ...(deconstruction && { boxOrigins: [], emptyCells: [] }),
       ...(source === 'draft' && grid && ('regions' in grid || 'noRegions' in grid) && { draftSizedRules: [], ...('regions' in grid && { draftRegions: grid.regions }) }),
     },
     past: [], future: [], elapsed: 0, started: false, paused: false,
@@ -179,7 +185,7 @@ export function setChaosRegionEdgeMark(game: Game, a: number, b: number, relatio
 
 export function restartGame(game: Game): Game {
   return {
-    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid, game.roll),
+    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid, game.roll, game.deconstruction),
     difficulty: game.difficulty,
     collection: game.collection,
     sharedPuzzleId: game.sharedPuzzleId,
@@ -223,6 +229,7 @@ export function isPuzzleSaved(game: Game): boolean {
 
 export function puzzleIdentity(game: Pick<Game, 'givens'> & {
   roll?: Pick<NonNullable<Game['roll']>, 'code'>
+  deconstruction?: Pick<NonNullable<Game['deconstruction']>, 'code'>
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
   algebraic?: Pick<AlgebraicGame, 'rules'>
   grid?: SizedGrid
@@ -230,6 +237,7 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
   sizedRules?: SizedRuleGame['rules']
 }): string {
   if (game.roll) return `roll:${game.givens}:two-overlapping-grids`
+  if (game.deconstruction) return `deconstruction:${game.deconstruction.code}`
   if (game.grid && ('regions' in game.grid || game.grid.size !== 4 || game.sized || game.sizedRules?.length)) {
     const rules = game.sized?.rules ?? game.sizedRules ?? []
     const keys = [...new Set(rules.map(rule => JSON.stringify(orderedPuzzleFields(
@@ -490,6 +498,12 @@ function validCompletedAqre(values: string, shades: string,
 
 export function isSolved(game: Game): boolean {
   const values = gridValues(game.givens, game.position.entries)
+  if (game.deconstruction) {
+    try {
+      return game.source !== 'draft' && validDeconstructionCompletion(readDeconstructionCode(game.deconstruction.code),
+        game.position.boxOrigins ?? [], values)
+    } catch { return false }
+  }
   const solution = game.roll?.solution ?? game.sized?.solution ?? game.algebraic?.solution ?? game.variant?.solution
   const aqreRules = game.variant?.puzzle.rules?.filter(rule => rule.type === 'aqre') ?? []
   if (aqreRules.length) {

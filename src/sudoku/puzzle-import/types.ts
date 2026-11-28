@@ -12,6 +12,7 @@ import type { CalcudokuEntry } from '../../calcudoku/catalog.ts'
 export type ImportResult = {
   givens: string
   roll?: { code: string }
+  deconstruction?: { code: string }
   futoshiki?: FutoshikiEntry
   calcudoku?: CalcudokuEntry
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
@@ -24,7 +25,8 @@ export type ImportResult = {
   title?: string
   sharedPuzzleId?: string
   collection?: CollectionReference
-  progress?: Pick<Position, 'entries' | 'center' | 'corner'> & Partial<Pick<Position, 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges'>>
+  progress?: Pick<Position, 'entries' | 'center' | 'corner'> & Partial<Pick<Position,
+    'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges' | 'boxOrigins' | 'emptyCells'>>
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
   whispersGuide?: true

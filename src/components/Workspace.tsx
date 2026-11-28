@@ -44,6 +44,7 @@ import { usePageAppearance } from './usePageAppearance'
 import { usePlayPreference } from './usePlayPreference'
 import { Worktable, type WorktableActions } from './Worktable'
 import { RollPlay } from './RollPuzzle'
+import { DeconstructionPlay } from './DeconstructionPuzzle'
 
 type Panel = 'import' | 'share' | 'export' | 'publish' | 'cages' | 'sized-rules' | 'jigsaw-regions' | null
 type SettingsReturnLocation = { href: string; left: number; top: number; articleTop: number }
@@ -605,6 +606,16 @@ export function SudokuShell({ children }: { children: ReactNode }) {
           {linkError && <p className="workspace-error" role="alert">{linkError}</p>}
           <RollPlay key={game.id} game={game as Game & { roll: NonNullable<Game['roll']> }} modalOpen={panel !== null || menuOpen || settingsRoute}
             pausedOnLaunch={pausedOnLaunch} onResumeLaunch={() => {
+              playSession.set(game.id, 'launchPaused', false)
+              setOpeningOnLaunch(false)
+            }} onShare={() => setPanel('share')} />
+        </main>
+      ) : playing && game?.deconstruction ? (
+        <main id="sudoku-workspace" className="page deconstruction-page" aria-label="Sudoku workspace">
+          {!storageAvailable && <p className="workspace-error" role="alert">Local storage is unavailable. Changes may be lost.</p>}
+          {linkError && <p className="workspace-error" role="alert">{linkError}</p>}
+          <DeconstructionPlay key={game.id} game={game as Game & { deconstruction: NonNullable<Game['deconstruction']> }}
+            modalOpen={panel !== null || menuOpen || settingsRoute} pausedOnLaunch={pausedOnLaunch} onResumeLaunch={() => {
               playSession.set(game.id, 'launchPaused', false)
               setOpeningOnLaunch(false)
             }} onShare={() => setPanel('share')} />

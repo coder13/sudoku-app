@@ -10,12 +10,14 @@ import { validGivenCellColors, type ImportedCellColors } from './imported-colors
 import { validAuthoredArtwork, type AuthoredMark } from './authored-artwork.ts'
 import { isRollPositionText, readRollCode } from './roll-import.ts'
 import { validChaosRegionEdgeMarks, type ChaosRegionEdgeMarks } from './chaos-construction.ts'
+import { isDeconstructionText, readDeconstructionCode, validDeconstructionPosition } from './deconstruction.ts'
 
 export type SharedPuzzleDefinition = {
   version: 1
   title: string
   givens: string
   roll?: { code: string }
+  deconstruction?: { code: string }
   grid?: SizedGrid
   sizedRules?: SizedRuleGame['rules']
   sizedAuthor?: string
@@ -25,7 +27,7 @@ export type SharedPuzzleDefinition = {
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
   collection?: CollectionReference
-  progress?: { entries: string; regionEdges?: ChaosRegionEdgeMarks }
+  progress?: { entries: string; regionEdges?: ChaosRegionEdgeMarks; boxOrigins?: readonly number[]; emptyCells?: readonly number[] }
 }
 
 type SharedPuzzlePayload = SharedPuzzleDefinition & {
@@ -48,6 +50,12 @@ export function sharedPuzzleLink(id: string, origin: string) {
 export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   if (game.source === 'draft') throw new Error('Save this puzzle before creating a share link.')
   if (game.roll) return { version: 1, title: game.title, givens: game.givens, roll: { code: game.roll.code } }
+  if (game.deconstruction) {
+    const hasProgress = /[1-9]/.test(game.position.entries) || Boolean(game.position.boxOrigins?.length || game.position.emptyCells?.length)
+    return { version: 1, title: game.title, givens: game.givens, deconstruction: { code: game.deconstruction.code },
+      ...(hasProgress && { progress: { entries: game.position.entries,
+        boxOrigins: game.position.boxOrigins ?? [], emptyCells: game.position.emptyCells ?? [] } }) }
+  }
   const variant = game.variant
   const { rules, regions } = variant?.puzzle ?? {}
   const collection = game.collection && { collectionId: game.collection.collectionId, puzzleId: game.collection.puzzleId }
@@ -135,13 +143,28 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
   }
   const data = value as Partial<SharedPuzzlePayload>
   const allowedKeys = [
-    'version', 'title', 'givens', 'roll', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
+    'version', 'title', 'givens', 'roll', 'deconstruction', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
     'sizedRules', 'sizedAuthor', 'whispersGuide', 'givenCellColors', 'authoredArtwork',
     'progress',
     ...(source === 'export' ? ['format'] : []),
   ]
   if (Object.keys(data).some(key => !allowedKeys.includes(key))) throw new Error(unsupported)
-  const { version, title, givens, roll, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork, progress } = data
+  const { version, title, givens, roll, deconstruction, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork, progress } = data
+  if (deconstruction !== undefined) {
+    const code = deconstruction && typeof deconstruction === 'object' && !Array.isArray(deconstruction) &&
+      Object.keys(deconstruction).length === 1 && typeof deconstruction.code === 'string' ? deconstruction.code : undefined
+    let puzzle: ReturnType<typeof readDeconstructionCode> | undefined
+    if (code) {
+      try { puzzle = readDeconstructionCode(code) } catch { /* Unsupported source definition. */ }
+    }
+    const validProgress = progress === undefined || typeof givens === 'string' && validDeconstructionPosition(progress, givens)
+    if (version !== 1 || typeof title !== 'string' || !title.trim() || title.length > 72 || !code || !puzzle ||
+      !isDeconstructionText(givens) || puzzle.givens !== givens || !validProgress ||
+      Object.keys(data).some(key => !['version', 'title', 'givens', 'deconstruction', 'progress', ...(source === 'export' ? ['format'] : [])].includes(key))) {
+      throw new Error(unsupported)
+    }
+    return { version, title, givens, deconstruction: { code }, ...(progress && { progress }) }
+  }
   if (roll !== undefined) {
     let matches = false
     const code = roll && typeof roll === 'object' && !Array.isArray(roll) && Object.keys(roll).length === 1 &&

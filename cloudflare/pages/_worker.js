@@ -905,6 +905,38 @@ const rollDefinition = value => fields(value, {
     code: code => typeof code === 'string' && code.length <= 10_000 && /^(?:scl|ctc)[A-Za-z0-9+/=]+$/i.test(code),
   }),
 })
+function validDeconstructionProgress(progress, data) {
+  const digits = value => typeof value === 'string' && /^[0-9]{121}$/.test(value)
+  if (!fields(progress, {
+    entries: digits,
+    boxOrigins: list(integer(0, 120), 0, 9),
+    emptyCells: list(integer(0, 120), 0, 121),
+  })) return false
+  const active = new Set()
+  const origins = new Set()
+  for (const origin of progress.boxOrigins) {
+    const row = Math.floor(origin / 11), column = origin % 11
+    if (row > 8 || column > 8 || origins.has(origin)) return false
+    origins.add(origin)
+    for (let r = row; r < row + 3; r++) for (let c = column; c < column + 3; c++) {
+      const cell = r * 11 + c
+      if (active.has(cell)) return false
+      active.add(cell)
+    }
+  }
+  if (new Set(progress.emptyCells).size !== progress.emptyCells.length ||
+    progress.emptyCells.some(cell => active.has(cell) || data.givens[cell] !== '0') ||
+    [...progress.entries].some((digit, cell) => (!active.has(cell) || data.givens[cell] !== '0') && digit !== '0')) return false
+  return true
+}
+const deconstructionDefinition = value => fields(value, {
+  version: oneOf(1),
+  title: title => typeof title === 'string' && title.trim().length > 0 && title.length <= 72,
+  givens: digits => typeof digits === 'string' && /^[0-9]{121}$/.test(digits),
+  deconstruction: definition => fields(definition, {
+    code: code => typeof code === 'string' && code.length <= 10_000 && /^(?:scl|ctc)[A-Za-z0-9+/=]+$/i.test(code),
+  }),
+}, { progress: progress => validDeconstructionProgress(progress, value) })
 
 function canonicalDefinition(data) {
   return JSON.stringify(data, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
@@ -933,7 +965,8 @@ function validChaosProgress(progress, data) {
 async function sharePuzzle(request, db, path) {
   if (path === 'shares' && request.method === 'POST') {
     const data = await input(request, maxDefinitionBytes, 'This puzzle definition is too large to share.')
-    const valid = Object.hasOwn(data, 'roll') ? rollDefinition(data) : fields(data, {
+    const valid = Object.hasOwn(data, 'roll') ? rollDefinition(data)
+      : Object.hasOwn(data, 'deconstruction') ? deconstructionDefinition(data) : fields(data, {
       version: oneOf(1), title: title => typeof title === 'string' && title.trim().length > 0 && title.length <= 72,
       givens: value => givens(value, data.grid?.size),
     }, { grid: sizedGrid, algebraic: value => data.grid?.size === 4 && algebraic(value),
