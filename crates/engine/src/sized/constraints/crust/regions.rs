@@ -118,6 +118,109 @@ fn visit(budget: &mut u32) -> Result<(), Exhausted> {
     Ok(())
 }
 
+/// Return the candidate digits that participate in at least one matching for
+/// a set of cells that are already known to belong to the same Crust region.
+pub(super) fn all_different_support(domains: &[u16], support: &mut [u16]) -> bool {
+    if domains.len() > 16 {
+        return false;
+    }
+    if domains.is_empty() {
+        return true;
+    }
+    let union = domains.iter().copied().fold(0, |all, mask| all | mask);
+    if (union.count_ones() as usize) < domains.len() {
+        return false;
+    }
+    if union.count_ones() as usize == domains.len() && domains.iter().all(|&mask| mask == union) {
+        support[..domains.len()].copy_from_slice(domains);
+        return true;
+    }
+    if !has_digit_matching(domains, None) {
+        return false;
+    }
+
+    for (cell, &domain) in domains.iter().enumerate() {
+        let mut supported = 0;
+        let mut remaining = domain;
+        while remaining != 0 {
+            let digit = 1 << remaining.trailing_zeros();
+            remaining &= !digit;
+            if has_digit_matching(domains, Some((cell, digit))) {
+                supported |= digit;
+            }
+        }
+        if supported == 0 {
+            return false;
+        }
+        support[cell] = supported;
+    }
+    true
+}
+
+fn has_digit_matching(domains: &[u16], forced: Option<(usize, u16)>) -> bool {
+    let mut allowed = [0u16; 16];
+    allowed[..domains.len()].copy_from_slice(domains);
+    if let Some((cell, digit)) = forced {
+        if allowed[cell] & digit == 0 {
+            return false;
+        }
+        allowed[cell] = digit;
+        for (other, domain) in allowed[..domains.len()].iter_mut().enumerate() {
+            if other != cell {
+                *domain &= !digit;
+                if *domain == 0 {
+                    return false;
+                }
+            }
+        }
+    }
+
+    let mut order = std::array::from_fn::<_, 16, _>(|cell| cell);
+    order[..domains.len()].sort_unstable_by_key(|&cell| allowed[cell].count_ones());
+    let mut matched = [usize::MAX; 16];
+    for &cell in &order[..domains.len()] {
+        let mut seen = 0u16;
+        if !augment_digit_matching(
+            cell,
+            &allowed[..domains.len()],
+            &mut matched,
+            &mut seen,
+            forced.map(|(i, _)| i),
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
+fn augment_digit_matching(
+    cell: usize,
+    domains: &[u16],
+    matched: &mut [usize; 16],
+    seen: &mut u16,
+    locked: Option<usize>,
+) -> bool {
+    let mut remaining = domains[cell];
+    while remaining != 0 {
+        let digit_index = remaining.trailing_zeros() as usize;
+        let digit = 1 << digit_index;
+        remaining &= !digit;
+        if *seen & digit != 0 {
+            continue;
+        }
+        *seen |= digit;
+        let prior = matched[digit_index];
+        if prior == usize::MAX
+            || (Some(prior) != locked
+                && augment_digit_matching(prior, domains, matched, seen, locked))
+        {
+            matched[digit_index] = cell;
+            return true;
+        }
+    }
+    false
+}
+
 struct Count {
     edges: Vec<Cells>,
     inside: u8,
@@ -139,6 +242,74 @@ struct RegionSearch<'a> {
     joined: Vec<Cells>,
     groups: Vec<Group>,
     required: Vec<Count>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::all_different_support;
+
+    fn support(domains: &[u16]) -> Option<Vec<u16>> {
+        let mut result = vec![0; domains.len()];
+        all_different_support(domains, &mut result).then_some(result)
+    }
+
+    fn assignment_support(domains: &[u16]) -> Option<Vec<u16>> {
+        fn enumerate(
+            cell: usize,
+            used: u16,
+            domains: &[u16],
+            assignment: &mut [u16],
+            support: &mut [u16],
+            found: &mut bool,
+        ) {
+            if cell == domains.len() {
+                *found = true;
+                for (supported, &digit) in support.iter_mut().zip(assignment.iter()) {
+                    *supported |= digit;
+                }
+                return;
+            }
+            let mut available = domains[cell] & !used;
+            while available != 0 {
+                let digit = 1 << available.trailing_zeros();
+                available &= !digit;
+                assignment[cell] = digit;
+                enumerate(cell + 1, used | digit, domains, assignment, support, found);
+            }
+        }
+
+        let mut support = vec![0; domains.len()];
+        let mut assignment = vec![0; domains.len()];
+        let mut found = false;
+        enumerate(0, 0, domains, &mut assignment, &mut support, &mut found);
+        found.then_some(support)
+    }
+
+    #[test]
+    fn forced_crust_groups_apply_matching_support() {
+        assert_eq!(
+            support(&[0b0011, 0b0011, 0b1111]),
+            Some(vec![0b0011, 0b0011, 0b1100])
+        );
+    }
+
+    #[test]
+    fn forced_crust_groups_reject_hall_contradictions() {
+        assert_eq!(support(&[0b0011, 0b0011, 0b0011]), None);
+        assert_eq!(support(&[0b0001, 0b0010, 0b0010]), None);
+    }
+
+    #[test]
+    fn matching_support_agrees_with_assignments_for_every_three_cell_domain() {
+        for first in 1..16 {
+            for second in 1..16 {
+                for third in 1..16 {
+                    let domains = [first, second, third];
+                    assert_eq!(support(&domains), assignment_support(&domains));
+                }
+            }
+        }
+    }
 }
 
 impl RegionSearch<'_> {
