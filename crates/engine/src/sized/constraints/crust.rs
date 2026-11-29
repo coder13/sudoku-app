@@ -52,6 +52,19 @@ fn restrict_region_digit_counts(
         return None;
     }
     let count_per_digit = cells.len() / size;
+    // A whole-board zone already has this exact multiplicity by the row
+    // houses. Avoid rebuilding a global matching graph during digit search.
+    if count_per_digit == 2 && cells.len() < size * size {
+        let domains: Vec<_> = cells.iter().map(|&cell| candidates[cell]).collect();
+        let support = regular_digit_support(size, count_per_digit, &domains)?;
+        let mut changed = false;
+        for (&cell, supported) in cells.iter().zip(support) {
+            changed |= candidates[cell] != supported;
+            candidates[cell] = supported;
+        }
+        return Some(changed);
+    }
+
     let mut changed_any = false;
     loop {
         let mut fixed = [0usize; MAX_SIZE];
@@ -106,6 +119,149 @@ fn restrict_region_digit_counts(
         }
         changed_any = true;
     }
+}
+
+/// Enforce the generalized all-different constraint for a possible zone: each
+/// digit must occur exactly `quota` times. A perfect matching to repeated digit
+/// slots gives a feasible assignment; alternating cycles identify every
+/// cell-digit edge that participates in some feasible assignment.
+fn regular_digit_support(size: usize, quota: usize, domains: &[u16]) -> Option<Vec<u16>> {
+    let count = domains.len();
+    let valid_digits = if size == u16::BITS as usize {
+        u16::MAX
+    } else {
+        (1u16 << size) - 1
+    };
+    if count != size * quota
+        || count > MAX_CELLS
+        || domains
+            .iter()
+            .any(|domain| *domain == 0 || domain & !valid_digits != 0)
+    {
+        return None;
+    }
+    if domains.iter().all(|&domain| domain == valid_digits) {
+        return Some(domains.to_vec());
+    }
+
+    let mut order: Vec<_> = (0..count).collect();
+    order.sort_unstable_by_key(|&cell| domains[cell].count_ones());
+    let mut matched_slot = vec![usize::MAX; count];
+    let mut seen = vec![false; count];
+    for cell in order {
+        seen.fill(false);
+        if !augment_regular_matching(cell, size, quota, domains, &mut matched_slot, &mut seen) {
+            return None;
+        }
+    }
+
+    let mut graph = vec![Vec::new(); count * 2];
+    let mut reverse = vec![Vec::new(); count * 2];
+    for (cell, &domain) in domains.iter().enumerate() {
+        let mut remaining = domain;
+        while remaining != 0 {
+            let digit = remaining.trailing_zeros() as usize;
+            let bit = 1 << digit;
+            remaining &= !bit;
+            for slot in digit * quota..(digit + 1) * quota {
+                let slot_node = count + slot;
+                let (from, to) = if matched_slot[slot] == cell {
+                    (slot_node, cell)
+                } else {
+                    (cell, slot_node)
+                };
+                graph[from].push(to);
+                reverse[to].push(from);
+            }
+        }
+    }
+
+    fn visit(node: usize, graph: &[Vec<usize>], seen: &mut [bool], order: &mut Vec<usize>) {
+        if seen[node] {
+            return;
+        }
+        seen[node] = true;
+        for &next in &graph[node] {
+            visit(next, graph, seen, order);
+        }
+        order.push(node);
+    }
+
+    fn assign(node: usize, graph: &[Vec<usize>], component: usize, components: &mut [usize]) {
+        if components[node] != usize::MAX {
+            return;
+        }
+        components[node] = component;
+        for &next in &graph[node] {
+            assign(next, graph, component, components);
+        }
+    }
+
+    let mut order = Vec::with_capacity(count * 2);
+    let mut seen = vec![false; count * 2];
+    for node in 0..count * 2 {
+        visit(node, &graph, &mut seen, &mut order);
+    }
+    let mut components = vec![usize::MAX; count * 2];
+    let mut component = 0;
+    for node in order.into_iter().rev() {
+        if components[node] == usize::MAX {
+            assign(node, &reverse, component, &mut components);
+            component += 1;
+        }
+    }
+
+    let mut support = vec![0; count];
+    for (cell, &domain) in domains.iter().enumerate() {
+        let mut remaining = domain;
+        while remaining != 0 {
+            let digit = remaining.trailing_zeros() as usize;
+            let bit = 1 << digit;
+            remaining &= !bit;
+            if (digit * quota..(digit + 1) * quota).any(|slot| {
+                matched_slot[slot] == cell || components[cell] == components[count + slot]
+            }) {
+                support[cell] |= bit;
+            }
+        }
+        if support[cell] == 0 {
+            return None;
+        }
+    }
+    Some(support)
+}
+
+fn augment_regular_matching(
+    cell: usize,
+    size: usize,
+    quota: usize,
+    domains: &[u16],
+    matched_slot: &mut [usize],
+    seen: &mut [bool],
+) -> bool {
+    let mut remaining = domains[cell];
+    while remaining != 0 {
+        let digit = remaining.trailing_zeros() as usize;
+        let bit = 1 << digit;
+        remaining &= !bit;
+        if digit >= size {
+            continue;
+        }
+        for slot in digit * quota..(digit + 1) * quota {
+            if seen[slot] {
+                continue;
+            }
+            seen[slot] = true;
+            let previous = matched_slot[slot];
+            if previous == usize::MAX
+                || augment_regular_matching(previous, size, quota, domains, matched_slot, seen)
+            {
+                matched_slot[slot] = cell;
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn restrict_possible_zone(size: usize, cells: &[usize], candidates: &mut [u16]) -> Option<bool> {
@@ -496,10 +652,85 @@ impl Components {
 mod tests {
     use super::super::{MAX_CELLS, MAX_SIZE};
     use super::{
-        Crust, GridEdge, line::DigitSets, regions::RegionGeometry, restrict_possible_zone,
-        restrict_region_digit_counts,
+        Crust, GridEdge, line::DigitSets, regions::RegionGeometry, regular_digit_support,
+        restrict_possible_zone, restrict_region_digit_counts,
     };
     use crate::sized::constraints::crust::line::Edges;
+
+    #[test]
+    fn regular_zone_support_matches_exhaustive_small_domain_oracle() {
+        fn enumerate(
+            cell: usize,
+            size: usize,
+            domains: &[u16],
+            counts: &mut [usize],
+            assignment: &mut [usize],
+            support: &mut [u16],
+        ) {
+            if cell == domains.len() {
+                if counts.iter().all(|&count| count == 0) {
+                    for (index, &digit) in assignment.iter().enumerate() {
+                        support[index] |= 1 << digit;
+                    }
+                }
+                return;
+            }
+            for digit in 0..size {
+                if domains[cell] & (1 << digit) != 0 && counts[digit] > 0 {
+                    counts[digit] -= 1;
+                    assignment[cell] = digit;
+                    enumerate(cell + 1, size, domains, counts, assignment, support);
+                    counts[digit] += 1;
+                }
+            }
+        }
+
+        for quota in [2, 3] {
+            let length = 2 * quota;
+            for encoded in 0..3usize.pow(length as u32) {
+                let mut value = encoded;
+                let domains: Vec<_> = (0..length)
+                    .map(|_| {
+                        let domain = (value % 3 + 1) as u16;
+                        value /= 3;
+                        domain
+                    })
+                    .collect();
+                let mut expected = vec![0; domains.len()];
+                enumerate(
+                    0,
+                    2,
+                    &domains,
+                    &mut [quota; 2],
+                    &mut vec![0; domains.len()],
+                    &mut expected,
+                );
+                let expected = expected.iter().any(|&mask| mask != 0).then_some(expected);
+                assert_eq!(
+                    regular_digit_support(2, quota, &domains),
+                    expected,
+                    "{domains:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn two_region_zone_matching_enforces_digit_capacity() {
+        let mut candidates = [0b011; 4].into_iter().chain([0b111; 2]).collect::<Vec<_>>();
+        assert_eq!(
+            restrict_possible_zone(3, &(0..6).collect::<Vec<_>>(), &mut candidates),
+            Some(true)
+        );
+        assert_eq!(&candidates[..4], &[0b011; 4]);
+        assert_eq!(&candidates[4..], &[0b100; 2]);
+
+        let mut impossible = [0b011; 5].into_iter().chain([0b111]).collect::<Vec<_>>();
+        assert_eq!(
+            restrict_possible_zone(3, &(0..6).collect::<Vec<_>>(), &mut impossible),
+            None
+        );
+    }
 
     #[test]
     fn forced_region_group_filters_candidates_through_matching_support() {
