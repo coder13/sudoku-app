@@ -44,7 +44,11 @@ function parseImportUrl(text: string, origin: string) {
 }
 
 export async function detectPuzzle(input: string): Promise<ImportedPuzzle> {
-  const text = input.trim().replace(/^```(?:text)?\s*([\s\S]*?)\s*```$/i, '$1')
+  const raw = input.trim().replace(/^```(?:text)?\s*([\s\S]*?)\s*```$/i, '$1')
+  const linkedSource = /^#import=/i.test(raw) ? new URLSearchParams(raw.slice(1)).get('import') : undefined
+  const text = (linkedSource ?? raw).trim()
+  if (/^#import=/i.test(text)) throw new Error('This import link is nested and cannot be opened.')
+  if (!text) throw new Error('This import link does not contain a puzzle.')
   // App exports may include authored artwork and exceed the provider-code paste limit.
   // Keep them within the same hard bound as decoded source data.
   if (text.length > MAX_DECODED_LENGTH) throw new Error('Paste one puzzle at a time.')
