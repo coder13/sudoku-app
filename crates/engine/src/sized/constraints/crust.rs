@@ -54,7 +54,7 @@ fn restrict_region_digit_counts(
     let count_per_digit = cells.len() / size;
     // Whole-board zones already have this exact multiplicity by the row
     // houses. Avoid rebuilding a global matching graph during digit search.
-    if (2..=3).contains(&count_per_digit) && cells.len() < size * size {
+    if (2..size).contains(&count_per_digit) && cells.len() < size * size {
         let domains: Vec<_> = cells.iter().map(|&cell| candidates[cell]).collect();
         let support = regular_digit_support(size, count_per_digit, &domains)?;
         let mut changed = false;
@@ -775,6 +775,32 @@ mod tests {
         );
         assert_eq!(&candidates[..6], &[0b0011; 6]);
         assert_eq!(&candidates[6..], &[0b1100; 6]);
+    }
+
+    #[test]
+    fn four_region_zone_matching_enforces_digit_capacity() {
+        // Six cells exhaust the six available slots for digits 1 and 2.
+        // Exact matching removes both digits from the other six cells, which
+        // the per-digit lower and upper bounds cannot infer.
+        let mut candidates = [0b0011; 6]
+            .into_iter()
+            .chain([0b1111; 6])
+            .collect::<Vec<_>>();
+        assert_eq!(
+            restrict_possible_zone(4, &(0..12).collect::<Vec<_>>(), &mut candidates),
+            Some(true)
+        );
+        assert_eq!(&candidates[..6], &[0b0011; 6]);
+        assert_eq!(&candidates[6..], &[0b1100; 6]);
+
+        let mut impossible = [0b0011; 7]
+            .into_iter()
+            .chain([0b1111; 5])
+            .collect::<Vec<_>>();
+        assert_eq!(
+            restrict_possible_zone(4, &(0..12).collect::<Vec<_>>(), &mut impossible),
+            None
+        );
     }
 
     #[test]
