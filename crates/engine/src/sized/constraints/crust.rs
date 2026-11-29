@@ -5,7 +5,7 @@ use super::{MAX_CELLS, MAX_SIZE, SizedGrid};
 use crate::Analysis;
 use crate::variant::ClueDirection;
 use line::{CrustLine, DigitSets, Edges, EndClue};
-use regions::{RegionGeometry, all_different_support};
+use regions::{RegionGeometry, all_different_possible, all_different_support};
 
 fn valid_sized_ray(cells: &[usize], direction: ClueDirection, diagonal: bool, size: usize) -> bool {
     let (dr, dc) = match direction {
@@ -573,6 +573,7 @@ impl Crust {
         }
 
         let mut known = [0u16; MAX_CELLS];
+        let mut forced_digits = [0u16; MAX_CELLS];
         let mut zone_digits = [0u16; MAX_CELLS];
         for (cell, &digit) in candidates[..count].iter().enumerate() {
             if digit == 0 {
@@ -583,6 +584,7 @@ impl Crust {
             if forced.sizes[component] > size || possible.sizes[zone] % size != 0 {
                 return None;
             }
+            forced_digits[component] |= digit;
             zone_digits[zone] |= digit;
             if digit.count_ones() == 1 {
                 if known[component] & digit != 0 {
@@ -673,8 +675,35 @@ impl Crust {
             let before = *domain;
             if a == b || exact_zone {
                 domain.boundary &= !edge.bit;
-            } else if forced.sizes[a] + forced.sizes[b] > size || known[a] & known[b] != 0 {
-                domain.internal &= !edge.bit;
+            } else {
+                let total_size = forced.sizes[a] + forced.sizes[b];
+                let can_share_region = if total_size > size || known[a] & known[b] != 0 {
+                    false
+                } else if total_size == 2 {
+                    true
+                } else {
+                    let digit_count = (forced_digits[a] | forced_digits[b]).count_ones() as usize;
+                    match digit_count.cmp(&total_size) {
+                        std::cmp::Ordering::Greater => true,
+                        std::cmp::Ordering::Less => false,
+                        std::cmp::Ordering::Equal => {
+                            let mut domains = [0; MAX_SIZE];
+                            let mut length = 0;
+                            for component in [a, b] {
+                                let mut cell = forced_cells[component];
+                                while cell != usize::MAX {
+                                    domains[length] = candidates[cell];
+                                    length += 1;
+                                    cell = next_cell[cell];
+                                }
+                            }
+                            all_different_possible(&domains[..length])
+                        }
+                    }
+                };
+                if !can_share_region {
+                    domain.internal &= !edge.bit;
+                }
             }
             if (domain.boundary | domain.internal) & edge.bit == 0 {
                 return None;
@@ -926,6 +955,67 @@ mod tests {
             Some((false, true))
         );
         assert_eq!(candidates[5], 0b1100);
+    }
+
+    #[test]
+    fn forced_region_groups_with_no_joint_matching_cannot_be_joined() {
+        let size = 4;
+        let mut edges = Vec::new();
+        for row in 0..size {
+            for column in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: row,
+                    bit: 1 << column,
+                    cells: [cell, cell + 1],
+                });
+            }
+        }
+        for column in 0..size {
+            for row in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: size + column,
+                    bit: 1 << row,
+                    cells: [cell, cell + size],
+                });
+            }
+        }
+        let crust = Crust {
+            size,
+            clues: Vec::new(),
+            shared_region: None,
+            fixed_edges: Vec::new(),
+            fixed_edge_domains: Vec::new(),
+            sets: DigitSets::new(size),
+            lines: Vec::new(),
+            edges,
+            geometry: RegionGeometry::new(size),
+        };
+        let mut boundaries = [Edges::open(size); 2 * MAX_SIZE];
+        for edge in &crust.edges {
+            if edge.cells == [0, 1] || edge.cells == [5, 6] {
+                boundaries[edge.line].boundary &= !edge.bit;
+            }
+        }
+        let mut candidates = [0b1111; MAX_CELLS];
+        candidates[0] = 0b0011;
+        candidates[1] = 0b0011;
+        candidates[5] = 0b0011;
+        candidates[6] = 0b1100;
+
+        assert!(
+            crust
+                .restrict_regions(&mut boundaries, &mut candidates)
+                .is_some()
+        );
+        let edge = crust
+            .edges
+            .iter()
+            .find(|edge| edge.cells == [1, 5])
+            .unwrap();
+        assert_ne!(boundaries[edge.line].boundary & edge.bit, 0);
+        assert_eq!(boundaries[edge.line].internal & edge.bit, 0);
     }
 
     #[test]
