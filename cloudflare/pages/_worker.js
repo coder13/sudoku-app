@@ -737,6 +737,7 @@ const artworkCageCaptionOffset = mark => fields(mark, {
 })
 const authoredArtwork = list(mark => fields(mark, { type: oneOf('outline'), points: closedArtworkOutline, thickness: artworkSize }) ||
   fields(mark, { type: oneOf('divider'), points: artworkDivider, thickness: artworkSize }) ||
+  fields(mark, { type: oneOf('arrow'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
   fields(mark, { type: oneOf('disc'), center: artworkCenter, radius: artworkSize,
     color: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) }) ||
   artworkTile(mark) || artworkText(mark) || artworkCageCaptionOffset(mark), 1, 512)
@@ -1016,7 +1017,9 @@ async function sharePuzzle(request, db, path) {
       sizedAuthor: value => Object.hasOwn(data, 'sizedRules') && ruleAuthor(value),
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
-      authoredArtwork: value => data.grid === undefined && data.variant && data.variant.fog === undefined && authoredArtwork(value),
+      authoredArtwork: value => (data.grid === undefined
+        ? data.variant && data.variant.fog === undefined
+        : data.grid.size === 9) && authoredArtwork(value),
       progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
       !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))

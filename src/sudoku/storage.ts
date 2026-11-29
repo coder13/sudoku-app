@@ -172,7 +172,8 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
       (value.whispersGuide === undefined || value.whispersGuide === true && value.variant?.id === 'whispers') &&
       (value.givenCellColors === undefined || !draft && !value.variant?.fog &&
         validGivenCellColors(value.givenCellColors, value.variant, value.grid)) &&
-      (value.authoredArtwork === undefined || !draft && !value.grid && value.variant && !value.variant.fog && validAuthoredArtwork(value.authoredArtwork)) &&
+      (value.authoredArtwork === undefined || !draft &&
+        (value.grid ? value.grid.size === 9 : value.variant && !value.variant.fog) && validAuthoredArtwork(value.authoredArtwork)) &&
       validPosition(value.position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction) &&
       Array.isArray(value.past) && value.past.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&
       Array.isArray(value.future) && value.future.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&
@@ -194,7 +195,7 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
         value.algebraic = algebraic
       }
       if (value.sized !== undefined) {
-        if (grid.size === 9 || draft || value.algebraic || !value.sized) return
+        if (draft || value.algebraic || !value.sized) return
         const sized = restoreSizedRuleGame(value.sized, grid, value.givens)
         if (!sized) return
         value.sized = sized

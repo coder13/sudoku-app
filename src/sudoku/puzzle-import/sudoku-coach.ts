@@ -1,4 +1,5 @@
 import { readCoachCosmeticLineArtwork, readReviewedCoachArtwork, reviewedCoachFillTitle } from '../authored-artwork.ts'
+import type { AuthoredMark } from '../authored-artwork.ts'
 import { readReviewedCoachCrust } from './coach-crust.ts'
 import { readReviewedCoachRowEquations } from './coach-row-equation.ts'
 import { readCoachFractionalRegions } from '../coach-fractional-regions.ts'
@@ -274,6 +275,7 @@ async function readCoachInsideDigitGroups(code: string, data: Record<string, unk
     data.regions !== undefined && (!Array.isArray(data.regions) || data.regions.length !== 0)) throw invalid()
 
   const arrowAt = new Map<string, number[]>()
+  const artwork: AuthoredMark[] = []
   for (const segment of arrows.segments) {
     if (!record(segment) || Object.keys(segment).sort().join(',') !== 'cells,parameters' ||
       !Array.isArray(segment.cells) || segment.cells.length !== 1 || !Array.isArray(segment.cells[0]) ||
@@ -293,6 +295,12 @@ async function readCoachInsideDigitGroups(code: string, data: Record<string, unk
       cells.push(row * 9 + column)
     }
     arrowAt.set(`${x},${y}`, cells)
+    artwork.push({
+      type: 'arrow',
+      points: [[x + .5, y + .5], ...cells.map(cell => [cell % 9 + .5, Math.floor(cell / 9) + .5] as [number, number])],
+      thickness: .06,
+      color: 'board-ink',
+    })
   }
   if (arrowAt.size !== arrows.segments.length) throw invalid()
 
@@ -332,7 +340,8 @@ async function readCoachInsideDigitGroups(code: string, data: Record<string, unk
   if (!isSizedRuleList(rules, CLASSIC_GRID)) throw invalid()
   const givens = data.givenDigits === undefined ? '0'.repeat(81) : data.givenDigits
   if (typeof givens !== 'string' || !/^[0-9]{81}$/.test(givens)) throw invalid()
-  return { givens, grid: CLASSIC_GRID, sizedRules: rules, authoredSolution: coachInsideDigitGroupsSolution, authoredSolutionOnly: true as const }
+  return { givens, grid: CLASSIC_GRID, sizedRules: rules, authoredArtwork: artwork,
+    authoredSolution: coachInsideDigitGroupsSolution, authoredSolutionOnly: true as const }
 }
 
 async function readCoachMagicSquare(code: string, data: Record<string, unknown>) {
@@ -1196,8 +1205,9 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
     if (layer.type === 'cosmeticShape' && record(layer.settings)) return layer.settings.gridSnapToCorners === true
     return !guideLayers.includes(layer)
   })
+  const ruleArtwork: AuthoredMark[] = []
   let rules = lettered ? readCoachLetteredQuadruples(letteredLayers)
-    : insideGrid ? readCoachInsideGrid(encodedRules) : readCoachRules(sourceRules, { regions, authoredRule })
+    : insideGrid ? readCoachInsideGrid(encodedRules) : readCoachRules(sourceRules, { regions, authoredRule, artwork: ruleArtwork })
   if (textClues) rules.push(textClues.rule)
   if (entropyGroupOrder) rules.push(...entropyGroupOrder.source.orders.map(({ cells, digits }) => ({
     type: 'digit-order' as const, cells: [...cells], digits: [...digits],
@@ -1289,9 +1299,10 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const title = publication?.title ?? artwork?.title ?? textClues?.title ?? (entropyBreaks && 'Entropic Spiral') ??
     (entropyGroupOrder && 'Entropic Order') ?? fillTitle ??
     (authoredAsnFXSums ? 'X sums #3' : rawQuadArrows ? 'Quad-Arrows' : insideGrid ? 'Code Cracker' : lettered ? 'Sandwich Roll ;)' : undefined)
+  const authoredArtwork = [...(artwork?.artwork ?? []), ...(textClues?.artwork ?? []), ...cageCaptionOffsets, ...ruleArtwork]
   return { ...imported, ...(title && { title }), ...(progress && { progress }),
     ...(unknownCageSums && { authoredSolution: unknownCageSums.authoredSolution, authoredSolutionOnly: true as const }),
-    ...((artwork || textClues || cageCaptionOffsets.length) && { authoredArtwork: [...(artwork?.artwork ?? []), ...(textClues?.artwork ?? []), ...cageCaptionOffsets] }),
+    ...(authoredArtwork.length > 0 && { authoredArtwork }),
     ...(whispersGuide && { whispersGuide: true }), ...(givenCellColors && { givenCellColors }) }
 }
 
@@ -1369,8 +1380,8 @@ function readCoachXSums(constraint: Record<string, unknown>, segments: readonly 
   return clues
 }
 
-function readCoachRules(constraints: unknown, { regions, grid, authoredRule }: {
-  regions?: VariantPuzzle['regions']; grid?: SizedGrid; authoredRule?: CoachPublication['authoredRule']
+function readCoachRules(constraints: unknown, { regions, grid, authoredRule, artwork }: {
+  regions?: VariantPuzzle['regions']; grid?: SizedGrid; authoredRule?: CoachPublication['authoredRule']; artwork?: AuthoredMark[]
 } = {}): VariantRule[] {
   if (!Array.isArray(constraints)) throw new Error('This Sudoku Coach puzzle has invalid rules.')
   const rules: VariantRule[] = []
@@ -1450,7 +1461,7 @@ function readCoachRules(constraints: unknown, { regions, grid, authoredRule }: {
         if (!record(segment) || !Array.isArray(segment.cells) || segment.cells.length !== 1 || !Array.isArray(segment.cells[0]) ||
           segment.cells[0].length !== 2 || !segment.cells[0].every(value => Number.isInteger(value) && value >= -1 && value <= 9) ||
           !record(segment.parameters) || Object.keys(segment.parameters).some(key => key !== 'positive' && key !== 'value') ||
-          typeof segment.parameters.positive !== 'boolean' || !Number.isInteger(segment.parameters.value) || Number(segment.parameters.value) < 1) {
+          typeof segment.parameters.positive !== 'boolean' || !Number.isInteger(segment.parameters.value) || Number(segment.parameters.value) < 0) {
           throw new Error('This Sudoku Coach puzzle has an invalid or cosmetic Little Killer clue.')
         }
         const [x, y] = segment.cells[0] as number[]
@@ -1460,9 +1471,27 @@ function readCoachRules(constraints: unknown, { regions, grid, authoredRule }: {
         if (!inside(y + dr, x + dc)) { dr = -dr; dc = -dc }
         if (!inside(y + dr, x + dc)) throw new Error('This Sudoku Coach Little Killer arrow misses the grid.')
         const cells: number[] = []
-        for (let row = y + dr, column = x + dc; inside(row, column); row += dr, column += dc) cells.push(row * 9 + column)
+        const points: [number, number][] = [[x + .5, y + .5]]
+        for (let row = y + dr, column = x + dc; inside(row, column); row += dr, column += dc) {
+          cells.push(row * 9 + column)
+          points.push([column + .5, row + .5])
+        }
         const direction = dr < 0 ? dc < 0 ? 'north-west' : 'north-east' : dc < 0 ? 'south-west' : 'south-east'
-        rules.push({ type: 'little-killer', direction, cells, sum: Number(segment.parameters.value) })
+        const sum = Number(segment.parameters.value)
+        if (sum === 0) {
+          if (!artwork) throw new Error('This Sudoku Coach puzzle has an invalid or cosmetic Little Killer clue.')
+          const settings = constraint.settings
+          if (settings !== undefined && (!record(settings) || Object.keys(settings).some(key => key !== 'colour'))) {
+            throw new Error('This Sudoku Coach cosmetic Little Killer arrow uses unsupported settings.')
+          }
+          const sourceColor = record(settings) ? settings.colour : undefined
+          if (sourceColor !== undefined && (typeof sourceColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(sourceColor))) {
+            throw new Error('This Sudoku Coach cosmetic Little Killer arrow uses an unsupported color.')
+          }
+          artwork.push({ type: 'arrow', points, thickness: .06, color: typeof sourceColor === 'string' ? sourceColor : 'board-ink' })
+        } else {
+          rules.push({ type: 'little-killer', direction, cells, sum })
+        }
       }
     } else if (constraint.type === 'sandwich') {
       const settings = constraint.settings

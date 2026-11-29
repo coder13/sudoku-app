@@ -6,6 +6,7 @@ type ArtworkColor = string | 'board-ink'
 
 export type AuthoredMark = { type: 'outline'; points: readonly Point[]; thickness: number }
   | { type: 'divider'; points: readonly Point[]; thickness: number }
+  | { type: 'arrow'; points: readonly Point[]; thickness: number; color: ArtworkColor }
   | { type: 'cage-caption-offset'; cell: number; offset: number }
   | { type: 'disc'; center: Point; radius: number; color: string }
   | { type: 'tile'; center: Point; size: number; rotation: number; color: ArtworkColor; opacity: number }
@@ -37,14 +38,17 @@ function artworkColor(value: unknown): value is ArtworkColor {
 export function validAuthoredArtwork(value: unknown): value is readonly AuthoredMark[] {
   return Array.isArray(value) && value.length > 0 && value.length <= 512 && value.every(mark => {
     if (!record(mark)) return false
-    if (mark.type === 'outline' || mark.type === 'divider') {
+    if (mark.type === 'outline' || mark.type === 'divider' || mark.type === 'arrow') {
       const { points } = mark
-      return Object.keys(mark).length === 3 && size(mark.thickness) &&
+      return Object.keys(mark).length === (mark.type === 'arrow' ? 4 : 3) && size(mark.thickness) &&
         Array.isArray(points) && points.length >= (mark.type === 'outline' ? 4 : 2) &&
-        points.length <= 128 && points.every(vertex => point(vertex, true)) &&
+        points.length <= 128 && points.every(vertex => mark.type === 'arrow' ? artworkPoint(vertex) : point(vertex, true)) &&
+        (mark.type !== 'arrow' || artworkColor(mark.color)) &&
         (mark.type === 'outline'
-          ? points[0].every((coordinate, axis) => coordinate === points.at(-1)![axis])
-          : points.slice(1).every(([x, y], i) => (x === points[i][0]) !== (y === points[i][1])))
+          ? points[0].every((coordinate: number, axis: number) => coordinate === points.at(-1)![axis])
+          : mark.type === 'divider'
+            ? points.slice(1).every(([x, y], i) => (x === points[i][0]) !== (y === points[i][1]))
+            : true)
     }
     if (mark.type === 'cage-caption-offset') return Object.keys(mark).length === 3 &&
       typeof mark.cell === 'number' && Number.isInteger(mark.cell) && mark.cell >= 0 && mark.cell < 81 &&
@@ -75,6 +79,8 @@ export function sameAuthoredArtwork(a?: readonly AuthoredMark[], b?: readonly Au
     if (mark.type !== other.type) return false
     if (mark.type === 'outline' || mark.type === 'divider') return other.type === mark.type &&
       mark.thickness === other.thickness && JSON.stringify(mark.points) === JSON.stringify(other.points)
+    if (mark.type === 'arrow') return other.type === 'arrow' && mark.thickness === other.thickness &&
+      mark.color === other.color && JSON.stringify(mark.points) === JSON.stringify(other.points)
     if (mark.type === 'cage-caption-offset') return other.type === mark.type &&
       mark.cell === other.cell && mark.offset === other.offset
     if (mark.type === 'disc') return other.type === 'disc' && mark.radius === other.radius &&
