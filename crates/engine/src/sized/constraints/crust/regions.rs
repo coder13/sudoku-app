@@ -246,7 +246,7 @@ struct RegionSearch<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::all_different_support;
+    use super::{Cells, Count, RegionGeometry, RegionSearch, all_different_support};
 
     fn support(domains: &[u16]) -> Option<Vec<u16>> {
         let mut result = vec![0; domains.len()];
@@ -309,6 +309,36 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn partial_region_prunes_impossible_required_boundary_counts() {
+        let geometry = RegionGeometry::new(3);
+        let digits = [1; 9];
+        let search = RegionSearch {
+            size: 3,
+            digits: &digits,
+            geometry: &geometry,
+            forbidden: vec![Cells::default(); 9],
+            joined: vec![Cells::default(); 9],
+            groups: vec![Default::default(); 9],
+            required: vec![Count {
+                edges: vec![
+                    Cells::of(0).union(Cells::of(1)),
+                    Cells::of(2).union(Cells::of(3)),
+                ],
+                inside: 0,
+            }],
+        };
+        let remaining = Cells::of(0)
+            .union(Cells::of(1))
+            .union(Cells::of(2))
+            .union(Cells::of(3));
+        let members = Cells::of(0).union(Cells::of(1));
+
+        assert!(search.required_counts_possible(remaining, members, &[1]));
+        assert!(!search.required_counts_possible(remaining, members, &[0]));
+        assert!(!search.required_counts_possible(members, members, &[2]));
     }
 }
 
@@ -412,6 +442,9 @@ impl RegionSearch<'_> {
         found: &mut Vec<Cells>,
         budget: &mut u32,
     ) -> Result<bool, Exhausted> {
+        if !self.required_counts_possible(remaining, Cells::default(), needed) {
+            return Ok(false);
+        }
         let Some(root) = remaining.indices().find(|&cell| self.digits[cell] == 1) else {
             return Ok(remaining.empty() && needed.iter().all(|&count| count == 0));
         };
@@ -443,6 +476,9 @@ impl RegionSearch<'_> {
             return Ok(false);
         }
         visit(budget)?;
+        if !self.required_counts_possible(remaining, members, needed) {
+            return Ok(false);
+        }
         if used.count_ones() as usize == self.size {
             let counts: Vec<_> = self
                 .required
@@ -496,5 +532,24 @@ impl RegionSearch<'_> {
             }
         }
         Ok(false)
+    }
+
+    fn required_counts_possible(&self, remaining: Cells, members: Cells, needed: &[u8]) -> bool {
+        self.required
+            .iter()
+            .zip(needed)
+            .all(|(requirement, &target)| {
+                let already_inside = requirement
+                    .edges
+                    .iter()
+                    .filter(|&&edge| members.contains(edge))
+                    .count();
+                let still_possible = requirement
+                    .edges
+                    .iter()
+                    .filter(|&&edge| remaining.contains(edge))
+                    .count();
+                usize::from(target) >= already_inside && usize::from(target) <= still_possible
+            })
     }
 }
