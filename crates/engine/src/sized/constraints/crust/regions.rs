@@ -113,6 +113,33 @@ impl RegionGeometry {
                 .collect()
         }))
     }
+
+    /// Check whether the current digit domains can still form connected,
+    /// all-different regions under already-forced internal and boundary edges.
+    /// Budget exhaustion is inconclusive and never rejects the puzzle.
+    pub(super) fn possible_partition(
+        &self,
+        size: usize,
+        domains: &[u16],
+        internal_edges: &[[usize; 2]],
+        boundary_edges: &[[usize; 2]],
+        shared_region: Option<[usize; 2]>,
+        budget: &mut u32,
+    ) -> Result<bool, Exhausted> {
+        let mut search = DomainRegionSearch::new(size, domains, self, boundary_edges);
+        for &[a, b] in internal_edges {
+            search.joined[a] = search.joined[a].union(Cells::of(b));
+            search.joined[b] = search.joined[b].union(Cells::of(a));
+        }
+        if let Some([a, b]) = shared_region {
+            search.joined[a] = search.joined[a].union(Cells::of(b));
+            search.joined[b] = search.joined[b].union(Cells::of(a));
+        }
+        if !search.connect_required_cells() {
+            return Ok(false);
+        }
+        search.expand_partition(self.full, budget)
+    }
 }
 
 #[derive(Debug)]
@@ -164,6 +191,153 @@ pub(super) fn all_different_support(domains: &[u16], support: &mut [u16]) -> boo
 
 pub(super) fn all_different_possible(domains: &[u16]) -> bool {
     domains.len() <= 16 && has_digit_matching(domains, None)
+}
+
+#[derive(Clone, Copy, Default)]
+struct DomainGroup {
+    cells: Cells,
+    frontier: Cells,
+    forbidden: Cells,
+}
+
+struct DomainRegionSearch<'a> {
+    size: usize,
+    domains: &'a [u16],
+    geometry: &'a RegionGeometry,
+    forbidden: Vec<Cells>,
+    joined: Vec<Cells>,
+    groups: Vec<DomainGroup>,
+}
+
+impl<'a> DomainRegionSearch<'a> {
+    fn new(
+        size: usize,
+        domains: &'a [u16],
+        geometry: &'a RegionGeometry,
+        boundary_edges: &[[usize; 2]],
+    ) -> Self {
+        let mut search = Self {
+            size,
+            domains,
+            geometry,
+            forbidden: vec![Cells::default(); size * size],
+            joined: vec![Cells::default(); size * size],
+            groups: vec![DomainGroup::default(); size * size],
+        };
+        for &[a, b] in boundary_edges {
+            search.ban_edge(a, b);
+        }
+        search
+    }
+
+    fn ban_edge(&mut self, a: usize, b: usize) {
+        self.forbidden[a] = self.forbidden[a].union(Cells::of(b));
+        self.forbidden[b] = self.forbidden[b].union(Cells::of(a));
+    }
+
+    fn connect_required_cells(&mut self) -> bool {
+        for root in 0..self.groups.len() {
+            if !self.groups[root].cells.empty() {
+                continue;
+            }
+            let mut group = DomainGroup::default();
+            let mut next = Cells::of(root);
+            while !next.empty() {
+                group.cells = group.cells.union(next);
+                let mut spread = Cells::default();
+                for cell in next.indices() {
+                    group.frontier = group
+                        .frontier
+                        .union(self.geometry.adjacency[cell].without(self.forbidden[cell]));
+                    group.forbidden = group.forbidden.union(self.forbidden[cell]);
+                    spread = spread.union(self.joined[cell]);
+                }
+                next = spread.without(group.cells);
+            }
+            if group.cells.0[0].count_ones() + group.cells.0[1].count_ones() > self.size as u32
+                || group.cells.intersects(group.forbidden)
+                || !self.all_different_possible(group.cells)
+            {
+                return false;
+            }
+            for cell in group.cells.indices() {
+                self.groups[cell] = group;
+            }
+        }
+        true
+    }
+
+    fn all_different_possible(&self, cells: Cells) -> bool {
+        let mut domains = [0; 16];
+        let mut length = 0;
+        for cell in cells.indices() {
+            let Some(&domain) = self.domains.get(cell) else {
+                return false;
+            };
+            if domain == 0 || length == self.size {
+                return false;
+            }
+            domains[length] = domain;
+            length += 1;
+        }
+        all_different_possible(&domains[..length])
+    }
+
+    fn expand_partition(&mut self, remaining: Cells, budget: &mut u32) -> Result<bool, Exhausted> {
+        let Some(root) = remaining.indices().next() else {
+            return Ok(true);
+        };
+        let group = self.groups[root];
+        self.expand_region(
+            group.cells,
+            group.frontier,
+            remaining,
+            &mut HashSet::new(),
+            budget,
+        )
+    }
+
+    fn expand_region(
+        &mut self,
+        members: Cells,
+        frontier: Cells,
+        remaining: Cells,
+        seen: &mut HashSet<Cells>,
+        budget: &mut u32,
+    ) -> Result<bool, Exhausted> {
+        if !seen.insert(members) {
+            return Ok(false);
+        }
+        visit(budget)?;
+        let member_count = members.0[0].count_ones() + members.0[1].count_ones();
+        if !remaining.contains(members)
+            || member_count > self.size as u32
+            || !self.all_different_possible(members)
+        {
+            return Ok(false);
+        }
+        if member_count == self.size as u32 {
+            return self.expand_partition(remaining.without(members), budget);
+        }
+        for cell in frontier.without(members).indices() {
+            let group = self.groups[cell];
+            if remaining.contains(group.cells)
+                && member_count + group.cells.0[0].count_ones() + group.cells.0[1].count_ones()
+                    <= self.size as u32
+                && !members.intersects(group.forbidden)
+                && self.expand_region(
+                    members.union(group.cells),
+                    frontier.union(group.frontier),
+                    remaining,
+                    seen,
+                    budget,
+                )?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 fn has_digit_matching(domains: &[u16], forced: Option<(usize, u16)>) -> bool {
@@ -402,6 +576,70 @@ mod tests {
         assert!(!search.required_counts_possible(remaining, Cells::default(), &[2]));
         assert!(!search.required_counts_possible(equal_digit_edge, Cells::default(), &[1]));
         assert!(search.required_counts_possible(distinct_digit_edge, distinct_digit_edge, &[1]));
+    }
+
+    #[test]
+    fn partial_domains_allow_only_connected_all_different_region_partitions() {
+        let geometry = RegionGeometry::new(3);
+        let domains = [0b111; 9];
+        let vertical_boundaries = (0..3)
+            .flat_map(|column| (0..2).map(move |row| [row * 3 + column, (row + 1) * 3 + column]))
+            .collect::<Vec<_>>();
+        let horizontal_regions = (0..3)
+            .flat_map(|row| (0..2).map(move |column| [row * 3 + column, row * 3 + column + 1]))
+            .collect::<Vec<_>>();
+        let all_boundaries = vertical_boundaries
+            .iter()
+            .copied()
+            .chain(horizontal_regions.iter().copied())
+            .collect::<Vec<_>>();
+
+        assert!(
+            geometry
+                .possible_partition(3, &domains, &[], &[], None, &mut 100)
+                .unwrap()
+        );
+        assert!(matches!(
+            geometry.possible_partition(3, &domains, &[], &[], None, &mut 0),
+            Err(_)
+        ));
+        assert_eq!(
+            geometry
+                .possible_partition(
+                    3,
+                    &domains,
+                    &horizontal_regions,
+                    &vertical_boundaries,
+                    None,
+                    &mut 100,
+                )
+                .unwrap(),
+            true
+        );
+        assert_eq!(
+            geometry
+                .possible_partition(3, &domains, &[], &vertical_boundaries, None, &mut 100)
+                .unwrap(),
+            true
+        );
+        assert!(
+            !geometry
+                .possible_partition(3, &domains, &[], &all_boundaries, None, &mut 100)
+                .unwrap()
+        );
+        assert_eq!(
+            geometry
+                .possible_partition(
+                    3,
+                    &[0b001; 9],
+                    &horizontal_regions,
+                    &vertical_boundaries,
+                    None,
+                    &mut 100,
+                )
+                .unwrap(),
+            false
+        );
     }
 }
 
