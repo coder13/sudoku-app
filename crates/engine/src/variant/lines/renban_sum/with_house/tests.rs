@@ -21,10 +21,12 @@ fn three_clues(sum: u16, contained: &[usize], other: &[usize]) -> VariantPuzzle 
         PuzzleRule::Renban {
             cells: contained.to_vec(),
             segments: None,
+            ignored_cells: None,
         },
         PuzzleRule::Renban {
             cells: other.to_vec(),
             segments: None,
+            ignored_cells: None,
         },
     ];
     puzzle

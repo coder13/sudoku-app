@@ -80,6 +80,7 @@ fn renban_sum_works_with_jigsaw_regions_and_skips_partial_overlaps() {
         PuzzleRule::Renban {
             cells: vec![36, 46, 56],
             segments: None,
+            ignored_cells: None,
         },
         PuzzleRule::LittleKiller {
             cells: vec![36, 46, 56, 66, 76],
@@ -103,6 +104,7 @@ fn renban_sum_works_with_jigsaw_regions_and_skips_partial_overlaps() {
     puzzle.rules[0] = PuzzleRule::Renban {
         cells: vec![36, 27],
         segments: None,
+        ignored_cells: None,
     };
     let compiled = puzzle.compile().unwrap();
     assert!(

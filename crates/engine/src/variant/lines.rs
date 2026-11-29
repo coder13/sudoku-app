@@ -12,8 +12,8 @@ pub(super) use group_sums::{
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use super::{
-    ClueDirection, CompiledVariant, PuzzleRule, TerrainValueTransform, VariantDefinitionError,
-    VariantHouseKind, VariantTechnique, cell_mask,
+    AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, CompiledVariant, PuzzleRule,
+    TerrainValueTransform, VariantDefinitionError, VariantHouseKind, VariantTechnique, cell_mask,
 };
 use crate::{
     CELLS, DIGITS,
@@ -37,15 +37,23 @@ enum LineKind {
         parts: Vec<Range<usize>>,
         distinct_parts: bool,
     },
-    PillArrow,
+    AverageArrow,
+    ProductArrow,
+    PillArrow {
+        pill_len: usize,
+    },
     Sum(u16),
     Renban,
     ConsecutiveRun {
         from_bulb: bool,
     },
+    BulblessThermometer,
     DistinctCells,
     InsideGrid(inside_grid::InsideGrid),
     ThreeGroups(groups::GroupLine),
+    AmbiguousLine {
+        exactly: u8,
+    },
     DigitOrder {
         digits: Vec<u8>,
     },
@@ -56,6 +64,159 @@ enum LineKind {
     TerrainSandwich {
         satisfying_rows: Arc<TerrainSandwichRows>,
     },
+}
+
+const AMBIGUOUS_LINE_PAIR_STATES: usize = 100;
+const AMBIGUOUS_LINE_STATUS_COUNT: usize = 8;
+const AMBIGUOUS_LINE_STATES: usize = AMBIGUOUS_LINE_PAIR_STATES * AMBIGUOUS_LINE_STATUS_COUNT;
+
+fn ambiguous_line_state(first: usize, second: usize, failed: u8) -> usize {
+    (first * 10 + second) * AMBIGUOUS_LINE_STATUS_COUNT + usize::from(failed)
+}
+
+fn ambiguous_line_advance(state: usize, digit: usize) -> usize {
+    let failed = (state % AMBIGUOUS_LINE_STATUS_COUNT) as u8;
+    let pair = state / AMBIGUOUS_LINE_STATUS_COUNT;
+    let first = pair / 10;
+    let second = pair % 10;
+    let mut failed = failed;
+    if second < 9 && (second + 1) % 2 == (digit + 1) % 2 {
+        failed |= 0b100;
+    }
+    if first < 9 {
+        let bands = [first / 3, second / 3, digit / 3];
+        if bands[0] == bands[1] || bands[0] == bands[2] || bands[1] == bands[2] {
+            failed |= 0b001;
+        }
+        let remainders = [first % 3, second % 3, digit % 3];
+        if remainders[0] == remainders[1]
+            || remainders[0] == remainders[2]
+            || remainders[1] == remainders[2]
+        {
+            failed |= 0b010;
+        }
+    }
+    ambiguous_line_state(second, digit, failed)
+}
+
+/// Return exact candidate support for the rule that exactly `exactly` of the
+/// Entropic, Modular, and alternating-parity interpretations apply.
+fn ambiguous_line_support(domains: &[u16], exactly: u8, support: &mut [u16]) {
+    if domains.contains(&0) {
+        return;
+    }
+    let length = domains.len();
+    let mut forward = vec![vec![false; AMBIGUOUS_LINE_STATES]; length + 1];
+    forward[0][ambiguous_line_state(9, 9, 0)] = true;
+    for index in 0..length {
+        for state in 0..AMBIGUOUS_LINE_STATES {
+            if !forward[index][state] {
+                continue;
+            }
+            for digit in 0..9 {
+                if domains[index] & (1 << digit) != 0 {
+                    forward[index + 1][ambiguous_line_advance(state, digit)] = true;
+                }
+            }
+        }
+    }
+
+    let mut backward = vec![vec![false; AMBIGUOUS_LINE_STATES]; length + 1];
+    for state in 0..AMBIGUOUS_LINE_STATES {
+        let failed = state % AMBIGUOUS_LINE_STATUS_COUNT;
+        backward[length][state] = 3 - (failed as u8).count_ones() as u8 == exactly;
+    }
+    for index in (0..length).rev() {
+        for state in 0..AMBIGUOUS_LINE_STATES {
+            backward[index][state] = (0..9).any(|digit| {
+                domains[index] & (1 << digit) != 0
+                    && backward[index + 1][ambiguous_line_advance(state, digit)]
+            });
+        }
+    }
+
+    for index in 0..length {
+        for state in 0..AMBIGUOUS_LINE_STATES {
+            if !forward[index][state] {
+                continue;
+            }
+            for digit in 0..9 {
+                let bit = 1 << digit;
+                if domains[index] & bit != 0
+                    && backward[index + 1][ambiguous_line_advance(state, digit)]
+                {
+                    support[index] |= bit;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod ambiguous_line_tests {
+    use super::*;
+
+    const COMPLETE_GRID: [u8; CELLS] = [
+        5, 3, 4, 6, 7, 8, 9, 1, 2, 6, 7, 2, 1, 9, 5, 3, 4, 8, 1, 9, 8, 3, 4, 2, 5, 6, 7, 8, 5, 9,
+        7, 6, 1, 4, 2, 3, 4, 2, 6, 8, 5, 3, 7, 9, 1, 7, 1, 3, 9, 2, 4, 8, 5, 6, 9, 6, 1, 5, 3, 7,
+        2, 8, 4, 2, 8, 7, 4, 1, 9, 6, 3, 5, 3, 4, 5, 2, 8, 6, 1, 7, 9,
+    ];
+
+    fn ambiguous_line(cells: &[usize]) -> AmbiguousLine {
+        AmbiguousLine {
+            cells: cells.to_vec(),
+            interpretations: [
+                AmbiguousLineInterpretation::Entropic,
+                AmbiguousLineInterpretation::Modular,
+                AmbiguousLineInterpretation::ParityLine,
+            ]
+            .into(),
+            exactly: 2,
+        }
+    }
+
+    #[test]
+    fn source_rule_pair_support_and_conflict_are_exact() {
+        let mut support = [0; 3];
+        ambiguous_line_support(&[1, 1 << 3, 1 << 6], 2, &mut support);
+        assert_eq!(support, [1, 1 << 3, 1 << 6]);
+
+        support = [0; 3];
+        ambiguous_line_support(&[1 << 1, 1 << 3, 1 << 6], 2, &mut support);
+        assert_eq!(support, [0; 3]);
+    }
+
+    #[test]
+    fn mixed_line_and_cage_rules_accept_a_complete_grid() {
+        let mut puzzle = super::super::VariantPuzzle::classic([0; CELLS]);
+        puzzle.rules = vec![
+            PuzzleRule::AmbiguousLines {
+                lines: vec![ambiguous_line(&[3, 4, 5])],
+            },
+            PuzzleRule::Entropic {
+                cells: vec![12, 4, 14],
+            },
+            PuzzleRule::KillerCages {
+                cages: vec![super::super::KillerCage {
+                    cells: vec![0, 1],
+                    sum: 8,
+                    ignored_cells: None,
+                }],
+                cover_grid: false,
+            },
+        ];
+        let compiled = puzzle.compile().unwrap();
+        assert!(compiled.candidates(&COMPLETE_GRID, &[0; CELLS]).is_ok());
+
+        let mut contradictory = super::super::VariantPuzzle::classic([0; CELLS]);
+        contradictory.rules.push(PuzzleRule::AmbiguousLines {
+            lines: vec![ambiguous_line(&[0, 1, 2])],
+        });
+        let compiled = contradictory.compile().unwrap();
+        let mut entries = [0; CELLS];
+        entries[..3].copy_from_slice(&[2, 4, 7]);
+        assert!(compiled.candidates(&entries, &[0; CELLS]).is_err());
+    }
 }
 
 /// Bit-sliced set of satisfying digit permutations for one transformed clue.
@@ -181,23 +342,99 @@ impl LineConstraint {
                     VariantTechnique::Arrow,
                 )
             }
-            PuzzleRule::PillArrow { pill, cells, .. } => {
-                let [tens, ones] = *pill;
-                if cells.is_empty()
-                    || (tens / 9).abs_diff(ones / 9) > 1
-                    || (tens % 9).abs_diff(ones % 9) > 1
+            PuzzleRule::AverageArrow { circle, cells } => {
+                if !(1..=9).contains(&cells.len()) {
+                    return Err(invalid);
+                }
+                let cells: Vec<_> = std::iter::once(*circle)
+                    .chain(cells.iter().copied())
+                    .collect();
+                (
+                    cells,
+                    LineKind::AverageArrow,
+                    VariantTechnique::AverageArrow,
+                )
+            }
+            PuzzleRule::ProductArrow { circle, cells } => {
+                if !(1..=9).contains(&cells.len()) {
+                    return Err(invalid);
+                }
+                let cells: Vec<_> = std::iter::once(*circle)
+                    .chain(cells.iter().copied())
+                    .collect();
+                (
+                    cells,
+                    LineKind::ProductArrow,
+                    VariantTechnique::ProductArrow,
+                )
+            }
+            PuzzleRule::PillArrow {
+                pill,
+                cells,
+                from_tens,
+                from_hundreds,
+            } => {
+                let valid_pill = match pill.as_slice() {
+                    [tens, ones] => {
+                        (tens / 9).abs_diff(ones / 9) <= 1 && (tens % 9).abs_diff(ones % 9) <= 1
+                    }
+                    [hundreds, tens, ones] => {
+                        (hundreds / 9 == tens / 9
+                            && tens / 9 == ones / 9
+                            && (hundreds % 9).abs_diff(tens % 9) == 1
+                            && (tens % 9).abs_diff(ones % 9) == 1)
+                            || (hundreds % 9 == tens % 9
+                                && tens % 9 == ones % 9
+                                && (hundreds / 9).abs_diff(tens / 9) == 1
+                                && (tens / 9).abs_diff(ones / 9) == 1)
+                    }
+                    _ => false,
+                };
+                if !valid_pill
+                    || cells.is_empty()
+                    || *from_hundreds && (pill.len() != 3 || *from_tens)
                 {
                     return Err(invalid);
                 }
                 let cells = pill.iter().chain(cells).copied().collect();
-                (cells, LineKind::PillArrow, VariantTechnique::PillArrow)
+                (
+                    cells,
+                    LineKind::PillArrow {
+                        pill_len: pill.len(),
+                    },
+                    VariantTechnique::PillArrow,
+                )
             }
-            PuzzleRule::Renban { cells, segments } => {
-                if !(1..=9).contains(&cells.len()) || !super::drawing_paths_cover(cells, segments) {
+            PuzzleRule::Renban {
+                cells,
+                segments,
+                ignored_cells,
+            } => {
+                if cell_mask(cells).is_none() || !super::drawing_paths_cover(cells, segments) {
                     return Err(invalid);
                 }
-                puzzle.add_peers(cell_mask(cells).ok_or(invalid)?);
-                (cells.clone(), LineKind::Renban, VariantTechnique::Renban)
+                let ignored_mask = match ignored_cells.as_deref() {
+                    Some(ignored) => {
+                        let mask = cell_mask(ignored).ok_or(invalid)?;
+                        if mask.count_ones() as usize != ignored.len()
+                            || ignored.iter().any(|cell| !cells.contains(cell))
+                        {
+                            return Err(invalid);
+                        }
+                        mask
+                    }
+                    None => 0,
+                };
+                let visible: Vec<_> = cells
+                    .iter()
+                    .copied()
+                    .filter(|cell| ignored_mask & (1u128 << *cell) == 0)
+                    .collect();
+                if !(1..=9).contains(&visible.len()) {
+                    return Err(invalid);
+                }
+                puzzle.add_peers(cell_mask(&visible).ok_or(invalid)?);
+                (visible, LineKind::Renban, VariantTechnique::Renban)
             }
             PuzzleRule::ConsecutiveRun { cells, color, .. }
             | PuzzleRule::DistinctCells { cells, color } => {
@@ -223,6 +460,17 @@ impl LineConstraint {
                     _ => (LineKind::DistinctCells, VariantTechnique::DistinctCells),
                 };
                 (cells.clone(), kind, technique)
+            }
+            PuzzleRule::BulblessThermometer { cells } => {
+                if !(2..=9).contains(&cells.len()) {
+                    return Err(invalid);
+                }
+                puzzle.add_peers(cell_mask(cells).ok_or(invalid)?);
+                (
+                    cells.clone(),
+                    LineKind::BulblessThermometer,
+                    VariantTechnique::BulblessThermometer,
+                )
             }
             PuzzleRule::InsideGrid { rows } => {
                 let grid = inside_grid::InsideGrid::compile(puzzle, rows).ok_or(invalid)?;
@@ -444,6 +692,35 @@ impl LineConstraint {
         })
     }
 
+    pub(super) fn compile_ambiguous(
+        index: usize,
+        line: &AmbiguousLine,
+    ) -> Result<Self, VariantDefinitionError> {
+        let invalid = VariantDefinitionError::InvalidRule(index);
+        let expected = [
+            AmbiguousLineInterpretation::Entropic,
+            AmbiguousLineInterpretation::Modular,
+            AmbiguousLineInterpretation::ParityLine,
+        ];
+        let mut interpretations = line.interpretations.clone();
+        interpretations.sort_unstable();
+        if !(3..=CELLS).contains(&line.cells.len())
+            || cell_mask(&line.cells).is_none()
+            || interpretations.as_slice() != expected
+            || line.exactly != 2
+        {
+            return Err(invalid);
+        }
+        Ok(Self {
+            cells: line.cells.clone(),
+            kind: LineKind::AmbiguousLine {
+                exactly: line.exactly,
+            },
+            technique: VariantTechnique::AmbiguousLine,
+            rule_index: index,
+        })
+    }
+
     pub(super) fn group_phases(&self) -> Option<(&[usize], [u16; 3])> {
         let LineKind::ThreeGroups(line) = &self.kind else {
             return None;
@@ -596,12 +873,15 @@ impl LineConstraint {
                     }
                 }
             }
-            LineKind::PillArrow => pill_arrow_support(domains, support),
+            LineKind::AverageArrow => average_arrow_support(domains, support),
+            LineKind::ProductArrow => product_arrow_support(domains, support),
+            LineKind::PillArrow { pill_len } => pill_arrow_support(domains, support, *pill_len),
             LineKind::Sum(total) => sum_support(domains, 1 << total, support),
             LineKind::Renban => renban_support::<9, 512>(domains, support),
             LineKind::ConsecutiveRun { from_bulb } => {
                 consecutive_run_support(domains, support, *from_bulb)
             }
+            LineKind::BulblessThermometer => bulbless_thermometer_support(domains, support),
             LineKind::InsideGrid(grid) => grid.support(domains, support),
             LineKind::DistinctCells => {
                 let union = domains.iter().fold(0, |union, mask| union | mask);
@@ -617,6 +897,9 @@ impl LineConstraint {
                 }
             }
             LineKind::ThreeGroups(line) => line.support(domains, support),
+            LineKind::AmbiguousLine { exactly } => {
+                ambiguous_line_support(domains, *exactly, support)
+            }
             LineKind::DigitOrder { digits } => digit_order_support(digits, domains, support),
             LineKind::ForbiddenEntropicConnection => {
                 forbidden_entropic_connection_support(domains, support)
@@ -638,6 +921,51 @@ impl LineConstraint {
                 terrain_sandwich_support(satisfying_rows, domains, support)
             }
         }
+    }
+}
+
+fn bulbless_thermometer_support(domains: &[u16], support: &mut [u16]) {
+    let mut increasing = [0; 9];
+    increasing_support(domains, &mut increasing[..domains.len()]);
+
+    let mut reversed_domains = [0; 9];
+    for (target, &source) in reversed_domains.iter_mut().zip(domains.iter().rev()) {
+        *target = source;
+    }
+    let mut decreasing = [0; 9];
+    increasing_support(
+        &reversed_domains[..domains.len()],
+        &mut decreasing[..domains.len()],
+    );
+
+    for index in 0..domains.len() {
+        support[index] |= increasing[index] | decreasing[domains.len() - index - 1];
+    }
+}
+
+fn increasing_support(domains: &[u16], support: &mut [u16]) {
+    let mut forward = [0; 9];
+    let mut backward = [0; 9];
+    forward[0] = domains[0];
+    for index in 1..domains.len() {
+        for digit in digits(domains[index]) {
+            let smaller = digit_bit(digit) - 1;
+            if forward[index - 1] & smaller != 0 {
+                forward[index] |= digit_bit(digit);
+            }
+        }
+    }
+    backward[domains.len() - 1] = domains[domains.len() - 1];
+    for index in (0..domains.len() - 1).rev() {
+        for digit in digits(domains[index]) {
+            let larger = DIGITS & !(digit_bit(digit) | (digit_bit(digit) - 1));
+            if backward[index + 1] & larger != 0 {
+                backward[index] |= digit_bit(digit);
+            }
+        }
+    }
+    for index in 0..domains.len() {
+        support[index] |= forward[index] & backward[index];
     }
 }
 
@@ -1252,21 +1580,146 @@ pub(crate) fn sum_support_with_prefix_and_offset<const WORDS: usize>(
     matched
 }
 
-fn pill_arrow_support(domains: &[u16], support: &mut [u16]) {
-    let ones = u128::from(domains[1]);
-    let shift = |tens: u8| 10 * tens + 1;
-    let totals = digits(domains[0]).fold(0, |totals, tens| totals | (ones << shift(tens)));
-    let [matched] = sum_support_with_prefix(
-        &domains[2..],
-        [totals],
-        &mut support[2..],
-        &mut [[0]; CELLS],
-    );
-    for tens in digits(domains[0]) {
-        let trailing = ((matched >> shift(tens)) & ones) as u16;
-        if trailing != 0 {
-            support[0] |= digit_bit(tens);
-            support[1] |= trailing;
+fn pill_arrow_support(domains: &[u16], support: &mut [u16], pill_len: usize) {
+    if pill_len == 2 {
+        let mut totals = 0u128;
+        for tens in digits(domains[0]) {
+            for ones in digits(domains[1]) {
+                totals |= 1 << (10 * usize::from(tens) + usize::from(ones));
+            }
+        }
+        let [matched] = sum_support_with_prefix(
+            &domains[2..],
+            [totals],
+            &mut support[2..],
+            &mut [[0]; CELLS],
+        );
+        for tens in digits(domains[0]) {
+            for ones in digits(domains[1]) {
+                if matched & (1 << (10 * usize::from(tens) + usize::from(ones))) != 0 {
+                    support[0] |= digit_bit(tens);
+                    support[1] |= digit_bit(ones);
+                }
+            }
+        }
+    } else {
+        let mut totals = [0u128; 8];
+        for hundreds in digits(domains[0]) {
+            for tens in digits(domains[1]) {
+                for ones in digits(domains[2]) {
+                    let total =
+                        100 * usize::from(hundreds) + 10 * usize::from(tens) + usize::from(ones);
+                    totals[total / 128] |= 1 << (total % 128);
+                }
+            }
+        }
+        let matched = sum_support_with_prefix(
+            &domains[3..],
+            totals,
+            &mut support[3..],
+            &mut [[0; 8]; CELLS],
+        );
+        for hundreds in digits(domains[0]) {
+            for tens in digits(domains[1]) {
+                for ones in digits(domains[2]) {
+                    let total =
+                        100 * usize::from(hundreds) + 10 * usize::from(tens) + usize::from(ones);
+                    if matched[total / 128] & (1 << (total % 128)) != 0 {
+                        support[0] |= digit_bit(hundreds);
+                        support[1] |= digit_bit(tens);
+                        support[2] |= digit_bit(ones);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn average_arrow_support(domains: &[u16], support: &mut [u16]) {
+    let shaft = &domains[1..];
+    let shaft_length = shaft.len();
+    let mut circle_support = 0;
+    let mut shaft_support = vec![0; shaft_length];
+
+    for circle in digits(domains[0]) {
+        let total = usize::from(circle) * shaft_length;
+        let mut support_for_total = vec![0; shaft_length];
+        sum_support(shaft, 1 << total, &mut support_for_total);
+        if support_for_total.iter().all(|&mask| mask == 0) {
+            continue;
+        }
+        circle_support |= digit_bit(circle);
+        for (supported, candidate_support) in shaft_support.iter_mut().zip(support_for_total) {
+            *supported |= candidate_support;
+        }
+    }
+
+    support[0] = circle_support;
+    support[1..].copy_from_slice(&shaft_support);
+}
+
+fn product_arrow_support(domains: &[u16], support: &mut [u16]) {
+    let shaft = &domains[1..];
+    let mut prefix = vec![0u16; shaft.len() + 1];
+    let mut suffix = vec![0u16; shaft.len() + 1];
+    prefix[0] = 1 << 1;
+    for (index, &domain) in shaft.iter().enumerate() {
+        for product in 1..=9 {
+            if prefix[index] & (1 << product) == 0 {
+                continue;
+            }
+            for digit in digits(domain) {
+                let next = product * usize::from(digit);
+                if next <= 9 {
+                    prefix[index + 1] |= 1 << next;
+                }
+            }
+        }
+    }
+    suffix[shaft.len()] = 1 << 1;
+    for index in (0..shaft.len()).rev() {
+        for product in 1..=9 {
+            if suffix[index + 1] & (1 << product) == 0 {
+                continue;
+            }
+            for digit in digits(shaft[index]) {
+                let next = product * usize::from(digit);
+                if next <= 9 {
+                    suffix[index] |= 1 << next;
+                }
+            }
+        }
+    }
+
+    let mut circle_support = 0;
+    for circle in digits(domains[0]) {
+        if prefix[shaft.len()] & (1 << usize::from(circle)) != 0 {
+            circle_support |= digit_bit(circle);
+        }
+    }
+    support[0] |= circle_support;
+
+    for (index, &domain) in shaft.iter().enumerate() {
+        for digit in digits(domain) {
+            let mut supported = false;
+            'products: for circle in digits(circle_support) {
+                for left in 1..=9 {
+                    if prefix[index] & (1 << left) == 0 {
+                        continue;
+                    }
+                    for right in 1..=9 {
+                        if suffix[index + 1] & (1 << right) != 0
+                            && left * usize::from(digit) * right == usize::from(circle)
+                        {
+                            supported = true;
+                            break 'products;
+                        }
+                    }
+                }
+            }
+            if supported {
+                support[index + 1] |= digit_bit(digit);
+            }
         }
     }
 }

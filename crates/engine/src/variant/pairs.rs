@@ -120,6 +120,7 @@ pub(super) struct PairClue {
     pub source: Arc<RuleSource>,
     pub cells: Vec<usize>,
     links: Vec<PairConstraint>,
+    pub minimum_step: Option<u8>,
 }
 
 impl PairClue {
@@ -478,7 +479,20 @@ impl PairCompiler {
             PuzzleRule::Thermometer { cells } => {
                 let source = source(VariantTechnique::Thermometer);
                 valid_cells(cells, 2..=9)?;
-                self.clues.push(path(&source, cells, |a, b| a < b));
+                self.clues.push(thermometer_path(&source, cells, 1));
+            }
+            PuzzleRule::SlowThermometer { cells } => {
+                let source = source(VariantTechnique::SlowThermometer);
+                valid_cells(cells, 2..=CELLS)?;
+                self.clues.push(path(&source, cells, |a, b| a <= b));
+            }
+            PuzzleRule::FastThermometer { cells, min_step } => {
+                let source = source(VariantTechnique::Thermometer);
+                valid_cells(cells, 2..=CELLS)?;
+                if !(2..=3).contains(min_step) || cells.len() > 8 / usize::from(*min_step) + 1 {
+                    return Err(invalid);
+                }
+                self.clues.push(thermometer_path(&source, cells, *min_step));
             }
             PuzzleRule::Palindrome { cells, segments } => {
                 let source = source(VariantTechnique::Palindrome);
@@ -496,6 +510,7 @@ impl PairCompiler {
                     source,
                     cells: cells.clone(),
                     links,
+                    minimum_step: None,
                 });
             }
             PuzzleRule::Whispers {
@@ -515,6 +530,23 @@ impl PairCompiler {
                 self.clues.push(path(&source, cells, |a, b| {
                     a.abs_diff(b) >= *min_difference
                 }));
+            }
+            PuzzleRule::SameParityLine { cells } | PuzzleRule::ParityLine { cells } => {
+                let same_parity = matches!(rule, PuzzleRule::SameParityLine { .. });
+                let technique = if same_parity {
+                    VariantTechnique::SameParityLine
+                } else {
+                    VariantTechnique::ParityLine
+                };
+                let source = source(technique);
+                if !(2..=CELLS + 1).contains(&cells.len())
+                    || cells.iter().any(|&cell| cell >= CELLS)
+                    || cells.windows(2).any(|pair| pair[0] == pair[1])
+                {
+                    return Err(invalid);
+                }
+                self.clues
+                    .push(path(&source, cells, |a, b| (a % 2 == b % 2) == same_parity));
             }
             _ => unreachable!("other constraints compile separately"),
         }
@@ -662,6 +694,7 @@ fn finish_markers(
             source,
             cells: cells.to_vec(),
             links: vec![PairConstraint::new(cells, marker.allowed)],
+            minimum_step: None,
         });
     }
     start..clues.len()
@@ -676,6 +709,7 @@ fn pair(
         source: Arc::clone(source),
         cells: cells.to_vec(),
         links: vec![link(cells, relation)],
+        minimum_step: None,
     }
 }
 
@@ -695,6 +729,24 @@ fn path(source: &Arc<RuleSource>, cells: &[usize], relation: impl Fn(u8, u8) -> 
             scope
         }),
         links,
+        minimum_step: None,
+    }
+}
+
+fn thermometer_path(source: &Arc<RuleSource>, cells: &[usize], minimum_step: u8) -> PairClue {
+    let links = cells
+        .windows(2)
+        .map(|pair| {
+            link([pair[0], pair[1]], |a, b| {
+                u16::from(a) + u16::from(minimum_step) <= u16::from(b)
+            })
+        })
+        .collect();
+    PairClue {
+        source: Arc::clone(source),
+        cells: cells.to_vec(),
+        links,
+        minimum_step: Some(minimum_step),
     }
 }
 

@@ -19,10 +19,12 @@ fn crossing_cages() -> VariantPuzzle {
             KillerCage {
                 cells: (0..8).collect(),
                 sum: 43,
+                ignored_cells: None,
             },
             KillerCage {
                 cells: vec![8, 17],
                 sum: 10,
+                ignored_cells: None,
             },
         ],
         cover_grid: false,
@@ -86,6 +88,7 @@ fn cage_combinations_use_candidate_locations_and_keep_proofs_explicit() {
         cages: vec![KillerCage {
             cells: vec![0, 1],
             sum: 8,
+            ignored_cells: None,
         }],
         cover_grid: false,
     });
@@ -338,6 +341,7 @@ fn each_local_rule_explains_a_candidate_that_its_relationship_excludes() {
             PuzzleRule::Renban {
                 cells: vec![0, 40, 80],
                 segments: None,
+                ignored_cells: None,
             },
             &[(0, 2), (40, 4)],
             [80, 6],

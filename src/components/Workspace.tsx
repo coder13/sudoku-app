@@ -10,7 +10,7 @@ import type { DifficultyPreference } from '../sudoku/difficulty'
 import { collectionDownloads } from '../sudoku/collection-downloads'
 import { isRectangularSize } from '../sudoku/grid'
 import { gameGenerationVariant, newPuzzleDifficulty } from '../sudoku/new-puzzle'
-import { EMPTY, makeGame, shouldOfferPuzzleSave, type ErrorMode } from '../sudoku/game'
+import { EMPTY, makeGame, shouldOfferPuzzleSave, type ErrorMode, type Game } from '../sudoku/game'
 import type { CellReferenceStyle } from '../sudoku/hints'
 import { inProgress } from '../sudoku/puzzle-activity'
 import { puzzleTiming } from '../sudoku/puzzle-timing'
@@ -43,6 +43,8 @@ import { SyncConnectionStatus } from './SyncConnectionStatus'
 import { usePageAppearance } from './usePageAppearance'
 import { usePlayPreference } from './usePlayPreference'
 import { Worktable, type WorktableActions } from './Worktable'
+import { RollPlay } from './RollPuzzle'
+import { DeconstructionPlay } from './DeconstructionPuzzle'
 
 type Panel = 'import' | 'share' | 'export' | 'publish' | 'cages' | 'sized-rules' | 'jigsaw-regions' | null
 type SettingsReturnLocation = { href: string; left: number; top: number; articleTop: number }
@@ -175,8 +177,8 @@ export function SudokuShell({ children }: { children: ReactNode }) {
   }
   const mobile = useMobileLayout()
   const workspaceMode = mobile ? 'standard' : preferredWorkspaceMode
-  const desktopStandard = !mobile && workspaceMode === 'standard'
-  const advancedShell = workspaceMode === 'advanced' && (playing || learning)
+  const desktopStandard = !mobile && workspaceMode === 'standard' && !game?.roll
+  const advancedShell = workspaceMode === 'advanced' && (playing && !game?.roll || learning)
   const activeLeftPanelOpen = learning ? advancedPanels.articles : advancedPanels.left
   const colorModeIndex = COLOR_MODE_ORDER.indexOf(appearance.colorMode)
   const nextColorMode = COLOR_MODE_ORDER[(colorModeIndex + 1) % COLOR_MODE_ORDER.length]
@@ -597,6 +599,26 @@ export function SudokuShell({ children }: { children: ReactNode }) {
             : 'Link the device that has this puzzle to open it here.'}</p>}
           <Button variant="primary" onClick={() => openSettings('device-sync')}>Device sync</Button>
           <Link className={buttonClassName()} to="/puzzles/browse">Return to puzzles</Link>
+        </main>
+      ) : playing && game?.roll ? (
+        <main id="sudoku-workspace" className="page roll-page" aria-label="Sudoku workspace">
+          {!storageAvailable && <p className="workspace-error" role="alert">Local storage is unavailable. Changes may be lost.</p>}
+          {linkError && <p className="workspace-error" role="alert">{linkError}</p>}
+          <RollPlay key={game.id} game={game as Game & { roll: NonNullable<Game['roll']> }} modalOpen={panel !== null || menuOpen || settingsRoute}
+            pausedOnLaunch={pausedOnLaunch} onResumeLaunch={() => {
+              playSession.set(game.id, 'launchPaused', false)
+              setOpeningOnLaunch(false)
+            }} onShare={() => setPanel('share')} />
+        </main>
+      ) : playing && game?.deconstruction ? (
+        <main id="sudoku-workspace" className="page deconstruction-page" aria-label="Sudoku workspace">
+          {!storageAvailable && <p className="workspace-error" role="alert">Local storage is unavailable. Changes may be lost.</p>}
+          {linkError && <p className="workspace-error" role="alert">{linkError}</p>}
+          <DeconstructionPlay key={game.id} game={game as Game & { deconstruction: NonNullable<Game['deconstruction']> }}
+            modalOpen={panel !== null || menuOpen || settingsRoute} pausedOnLaunch={pausedOnLaunch} onResumeLaunch={() => {
+              playSession.set(game.id, 'launchPaused', false)
+              setOpeningOnLaunch(false)
+            }} onShare={() => setPanel('share')} />
         </main>
       ) : playing ? (
         <main ref={playPageRef} id="sudoku-workspace" className={`page ${resizeMode ? 'resize-active' : ''} ${workspaceMode === 'advanced' ? 'advanced-workspace-page' : 'standard-workspace-page'}`} aria-label="Sudoku workspace"

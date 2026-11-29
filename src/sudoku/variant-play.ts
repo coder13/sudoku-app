@@ -1,5 +1,5 @@
 import { playVariantPuzzle } from './fog.ts'
-import { puzzleForVariantTools, type VariantToolId } from './variants.ts'
+import { activeRenbanCells, puzzleForVariantTools, type VariantToolId } from './variants.ts'
 import { currentDifficulty, difficultyIndex } from './difficulty.ts'
 import { EngineError, runEngine, type Difficulty, type EngineRunner, type TechniqueCatalog, type VariantClueLayout, type VariantGenerationRequest, type VariantPosition, type VariantPuzzle } from './engine.ts'
 import { EMPTY, type Game, valuesOf } from './game.ts'
@@ -51,26 +51,28 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
       throw error
     })
   const rules = puzzle?.rules ?? []
-  const renbans = rules.filter(rule => rule.type === 'renban').filter(rule => rule.cells.length >= 2)
+  const renbans = rules.filter(rule => rule.type === 'renban')
+    .map(rule => activeRenbanCells(rule)).filter(cells => cells.length >= 2)
   const rays = [...rules.filter(rule => rule.type === 'little-killer'), ...(layouts ?? []).flatMap(
     layout => layout.type === 'outside' && layout.clue === 'little-killer' ? [layout] : [])]
   const regionSumLines = rules.filter(rule => rule.type === 'region-sum')
   const hasMatchingCells = rules.some(rule => rule.type === 'palindrome' || rule.type === 'clone')
   const hasLinkedClues = hasBetweenAndPairClues(rules, layouts) || hasMatchingAndPairClues(rules, layouts)
   const hasKropki = hasPrintedKropki(rules) || layouts?.some(layout => layout.type === 'markers' && layout.family === 'kropki')
-  const hasThermometer = rules.some(rule => rule.type === 'thermometer')
+  const hasThermometer = rules.some(rule => rule.type === 'thermometer' || rule.type === 'fast-thermometer')
+  const hasSlowThermometer = rules.some(rule => rule.type === 'slow-thermometer')
   const hasMiracleArrows = puzzle?.extendedLogic && puzzle.givens === EMPTY && rules.some(rule => rule.type === 'arrow')
   const hasGroupLine = rules.some(rule => rule.type === 'entropic' || rule.type === 'modular')
   const hasGroupPairs = hasGroupLine && (rules.some(rule =>
     rule.type === 'kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
     layouts?.some(layout => layout.type === 'markers' || layout.type === 'adjacent-total' || layout.type === 'inequality'))
-  if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
+  if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasSlowThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
 
   const joined = rays.filter(ray =>
-    renbans.some(renban => renban.cells.every(cell => ray.cells.includes(cell))))
-  const hasRenbanGroups = renbans.filter(rule => rule.cells.length === 3 || rule.cells.length === 4).length >= 3
+    renbans.some(renban => renban.every(cell => ray.cells.includes(cell))))
+  const hasRenbanGroups = renbans.filter(cells => cells.length === 3 || cells.length === 4).length >= 3
   const hasCompanion = joined.some(ray => renbans.some(renban =>
-    renban.cells.filter(cell => ray.cells.includes(cell)).length === 1))
+    renban.filter(cell => ray.cells.includes(cell)).length === 1))
   return playProfile.then(({ techniqueOrder: order, catalog, tiers, firstBeyondHard }) => {
     const renbanOrder = renbans.length ? withRenbanTechniques(order) : order
     const rayOrder = rays.length ? withLittleKillerHouses(renbanOrder) : renbanOrder
@@ -98,6 +100,7 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
     ]
     const techniqueOrder = withMediumVariantTechniques(withLateChecks, tiers, [
       ...(hasThermometer ? ['thermometer-house-support'] : []),
+      ...(hasSlowThermometer ? ['slow-thermometer'] : []),
       ...(hasMiracleArrows ? ['arrow-house-support'] : []),
       ...(hasKropki ? ['kropki-house-support'] : []),
     ])
@@ -169,16 +172,22 @@ export function variantPosition(
   const entries = variant.fog && position
     ? [...position.entries].map((digit, cell) => puzzle.givens[cell] === '0' ? digit : '0').join('')
     : position?.entries
-  const hasAqre = puzzle.rules?.some(rule => rule.type === 'aqre')
-  const shades = hasAqre ? position?.shades ?? (() => {
+  const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko' || rule.type === 'colored-groups')
+  const shades = hasShadeLayer ? (() => {
     const initial = Array(puzzle.givens.length).fill('0')
-    for (const rule of puzzle.rules ?? []) if (rule.type === 'aqre') for (const given of rule.givenShades) {
-      initial[given.cell] = given.shade === 'shaded' ? '2' : '1'
+    for (const rule of puzzle.rules ?? []) {
+      if (rule.type === 'aqre') for (const given of rule.givenShades) {
+        initial[given.cell] = given.shade === 'shaded' ? '2' : '1'
+      }
+      if (rule.type === 'kurodoko') for (const cell of rule.clueCells) initial[cell] = '1'
+    }
+    for (let cell = 0; cell < initial.length; cell++) {
+      if (position?.shades?.[cell] && position.shades[cell] !== '0') initial[cell] = position.shades[cell]
     }
     return initial.join('')
   })() : undefined
   return { puzzle, entries, eliminations: position?.eliminations,
-    ...(hasAqre && { shades }) }
+    ...(hasShadeLayer && { shades }) }
 }
 
 export async function playCandidates(game: Game, run: EngineRunner = runEngine, variantRules?: readonly VariantToolId[]) {
@@ -194,6 +203,12 @@ export async function playCandidates(game: Game, run: EngineRunner = runEngine, 
     if (error instanceof EngineError && (error.code === 'conflict' || error.code === 'unsolvable')) return null
     throw error
   }
+}
+
+/** Return shade domains supported by a complete Kurodoko coloring. */
+export async function kurodokoShadeCandidates(game: Game, run: EngineRunner = runEngine) {
+  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups')) return null
+  return run({ type: 'variant', operation: 'shade-candidates', position: variantPosition(game.variant, game.position) })
 }
 
 export async function variantHintOrder(puzzle: VariantPuzzle) {

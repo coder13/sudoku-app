@@ -160,7 +160,8 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         case 'unknown-cage-sums': return { ...rule, cages: rule.cages.map(cage => cage.map(cell)) }
         case 'anti-knight': case 'anti-king': return rule
         case 'killer-cages':
-          return { ...rule, cages: rule.cages.map((cage) => ({ ...cage, cells: cage.cells.map(cell) })) }
+          return { ...rule, cages: rule.cages.map((cage) => ({ ...cage, cells: cage.cells.map(cell),
+            ...(cage.ignoredCells && { ignoredCells: cage.ignoredCells.map(cell) }) })) }
         case 'parity': case 'digit-restriction': case 'extra-house': case 'distinct-cells': case 'consecutive-run': return { ...rule, cells: rule.cells.map(cell) }
         case 'entropy-window-group': return { ...rule, cells: rule.cells.map(cell).sort((a, b) => a - b) as [number, number, number, number] }
         case 'forbidden-entropic-connection': return { ...rule, cells: rule.cells.map(cell) as [number, number, number, number] }
@@ -176,6 +177,10 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         // Global Entropy's optional groups partition digits, so the rule itself
         // has no geometry to transform.
         case 'global-entropy': return rule
+        case 'ambiguous-lines': return { ...rule, lines: rule.lines.map(line => ({
+          ...line,
+          cells: line.cells.map(cell),
+        })) }
         case 'digit-order': return { ...rule, cells: rule.cells.map(cell) }
         case 'distant-neighbors': return { ...rule, markedCells: rule.markedCells.map(cell) }
         case 'lettered-quadruples': return { ...rule, clues: rule.clues.map(clue => ({
@@ -204,16 +209,25 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         case 'clone': return { ...rule, groups: rule.groups.map(group => group.map(cell)) }
         case 'inequality': return { ...rule, less: cell(rule.less), greater: cell(rule.greater) }
         case 'minimum': case 'maximum': return { ...rule, cells: rule.cells.map(cell) }
+        case 'kurodoko': case 'colored-groups': return { ...rule, clueCells: rule.clueCells.map(cell) }
         case 'labeled-dots': return { ...rule, marks: rule.marks.map(mark => ({
           ...mark, cells: [cell(mark.cells[0]), cell(mark.cells[1])] as const,
         })) }
         case 'non-consecutive': return { ...rule, ...(rule.except && { except: rule.except.map(([a, b]) => [cell(a), cell(b)] as const) }) }
-        case 'entropic': case 'modular': case 'whispers': return { ...rule, cells: rule.cells.map(cell) }
-        case 'palindrome': case 'renban': case 'region-sum': return { ...rule, cells: rule.cells.map(cell),
+        case 'entropic': case 'modular': case 'whispers': case 'same-parity-line': case 'parity-line': return { ...rule, cells: rule.cells.map(cell) }
+        case 'palindrome': case 'region-sum': return { ...rule, cells: rule.cells.map(cell),
           ...(rule.segments && { segments: rule.segments.map(path => path.map(cell)) }) }
-        case 'thermometer': case 'between': case 'lockout': return { ...rule, cells: rule.cells.map(cell) }
-        case 'arrow': return { ...rule, circle: cell(rule.circle), cells: rule.cells.map(cell) }
-        case 'pill-arrow': return { ...rule, pill: [cell(rule.pill[0]), cell(rule.pill[1])], cells: rule.cells.map(cell) }
+        case 'renban': return { ...rule, cells: rule.cells.map(cell),
+          ...(rule.ignoredCells && { ignoredCells: rule.ignoredCells.map(cell) }),
+          ...(rule.segments && { segments: rule.segments.map(path => path.map(cell)) }) }
+        case 'thermometer': case 'slow-thermometer': case 'fast-thermometer': case 'bulbless-thermometer': case 'between': case 'lockout': return { ...rule, cells: rule.cells.map(cell) }
+        case 'arrow': case 'average-arrow': case 'product-arrow': return { ...rule, circle: cell(rule.circle), cells: rule.cells.map(cell) }
+        case 'pill-arrow': {
+          const pill = rule.pill.length === 2
+            ? [cell(rule.pill[0]), cell(rule.pill[1])] as const
+            : [cell(rule.pill[0]), cell(rule.pill[1]), cell(rule.pill[2])] as const
+          return { ...rule, pill, cells: rule.cells.map(cell) }
+        }
         case 'kropki': {
           const reflectMarks = (marks: typeof rule.consecutive) =>
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }

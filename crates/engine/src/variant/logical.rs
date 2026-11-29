@@ -27,6 +27,7 @@ const GROUP_ORDER_ELIMINATION_SCORING_VERSION: u32 = 25;
 const CONDITIONAL_NEIGHBOR_SCORING_VERSION: u32 = 26;
 const VARIANT_LINKS_SCORING_VERSION: u32 = 27;
 const CLUE_LINKS_SCORING_VERSION: u32 = 28;
+const NEW_VARIANT_TECHNIQUES_SCORING_VERSION: u32 = 29;
 const UNIQUENESS_PROBE_NODES: u32 = 4096;
 const COMPLETION_PROBE_NODES: u32 = 512;
 const ALTERNATIVE_WITNESS_NODES: u32 = 4096;
@@ -178,12 +179,22 @@ catalog! {
     DigitOrder: "digit-order", 35, Medium;
     /// Find increasing assignments along a thermometer.
     Thermometer: "thermometer", 26, Easy;
+    /// Fit non-decreasing assignments along a Slow Thermometer.
+    SlowThermometer: "slow-thermometer", 26, Easy;
+    /// Fit increasing assignments in either direction along a Bulbless Thermometer.
+    BulblessThermometer: "bulbless-thermometer", 26, Easy;
     /// Require every printed digit occurrence in the four cells touching a circle.
     Quadruple: "quadruple", 27, Medium;
     /// Use the shared digit key of a puzzle's lettered circles.
     LetteredQuadruples: "lettered-quadruples", 58, Hard;
     /// Find possible digit differences along a Whispers line.
     Whispers: "whispers", 27, Medium;
+    /// Apply the shared odd or even parity across one line.
+    SameParityLine: "same-parity-line", 12, Easy;
+    /// Apply alternating odd and even parity along one line.
+    ParityLine: "parity-line", 12, Easy;
+    /// Check which complete line interpretations can coexist on an ambiguous path.
+    AmbiguousLine: "ambiguous-line", 48, Medium;
     /// Apply the repeating low, medium and high groups along an Entropic line.
     Entropic: "entropic", 27, Medium;
     /// Apply the repeating remainder groups along a Modular line, including when a two-cell sum fixes or excludes a group.
@@ -192,6 +203,10 @@ catalog! {
     CageCombinations: "cage-combinations", 34, Easy;
     /// Find assignments whose path digits add to the digit in the circle.
     Arrow: "arrow", 36, Easy;
+    /// Find assignments whose path average equals the digit in the circle.
+    AverageArrow: "average-arrow", 36, Easy;
+    /// Find assignments whose path digits multiply to the digit in the circle.
+    ProductArrow: "product-arrow", 36, Easy;
     /// Match the path sum with the tens and ones digits in a pill.
     PillArrow: "pill-arrow", 34, Easy;
     /// Check a Whispers line together with the houses shared by its cells.
@@ -1450,6 +1465,19 @@ impl VariantPosition {
                 rating.scoring_version = rating
                     .scoring_version
                     .max(CONDITIONAL_NEIGHBOR_SCORING_VERSION);
+            } else if matches!(
+                technique,
+                VariantTechnique::SlowThermometer
+                    | VariantTechnique::BulblessThermometer
+                    | VariantTechnique::SameParityLine
+                    | VariantTechnique::ParityLine
+                    | VariantTechnique::AmbiguousLine
+                    | VariantTechnique::AverageArrow
+                    | VariantTechnique::ProductArrow
+            ) {
+                rating.scoring_version = rating
+                    .scoring_version
+                    .max(NEW_VARIANT_TECHNIQUES_SCORING_VERSION);
             } else if matches!(step.evidence, VariantEvidence::PeerLock { .. })
                 || matches!(technique, VariantTechnique::Classic(classic) if compiled.uses_variant_chains(classic))
             {
@@ -2148,9 +2176,8 @@ impl CompiledVariant {
                 }));
             }
             AntiKing | AntiKnight | Clone | Inequality | Kropki | NonConsecutive | Palindrome
-            | Thermometer | Whispers | Xv | AdjacentTotal => {
-                self.direct_pair_proofs(position, technique, &mut proofs)
-            }
+            | Thermometer | SlowThermometer | Whispers | SameParityLine | ParityLine | Xv
+            | AdjacentTotal => self.direct_pair_proofs(position, technique, &mut proofs),
             WhispersHouseSupport => self.whispers_house_proofs(position, &mut proofs),
             RenbanLockedDigit => self.renban_locks(position, &mut proofs),
             RenbanGroupCounts => self.renban_group_counts(position, &mut proofs),
@@ -2171,9 +2198,10 @@ impl CompiledVariant {
             ThermometerHouseSupport => self.thermometer_house_proofs(position, &mut proofs),
             ArrowHouseSupport => self.arrow_house_proofs(position, &mut proofs),
             KropkiHouseSupport => self.kropki_house_proofs(position, &mut proofs),
-            Arrow | PillArrow | Between | Lockout | ConsecutiveRun | InsideGrid | DistinctCells
-            | Entropic | Modular | DigitOrder | LittleKiller | RegionSum | Renban | Sandwich
-            | Skyscrapers | XSum => {
+            Arrow | AverageArrow | ProductArrow | PillArrow | Between | Lockout
+            | ConsecutiveRun | BulblessThermometer | InsideGrid | DistinctCells | Entropic
+            | Modular | AmbiguousLine | DigitOrder | LittleKiller | RegionSum | Renban
+            | Sandwich | Skyscrapers | XSum => {
                 self.direct_line_proofs(position, technique, &mut proofs);
             }
         }

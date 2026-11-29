@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { MINI_GRID } from '../src/sudoku/grid.ts'
+import { MINI_GRID, SIX_BOXLESS_GRID } from '../src/sudoku/grid.ts'
 import { test } from 'node:test'
 import type { VariantPuzzle } from '../src/sudoku/engine.ts'
 import { exportPuzzle, parsePuzzle, STARTER, type ShareFormat } from '../src/sudoku/formats.ts'
@@ -11,7 +11,7 @@ import { jigsawLayout, reflectVariant, variantSeeds } from '../src/sudoku/varian
 import { WINDOKU_REGIONS, isPlayablePuzzle, validVariantSave, variantDigitExclusions, variantHouseCells, variantHouseMasks, variantHouseName } from '../src/sudoku/variants.ts'
 import {
   applyDeduction, candidateCount, clearCandidateColors, completeCandidateMasks, conflictsOf, enter, fillEntries, hasCandidate, isPuzzleSaved, makeGame, marksOf, onlyCandidate, paintCandidate, redo,
-  createPuzzleBookmark, needsInitialCandidates, paintCandidateStroke, replaceCandidates, restartGame, restorePuzzleBookmark, setGamePaused, singleFromCandidates, STARTER_GAME, toggleCandidateGroup, undo, valuesOf,
+  createPuzzleBookmark, needsInitialCandidates, paintCandidateStroke, replaceCandidates, restartGame, restorePuzzleBookmark, setChaosRegionEdgeMark, setGamePaused, singleFromCandidates, STARTER_GAME, toggleCandidateGroup, undo, valuesOf,
 } from '../src/sudoku/game.ts'
 
 test('Pencil groups remove a partial match or add the whole group as one move', () => {
@@ -62,6 +62,23 @@ test('saved puzzle state is independent from its source and survives a reset', (
   const reset = restartGame({ ...STARTER_GAME, saved: true, archived: true })
   assert.equal(reset.saved, true)
   assert.equal(reset.archived, true)
+})
+
+test('Chaos Construction entries and provisional edges survive undo, redo, and reload', () => {
+  const base = {
+    ...makeGame('chaos-progress', 'Chaos Construction: Seven', '0'.repeat(36), 'imported', 1, SIX_BOXLESS_GRID),
+    sized: { rules: [{ type: 'chaos-construction' as const }], solution: '123456234561345612456123561234612345' },
+  }
+  const placed = enter(base, [0], 'value', 1)
+  const marked = setChaosRegionEdgeMark(placed, 0, 1, 'boundary')
+  assert.equal(marked.position.entries[0], '1')
+  assert.deepEqual(marked.position.regionEdges, { '0:1': 'boundary' })
+  assert.deepEqual(undo(marked).position, placed.position)
+  assert.deepEqual(redo(undo(marked)).position, marked.position)
+
+  const reloaded = readGame(marked.id, JSON.stringify(marked))
+  assert.equal(reloaded?.position.entries[0], '1')
+  assert.deepEqual(reloaded?.position.regionEdges, { '0:1': 'boundary' })
 })
 
 test('bookmarks survive saving and reset and restore the grid and sketch as one undo step', () => {

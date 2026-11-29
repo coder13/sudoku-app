@@ -309,6 +309,7 @@ fn played_entropy_keys_keep_cross_group_changes_and_numeric_companions_distinct(
             cages: vec![crate::variant::KillerCage {
                 cells: vec![60, 61],
                 sum: 10,
+                ignored_cells: None,
             }],
             cover_grid: false,
         },

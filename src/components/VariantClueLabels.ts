@@ -32,7 +32,12 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
         : `${name} mark, ${minimum ? 'smaller' : 'larger'} than each orthogonally adjacent cell`
       for (const cell of rule.cells) labels[cell].add(description)
     } else if (rule.type === 'killer-cages') {
-      for (const { cells, sum } of rule.cages) for (const cell of cells) labels[cell].add(`cage total ${sum}`)
+      for (const { cells, sum, ignoredCells = [] } of rule.cages) {
+        const ignored = new Set(ignoredCells)
+        for (const cell of cells) labels[cell].add(ignored.has(cell)
+          ? `Killer cage total ${sum}; this cell is ignored by the cage rule`
+          : `Killer cage total ${sum}; this cell counts toward it`)
+      }
     } else if (rule.type === 'product-cage') {
       for (const cell of rule.cells) labels[cell].add(`product cage with product ${rule.product}`)
     } else if (rule.type === 'digit-count') {
@@ -66,7 +71,7 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
     } else if (rule.type === 'renban') {
       renbanNumber++
       for (const cell of rule.cells) labels[cell].add(`Renban line ${renbanNumber}, ${rule.cells.length === 1
-        ? `one cell, any digit from 1 to ${size}` : `${rule.cells.length} different consecutive digits in any order`}`)
+        ? `one-cell set, any digit 1–${size}` : `${rule.cells.length} different consecutive digits in any order`}`)
     } else if (rule.type === 'region-sum') {
       regionSumNumber++
       for (const [part, cells] of sizedRegionSumParts(rule, grid).entries()) for (const cell of cells) {
@@ -118,6 +123,11 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
         labels[a].add(`fixed Crust region edge with ${at(b)}`)
         labels[b].add(`fixed Crust region edge with ${at(a)}`)
       }
+    } else if (rule.type === 'chaos-construction') {
+      for (const [a, b] of rule.boundaryClues ?? []) {
+        labels[a].add(`authored Chaos Construction boundary with ${at(b)}`)
+        labels[b].add(`authored Chaos Construction boundary with ${at(a)}`)
+      }
     } else if (rule.type === 'kropki') {
       for (const [marks, color] of [[rule.consecutive, 'white'], [rule.ratioTwo, 'black']] as const) {
         for (const [a, b] of marks?.pairs ?? []) {
@@ -131,6 +141,8 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
       rule.cells.forEach((cell, index) => labels[cell].add(index === 0 ? 'slow thermometer bulb' : index === rule.cells.length - 1 ? 'slow thermometer tip' : 'slow thermometer'))
     } else if (rule.type === 'whispers') {
       for (const cell of rule.cells) labels[cell].add(`Whispers line, neighboring digits differ by at least ${rule.minDifference}`)
+    } else if (rule.type === 'parity-line') {
+      for (const cell of new Set(rule.cells)) labels[cell].add('Alternating-Parity Line, neighboring digits alternate odd and even')
     } else if (rule.type === 'xv') {
       for (const [pairs, total, marker] of [[rule.five?.pairs ?? [], 5, 'V'], [rule.ten?.pairs ?? [], 10, 'X']] as const) {
         for (const [a, b] of pairs) {
@@ -238,6 +250,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'distinct-cells':
         for (const cell of rule.cells) labels[cell].push('Shaded group, all digits differ')
         break
+      case 'kurodoko':
+        for (const cell of rule.clueCells) labels[cell].push('Kurodoko clue, counts visible light cells in its row and column, including itself, stopping at dark cells')
+        break
+      case 'colored-groups':
+        for (const cell of rule.clueCells) labels[cell].push('Colored Groups circle, digit equals the size of its orthogonally connected same-color group')
+        break
       case 'inside-grid':
         rule.rows.forEach((row, i) => row.forEach((cell, j) =>
           labels[cell].push(`Inside Grid row ${i + 1}, column ${j + 1}`)))
@@ -251,9 +269,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of rule.cells) labels[cell].push(`${extraRegionName(rules, index)}, digits 1–9 once each`)
         break
       case 'killer-cages':
-        for (const { cells, sum } of rule.cages) {
+        for (const { cells, sum, ignoredCells = [] } of rule.cages) {
           const corner = reference(Math.min(...cells))
-          for (const cell of cells) labels[cell].push(`cage totaling ${sum}, starting at ${corner}`)
+          const ignored = new Set(ignoredCells)
+          for (const cell of cells) labels[cell].push(ignored.has(cell)
+            ? `Killer cage at ${corner}, total ${sum}; this cell is ignored by the cage rule`
+            : `Killer cage at ${corner}, total ${sum}; this cell counts toward the cage rule`)
         }
         break
       case 'distant-neighbors':
@@ -281,6 +302,16 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
           labels[cell].push(`Whispers line, minimum difference ${rule.minDifference} with ${[...neighbors].map(reference).join(' and ')}`)
         }
         break
+      case 'same-parity-line':
+        for (const cell of new Set(rule.cells)) labels[cell].push('Same-Parity Line, every digit is odd or every digit is even')
+        break
+      case 'parity-line':
+        for (const cell of new Set(rule.cells)) {
+          const neighbors = new Set(rule.cells.flatMap((other, i) => i > 0
+            ? other === cell ? [rule.cells[i - 1]] : rule.cells[i - 1] === cell ? [other] : [] : []))
+          labels[cell].push(`Alternating-Parity Line, neighboring digits alternate odd and even with ${[...neighbors].map(reference).join(' and ')}`)
+        }
+        break
       case 'entropic': {
         const number = rules.slice(0, index + 1).filter(rule => rule.type === 'entropic').length
         for (const cell of new Set(rule.cells)) labels[cell].push(`Entropic line ${number}, ${rule.cells.length === 1 ? 'one-cell path, any digit 1–9' : rule.cells.length === 2 ? 'two positions from different low (1–3), medium (4–6) or high (7–9) groups' : 'every three successive positions contain a low (1–3), medium (4–6) and high (7–9) digit'}`)
@@ -294,9 +325,27 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of new Set(rule.cells)) labels[cell].push(`Modular line ${number}, ${rule.cells.length === 1 ? 'one-cell path, any digit 1–9' : rule.cells.length === 2 ? 'two positions from different groups {1, 4, 7}, {2, 5, 8} or {3, 6, 9}' : 'every three successive positions contain one digit from each group {1, 4, 7}, {2, 5, 8} and {3, 6, 9}'}`)
         break
       }
-      case 'renban':
-        for (const cell of rule.cells) labels[cell].push(`Renban line ${rules.slice(0, index + 1).filter(rule => rule.type === 'renban').length}, ${rule.cells.length === 1 ? 'one-cell set, any digit 1–9' : `${rule.cells.length} different consecutive digits in any order`}`)
+      case 'ambiguous-lines': {
+        const names = { entropic: 'Entropic', modular: 'Modular', 'parity-line': 'Alternating-Parity' }
+        const format = new Intl.ListFormat('en', { type: 'conjunction' })
+        const offset = rules.slice(0, index).reduce((count, prior) =>
+          count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
+        rule.lines.forEach((line, lineIndex) => {
+          const interpretations = format.format(line.interpretations.map(type => names[type]))
+          for (const cell of new Set(line.cells)) labels[cell].push(
+            `Ambiguous line ${offset + lineIndex + 1}, exactly ${line.exactly} of ${interpretations} apply across the whole path`)
+        })
         break
+      }
+      case 'renban': {
+        const number = rules.slice(0, index + 1).filter(rule => rule.type === 'renban').length
+        const ignored = new Set(rule.ignoredCells ?? [])
+        const length = rule.cells.length - ignored.size
+        for (const cell of rule.cells) labels[cell].push(ignored.has(cell)
+          ? `Renban line ${number}, ignored cell; does not count toward its consecutive set`
+          : `Renban line ${number}, ${length === 1 ? 'one-cell set, any digit 1–9' : `${length} different consecutive digits in any order`}`)
+        break
+      }
       case 'palindrome':
         for (const cell of rule.cells) {
           const partner = palindromePartner(rule.cells, cell)
@@ -331,15 +380,38 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
             `thermometer cell ${index + 1} of ${rule.cells.length} from the bulb at ${reference(rule.cells[0])}`)
         })
         break
+      case 'fast-thermometer':
+        rule.cells.forEach((cell, index) => {
+          const position = index === 0 ? 'bulb' : index === rule.cells.length - 1 ? 'tip' : `cell ${index + 1} of ${rule.cells.length}`
+          labels[cell].push(`Fast Thermometer ${position}, minimum increase ${rule.minStep} per step, from the bulb at ${reference(rule.cells[0])}`)
+        })
+        break
+      case 'bulbless-thermometer':
+        rule.cells.forEach((cell, index) => labels[cell].push(
+          `Bulbless Thermometer cell ${index + 1} of ${rule.cells.length}; digits increase or decrease along the line`))
+        break
       case 'arrow':
         labels[rule.circle].push(`arrow circle, path through ${rule.cells.map(reference).join('; ')}`)
         for (const cell of rule.cells) labels[cell].push(`arrow path from the circle at ${reference(rule.circle)}`)
         break
+      case 'average-arrow':
+        labels[rule.circle].push(`Average Arrow circle, path through ${rule.cells.map(reference).join('; ')}`)
+        for (const cell of rule.cells) labels[cell].push(`Average Arrow path from the circle at ${reference(rule.circle)}`)
+        break
+      case 'product-arrow':
+        labels[rule.circle].push(`Product Arrow circle, product of path through ${rule.cells.map(reference).join('; ')}`)
+        for (const cell of rule.cells) labels[cell].push(`Product Arrow path from the circle at ${reference(rule.circle)}`)
+        break
       case 'pill-arrow': {
-        const [tens, ones] = rule.pill
-        labels[tens].push(`Pill Arrow tens digit, ones digit at ${reference(ones)}`)
-        labels[ones].push(`Pill Arrow ones digit, tens digit at ${reference(tens)}`)
-        for (const cell of rule.cells) labels[cell].push(`Pill Arrow path, sum equals the two-digit number in ${reference(tens)} and ${reference(ones)}`)
+        const places = rule.pill.length === 3 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']
+        rule.pill.forEach((cell, index) => {
+          const otherDigits = new Intl.ListFormat('en', { type: 'conjunction' }).format(rule.pill
+            .map((other, otherIndex) => otherIndex === index ? undefined : `${places[otherIndex]} digit at ${reference(other)}`)
+            .filter((description): description is string => Boolean(description)))
+          labels[cell].push(`Pill Arrow ${places[index]} digit, ${otherDigits}`)
+        })
+        const number = rule.pill.length === 3 ? 'three-digit' : 'two-digit'
+        for (const cell of rule.cells) labels[cell].push(`Pill Arrow path, sum equals the ${number} number in ${rule.pill.map(reference).join(', ')}`)
         break
       }
       case 'kropki':

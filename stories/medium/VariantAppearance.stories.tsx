@@ -217,6 +217,48 @@ export const WhispersLineBasics: Story = { ...b5mtStory(false), parameters: { gr
 
 export const WhispersLineBasicsFinished: Story = { ...b5mtStory(true), parameters: { gridWidth: 360 } }
 
+const sameAndAlternatingParityPuzzle: VariantPuzzle = {
+  version: 1,
+  givens: '0'.repeat(81),
+  rules: [
+    { type: 'same-parity-line', cells: [2, 11, 20, 29, 38] },
+    { type: 'parity-line', cells: [18, 19, 20, 21, 22] },
+  ],
+}
+
+export const SameAndAlternatingParityLines: Story = {
+  args: {
+    content: { givens: sameAndAlternatingParityPuzzle.givens, values: sameAndAlternatingParityPuzzle.givens,
+      variantPuzzle: sameAndAlternatingParityPuzzle },
+    appearance: { label: 'Same-Parity and Alternating-Parity lines crossing at one cell' },
+  },
+  parameters: { gridWidth: 360 },
+}
+
+const ambiguousLinesPuzzle: VariantPuzzle = {
+  version: 1,
+  givens: '0'.repeat(81),
+  rules: [{
+    type: 'ambiguous-lines',
+    lines: [
+      { cells: [0, 10, 20, 30, 40], interpretations: ['entropic', 'modular', 'parity-line'], exactly: 2 },
+      { cells: [18, 19, 20, 21, 22], interpretations: ['entropic', 'modular', 'parity-line'], exactly: 2 },
+    ],
+  }, { type: 'entropic', cells: [3, 12, 21, 30, 39] }],
+}
+
+export const AmbiguousLines: Story = {
+  args: {
+    content: { givens: ambiguousLinesPuzzle.givens, values: ambiguousLinesPuzzle.givens,
+      variantPuzzle: ambiguousLinesPuzzle },
+      appearance: { label: 'Ambiguous paths overlapping an Entropic line' },
+  },
+  parameters: {
+    gridWidth: 360,
+    docs: { description: { story: 'Each ambiguous path has exactly two of the Entropic, Modular, and Alternating-Parity interpretations. The additional Entropic line remains an independent active rule where it overlaps both paths.' } },
+  },
+}
+
 const cmdtStory = (finished: boolean): Story => ({
   args: {
     content: { givens: '0'.repeat(81), values: '0'.repeat(81) },
@@ -327,6 +369,7 @@ export const CloneOverlappingCopies: Story = {
           { type: 'clone', groups: [[40, 80]] },
           { type: 'killer-cages', cages: [{ cells: [0, 1], sum: 7 }] },
           { type: 'thermometer', cells: [8, 17, 26] },
+          { type: 'slow-thermometer', cells: [6, 15, 24] },
         ],
       },
       'Clone labels with overlapping clues'
@@ -349,7 +392,52 @@ export const CloneOverlappingCopies: Story = {
     docs: {
       description: {
         story:
-          'Overlapping Clone sets link R1C1, R5C5 and R9C9 under one letter. Another letter matches three cells. Cages and thermometers retain their own meaning. Candidate links follow the space reserved for letters and cage totals.',
+          'Overlapping Clone sets link R1C1, R5C5 and R9C9 under one letter. Another letter matches three cells. Cages, Thermometers and Slow Thermometers retain their own meaning. Candidate links follow the space reserved for letters and cage totals.',
+      },
+    },
+  },
+}
+
+export const FastThermometersMixed: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'fast-thermometer', cells: [0, 10, 20, 30, 40], minStep: 2 },
+        { type: 'thermometer', cells: [8, 17, 26] },
+        { type: 'fast-thermometer', cells: [80, 70, 60], minStep: 3 },
+      ],
+    },
+    'Fast and regular Thermometers'
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story: 'Fast Thermometers increase by at least their stated minimum at every step from bulb to tip. This mixed example shows minimum steps of 2 and 3 beside a regular Thermometer.',
+      },
+    },
+  },
+}
+
+export const BulblessThermometers: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: `${'1'}${'0'.repeat(79)}9`,
+      rules: [
+        { type: 'bulbless-thermometer', cells: [0, 1, 10, 19] },
+        { type: 'bulbless-thermometer', cells: [80, 71, 62] },
+        { type: 'bulbless-thermometer', cells: [34, 35, 44] },
+        { type: 'kropki', consecutive: { pairs: [[0, 1]] } },
+      ],
+    },
+    'Bulbless Thermometers with Kropki'
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story: 'No endpoint has a bulb marker. The given 1 forces the first line to increase away from R1C1; the given 9 forces the second line to decrease from R9C9. The third line has no fixed direction, and the first line turns partway through its path.',
       },
     },
   },
@@ -539,4 +627,79 @@ export const PillArrows: Story = {
     'Pill Arrow Sudoku grid'
   ),
   parameters: { gridWidth: 290 },
+}
+
+export const ThreeCellPillArrows: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'pill-arrow', pill: [4, 3, 2], cells: [13, 22], fromHundreds: true },
+        { type: 'pill-arrow', pill: [41, 50, 59], cells: [32, 23], fromHundreds: true },
+        { type: 'pill-arrow', pill: [71, 70, 69], cells: [62, 53], fromTens: true },
+      ],
+    },
+    'Horizontal and vertical three-cell Pill Arrows with authored place-value order'
+  ),
+  parameters: { gridWidth: 290 },
+}
+
+export const MixedPillArrowLengths: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'pill-arrow', pill: [4, 3], cells: [13, 22] },
+        { type: 'pill-arrow', pill: [41, 50, 59], cells: [32, 23], fromHundreds: true },
+      ],
+    },
+    'Pill Arrows with two-cell and three-cell targets'
+  ),
+  parameters: { gridWidth: 290 },
+}
+
+export const AverageAndSumArrows: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'average-arrow', circle: 22, cells: [23, 24] },
+        { type: 'arrow', circle: 57, cells: [48, 39] },
+      ],
+    },
+    'Average and sum arrows',
+  ),
+  parameters: {
+    gridWidth: 290,
+    docs: {
+      description: {
+        story: 'The inset ring marks an Average Arrow: the shaft digits average to the circle digit. A single ring marks a standard Arrow: the shaft digits sum to the circle digit.',
+      },
+    },
+  },
+}
+
+export const ProductAndSumArrows: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'product-arrow', circle: 22, cells: [23, 24] },
+        { type: 'arrow', circle: 57, cells: [48, 39] },
+      ],
+    },
+    'Product and sum arrows',
+  ),
+  parameters: {
+    gridWidth: 290,
+    docs: {
+      description: {
+        story: 'A dashed shaft marks a Product Arrow: its shaft digits multiply to the circle digit. The solid shaft marks a standard Arrow: its shaft digits add to the circle digit.',
+      },
+    },
+  },
 }

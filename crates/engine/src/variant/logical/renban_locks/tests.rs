@@ -72,6 +72,7 @@ fn renban(cells: &[usize]) -> PuzzleRule {
     PuzzleRule::Renban {
         cells: cells.to_vec(),
         segments: None,
+        ignored_cells: None,
     }
 }
 

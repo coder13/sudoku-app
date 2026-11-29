@@ -63,6 +63,7 @@ export function lessonCatalog({ fundamentals, groups }: Pick<LearnContent, 'fund
   const lessonExampleIds = new Set<string>()
 
   for (const lesson of articles) {
+    for (const alias of lesson.aliases ?? []) lessonRoutes.set(alias, lesson)
     for (const block of lesson.blocks) {
       if (block.type === 'diagram') lessonExampleIds.add(block.example)
       if (block.type === 'practice') {

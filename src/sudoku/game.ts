@@ -7,7 +7,7 @@ import { STARTER } from './formats.ts'
 import { sizedKillerState } from './sized-killer.ts'
 import { sizedProductState } from './sized-product.ts'
 import { variantPlacedRuleState } from './variant-placed-rules.ts'
-import { CLASSIC_GRID, gridHouseCells, gridRegionIndex, isGridText, sizedGridIdentity, gridDiagonalCells, gridValueOffset, sizedArrowState, sizedDigitExclusions, type SizedGrid, type PlayGrid, type JigsawGrid } from './grid.ts'
+import { CLASSIC_GRID, gridCellsShareEdge, gridHouseCells, gridRegionIndex, isGridText, sizedGridIdentity, gridDiagonalCells, gridValueOffset, sizedArrowState, sizedDigitExclusions, type SizedGrid, type PlayGrid, type JigsawGrid } from './grid.ts'
 import { positionDigit, positionSymbol } from './digit-symbols.ts'
 import type { Candidate, DeductionAction, Difficulty, VariantPuzzle, VariantRule } from './engine.ts'
 import { globalEntropyState } from './global-entropy.ts'
@@ -21,6 +21,7 @@ import { xSumState } from './x-sum.ts'
 import { skyscrapersState } from './skyscrapers.ts'
 import { regionSumState, sizedRegionSumState } from './region-sum.ts'
 import { isPuzzleVariantId, puzzleForVariantTools, variantDigitExclusions, variantHouseCells, variantPeers, type VariantGame, type VariantToolId } from './variants.ts'
+import { ambiguousLineSupport } from './ambiguous-lines.ts'
 import type { RatingAttempt } from './player-rating.ts'
 import type { ActionHistoryEntry } from './action-history.ts'
 import { createUuid } from '../uuid.ts'
@@ -34,6 +35,8 @@ import type { AlgebraicCage } from './algebraic-cages.ts'
 import type { CandidateColors, ImportedCellColors } from './imported-colors.ts'
 import type { ImportedDrawing } from './imported-drawings.ts'
 import type { AuthoredMark } from './authored-artwork.ts'
+import { chaosRegionEdgeKey, type ChaosRegionEdgeMarks, type ChaosRegionEdgeRelation } from './chaos-construction.ts'
+import { DECONSTRUCTION_SIZE, readDeconstructionCode, validDeconstructionCompletion } from './deconstruction.ts'
 
 export type Mode = 'value' | 'candidate' | 'center' | 'corner' | 'color'
 export type CandidateLayout = 'grid' | 'center-corner'
@@ -54,6 +57,9 @@ export type Position = {
   candidateColors?: CandidateColors<number>
   importedCandidateColors?: CandidateColors<string>
   importedDrawings?: readonly ImportedDrawing[]
+  regionEdges?: ChaosRegionEdgeMarks
+  boxOrigins?: number[]
+  emptyCells?: number[]
   eliminations?: number[]
   draftCages?: readonly AlgebraicCage[]
   draftSizedRules?: SizedRuleGame['rules']
@@ -87,6 +93,8 @@ export type Game = {
   fogRatingVersion?: number
   variantRatingVersion?: number
   variant?: VariantGame
+  roll?: { code: string; solution: string }
+  deconstruction?: { code: string }
   grid?: SizedGrid
   algebraic?: AlgebraicGame
   sized?: SizedRuleGame
@@ -141,29 +149,55 @@ export function createGameId(): string {
   return createUuid()
 }
 
-export function makeGame(id: string, title: string, givens: string, source: Source, created = Date.now(), grid?: SizedGrid): Game {
-  const cellCount = (grid ?? CLASSIC_GRID).size ** 2
+export function makeGame(id: string, title: string, givens: string, source: Source, created = Date.now(), grid?: SizedGrid,
+  roll?: Game['roll'], deconstruction?: Game['deconstruction']): Game {
+  const cellCount = roll ? givens.length : deconstruction ? DECONSTRUCTION_SIZE ** 2 : (grid ?? CLASSIC_GRID).size ** 2
   return {
-    id, title, givens, source, created, ...(grid && { grid }),
+    id, title, givens, source, created, ...(grid && { grid }), ...(roll && { roll }), ...(deconstruction && { deconstruction }),
     position: {
       entries: '0'.repeat(cellCount), center: Array(cellCount).fill(0), corner: Array(cellCount).fill(0), colors: Array(cellCount).fill(0),
+      ...(deconstruction && { boxOrigins: [], emptyCells: [] }),
       ...(source === 'draft' && grid && ('regions' in grid || 'noRegions' in grid) && { draftSizedRules: [], ...('regions' in grid && { draftRegions: grid.regions }) }),
     },
     past: [], future: [], elapsed: 0, started: false, paused: false,
   }
 }
 
-export function setAqreShade(game: Game, cell: number, shade: 'unknown' | 'unshaded' | 'shaded'): Game {
-  if (!Number.isInteger(cell) || cell < 0 || cell >= game.position.entries.length || game.givens[cell] !== '0') return game
-  if (game.variant?.puzzle.rules?.some(rule => rule.type === 'aqre' && rule.givenShades.some(given => given.cell === cell))) return game
+export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unshaded' | 'shaded'): Game {
+  if (!Number.isInteger(cell) || cell < 0 || cell >= game.position.entries.length) return game
+  const rules = game.variant?.puzzle.rules ?? []
+  const hasKurodoko = rules.some(rule => rule.type === 'kurodoko')
+  const hasColoredGroups = rules.some(rule => rule.type === 'colored-groups')
+  const hasAqre = rules.some(rule => rule.type === 'aqre')
+  if (game.givens[cell] !== '0' && (!hasKurodoko && !hasColoredGroups || hasAqre)) return game
+  if (rules.some(rule =>
+    rule.type === 'aqre' && rule.givenShades.some(given => given.cell === cell) ||
+    rule.type === 'kurodoko' && rule.clueCells.includes(cell))) return game
   const current = game.position.shades ?? '0'.repeat(game.position.entries.length)
   const next = current.slice(0, cell) + (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1)
   return next === current ? game : move(game, { ...game.position, shades: next })
 }
 
+/** @deprecated Use setCellShade for both Aqre and Kurodoko. */
+export const setAqreShade = setCellShade
+
+export function setChaosRegionEdgeMark(game: Game, a: number, b: number, relation?: ChaosRegionEdgeRelation): Game {
+  if (!game.grid || game.grid.size !== 6 || !('noRegions' in game.grid) ||
+    !game.sized?.rules.some(rule => rule.type === 'chaos-construction') ||
+    !gridCellsShareEdge(a, b, game.grid.size)) return game
+  const key = chaosRegionEdgeKey(a, b)
+  const marks = { ...game.position.regionEdges }
+  if (relation) marks[key] = relation
+  else delete marks[key]
+  if (marks[key] === game.position.regionEdges?.[key] && Object.keys(marks).length === Object.keys(game.position.regionEdges ?? {}).length) return game
+  const position = { ...game.position, ...(Object.keys(marks).length ? { regionEdges: marks } : {}) }
+  if (!Object.keys(marks).length) delete position.regionEdges
+  return move(game, position)
+}
+
 export function restartGame(game: Game): Game {
   return {
-    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid),
+    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid, game.roll, game.deconstruction),
     difficulty: game.difficulty,
     collection: game.collection,
     sharedPuzzleId: game.sharedPuzzleId,
@@ -206,12 +240,16 @@ export function isPuzzleSaved(game: Game): boolean {
 }
 
 export function puzzleIdentity(game: Pick<Game, 'givens'> & {
+  roll?: Pick<NonNullable<Game['roll']>, 'code'>
+  deconstruction?: Pick<NonNullable<Game['deconstruction']>, 'code'>
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
   algebraic?: Pick<AlgebraicGame, 'rules'>
   grid?: SizedGrid
   sized?: Pick<SizedRuleGame, 'rules'>
   sizedRules?: SizedRuleGame['rules']
 }): string {
+  if (game.roll) return `roll:${game.givens}:two-overlapping-grids`
+  if (game.deconstruction) return `deconstruction:${game.deconstruction.code}`
   if (game.grid && ('regions' in game.grid || game.grid.size !== 4 || game.sized || game.sizedRules?.length)) {
     const rules = game.sized?.rules ?? game.sizedRules ?? []
     const keys = [...new Set(rules.map(rule => JSON.stringify(orderedPuzzleFields(
@@ -240,9 +278,16 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
   const definition = variant.fog
     ? { ...puzzle, fog: { ...variant.fog, initialCells: [...variant.fog.initialCells].sort((a, b) => a - b) } }
     : puzzle
-  const rules = definition.rules?.map(rule => rule.type === 'digit-restriction'
-    ? { ...rule, cells: [...rule.cells].sort((a, b) => a - b) }
-    : rule.type === 'neighbor-match' ? { ...rule, clues: [...rule.clues].sort((a, b) => a.cell - b.cell) } : rule)
+  const rules = definition.rules?.map(rule => {
+    if (rule.type === 'digit-restriction') return { ...rule, cells: [...rule.cells].sort((a, b) => a - b) }
+    if (rule.type === 'neighbor-match') return { ...rule, clues: [...rule.clues].sort((a, b) => a.cell - b.cell) }
+    if (rule.type === 'renban' && rule.ignoredCells?.length) {
+      return { ...rule, ignoredCells: [...rule.ignoredCells].sort((a, b) => a - b) }
+    }
+    if (rule.type === 'killer-cages') return { ...rule, cages: rule.cages.map(cage => cage.ignoredCells?.length
+      ? { ...cage, ignoredCells: [...cage.ignoredCells].sort((a, b) => a - b) } : cage) }
+    return rule
+  })
   return `${variant.id}:${JSON.stringify(orderedPuzzleFields(rules ? { ...definition, rules } : definition))}`
 }
 
@@ -409,6 +454,14 @@ export function conflictsOf(values: string, puzzle?: VariantPuzzle, grid: PlayGr
       }
     }
   }
+  for (const rule of puzzle?.rules ?? []) if (rule.type === 'ambiguous-lines') {
+    for (const line of rule.lines) {
+      const domains = line.cells.map(cell => values[cell] === '0' ? 511 : 1 << (positionDigit(values[cell]) - 1))
+      if (ambiguousLineSupport(domains, line.exactly).some(mask => mask === 0)) {
+        for (const cell of line.cells) if (values[cell] !== '0') conflicts.add(cell)
+      }
+    }
+  }
   for (const rule of sizedRules ?? []) if (rule.type === 'linked-double-arrow' && linkedDoubleArrowConflicts(rule, values, grid.size)) {
     for (const cell of linkedDoubleArrowCells(rule, grid.size)) if (values[cell] !== '0') conflicts.add(cell)
   }
@@ -474,18 +527,229 @@ function validCompletedAqre(values: string, shades: string,
   return reached.size === [...shades].filter(shade => shade === '2').length
 }
 
+function validCompletedKurodoko(values: string, shades: string,
+  rule: Extract<VariantRule, { type: 'kurodoko' }>): boolean {
+  if (shades.length !== values.length || [...shades].some(shade => shade !== '1' && shade !== '2')) return false
+  for (const clue of rule.clueCells) if (shades[clue] !== '1') return false
+  for (let cell = 0; cell < 81; cell++) if (shades[cell] === '2') {
+    const row = Math.floor(cell / 9), column = cell % 9
+    if (column < 8 && shades[cell + 1] === '2' || row < 8 && shades[cell + 9] === '2') return false
+  }
+  for (const clue of rule.clueCells) {
+    const row = Math.floor(clue / 9), column = clue % 9
+    let visible = 1
+    for (const [rowStep, columnStep] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      let nextRow = row + rowStep, nextColumn = column + columnStep
+      while (nextRow >= 0 && nextRow < 9 && nextColumn >= 0 && nextColumn < 9) {
+        if (shades[nextRow * 9 + nextColumn] !== '1') break
+        visible++
+        nextRow += rowStep
+        nextColumn += columnStep
+      }
+    }
+    if (visible !== Number(values[clue])) return false
+  }
+  const first = shades.indexOf('1')
+  const reached = new Set([first])
+  const pending = [first]
+  while (pending.length) {
+    const cell = pending.pop()!
+    const row = Math.floor(cell / 9), column = cell % 9
+    const neighbors = [row > 0 ? cell - 9 : -1, row < 8 ? cell + 9 : -1,
+      column > 0 ? cell - 1 : -1, column < 8 ? cell + 1 : -1]
+    for (const neighbor of neighbors) if (neighbor >= 0 && shades[neighbor] === '1' && !reached.has(neighbor)) {
+      reached.add(neighbor)
+      pending.push(neighbor)
+    }
+  }
+  return reached.size === [...shades].filter(shade => shade === '1').length
+}
+
+/** Return cells involved in definite Kurodoko shading contradictions. */
+export function kurodokoShadeConflicts(values: string, puzzle: VariantPuzzle | undefined, shades: string | undefined) {
+  const conflicts = new Set<number>()
+  const rules = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'kurodoko' }> => rule.type === 'kurodoko') ?? []
+  if (!rules.length) return conflicts
+  const current = [...(shades ?? '0'.repeat(values.length))]
+  for (const rule of rules) {
+    const clues = new Set(rule.clueCells)
+    for (const clue of rule.clueCells) {
+      if (current[clue] === '2') conflicts.add(clue)
+      else if (current[clue] === '0') current[clue] = '1'
+    }
+    for (let cell = 0; cell < values.length; cell++) if (current[cell] === '2') {
+      const row = Math.floor(cell / 9), column = cell % 9
+      for (const neighbor of [column < 8 ? cell + 1 : -1, row < 8 ? cell + 9 : -1]) {
+        if (neighbor >= 0 && current[neighbor] === '2') {
+          conflicts.add(cell)
+          conflicts.add(neighbor)
+        }
+      }
+    }
+    for (const clue of rule.clueCells) {
+      const expected = Number(values[clue])
+      const row = Math.floor(clue / 9), column = clue % 9
+      let minimum = 1, maximum = 1
+      for (const [rowStep, columnStep] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        let nextRow = row + rowStep, nextColumn = column + columnStep
+        let beforeUnknown = true
+        while (nextRow >= 0 && nextRow < 9 && nextColumn >= 0 && nextColumn < 9) {
+          const cell = nextRow * 9 + nextColumn
+          if (current[cell] === '2') break
+          maximum++
+          if (beforeUnknown && current[cell] === '1') minimum++
+          else beforeUnknown = false
+          nextRow += rowStep
+          nextColumn += columnStep
+        }
+      }
+      if (expected < minimum || expected > maximum) conflicts.add(clue)
+    }
+    const forced = current.map((shade, cell) => shade === '1' || clues.has(cell) ? cell : -1).filter(cell => cell >= 0)
+    if (forced.length) {
+      const reached = new Set<number>([forced[0]])
+      const pending = [forced[0]]
+      while (pending.length) {
+        const cell = pending.pop()!
+        const row = Math.floor(cell / 9), column = cell % 9
+        const neighbors = [row > 0 ? cell - 9 : -1, row < 8 ? cell + 9 : -1,
+          column > 0 ? cell - 1 : -1, column < 8 ? cell + 1 : -1]
+        for (const neighbor of neighbors) if (neighbor >= 0 && current[neighbor] !== '2' && !reached.has(neighbor)) {
+          reached.add(neighbor)
+          pending.push(neighbor)
+        }
+      }
+      for (const cell of forced) if (!reached.has(cell)) conflicts.add(cell)
+    }
+  }
+  return conflicts
+}
+
+function validCompletedColoredGroups(values: string, shades: string, rule: Extract<VariantRule, { type: 'colored-groups' }>): boolean {
+  if (shades.length !== values.length || [...shades].some(shade => shade !== '1' && shade !== '2')) return false
+  const digitColors = Array<string>(10).fill('')
+  for (let cell = 0; cell < values.length; cell++) {
+    const digit = Number(values[cell])
+    if (digit < 1 || digit > 9) return false
+    const shade = shades[cell]
+    if (digitColors[digit] && digitColors[digit] !== shade) return false
+    digitColors[digit] = shade
+  }
+  for (const clue of rule.clueCells) {
+    const shade = shades[clue]
+    const reached = new Set([clue])
+    const pending = [clue]
+    while (pending.length) {
+      const cell = pending.pop()!
+      const row = Math.floor(cell / 9), column = cell % 9
+      const neighbors = [row > 0 ? cell - 9 : -1, row < 8 ? cell + 9 : -1,
+        column > 0 ? cell - 1 : -1, column < 8 ? cell + 1 : -1]
+      for (const neighbor of neighbors) if (neighbor >= 0 && shades[neighbor] === shade && !reached.has(neighbor)) {
+        reached.add(neighbor)
+        pending.push(neighbor)
+      }
+    }
+    if (Number(values[clue]) !== reached.size) return false
+  }
+  return true
+}
+
+/** Return definite conflicts between placed digits and Colored Groups shades. */
+export function coloredGroupsShadeConflicts(values: string, puzzle: VariantPuzzle | undefined, shades: string | undefined) {
+  const conflicts = new Set<number>()
+  const rules = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'colored-groups' }> => rule.type === 'colored-groups') ?? []
+  if (!rules.length) return conflicts
+  const current = shades ?? '0'.repeat(values.length)
+  const cellsByDigit = new Map<string, number[]>()
+  for (let cell = 0; cell < values.length; cell++) {
+    const digit = values[cell]
+    if (digit === '0' || current[cell] === '0') continue
+    const cells = cellsByDigit.get(digit) ?? []
+    cells.push(cell)
+    cellsByDigit.set(digit, cells)
+  }
+  for (const cells of cellsByDigit.values()) {
+    if (new Set(cells.map(cell => current[cell])).size > 1) cells.forEach(cell => conflicts.add(cell))
+  }
+  for (const rule of rules) {
+    for (const clue of rule.clueCells) if (!current.includes('0') && values[clue] !== '0') {
+      const size = coloredComponent(clue, current)
+      if (size !== null && Number(values[clue]) !== size) {
+        const shade = current[clue]
+        for (let cell = 0; cell < values.length; cell++) if (current[cell] === shade &&
+          connectedTo(clue, cell, current)) conflicts.add(cell)
+      }
+    }
+    if (!current.includes('0') && !values.includes('0') && !validCompletedColoredGroups(values, current, rule)) {
+      for (const clue of rule.clueCells) conflicts.add(clue)
+    }
+  }
+  return conflicts
+}
+
+function coloredComponent(start: number, shades: string) {
+  const shade = shades[start]
+  if (shade === '0') return null
+  const reached = new Set([start])
+  const pending = [start]
+  while (pending.length) {
+    const cell = pending.pop()!
+    const row = Math.floor(cell / 9), column = cell % 9
+    const neighbors = [row > 0 ? cell - 9 : -1, row < 8 ? cell + 9 : -1,
+      column > 0 ? cell - 1 : -1, column < 8 ? cell + 1 : -1]
+    for (const neighbor of neighbors) if (neighbor >= 0 && shades[neighbor] === shade && !reached.has(neighbor)) {
+      reached.add(neighbor)
+      pending.push(neighbor)
+    }
+  }
+  return reached.size
+}
+
+function connectedTo(start: number, target: number, shades: string) {
+  if (shades[start] !== shades[target]) return false
+  const reached = new Set([start])
+  const pending = [start]
+  while (pending.length) {
+    const cell = pending.pop()!
+    if (cell === target) return true
+    const row = Math.floor(cell / 9), column = cell % 9
+    const neighbors = [row > 0 ? cell - 9 : -1, row < 8 ? cell + 9 : -1,
+      column > 0 ? cell - 1 : -1, column < 8 ? cell + 1 : -1]
+    for (const neighbor of neighbors) if (neighbor >= 0 && shades[neighbor] === shades[start] && !reached.has(neighbor)) {
+      reached.add(neighbor)
+      pending.push(neighbor)
+    }
+  }
+  return false
+}
+
 export function isSolved(game: Game): boolean {
   const values = gridValues(game.givens, game.position.entries)
-  const solution = game.sized?.solution ?? game.algebraic?.solution ?? game.variant?.solution
+  if (game.deconstruction) {
+    try {
+      return game.source !== 'draft' && validDeconstructionCompletion(readDeconstructionCode(game.deconstruction.code),
+        game.position.boxOrigins ?? [], values)
+    } catch { return false }
+  }
+  const solution = game.roll?.solution ?? game.sized?.solution ?? game.algebraic?.solution ?? game.variant?.solution
   const aqreRules = game.variant?.puzzle.rules?.filter(rule => rule.type === 'aqre') ?? []
-  if (aqreRules.length) {
+  const kurodokoRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'kurodoko' }> => rule.type === 'kurodoko') ?? []
+  const coloredGroupsRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'colored-groups' }> => rule.type === 'colored-groups') ?? []
+  if (aqreRules.length || kurodokoRules.length || coloredGroupsRules.length) {
     const shades = [...(game.position.shades ?? '0'.repeat(game.givens.length))]
-    for (const rule of aqreRules) for (const given of rule.givenShades) {
-      if (shades[given.cell] === '0') shades[given.cell] = given.shade === 'shaded' ? '2' : '1'
+    for (const rule of game.variant?.puzzle.rules ?? []) {
+      if (rule.type === 'aqre') for (const given of rule.givenShades) {
+        if (shades[given.cell] === '0') shades[given.cell] = given.shade === 'shaded' ? '2' : '1'
+      }
+      if (rule.type === 'kurodoko') for (const cell of rule.clueCells) {
+        if (shades[cell] === '0') shades[cell] = '1'
+      }
     }
     return game.source !== 'draft' && !values.includes('0') &&
       !conflictsOf(values, game.variant?.puzzle, game.grid).size && aqreRules.every(rule =>
-        rule.type === 'aqre' && validCompletedAqre(values, shades.join(''), rule))
+        rule.type === 'aqre' && validCompletedAqre(values, shades.join(''), rule)) &&
+      kurodokoRules.every(rule => validCompletedKurodoko(values, shades.join(''), rule))
+      && coloredGroupsRules.every(rule => validCompletedColoredGroups(values, shades.join(''), rule))
   }
   return game.source !== 'draft' && (solution ? values === solution : !values.includes('0') && !conflictsOf(values, undefined, game.grid).size)
 }

@@ -42,6 +42,7 @@ impl CompiledVariant {
             SearchPosition {
                 board: position.board,
                 masks: position.masks,
+                shades: [0; CELLS],
             }
         } else if let Ok(base) = self.prepare(&position.board, &eliminations) {
             base

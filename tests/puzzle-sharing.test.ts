@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { STARTER } from '../src/sudoku/formats.ts'
-import { createGameId, enter, makeGame, restartGame, type Game } from '../src/sudoku/game.ts'
-import { findSharedAttempt, isSharedPuzzleId, puzzleDefinitionForSharing, puzzleExportText, sharedPuzzleLink } from '../src/sudoku/puzzle-sharing.ts'
-import { CLASSIC_GRID, MINI_GRID } from '../src/sudoku/grid.ts'
+import { createGameId, enter, makeGame, restartGame, setChaosRegionEdgeMark, type Game } from '../src/sudoku/game.ts'
+import { findSharedAttempt, isSharedPuzzleId, parsePuzzleExport, puzzleDefinitionForSharing, puzzleExportText, sharedPuzzleLink } from '../src/sudoku/puzzle-sharing.ts'
+import { CLASSIC_GRID, MINI_GRID, SIX_BOXLESS_GRID } from '../src/sudoku/grid.ts'
 import { GAME_PREFIX, readGame } from '../src/sudoku/storage.ts'
 import { createSyncEngine, syncRequest, type Credentials } from '../src/sudoku/sync-engine.ts'
 import { MemoryStorage } from './helpers/memory-storage.ts'
@@ -217,6 +217,24 @@ test('the sharing API validates the common rule contract against a Mini layout',
       { ...sixEntropy, sizedRules: [{ type: 'global-entropy', groups: [[1, 2], [2, 4], [5, 6]] }] },
       { ...sixEntropy, sizedRules: [{ type: 'global-entropy', groups: [[1, 2], [3, 4]] }] },
     ]) await assert.rejects(api('shares', 'POST', invalid), { status: 400 })
+  } finally { sqlite.close() }
+})
+
+test('Chaos Construction shares entered digits and provisional edge marks', async () => {
+  const { sqlite, fetcher } = syncDatabase()
+  try {
+    const api = syncRequest(undefined, fetcher)
+    const original = {
+      ...makeGame('chaos-share', 'Chaos Construction: Seven', '0'.repeat(36), 'imported', 1, SIX_BOXLESS_GRID),
+      sized: { rules: [{ type: 'chaos-construction' as const }], solution: '123456234561345612456123561234612345' },
+    }
+    const progressed = setChaosRegionEdgeMark(enter(original, [0], 'value', 1), 0, 1, 'boundary')
+    const definition = puzzleDefinitionForSharing(progressed)
+    assert.deepEqual(definition.progress, { entries: `1${'0'.repeat(35)}`, regionEdges: { '0:1': 'boundary' } })
+    assert.deepEqual(parsePuzzleExport(puzzleExportText(progressed)).progress, definition.progress)
+
+    const { id } = await api<{ id: string }>('shares', 'POST', definition)
+    assert.deepEqual(await api(`shares/${id}`), JSON.parse(JSON.stringify(definition)))
   } finally { sqlite.close() }
 })
 

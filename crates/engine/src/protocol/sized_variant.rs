@@ -156,6 +156,10 @@ enum SizedRule {
         #[serde(default, rename = "fixedEdges")]
         fixed_edges: Vec<[usize; 2]>,
     },
+    ChaosConstruction {
+        #[serde(default, rename = "boundaryClues")]
+        boundary_clues: Vec<[usize; 2]>,
+    },
 }
 
 #[derive(Deserialize, Serialize)]
@@ -306,7 +310,20 @@ impl TryFrom<Rule> for SizedConstraint {
                 consecutive,
                 ratio_two,
             },
-            Rule::Variant(PuzzleRule::Renban { cells, segments }) => {
+            Rule::Variant(PuzzleRule::Renban {
+                cells,
+                segments,
+                ignored_cells,
+            }) => {
+                if ignored_cells
+                    .as_ref()
+                    .is_some_and(|cells| !cells.is_empty())
+                {
+                    return Err((
+                        "invalid-rules",
+                        "A sized adapter cannot drop cells ignored by a Renban.",
+                    ));
+                }
                 validate_drawing(
                     &cells,
                     segments,
@@ -317,6 +334,16 @@ impl TryFrom<Rule> for SizedConstraint {
             Rule::Variant(PuzzleRule::Modular { cells }) => Self::Modular { cells },
             Rule::Variant(PuzzleRule::GlobalEntropy { groups }) => Self::GlobalEntropy { groups },
             Rule::Variant(PuzzleRule::KillerCages { cages, cover_grid }) => {
+                if cages.iter().any(|cage| {
+                    cage.ignored_cells
+                        .as_ref()
+                        .is_some_and(|cells| !cells.is_empty())
+                }) {
+                    return Err((
+                        "invalid-rules",
+                        "A sized adapter cannot drop cells ignored by a Killer cage.",
+                    ));
+                }
                 Self::KillerCages { cages, cover_grid }
             }
             Rule::Variant(PuzzleRule::RegionSum {
@@ -424,6 +451,9 @@ impl TryFrom<Rule> for SizedConstraint {
                 shared_region,
                 fixed_edges,
             },
+            Rule::Sized(SizedRule::ChaosConstruction { boundary_clues }) => {
+                Self::ChaosConstruction { boundary_clues }
+            }
             Rule::Variant(_) => {
                 return Err((
                     "unsupported-rule",

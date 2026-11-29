@@ -20,6 +20,7 @@ pub enum VariantPositionError {
 pub(super) struct SearchPosition {
     pub board: Board,
     pub masks: [u16; CELLS],
+    pub shades: Board,
 }
 
 #[derive(Clone, Copy)]
@@ -44,6 +45,82 @@ impl CompiledVariant {
         Ok(self.prepare(entries, eliminations)?.masks)
     }
 
+    /// Remove candidates that have no completion with the supplied colors.
+    ///
+    /// Exact support is bounded by `max_nodes`. If the budget expires while
+    /// checking a candidate, that candidate remains available.
+    pub fn candidates_with_shades(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        max_nodes: u32,
+    ) -> Result<[u16; CELLS], VariantPositionError> {
+        let mut position = self.prepare(entries, eliminations)?;
+        position.shades = *shades;
+        if self.colored_groups.is_none() {
+            return Ok(position.masks);
+        }
+
+        let joins: Vec<_> = contained_joins(self).collect();
+        let mode = SearchMode::Verify(&joins);
+        let mut remaining = max_nodes;
+        let mut supported = position.masks;
+        'cells: for cell in 0..CELLS {
+            for digit in digits(position.masks[cell]) {
+                let child = self.propagate_placement_with_mode(&position, cell, digit, mode);
+                match self.search(child, 1, &mut remaining, &mut |_| {}, mode, &mut digits) {
+                    Some(0) => supported[cell] &= !digit_bit(digit),
+                    Some(_) => {}
+                    None => {
+                        // An exhausted budget cannot prove a candidate false.
+                        break 'cells;
+                    }
+                }
+            }
+        }
+        Ok(supported)
+    }
+
+    /// Return colors supported by at least one complete Colored Groups solution.
+    pub fn colored_groups_shade_candidates(
+        &self,
+        entries: &Board,
+        shades: &Board,
+        max_nodes: u32,
+    ) -> Result<[u8; CELLS], VariantPositionError> {
+        if self.colored_groups.is_none() {
+            return Err(VariantPositionError::Puzzle(Analysis::Conflict));
+        }
+        let mut position = self.prepare(entries, &[0; CELLS])?;
+        position.shades = *shades;
+        let joins: Vec<_> = contained_joins(self).collect();
+        let mode = SearchMode::Verify(&joins);
+        let mut remaining = max_nodes;
+        let mut supported = [0; CELLS];
+        for cell in 0..CELLS {
+            let options: &[u8] = match shades[cell] {
+                0 => &[1, 2],
+                _ => std::slice::from_ref(&shades[cell]),
+            };
+            for &color in options {
+                let mut child = position.clone();
+                child.shades[cell] = color;
+                match self.search(child, 1, &mut remaining, &mut |_| {}, mode, &mut digits) {
+                    Some(0) => {}
+                    Some(_) => supported[cell] |= color,
+                    None => {
+                        return Err(VariantPositionError::Puzzle(Analysis::SearchLimit));
+                    }
+                }
+            }
+            if supported[cell] == 0 {
+                return Err(VariantPositionError::Puzzle(Analysis::Unsolvable));
+            }
+        }
+        Ok(supported)
+    }
+
     /// Count up to two solutions under all rules and the supplied removal masks.
     ///
     /// Returns a direct conflict as [`Analysis::Conflict`]. Invalid removal masks
@@ -57,10 +134,22 @@ impl CompiledVariant {
         eliminations: &[u16; CELLS],
         max_nodes: u32,
     ) -> Result<Analysis, VariantPositionError> {
+        self.analyze_with_shades(entries, eliminations, &[0; CELLS], max_nodes)
+    }
+
+    /// Count solutions while honoring the player's color marks.
+    pub fn analyze_with_shades(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        max_nodes: u32,
+    ) -> Result<Analysis, VariantPositionError> {
         let renban_sums: Vec<_> = contained_joins(self).collect();
         self.analyze_with_mode(
             entries,
             eliminations,
+            shades,
             max_nodes,
             SearchMode::Verify(&renban_sums),
             &mut |_| {},
@@ -76,11 +165,23 @@ impl CompiledVariant {
         eliminations: &[u16; CELLS],
         max_nodes: u32,
     ) -> Result<Board, VariantPositionError> {
+        self.solve_unique_with_shades(entries, eliminations, &[0; CELLS], max_nodes)
+    }
+
+    /// Return a unique completion while honoring the player's color marks.
+    pub fn solve_unique_with_shades(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        max_nodes: u32,
+    ) -> Result<Board, VariantPositionError> {
         let mut solution = None;
         let renban_sums: Vec<_> = contained_joins(self).collect();
         let analysis = self.analyze_with_mode(
             entries,
             eliminations,
+            shades,
             max_nodes,
             SearchMode::Verify(&renban_sums),
             &mut |board| {
@@ -105,6 +206,7 @@ impl CompiledVariant {
         self.analyze_with_mode(
             entries,
             eliminations,
+            &[0; CELLS],
             max_nodes,
             SearchMode::PreserveTraversal,
             &mut |_| {},
@@ -115,15 +217,17 @@ impl CompiledVariant {
         &self,
         entries: &Board,
         eliminations: &[u16; CELLS],
+        shades: &Board,
         mut max_nodes: u32,
         mode: SearchMode<'_>,
         receive: &mut impl FnMut(Board),
     ) -> Result<Analysis, VariantPositionError> {
-        let position = match self.prepare_search(entries, eliminations, max_nodes, mode) {
+        let mut position = match self.prepare_search(entries, eliminations, max_nodes, mode) {
             Ok(position) => position,
             Err(VariantPositionError::Puzzle(analysis)) => return Ok(analysis),
             Err(error) => return Err(error),
         };
+        position.shades = *shades;
         let count = self.search(position, 2, &mut max_nodes, receive, mode, &mut digits);
         Ok(match count {
             None => Analysis::SearchLimit,
@@ -139,6 +243,7 @@ impl CompiledVariant {
         let joins: Vec<_> = contained_joins(self).collect();
         let status = self
             .analyze_with_mode(
+                &[0; CELLS],
                 &[0; CELLS],
                 &[0; CELLS],
                 max_nodes,
@@ -167,14 +272,33 @@ impl CompiledVariant {
         eliminations: &[u16; CELLS],
         max_nodes: u32,
     ) -> Result<Board, VariantPositionError> {
+        self.solve_with_shades(entries, eliminations, &[0; CELLS], max_nodes)
+    }
+
+    /// Find one completion while honoring the player's color marks.
+    pub fn solve_with_shades(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        max_nodes: u32,
+    ) -> Result<Board, VariantPositionError> {
         if self.quadruples.is_empty()
             && !self.lines.iter().any(|line| line.supports_distinct_sums())
         {
-            return self.solve_for_proof(entries, eliminations, max_nodes);
+            return self.complete_with_shades(
+                entries,
+                eliminations,
+                shades,
+                max_nodes,
+                SearchMode::PropagateHouses,
+                digits,
+            );
         }
-        self.complete(
+        self.complete_with_shades(
             entries,
             eliminations,
+            shades,
             max_nodes,
             SearchMode::Verify(&[]),
             digits,
@@ -187,9 +311,10 @@ impl CompiledVariant {
         eliminations: &[u16; CELLS],
         max_nodes: u32,
     ) -> Result<Board, VariantPositionError> {
-        self.complete(
+        self.complete_with_shades(
             entries,
             eliminations,
+            &[0; CELLS],
             max_nodes,
             SearchMode::PropagateHouses,
             digits,
@@ -209,10 +334,23 @@ impl CompiledVariant {
         max_nodes: u32,
         seed: u32,
     ) -> Result<Board, VariantPositionError> {
+        self.solve_seeded_with_shades(entries, eliminations, &[0; CELLS], max_nodes, seed)
+    }
+
+    /// Find one completion in seeded order while honoring the player's color marks.
+    pub fn solve_seeded_with_shades(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        max_nodes: u32,
+        seed: u32,
+    ) -> Result<Board, VariantPositionError> {
         let mut random = Random::from_seed(seed);
-        self.complete(
+        self.complete_with_shades(
             entries,
             eliminations,
+            shades,
             max_nodes,
             SearchMode::PreserveTraversal,
             |mask| {
@@ -228,15 +366,17 @@ impl CompiledVariant {
         )
     }
 
-    fn complete<D: Iterator<Item = u8>>(
+    fn complete_with_shades<D: Iterator<Item = u8>>(
         &self,
         entries: &Board,
         eliminations: &[u16; CELLS],
+        shades: &Board,
         mut max_nodes: u32,
         mode: SearchMode<'_>,
         mut order: impl FnMut(u16) -> D,
     ) -> Result<Board, VariantPositionError> {
-        let position = self.prepare_search(entries, eliminations, max_nodes, mode)?;
+        let mut position = self.prepare_search(entries, eliminations, max_nodes, mode)?;
+        position.shades = *shades;
         let mut solution = None;
         match self.search(
             position,
@@ -390,7 +530,11 @@ impl CompiledVariant {
                 return Err(VariantPositionError::Puzzle(Analysis::Conflict));
             }
         }
-        let mut position = SearchPosition { board, masks };
+        let mut position = SearchPosition {
+            board,
+            masks,
+            shades: [0; CELLS],
+        };
         self.restrict_domains(&mut position, SearchMode::PreserveTraversal);
         Ok(position)
     }
@@ -438,6 +582,13 @@ impl CompiledVariant {
                 )
             });
         let Some((cell, _)) = next else {
+            if self
+                .colored_groups
+                .as_ref()
+                .is_some_and(|rule| !rule.permits_complete(&position.board, &position.shades))
+            {
+                return Some(0);
+            }
             if self
                 .neighbor_matches
                 .iter()

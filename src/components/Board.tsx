@@ -43,6 +43,7 @@ import { mergeRefs } from './merge-refs'
 import { navigateBoardCandidates } from './board-candidate-navigation'
 import { BoardCell, previewDigitsMask, type CandidateSlot, type CellGeometry } from './BoardCell'
 import { useCellReferenceHighlight } from './CellReferenceHighlight'
+import { chaosRegionEdgeExplanation, chaosRegionEdgeKey, type ChaosRegionEdgeRelation } from '../sudoku/chaos-construction'
 
 function candidateAtTarget(target: EventTarget): Candidate | undefined {
   const button = target instanceof Element ? target.closest<HTMLButtonElement>('button[data-candidate-digit]') : null
@@ -60,9 +61,12 @@ export type BoardContent = {
   sizedRules?: readonly SizedConstraintRule[]
   givens: string
   values: string
+  cellShades?: string
+  /** @deprecated Use cellShades for all two-color Sudoku variants. */
   aqreShades?: string
+  shadeCandidates?: readonly number[]
   position?: Pick<Position, 'center' | 'corner'> &
-    Partial<Pick<Position, 'colors' | 'cellColors' | 'candidateColors' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings'>>
+    Partial<Pick<Position, 'colors' | 'cellColors' | 'candidateColors' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges'>>
   candidates?: readonly number[]
 }
 
@@ -121,6 +125,8 @@ export type BoardInteraction = {
   onCellPointerDown?: (index: number, event: PointerEvent) => void
   onCellPointerMove?: (index: number | null, event: PointerEvent) => void
   onGridPointerLeave?: () => void
+  onCellShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
+  /** @deprecated Use onCellShade for all two-color Sudoku variants. */
   onAqreShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
 }
 
@@ -200,7 +206,9 @@ export function Board(props: BoardProps) {
     values: fullValues,
     position,
     candidates,
+    cellShades: savedCellShades,
     aqreShades,
+    shadeCandidates,
   } = content
   const {
     authoredArtwork,
@@ -265,11 +273,12 @@ export function Board(props: BoardProps) {
     onPaintCandidate,
     candidatePreview,
     candidateGroupPreview,
+    onCellShade,
     onAqreShade,
   } = interaction ?? {}
   const { modeBorder, modeBoundaryRef, frameRef, modeBadge, layoutBoundaryRef } = boardLayout ?? {}
   const groupDescriptionId = useId()
-  const [aqreMode, setAqreMode] = useState<'unshaded' | 'shaded' | 'unknown' | null>(null)
+  const [shadeMode, setShadeMode] = useState<'unshaded' | 'shaded' | 'unknown' | null>(null)
   const groupCandidate = linkDrawing && !eraseChainNodes ? onGroupCandidate : undefined
   const groupHold = useTouchHold(Boolean(groupCandidate))
   const groupDescriptions = useMemo(
@@ -293,6 +302,11 @@ export function Board(props: BoardProps) {
   const values = fullValues
   const variantRules = variantPuzzle?.rules
   const hasAqre = variantRules?.some(rule => rule.type === 'aqre') ?? false
+  const hasKurodoko = variantRules?.some(rule => rule.type === 'kurodoko') ?? false
+  const hasColoredGroups = variantRules?.some(rule => rule.type === 'colored-groups') ?? false
+  const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups
+  const onShade = onCellShade ?? onAqreShade
+  const cellShades = savedCellShades ?? aqreShades
   const clipCells = fog && fog.cells.size < 81 ? fog.cells : undefined
   const drawingRules = useMemo(() => {
     if (!clipCells || !fullPuzzle?.rules) return variantRules
@@ -374,6 +388,34 @@ export function Board(props: BoardProps) {
   const cellClues = useMemo(() => (variantRules ? variantCellLabels(variantRules, variantPuzzle?.regions) : undefined), [variantRules, variantPuzzle?.regions])
   const fragments = useMemo(() => (clipCells && drawingRules ? fogFragmentLabels(drawingRules, clipCells) : undefined), [clipCells, drawingRules])
   const sizedLabels = useMemo(() => (sizedGrid && sizedClueRules ? sizedRuleClueLabels(sizedClueRules, sizedGrid) : undefined), [sizedClueRules, sizedGrid])
+  const chaosEdges = useMemo(() => {
+    const edges = new Map<string, { relation: ChaosRegionEdgeRelation; description: string }>()
+    const descriptions = Array.from({ length: gridSize * gridSize }, () => [] as string[])
+    if (gridSize !== 6 || !sizedClueRules?.some(rule => rule.type === 'chaos-construction')) return { edges, descriptions }
+    for (let cell = 0; cell < gridSize * gridSize; cell++) {
+      const neighbors = [
+        ...(cell % gridSize < gridSize - 1 ? [cell + 1] : []),
+        ...(Math.floor(cell / gridSize) < gridSize - 1 ? [cell + gridSize] : []),
+      ]
+      for (const neighbor of neighbors) {
+        const key = chaosRegionEdgeKey(cell, neighbor)
+        const manual = position?.regionEdges?.[key]
+        const digitA = Number(fullValues[cell]), digitB = Number(fullValues[neighbor])
+        const digitRelation = digitA && digitB ? (digitA + digitB === 7 ? 'boundary' : 'join') : undefined
+        const relation = manual ?? digitRelation
+        if (!relation) continue
+        const description = manual
+          ? digitRelation && manual !== digitRelation
+            ? `${chaosRegionEdgeExplanation(cell, neighbor, digitA, digitB)} The provisional mark says ${manual === 'boundary' ? 'to separate' : 'to join'} these cells, so revise it.`
+            : `Provisional ${manual === 'boundary' ? 'boundary' : 'join'} mark between R${Math.floor(cell / gridSize) + 1}C${cell % gridSize + 1} and R${Math.floor(neighbor / gridSize) + 1}C${neighbor % gridSize + 1}.`
+          : chaosRegionEdgeExplanation(cell, neighbor, digitA, digitB)
+        edges.set(key, { relation, description })
+        descriptions[cell].push(description)
+        descriptions[neighbor].push(description)
+      }
+    }
+    return { edges, descriptions }
+  }, [gridSize, sizedClueRules, fullValues, position?.regionEdges])
   const cageTotals = useMemo(
     () =>
       new Map(
@@ -495,9 +537,9 @@ export function Board(props: BoardProps) {
     onLinkSelect,
   })
   const handleBoardCell = useCallback((cell: number, event: MouseEvent) => {
-    if (aqreMode && onAqreShade) onAqreShade(cell, aqreMode)
+    if (shadeMode && onShade) onShade(cell, shadeMode)
     else boardEvents.onCell(cell, event)
-  }, [aqreMode, onAqreShade, boardEvents])
+  }, [shadeMode, onShade, boardEvents])
   const selectedCells = useMemo(() => new Set(selected), [selected])
   const visibleSelectedCells = useMemo(
     () => selected.filter((cell) => rows.includes(Math.floor(cell / gridSize) + 1) && columns.includes((cell % gridSize) + 1)),
@@ -522,6 +564,8 @@ export function Board(props: BoardProps) {
         const cageRules = drawingRules ?? sizedClueRules
         const cageInset = cageTotal !== undefined && cageRules
           ? cageCaptionOffsets.get(index) ?? cageLabelInset(index, cageRules, gridSize) : undefined
+        const rightRegionMark = column < gridSize ? chaosEdges.edges.get(chaosRegionEdgeKey(index, index + 1))?.relation : undefined
+        const bottomRegionMark = row < gridSize ? chaosEdges.edges.get(chaosRegionEdgeKey(index, index + gridSize))?.relation : undefined
         return {
           index,
           row,
@@ -541,8 +585,10 @@ export function Board(props: BoardProps) {
           boxEdge: rectangularBoxes && column % boxColumns === 0,
           regionRight: Boolean(regionsAt && column < gridSize && regionAtCell !== regionsAt[index + 1]),
           regionBottom: Boolean(regionsAt && row < gridSize && regionAtCell !== regionsAt[index + gridSize]),
+          regionMarkRight: rightRegionMark,
+          regionMarkBottom: bottomRegionMark,
           alternateBox: rectangularBoxes && (Math.floor((row - 1) / boxRows) + Math.floor((column - 1) / boxColumns)) % 2 === 1,
-          clues: [cellClues?.[index]?.join(', '), fragments?.[index].join(', '), sizedLabels?.[index], algebraicLabels.descriptions.get(index)?.join(', ')]
+          clues: [cellClues?.[index]?.join(', '), fragments?.[index].join(', '), sizedLabels?.[index], chaosEdges.descriptions[index].join(', '), algebraicLabels.descriptions.get(index)?.join(', ')]
             .filter(Boolean)
             .join(', '),
         }
@@ -566,6 +612,7 @@ export function Board(props: BoardProps) {
       cellClues,
       fragments,
       sizedLabels,
+      chaosEdges,
     ]
   )
 
@@ -656,7 +703,9 @@ export function Board(props: BoardProps) {
                 }}
                 appearance={{
                   cellAnnotation: annotations?.cells?.get(index),
-                  aqreShade: aqreShades?.[index] === '1' ? 'unshaded' : aqreShades?.[index] === '2' ? 'shaded' : undefined,
+                  cellShade: cellShades?.[index] === '1' ? 'unshaded' : cellShades?.[index] === '2' ? 'shaded' : undefined,
+                  shadeCandidateMask: shadeCandidates?.[index],
+                  shadeLabels: hasKurodoko ? 'light-dark' : hasColoredGroups ? 'color-one-color-two' : 'shaded-unshaded',
                   candidateAnnotations: annotations?.candidates?.get(index),
                   annotationsOnTop,
                   selected: selectedCells.has(index),
@@ -748,7 +797,8 @@ export function Board(props: BoardProps) {
       tabCandidate?.slotted,
       setCandidateFocus,
       boardEvents,
-      aqreShades,
+      cellShades,
+      shadeCandidates,
       handleBoardCell,
       Boolean(onCell),
       Boolean(onCellDoubleClick),
@@ -867,13 +917,16 @@ export function Board(props: BoardProps) {
         {!badgeOnFrame && modeBadge}
       </div>
       {badgeOnFrame && modeBadge}
-      {hasAqre && (onAqreShade || overlay?.visible) && <div className="aqre-shade-controls" role="group" aria-label="Aqre cell shading"
+      {hasShadeControls && (onShade || overlay?.visible) && <div className="cell-shade-controls" role="group" aria-label={`${hasColoredGroups ? 'Colored Groups' : hasKurodoko ? 'Kurodoko' : 'Aqre'} cell coloring`}
         inert={overlay?.visible}>
         <span>Mark cells:</span>
         {(['shaded', 'unshaded', 'unknown'] as const).map(shade => <button key={shade} type="button"
-          className="aqre-shade-option" aria-pressed={aqreMode === shade}
-          onClick={() => setAqreMode(current => current === shade ? null : shade)}>
-          {shade === 'unknown' ? 'Clear mark' : shade === 'shaded' ? 'Shaded' : 'Unshaded'}
+          className="cell-shade-option" aria-pressed={shadeMode === shade}
+          onClick={() => setShadeMode(current => current === shade ? null : shade)}>
+          {shade === 'unknown' ? 'Clear mark' : hasKurodoko
+            ? shade === 'shaded' ? 'Dark' : 'Light'
+            : hasColoredGroups ? shade === 'shaded' ? 'Color 2' : 'Color 1'
+            : shade === 'shaded' ? 'Shaded' : 'Unshaded'}
         </button>)}
       </div>}
       {groupDescriptions.length > 0 && (

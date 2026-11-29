@@ -51,12 +51,32 @@ pub struct GridSpec {
 }
 
 impl GridSpec {
-    fn is_valid(self) -> bool {
+    pub(crate) fn is_valid(self) -> bool {
         (4..=MAX_SIZE).contains(&self.size)
             && self.box_rows >= 2
             && self.box_columns >= 2
             && self.box_rows.checked_mul(self.box_columns) == Some(self.size)
     }
+}
+
+pub(crate) fn region_partition(size: usize, regions: &[Vec<usize>]) -> Option<Vec<usize>> {
+    if !(4..=MAX_SIZE).contains(&size) || regions.len() != size {
+        return None;
+    }
+    let mut region_ids = vec![usize::MAX; size * size];
+    for (index, cells) in regions.iter().enumerate() {
+        if cells.len() != size {
+            return None;
+        }
+        for &cell in cells {
+            let region = region_ids.get_mut(cell)?;
+            if *region != usize::MAX {
+                return None;
+            }
+            *region = index;
+        }
+    }
+    Some(region_ids)
 }
 
 /// A logical step supported on a sized Classic grid.

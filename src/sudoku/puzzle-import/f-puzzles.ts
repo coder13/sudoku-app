@@ -9,6 +9,7 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
+const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle'])
@@ -21,6 +22,10 @@ const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adj
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
 const FP_ROW_COLUMN_SUM = /^Diamond-Sum: Digits in cells horizontally connected by a diamond sum to their row index\. Digits in cells vertically connected by a diamond sum to their column index\.(?: (Not all diamonds are given\.))?$/i
+const FP_NINE_BASE = /^(?:normal|standard)(?: 9\s*[×x]\s*9)? sudoku rules apply[.!]?\s*/i
+const FP_NINE_THERMOMETER = /(?:Digits along thermometers? must increase, starting from the round bulb|Digits on a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb)\.?/ig
+const FP_NINE_FAST_THERMOMETER = /(?:Also,?\s*)?Digits along thermometers? must increase by at least (\d+) at each step(?:\s+\([^)]*\))?\.?/ig
+const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along each thermometer)? must increase by at least (\d+) at each step\.?/ig
 const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules apply[.!]?\s*$/i
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
 
@@ -240,6 +245,56 @@ function knownJigsawRuleset(text: string, size: number) {
     FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined)
 }
 
+function fastThermometerRuleset(value: unknown): { declared: boolean; minStep?: 2 | 3 } | undefined {
+  if (value === undefined || value === null || value === '') return { declared: false }
+  if (typeof value !== 'string') return
+  const text = value.replace(/\s+/g, ' ').trim()
+  if (!text || PLAIN_RULES.test(text)) return { declared: false }
+  const base = FP_NINE_BASE.exec(text)
+  if (!base) return
+  let remainder = text.slice(base[0].length).trim()
+  let declared = false
+  remainder = remainder.replace(FP_NINE_THERMOMETER, () => { declared = true; return '' })
+  const steps: number[] = []
+  remainder = remainder.replace(FP_NINE_FAST_THERMOMETER, (_rule, step: string) => {
+    steps.push(Number(step)); declared = true; return ''
+  })
+  remainder = remainder.replace(FP_NINE_FAST_THERMOMETER_SHORT, (_rule, step: string) => {
+    steps.push(Number(step)); declared = true; return ''
+  })
+  const minStep = steps[0]
+  if (steps.some(step => step !== minStep) || minStep !== undefined && minStep !== 2 && minStep !== 3 ||
+    remainder.replace(/[\s.,;:()\-–—]/g, '')) return
+  return { declared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }) }
+}
+
+function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid thermometers.')
+  const rules: VariantRule[] = []
+  for (const clue of value) {
+    if (!record(clue) || Object.keys(clue).some(key => !['lines', 'type', 'minStep'].includes(key)) ||
+      !Array.isArray(clue.lines) || !clue.lines.length ||
+      clue.type !== undefined && clue.type !== 'thermometer' && clue.type !== 'fast-thermometer' ||
+      clue.minStep !== undefined && clue.minStep !== 2 && clue.minStep !== 3) {
+      throw new Error('This f-puzzles export has invalid thermometers.')
+    }
+    if (clue.type === 'thermometer' && clue.minStep !== undefined) throw new Error('A regular thermometer cannot have a minimum step.')
+    const fast = clue.type === 'fast-thermometer' || clue.type === undefined && (clue.minStep !== undefined || globalMinStep !== undefined)
+    const minStep = fast ? (clue.minStep ?? globalMinStep ?? 2) as 2 | 3 : undefined
+    for (const path of clue.lines) {
+      if (!Array.isArray(path)) throw new Error('This f-puzzles export has an invalid thermometer path.')
+      const cells = path.map(cell => fpCellIndex(cell, 9))
+      const maximumLength = fast ? Math.floor(8 / minStep!) + 1 : 9
+      if (cells.length < 2 || cells.length > maximumLength || new Set(cells).size !== cells.length) {
+        throw new Error('This f-puzzles export has an invalid thermometer path.')
+      }
+      rules.push(fast ? { type: 'fast-thermometer', cells, minStep: minStep! } : { type: 'thermometer', cells })
+    }
+  }
+  return rules
+}
+
 export function decodeFPuzzlesPayload(input: string, format: 'f-puzzles' | 'SudokuPad' = 'f-puzzles'): unknown {
   if (input.startsWith('{')) return parseJSON(input, format)
   let code = ''
@@ -270,15 +325,18 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const eight = size === 8
   const fields = fortressCells
     ? new Set([...FPUZZLES_JIGSAW_FIELDS, 'maximum', 'disabledlogic'])
-    : regularSix ? FPUZZLES_SIX_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS : FPUZZLES_FIELDS
+    : regularSix ? FPUZZLES_SIX_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS
+      : size === 9 ? FPUZZLES_NINE_FIELDS : FPUZZLES_FIELDS
   for (const [key, value] of Object.entries(data)) {
     if (fortressCells && key === 'disabledlogic' && Array.isArray(value) && value.every(option => option === 'contradictions')) continue
     if (!fields.has(key) && hasData(value)) throw new Error(`This f-puzzles rule is not supported yet (${key}).`)
   }
   const coloredClone = size === 9 && hasColoredCloneRuleset(data.ruleset)
+  const nineThermometerRules = size === 9 ? fastThermometerRuleset(data.ruleset) : undefined
   if (!coloredClone && hasData(data.ruleset) && (typeof data.ruleset !== 'string' ||
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
-    !(eight && PLAIN_EIGHT_RULES.test(data.ruleset)) && !(jigsaw && knownJigsawRuleset(data.ruleset, size)))) {
+    !(eight && PLAIN_EIGHT_RULES.test(data.ruleset)) && !(jigsaw && knownJigsawRuleset(data.ruleset, size)) &&
+    !(size === 9 && nineThermometerRules !== undefined))) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   }
   const labels: unknown[] = []
@@ -337,6 +395,15 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     return { givens: digits.join(''), grid: MINI_GRID }
   }
   const rules: VariantRule[] = []
+  if (size === 9) {
+    const hasThermometerData = hasData(data.thermometer)
+    const thermometerRules = fpNineThermometers(data.thermometer, nineThermometerRules?.minStep)
+    if (nineThermometerRules?.declared && !hasThermometerData || hasThermometerData && !nineThermometerRules ||
+      nineThermometerRules?.minStep !== undefined && !thermometerRules.some(rule => rule.type === 'fast-thermometer')) {
+      throw new Error('This f-puzzles export has thermometer rules that do not match its clues.')
+    }
+    rules.push(...thermometerRules)
+  }
   rules.push(...fpCloneRules(data, size))
   for (const key of ['diagonal+', 'diagonal-']) {
     if (data[key] !== undefined && typeof data[key] !== 'boolean') throw new Error('This f-puzzles export has an invalid diagonal.')
