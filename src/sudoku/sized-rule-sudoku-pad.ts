@@ -1,10 +1,11 @@
 import { closedRegionSumCells } from './region-sum.ts'
 import { positionSymbol } from './digit-symbols.ts'
 import { readCornerKropki } from './corner-kropki.ts'
-import type { SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd } from './engine.ts'
+import type { AmbiguousLineInterpretation, SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd, VariantPuzzle, VariantRule } from './engine.ts'
 import { FIVE_BOXLESS_GRID, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from './grid.ts'
 import { isSizedRuleList } from './sized-rule-game.ts'
 import { readDoubleTheCluesSudokuPad } from './sized-doubled-clues.ts'
+import type { ImportResult } from './puzzle-import/types.ts'
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -84,6 +85,121 @@ export function readPath(value: unknown, size: number, maxPoints = size) {
     for (let step = 1; step <= distance; step++) path.push(from + stride * step)
   }
   return path
+}
+
+const AMBIGUOUS_LINE_INTERPRETATIONS: readonly AmbiguousLineInterpretation[] = ['modular', 'entropic', 'parity-line']
+
+/** Import SudokuPad puzzles that leave each drawn line's rule unresolved. */
+export function readSudokuPadAmbiguousLines(data: Record<string, unknown>): ImportResult | undefined {
+  const metadata = record(data.metadata) ? data.metadata : undefined
+  if (!metadata || typeof metadata.rules !== 'string' || !/^\s*[-*]\s*Ambiguous Lines:/im.test(metadata.rules)) return
+
+  const clauses = metadata.rules.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    .map(line => line.replace(/^[-*]\s+/, '').trim())
+  const base = /^Standard sudoku rules apply: The digits 1 through 9 appear in every row, column, and box\.$/i
+  const cagesRule = /^(?:Killer )?Cages: Digits in cages must sum to the value shown in the upper left corner of the cage\.$/i
+  const ambiguity = /^Ambiguous Lines: Each line in the puzzle is EXACTLY TWO of modular, entropic, or parity\.$/i
+  const modular = /^Modular Lines: Any set of three adjacent digits along a modular line has three different remainders when divided by 3\.?$/i
+  const entropic = /^Entropic lines: Any set of three adjacent cells along an entropic line must contain a low digit \(123\), a middle digit \(456\), and a high digit \(789\)\.$/i
+  const parity = /^Parity Lines: Digits along parity lines alternate odd\/even\.$/i
+  const known = [base, cagesRule, ambiguity, modular, entropic, parity]
+  const unknown = clauses.filter(clause => !known.some(pattern => pattern.test(clause)) &&
+    !/^\*\*Sudoku, Cages, Ambiguous Lines\*\*$/.test(clause) &&
+    !/^For more of our puzzles, please visit https:\/\/missingdeck\.net\.?$/i.test(clause))
+  if (unknown.length || known.some(pattern => clauses.filter(clause => pattern.test(clause)).length !== 1)) {
+    throw new Error('This SudokuPad puzzle has ambiguous-line rules this importer cannot verify.')
+  }
+
+  const fields = ['id', 'metadata', 'cages', 'cells', 'regions', 'lines']
+  if (Object.keys(data).some(key => !fields.includes(key)) || typeof data.id !== 'string' || !data.id ||
+    Object.keys(metadata).some(key => !['source', 'title', 'author', 'rules', 'solution'].includes(key)) ||
+    typeof metadata.title !== 'string' || typeof metadata.author !== 'string' ||
+    metadata.source !== undefined && typeof metadata.source !== 'string') {
+    throw new Error('This SudokuPad ambiguous-line puzzle contains unsupported fields.')
+  }
+
+  const cells = data.cells
+  if (!Array.isArray(cells) || cells.length !== 9 || cells.some(row => !Array.isArray(row) || row.length !== 9)) {
+    throw new Error('This SudokuPad ambiguous-line puzzle needs a 9 × 9 grid.')
+  }
+  const givens = cells.flat().map(cell => {
+    if (!record(cell) || Object.keys(cell).some(key => key !== 'value') ||
+      cell.value !== undefined && !(Number.isInteger(cell.value) && Number(cell.value) >= 1 && Number(cell.value) <= 9)) {
+      throw new Error('This SudokuPad ambiguous-line puzzle contains an unsupported cell clue.')
+    }
+    return String(cell.value ?? 0)
+  }).join('')
+
+  const regions = data.regions
+  if (!Array.isArray(regions) || regions.length !== 9 || regions.some(region => !Array.isArray(region) || region.length !== 9)) {
+    throw new Error('This SudokuPad ambiguous-line puzzle needs standard 3 × 3 boxes.')
+  }
+  const boxIds = new Set<number>()
+  const seenCells = new Set<number>()
+  for (const region of regions as unknown[][]) {
+    const boxCells = region.map((coordinates: unknown) => boardCell(coordinates, 9))
+    const box = Math.floor(Math.floor(boxCells[0] / 9) / 3) * 3 + Math.floor((boxCells[0] % 9) / 3)
+    if (boxIds.has(box) || boxCells.some((cell: number) =>
+      Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3) !== box || seenCells.has(cell))) {
+      throw new Error('This SudokuPad ambiguous-line puzzle needs standard 3 × 3 boxes.')
+    }
+    boxIds.add(box)
+    boxCells.forEach((cell: number) => seenCells.add(cell))
+  }
+  if (boxIds.size !== 9 || seenCells.size !== 81) throw new Error('This SudokuPad ambiguous-line puzzle needs standard 3 × 3 boxes.')
+
+  if (!Array.isArray(data.cages) || data.cages.length < 1 || data.cages.length > 81) {
+    throw new Error('The SudokuPad ambiguous-line puzzle is missing its Killer cages.')
+  }
+  const cageCells = new Set<number>()
+  const cages = data.cages.map(cage => {
+    if (!record(cage) || Object.keys(cage).length !== 3 || !Array.isArray(cage.cells) ||
+      !Number.isInteger(cage.value) || Number(cage.value) < 1 || Number(cage.value) > 45 || cage.unique !== true) {
+      throw new Error('This SudokuPad ambiguous-line puzzle has an unsupported Killer cage.')
+    }
+    const cells = cage.cells.map(cell => boardCell(cell, 9))
+    if (!cells.length || new Set(cells).size !== cells.length || cells.some(cell => cageCells.has(cell))) {
+      throw new Error('This SudokuPad ambiguous-line puzzle has overlapping or repeated Killer cage cells.')
+    }
+    cells.forEach(cell => cageCells.add(cell))
+    return { cells, sum: Number(cage.value) }
+  })
+
+  if (!Array.isArray(data.lines) || !data.lines.length || data.lines.length > 128) {
+    throw new Error('The SudokuPad ambiguous-line puzzle is missing its lines.')
+  }
+  const lineDrawings = data.lines
+  const color = record(lineDrawings[0]) ? lineDrawings[0].color : undefined
+  if (typeof color !== 'string' || !/^#[\da-f]{3,8}$/i.test(color)) {
+    throw new Error('This SudokuPad ambiguous-line puzzle has invalid line markings.')
+  }
+  const lines = lineDrawings.map(line => {
+    if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
+      line.color !== color || typeof line.thickness !== 'number' || !Number.isFinite(line.thickness) || line.thickness <= 0) {
+      throw new Error('This SudokuPad ambiguous-line puzzle has invalid line markings.')
+    }
+    const cells = readPath(line.wayPoints, 9, 81)
+    if (cells.length < 3 || new Set(cells).size !== cells.length) {
+      throw new Error('Every ambiguous line must contain at least three different cells.')
+    }
+    return { cells, exactly: 2 as const, interpretations: AMBIGUOUS_LINE_INTERPRETATIONS }
+  })
+
+  const rules: VariantRule[] = [
+    { type: 'killer-cages', cages },
+    { type: 'ambiguous-lines', lines },
+  ]
+  const puzzle: VariantPuzzle = { version: 1, givens, rules }
+  const solution = metadata.solution
+  if (solution !== undefined && (typeof solution !== 'string' || !/^[1-9]{81}$/.test(solution))) {
+    throw new Error('This SudokuPad ambiguous-line puzzle has an invalid authored solution.')
+  }
+  return {
+    givens,
+    variant: { id: 'mixed', puzzle },
+    title: metadata.title.trim().slice(0, 72) || undefined,
+    ...(solution !== undefined && { authoredSolution: solution, authoredSolutionOnly: true as const }),
+  }
 }
 
 function readLayeredZipper(lines: unknown, overlays: unknown, underlays: unknown, size: number, letter: string) {

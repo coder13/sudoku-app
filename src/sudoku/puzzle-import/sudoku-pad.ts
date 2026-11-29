@@ -1,6 +1,6 @@
 import { isJigsawSize, isRectangularSize, SIX_BOXLESS_GRID } from '../grid.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../sized-sudoku-pad.ts'
-import { hasDeclaredSudokuPadJigsaw, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
+import { hasDeclaredSudokuPadJigsaw, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadAmbiguousLines, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
 import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
@@ -39,6 +39,10 @@ export function fromSudokuPad(code: string): ImportResult {
     if (isDeconstructionSudokuPadEnvelope(data)) {
       const puzzle = readDeconstructionSudokuPad(data, code)
       return { givens: puzzle.givens, title: puzzle.title, deconstruction: { code } }
+    }
+    if (record(data)) {
+      const ambiguousLines = readSudokuPadAmbiguousLines(data)
+      if (ambiguousLines) return ambiguousLines
     }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) {
       return readClassicSudokuPad(data)
