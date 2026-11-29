@@ -1637,16 +1637,16 @@ svg { flex-shrink: 0; }
   background: color-mix(in srgb, var(--whispers-link-color) 20%, var(--board-bg));
 }
 .board-frame[data-overlay="true"] > .whispers-guide { visibility: hidden; }
-[data-region-color="1"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-1) 70%, var(--board-bg)); }
-[data-region-color="2"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-2) 70%, var(--board-bg)); }
-[data-region-color="3"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-3) 70%, var(--board-bg)); }
-[data-region-color="4"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-4) 70%, var(--board-bg)); }
-[data-region-color="5"] { --region-cell-bg: color-mix(in srgb, light-dark(#f3e8dc, #4b372f) 70%, var(--board-bg)); }
-[data-region-color="6"] { --region-cell-bg: color-mix(in srgb, light-dark(#d6edf2, #263e43) 70%, var(--board-bg)); }
-[data-region-color="7"] { --region-cell-bg: color-mix(in srgb, light-dark(#e0ecd0, #35412b) 70%, var(--board-bg)); }
-[data-region-color="8"] { --region-cell-bg: color-mix(in srgb, light-dark(#f4dddb, #4b3030) 70%, var(--board-bg)); }
-[data-region-color="9"] { --region-cell-bg: color-mix(in srgb, light-dark(#dbe6f6, #2d3a50) 70%, var(--board-bg)); }
-:root[data-theme="ocean"][data-color-mode="light"] [data-region-color="1"] { --region-cell-bg: color-mix(in srgb, var(--extra-house-bg) 70%, var(--board-bg)); }
+[data-region-color="1"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-1) 40%, var(--board-bg)); }
+[data-region-color="2"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-2) 40%, var(--board-bg)); }
+[data-region-color="3"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-3) 40%, var(--board-bg)); }
+[data-region-color="4"] { --region-cell-bg: color-mix(in srgb, var(--jigsaw-region-4) 40%, var(--board-bg)); }
+[data-region-color="5"] { --region-cell-bg: color-mix(in srgb, light-dark(#f3e8dc, #4b372f) 40%, var(--board-bg)); }
+[data-region-color="6"] { --region-cell-bg: color-mix(in srgb, light-dark(#d6edf2, #263e43) 40%, var(--board-bg)); }
+[data-region-color="7"] { --region-cell-bg: color-mix(in srgb, light-dark(#e0ecd0, #35412b) 40%, var(--board-bg)); }
+[data-region-color="8"] { --region-cell-bg: color-mix(in srgb, light-dark(#f4dddb, #4b3030) 40%, var(--board-bg)); }
+[data-region-color="9"] { --region-cell-bg: color-mix(in srgb, light-dark(#dbe6f6, #2d3a50) 40%, var(--board-bg)); }
+:root[data-theme="ocean"][data-color-mode="light"] [data-region-color="1"] { --region-cell-bg: color-mix(in srgb, var(--extra-house-bg) 40%, var(--board-bg)); }
 .cell[data-region-color] { --variant-cell-bg: var(--region-cell-bg); }
 .cell[data-house-fill] { --variant-cell-bg: var(--extra-house-bg); }
 .cell:last-child { border-right: 0; }
