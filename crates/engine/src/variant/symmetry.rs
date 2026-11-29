@@ -225,6 +225,7 @@ impl SquareTransform {
                 }
                 given_shades.sort_by_key(|given| given.cell);
             }
+            Kurodoko { clue_cells } => self.unordered(clue_cells),
             NeighborMatch { clues } => {
                 for clue in clues.iter_mut() {
                     clue.cell = self.cell(clue.cell);

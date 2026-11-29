@@ -4,9 +4,9 @@ use std::sync::OnceLock;
 
 use super::{
     AqreConstraint, CompiledConditionalNeighbor, CompiledMagicSquare, CompiledNeighborMatch,
-    CompiledUnknownCageSums, CompiledVariant, LetteredQuadruples, LineConstraint, PuzzleRule,
-    Quadruple, RegionLayout, VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse,
-    VariantHouseKind, VariantPuzzle, cell_mask, cells_in,
+    CompiledUnknownCageSums, CompiledVariant, KurodokoConstraint, LetteredQuadruples,
+    LineConstraint, PuzzleRule, Quadruple, RegionLayout, VARIANT_FORMAT_VERSION,
+    VariantDefinitionError, VariantHouse, VariantHouseKind, VariantPuzzle, cell_mask, cells_in,
     lines::{TerrainSandwichCache, compile_line_sums},
     pairs::{PairCompiler, positive_sums},
 };
@@ -79,6 +79,7 @@ impl VariantPuzzle {
             global_entropy_groups: [0b000000111, 0b000111000, 0b111000000],
             entropy_window_groups: Vec::new(),
             aqre_rules: Vec::new(),
+            kurodoko: None,
             pair_clues: Vec::new(),
             positive_sums: Vec::new(),
             pair_clue_memberships: std::array::from_fn(|_| Vec::new()),
@@ -210,6 +211,15 @@ impl VariantPuzzle {
                     let aqre = AqreConstraint::compile(*kind, regions, given_shades)
                         .map_err(|_| VariantDefinitionError::InvalidRule(index))?;
                     compiled.aqre_rules.push(aqre);
+                }
+                PuzzleRule::Kurodoko { clue_cells } => {
+                    if compiled.kurodoko.is_some() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    compiled.kurodoko = Some(
+                        KurodokoConstraint::compile(clue_cells, &self.givens)
+                            .map_err(|_| VariantDefinitionError::InvalidRule(index))?,
+                    );
                 }
                 PuzzleRule::Quadruple { top_left, digits }
                 | PuzzleRule::QuadrupleSum { top_left, digits } => {
@@ -399,6 +409,7 @@ impl VariantPuzzle {
         if compiled.global_entropy.is_some()
             || compiled.lettered_quadruples.is_some()
             || !compiled.aqre_rules.is_empty()
+            || compiled.kurodoko.is_some()
         {
             compiled.extra_rule_cells = (1u128 << CELLS) - 1;
         }

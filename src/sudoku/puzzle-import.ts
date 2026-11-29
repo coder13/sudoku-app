@@ -51,12 +51,16 @@ export async function detectPuzzle(input: string): Promise<ImportedPuzzle> {
   const largePuzzleExport = text.length > MAX_IMPORT_LENGTH && isPuzzleExport(text)
   if (text.length > MAX_IMPORT_LENGTH && !largePuzzleExport) throw new Error('Paste one puzzle at a time.')
   if (largePuzzleExport || isPuzzleExport(text)) {
-    const { title, givens, roll, variant, collection, grid, sizedRules, sizedAuthor, algebraic, whispersGuide, givenCellColors, authoredArtwork } = parsePuzzleExport(text)
+    const { title, givens, roll, variant, collection, grid, sizedRules, sizedAuthor, algebraic, whispersGuide, givenCellColors, authoredArtwork, progress } = parsePuzzleExport(text)
     const sizing = algebraic && 'sudokuPad' in algebraic ? decodeSizedSudokuPad(algebraic.sudokuPad) : undefined
     if (sizing && sizing.givens !== givens) throw new Error('The SudokuPad definition does not match the exported givens.')
     const cages = sizing ? { rules: sizing.rules, source: sizing.source } : algebraic && 'rules' in algebraic ? algebraic : undefined
     return { givens, title, roll, variant, collection, grid, sizedRules, sizedAuthor, ...(cages && { algebraic: cages }),
       ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }), ...(authoredArtwork && { authoredArtwork }),
+      ...(progress && { progress: { ...progress,
+        boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
+        emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
+        center: Array(givens.length).fill(0), corner: Array(givens.length).fill(0) } }),
       format: 'Puzzle export' }
   }
   const ownOrigin = globalThis.window?.location?.origin

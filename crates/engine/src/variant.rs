@@ -10,6 +10,7 @@ mod compile;
 #[cfg(any(feature = "generation", test))]
 mod generation;
 pub(crate) mod global_entropy;
+mod kurodoko;
 mod lines;
 mod logical;
 mod pairs;
@@ -31,6 +32,8 @@ pub use generation::{
     GeneratedVariant, MarkerFamily, OutsideClueKind, RuleDependency, VariantClueLayout,
     VariantGenerationError, VariantGenerationOptions, start_variant_generation,
 };
+use kurodoko::KurodokoConstraint;
+pub use kurodoko::KurodokoPositionError;
 use lines::{
     DisjointGroupSum, GroupSumChain, GroupSumHouse, GroupSumPhase, LineConstraint, ModularSum,
 };
@@ -161,6 +164,17 @@ pub enum DigitRestrictionShape {
     Circle,
     Cross,
     Square,
+}
+
+/// A shade contradiction found in a player position.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VariantShadeError {
+    /// Invalid or inconsistent Aqre shading.
+    Aqre(AqrePositionError),
+    /// Invalid or inconsistent Kurodoko shading.
+    Kurodoko(KurodokoPositionError),
+    /// Shading was supplied for a puzzle without shade rules.
+    UnexpectedShade(usize),
 }
 
 /// The low, middle, or high digit group in an Entropy area.
@@ -359,6 +373,11 @@ rules! {
         regions: Vec<AqreRegion>,
         /// Cells whose starting shade is fixed by the author.
         given_shades: Vec<AqreGivenShade>,
+    }
+    /// Add Kurodoko visibility clues and two-color shading to Sudoku.
+    Kurodoko => "kurodoko" {
+        /// Given cells whose digits count visible light cells.
+        clue_cells: Vec<usize>,
     }
     /// Require all rows and columns of a rotated grid to use the same digit set.
     InsideGrid => "inside-grid" {
@@ -998,6 +1017,7 @@ pub struct CompiledVariant {
     global_entropy_groups: [u16; 3],
     entropy_window_groups: Vec<(usize, [usize; 4], EntropyGroup)>,
     aqre_rules: Vec<AqreConstraint>,
+    kurodoko: Option<KurodokoConstraint>,
     pair_clues: Vec<PairClue>,
     positive_sums: Vec<PositiveSum>,
     pair_clue_memberships: [Vec<usize>; CELLS],

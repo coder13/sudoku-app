@@ -132,6 +132,10 @@ export const VARIANTS = {
 
 export const PUZZLE_VARIANTS = {
   ...VARIANTS,
+  kurodoko: {
+    name: 'Kurodoko',
+    rule: 'Marked clue digits count visible light cells in four directions, including the clue cell; dark cells block sight. Dark cells cannot share an edge, and all light cells must form one connected area.',
+  },
   'same-parity-line': {
     name: 'Same-Parity Lines',
     rule: 'All digits along each Same-Parity Line are odd or all are even. Each line chooses either parity, and different lines choose independently.',
@@ -244,6 +248,7 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'x-sum', label: 'X-Sums' },
   { id: 'little-killer', label: 'Little Killer' },
   { id: 'skyscrapers', label: 'Skyscrapers' },
+  { id: 'kurodoko', label: 'Kurodoko shading' },
 ] as const
 export type VariantToolId = typeof VARIANT_TOOL_OPTIONS[number]['id']
 const variantToolIds = new Set<string>(VARIANT_TOOL_OPTIONS.map(({ id }) => id))
@@ -640,6 +645,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'digit-order': ['type', 'cells', 'digits'],
   'forbidden-entropic-connection': ['type', 'cells'],
   aqre: ['type', 'kind', 'regions', 'givenShades'],
+  kurodoko: ['type', 'clueCells'],
   'neighbor-match': ['type', 'clues'],
   'conditional-neighbor': ['type', 'triggerDigit', 'alternatives'],
   'magic-square': ['type', 'cells'],
@@ -763,6 +769,8 @@ function isPlayableRule(rule: VariantRule): boolean {
         Number.isInteger(given.cell) && given.cell >= 0 && given.cell < 81 &&
         (given.shade === 'unshaded' || given.shade === 'shaded')) && new Set(shadeCells).size === shadeCells.length
     }
+    case 'kurodoko': return Object.keys(rule).every(key => key === 'type' || key === 'clueCells') &&
+      validCells(rule.clueCells, 1)
     case 'neighbor-match': return Object.keys(rule).every(key => key === 'type' || key === 'clues') &&
       Array.isArray(rule.clues) && rule.clues.length > 0 && rule.clues.every(clue => clue &&
         Object.keys(clue).every(key => key === 'cell' || key === 'digit') && Number.isInteger(clue.cell) &&
@@ -910,7 +918,9 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   // A 9×9 grid has 144 shared edges, so the cell count cannot cap its clues.
   // The interchange decoders bound the encoded and decoded input sizes.
   if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
-    rules.filter(rule => rule.type === 'lettered-quadruples').length > 1)) return false
+    rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
+    rules.filter(rule => rule.type === 'kurodoko').length > 1)) return false
+  if (rules?.some(rule => rule.type === 'kurodoko' && rule.clueCells.some((cell: number) => givens[cell] === '0'))) return false
   if (regions?.type === 'partial' && rules?.some(rule => rule.type === 'region-sum' &&
     rule.cells.some((cell: number) => !regions.regions.some(region => region.includes(cell))))) return false
   const kind = variantIdForPuzzle(puzzle as VariantPuzzle)
@@ -932,6 +942,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'digit-order': 'Digit order',
   'forbidden-entropic-connection': 'Broken Entropic connection',
   aqre: 'Aqre',
+  kurodoko: PUZZLE_VARIANTS.kurodoko.name,
   'neighbor-match': 'Neighbor Match',
   'conditional-neighbor': 'Conditional Neighbors',
   'magic-square': 'Magic Square',
@@ -1115,6 +1126,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'distinct-cells':
         descriptions.push('The cells in each shaded group contain different digits.')
+        break
+      case 'kurodoko':
+        descriptions.push(PUZZLE_VARIANTS.kurodoko.rule)
         break
       case 'renban':
         descriptions.push(PUZZLE_VARIANTS.renban.rule)

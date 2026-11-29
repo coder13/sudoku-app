@@ -833,6 +833,7 @@ const ruleFields = {
   arrow: [{ circle: cell, cells }],
   'pill-arrow': [{ pill: uniqueCells(2, 2), cells: uniqueCells(1, 79) }, { fromTens: boolean }],
   diagonal: [{ diagonal: oneOf('main', 'anti') }],
+  kurodoko: [{ clueCells: uniqueCells(1, 81) }],
   'extra-house': [{ cells: house }],
   'distinct-cells': [{ cells: uniqueCells(2, 8) }, { color: clueColor }],
   'consecutive-run': [{ cells: uniqueCells(2, 9) }, { color: clueColor, fromBulb: boolean }],
@@ -906,10 +907,14 @@ const rule = value => {
   return Math.abs(Math.floor(a / 9) - Math.floor(b / 9)) <= 1 && Math.abs(a % 9 - b % 9) <= 1 &&
     !value.cells.some(cell => value.pill.includes(cell))
 }
-const variantRules = value => list(rule, 0)(value) && value.filter(rule => rule.type === 'lettered-quadruples').length <= 1
+const variantRules = (value, givenText) => list(rule, 0)(value) && value.filter(rule => rule.type === 'lettered-quadruples').length <= 1 &&
+  value.filter(rule => rule.type === 'kurodoko').length <= 1 &&
+  value.filter(rule => rule.type === 'kurodoko').every(rule => rule.clueCells.every(cell => givenText[cell] !== '0'))
 const variant = (value, grid) => fields(value, {
   id: id => typeof id === 'string' && (['jigsaw', 'windoku', 'mixed'].includes(id) || Object.hasOwn(ruleFields, id)),
-  puzzle: puzzle => fields(puzzle, { version: oneOf(1), givens: oneOf(grid) }, { regions, rules: variantRules, extendedLogic: boolean }),
+  puzzle: puzzle => fields(puzzle, { version: oneOf(1), givens: oneOf(grid) }, {
+    regions, rules: rules => variantRules(rules, puzzle.givens), extendedLogic: boolean,
+  }),
 }, { fog: fog => value.id === 'mixed' && fields(fog, { initialCells: cells }, { cellColors }) && new Set(fog.initialCells).size === fog.initialCells.length })
 const collection = value => fields(value, {
   collectionId: id => typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id),
@@ -980,6 +985,16 @@ function validChaosProgress(progress, data) {
   return true
 }
 
+function validKurodokoProgress(progress, data) {
+  const rules = data.variant?.puzzle?.rules
+  const kurodokoRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'kurodoko') : []
+  if (kurodokoRules.length !== 1 || !fields(progress, {
+    entries: value => typeof value === 'string' && /^0{81}$/.test(value),
+    shades: value => typeof value === 'string' && /^[012]{81}$/.test(value) && /[12]/.test(value),
+  })) return false
+  return kurodokoRules[0].clueCells.every(cell => progress.shades[cell] !== '2')
+}
+
 async function sharePuzzle(request, db, path) {
   if (path === 'shares' && request.method === 'POST') {
     const data = await input(request, maxDefinitionBytes, 'This puzzle definition is too large to share.')
@@ -996,7 +1011,7 @@ async function sharePuzzle(request, db, path) {
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => data.grid === undefined && data.variant && data.variant.fog === undefined && authoredArtwork(value),
-      progress: value => validChaosProgress(value, data),
+      progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
       !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))
     if (!valid) {

@@ -83,7 +83,7 @@ import {
   redo,
   replaceCandidates,
   restartGame,
-  setAqreShade,
+  setCellShade,
   setChaosRegionEdgeMark,
   setGamePaused,
   singleFromCandidates,
@@ -361,7 +361,8 @@ export function Worktable({
     eliminations,
     displayedCandidates,
     candidateDigitColors,
-    aqreShades,
+    cellShades,
+    shadeCandidates,
     puzzle,
     hintPosition,
     conflicts,
@@ -2598,7 +2599,8 @@ export function Worktable({
     algebraicCages: cages,
     sizedRules,
     givens: game.givens,
-    aqreShades,
+    cellShades,
+    shadeCandidates,
     givenCellColors: game.givenCellColors,
   }
   const boardAppearance = {
@@ -2721,8 +2723,8 @@ export function Worktable({
         boardRef: boardRef,
         onCell: subsets.draft ? cell => { setActive(cell); subsets.toggleCell(cell) }
           : canSelectCell && !paintingCandidates ? clickCell : undefined,
-        onAqreShade: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations
-          ? (cell, shade) => edit(current => setAqreShade(current, cell, shade))
+        onCellShade: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations
+          ? (cell, shade) => edit(current => setCellShade(current, cell, shade))
           : undefined,
         onCellDoubleClick: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations ? doubleClickCell : undefined,
         onPaintCandidate: !subsets.draft && paintingCandidates ? colorCandidate : undefined,

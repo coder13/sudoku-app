@@ -12,7 +12,7 @@ use super::{INVALID_ELIMINATIONS, INVALID_TECHNIQUE, ResultValue, grid_string, p
 use crate::{
     Analysis, AqrePositionError, DEFAULT_HINT_LIMIT, DEFAULT_VARIANT_SEARCH_NODES, Difficulty,
     PuzzleRule, VARIANT_SCORING_VERSION, VariantDefinitionError, VariantLogicalError,
-    VariantPosition, VariantPositionError, VariantTechnique, VariantVisibility,
+    VariantPosition, VariantPositionError, VariantShadeError, VariantTechnique, VariantVisibility,
     VariantVisibilityError,
 };
 #[cfg(feature = "teaching")]
@@ -69,6 +69,7 @@ pub(super) enum Operation {
     #[default]
     Normalize,
     Candidates,
+    ShadeCandidates,
     SolveSingles,
     Analyze,
     Solve,
@@ -277,7 +278,7 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
     };
     #[cfg(feature = "teaching")]
     let trace = || position.solve_logically(&order()?).map_err(logical_error);
-    let budget = options.max_nodes.unwrap_or(DEFAULT_VARIANT_SEARCH_NODES);
+    let mut budget = options.max_nodes.unwrap_or(DEFAULT_VARIANT_SEARCH_NODES);
     let entries = &position.entries;
     let eliminations = &position.eliminations;
     if eliminations.iter().any(|&mask| mask & !crate::DIGITS != 0) {
@@ -336,12 +337,39 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
     let compiled = compiled_puzzle(&position.puzzle)?;
     compiled
         .check_shades(entries, &position.shades)
-        .map_err(aqre_position_error)?;
+        .map_err(shade_position_error)?;
+    if compiled.has_kurodoko()
+        && matches!(
+            operation,
+            Operation::Analyze | Operation::Solve | Operation::SolveUnique
+        )
+    {
+        let status = compiled.kurodoko_has_completion(entries, &position.shades, &mut budget);
+        let failure = match status {
+            Some(true) => None,
+            Some(false) => Some(Analysis::Unsolvable),
+            None => Some(Analysis::SearchLimit),
+        };
+        if let Some(analysis) = failure {
+            return match operation {
+                Operation::Analyze => Ok(json!(puzzle_error(analysis).0)),
+                Operation::Solve => Err(position_error(VariantPositionError::Puzzle(analysis))),
+                Operation::SolveUnique => Ok(json!({ "status": puzzle_error(analysis).0 })),
+                _ => unreachable!(),
+            };
+        }
+    }
     Ok(match operation {
         Operation::Normalize => json!(position),
         Operation::Candidates => json!(
             compiled
                 .candidates(entries, eliminations)
+                .map_err(position_error)?
+                .as_slice()
+        ),
+        Operation::ShadeCandidates => json!(
+            compiled
+                .kurodoko_shade_candidates(entries, &position.shades, budget)
                 .map_err(position_error)?
                 .as_slice()
         ),
@@ -517,6 +545,35 @@ fn position_error(error: VariantPositionError) -> (&'static str, &'static str) {
     match error {
         VariantPositionError::Puzzle(analysis) => puzzle_error(analysis),
         VariantPositionError::InvalidEliminations(_) => INVALID_ELIMINATIONS,
+    }
+}
+
+fn shade_position_error(error: VariantShadeError) -> (&'static str, &'static str) {
+    match error {
+        VariantShadeError::UnexpectedShade(_) => {
+            ("invalid-shading", "This puzzle does not use cell shading.")
+        }
+        VariantShadeError::Aqre(error) => aqre_position_error(error),
+        VariantShadeError::Kurodoko(error) => match error {
+            crate::KurodokoPositionError::InvalidShade(_) => (
+                "invalid-shading",
+                "Shade cells with 0 (unknown), 1 (light), or 2 (dark).",
+            ),
+            crate::KurodokoPositionError::DarkClue(_) => {
+                ("kurodoko-conflict", "Kurodoko clue cells must stay light.")
+            }
+            crate::KurodokoPositionError::ClueCount(_) => (
+                "kurodoko-conflict",
+                "A Kurodoko clue cannot see its required number of light cells.",
+            ),
+            crate::KurodokoPositionError::AdjacentDark(_) => {
+                ("kurodoko-conflict", "Dark cells cannot share an edge.")
+            }
+            crate::KurodokoPositionError::Disconnected => (
+                "kurodoko-conflict",
+                "All light cells must form one orthogonally connected area.",
+            ),
+        },
     }
 }
 

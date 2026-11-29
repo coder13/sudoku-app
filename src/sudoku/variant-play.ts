@@ -171,16 +171,22 @@ export function variantPosition(
   const entries = variant.fog && position
     ? [...position.entries].map((digit, cell) => puzzle.givens[cell] === '0' ? digit : '0').join('')
     : position?.entries
-  const hasAqre = puzzle.rules?.some(rule => rule.type === 'aqre')
-  const shades = hasAqre ? position?.shades ?? (() => {
+  const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko')
+  const shades = hasShadeLayer ? (() => {
     const initial = Array(puzzle.givens.length).fill('0')
-    for (const rule of puzzle.rules ?? []) if (rule.type === 'aqre') for (const given of rule.givenShades) {
-      initial[given.cell] = given.shade === 'shaded' ? '2' : '1'
+    for (const rule of puzzle.rules ?? []) {
+      if (rule.type === 'aqre') for (const given of rule.givenShades) {
+        initial[given.cell] = given.shade === 'shaded' ? '2' : '1'
+      }
+      if (rule.type === 'kurodoko') for (const cell of rule.clueCells) initial[cell] = '1'
+    }
+    for (let cell = 0; cell < initial.length; cell++) {
+      if (position?.shades?.[cell] && position.shades[cell] !== '0') initial[cell] = position.shades[cell]
     }
     return initial.join('')
   })() : undefined
   return { puzzle, entries, eliminations: position?.eliminations,
-    ...(hasAqre && { shades }) }
+    ...(hasShadeLayer && { shades }) }
 }
 
 export async function playCandidates(game: Game, run: EngineRunner = runEngine, variantRules?: readonly VariantToolId[]) {
@@ -196,6 +202,12 @@ export async function playCandidates(game: Game, run: EngineRunner = runEngine, 
     if (error instanceof EngineError && (error.code === 'conflict' || error.code === 'unsolvable')) return null
     throw error
   }
+}
+
+/** Return shade domains supported by a complete Kurodoko coloring. */
+export async function kurodokoShadeCandidates(game: Game, run: EngineRunner = runEngine) {
+  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko')) return null
+  return run({ type: 'variant', operation: 'shade-candidates', position: variantPosition(game.variant, game.position) })
 }
 
 export async function variantHintOrder(puzzle: VariantPuzzle) {

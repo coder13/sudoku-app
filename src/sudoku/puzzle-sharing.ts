@@ -27,7 +27,7 @@ export type SharedPuzzleDefinition = {
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
   collection?: CollectionReference
-  progress?: { entries: string; regionEdges?: ChaosRegionEdgeMarks; boxOrigins?: readonly number[]; emptyCells?: readonly number[] }
+  progress?: { entries: string; shades?: string; regionEdges?: ChaosRegionEdgeMarks; boxOrigins?: readonly number[]; emptyCells?: readonly number[] }
 }
 
 type SharedPuzzlePayload = SharedPuzzleDefinition & {
@@ -62,8 +62,13 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     : game.algebraic ? { rules: game.algebraic.rules } : undefined
   const isChaosConstruction = game.grid?.size === 6 && 'noRegions' in game.grid &&
     game.sized?.rules.some(rule => rule.type === 'chaos-construction')
+  const hasKurodoko = game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko') ?? false
+  const shades = game.position.shades ?? '0'.repeat(game.givens.length)
+  const hasKurodokoProgress = hasKurodoko && /[12]/.test(shades)
   const hasProgress = isChaosConstruction && (/[1-9]/.test(game.position.entries) || Object.keys(game.position.regionEdges ?? {}).length > 0)
-  const progress = hasProgress ? {
+  const progress = hasKurodokoProgress ? {
+    entries: '0'.repeat(game.givens.length), shades,
+  } : hasProgress ? {
     entries: game.position.entries,
     ...(game.position.regionEdges && { regionEdges: game.position.regionEdges }),
   } : undefined
@@ -190,7 +195,7 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
       (grid.size === 4 && !('regions' in grid) && !sizedRules.length))) ||
     (sizedAuthor !== undefined && (!sizedRules || !isSizedRuleAuthor(sizedAuthor))) ||
     (progress !== undefined && !validSharedProgress(progress, givens, grid,
-      Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')))) ||
+      Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')), variant)) ||
     (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog']) || !isPuzzleVariantId(variant.id) ||
       !isPlayablePuzzle(variant.id, variant.puzzle, variant.fog) || variant.puzzle.givens !== givens)) ||
     (whispersGuide !== undefined && (whispersGuide !== true || variant?.id !== 'whispers' || !whispersLinkCounts(variant.puzzle))) ||
@@ -205,7 +210,19 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     ...(authoredArtwork && { authoredArtwork }), ...(progress && { progress }) }
 }
 
-function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, chaos: boolean): value is NonNullable<SharedPuzzleDefinition['progress']> {
+function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, chaos: boolean,
+  variant: SharedPuzzleDefinition['variant']): value is NonNullable<SharedPuzzleDefinition['progress']> {
+  const rules = variant?.puzzle?.rules
+  const kurodokoRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'kurodoko' }> =>
+    Boolean(rule && typeof rule === 'object' && rule.type === 'kurodoko' && Array.isArray(rule.clueCells))) : []
+  if (kurodokoRules.length === 1 && givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
+    const progress = value as Record<string, unknown>
+    const shades = progress.shades
+    if (!hasOnlyKeys(progress, ['entries', 'shades']) || progress.entries !== '0'.repeat(givens.length) ||
+      typeof shades !== 'string' || !/^[012]{81}$/.test(shades) || !/[12]/.test(shades) ||
+      kurodokoRules[0].clueCells.some(cell => shades[cell] === '2')) return false
+    return true
+  }
   if (!chaos || grid?.size !== 6 || !('noRegions' in grid) || !value || typeof value !== 'object' || Array.isArray(value)) return false
   const progress = value as Record<string, unknown>
   if (Object.keys(progress).some(key => !['entries', 'regionEdges'].includes(key)) ||

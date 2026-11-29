@@ -138,6 +138,12 @@ function AqreRegionClue({ regions }: { regions: Extract<VariantRule, { type: 'aq
   return <g className="variant-aqre-regions"><path d={edges.join(' ')} /></g>
 }
 
+function KurodokoClues({ clueCells }: { clueCells: readonly number[] }) {
+  return <g className="variant-kurodoko-clues">
+    {clueCells.map(cell => <circle key={cell} cx={center(cell)[0]} cy={center(cell)[1]} r=".39" />)}
+  </g>
+}
+
 function sharedCageEdge(cages: readonly (readonly number[])[], firstCage: number, secondCage: number) {
   const secondCells = new Set(cages[secondCage])
   for (const cell of cages[firstCage]) {
@@ -779,6 +785,7 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
       </g>
       switch (rule.type) {
         case 'aqre': return <AqreRegionClue key={index} regions={rule.regions} />
+        case 'kurodoko': return <KurodokoClues key={index} clueCells={rule.clueCells} />
         case 'clone': return <CloneClue key={index} groups={rule.groups} color={['#b6753d', '#488caa', '#9165ad', '#56876a'][cloneIndices.get(index)! % 4]} />
         case 'distant-neighbors': return <DistantNeighborsClue key={index} {...rule} />
         case 'inequality':

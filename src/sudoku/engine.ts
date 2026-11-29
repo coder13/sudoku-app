@@ -82,6 +82,7 @@ export type VariantRule =
       cells: readonly number[]
       count?: { type: 'fixed'; value: number } | { type: 'digit-cell'; cell: number }
     }[]; givenShades: readonly { cell: number; shade: 'unshaded' | 'shaded' }[] }
+  | { type: 'kurodoko'; clueCells: readonly number[] }
   | { type: 'neighbor-match'; clues: readonly { cell: number; digit: number }[] }
   | { type: 'conditional-neighbor'; triggerDigit: number; alternatives: readonly { rowOffset: number; columnOffset: number; digit: number }[] }
   | { type: 'whispers'; cells: readonly number[]; minDifference: number }
@@ -163,6 +164,7 @@ type VariantRequest = {
   | ({ visibility?: VariantVisibility } & (
     | { operation?: 'normalize' }
     | { operation: 'candidates' }
+    | { operation: 'shade-candidates' }
     | { operation: 'solve-singles'; displayedCandidates?: readonly number[] }
     | { operation: 'hints'; collection?: number; techniqueOrder?: readonly string[]; limit?: number; preferProgress?: boolean; difficulty?: Difficulty }
     | { operation: 'rate'; techniqueOrder?: readonly string[] }
@@ -691,7 +693,7 @@ type VariantResult<T extends VariantRequest> =
     status: AlternatePath['status']; positionsSearched: number; steps: VariantDeduction[]
   } :
   T extends { operation: 'solve' | 'solve-singles' } ? string :
-  T extends { operation: 'candidates' } ? number[] :
+  T extends { operation: 'candidates' | 'shade-candidates' } ? number[] :
   T extends { operation: 'hints'; collection: number } ? HintPage<VariantDeduction> :
   T extends { operation: 'hints' } ? VariantDeduction[] :
   T extends { operation: 'rate' } ? VariantRating :

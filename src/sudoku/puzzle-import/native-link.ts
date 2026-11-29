@@ -26,7 +26,8 @@ export async function importSharedPuzzle(id: string, signal?: AbortSignal): Prom
   return { givens, variant, collection, title, grid, sizedRules, sizedAuthor, ...(cages && { algebraic: cages }),
     ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }), ...(authoredArtwork && { authoredArtwork }),
     ...(progress && { progress: { ...progress, boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
-      emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined, center: Array(36).fill(0), corner: Array(36).fill(0) } }),
+      emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
+      center: Array(givens.length).fill(0), corner: Array(givens.length).fill(0) } }),
     sharedPuzzleId: id.toLowerCase(), format }
 }
 

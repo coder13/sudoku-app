@@ -351,16 +351,27 @@ impl AqreConstraint {
 }
 
 impl super::CompiledVariant {
-    /// Check the player-authored shade state against the puzzle's Aqre rules.
-    pub fn check_shades(&self, entries: &Board, shades: &Board) -> Result<(), AqrePositionError> {
-        if self.aqre_rules.is_empty() {
+    /// Check the player-authored shade state against all shading rules.
+    pub fn check_shades(
+        &self,
+        entries: &Board,
+        shades: &Board,
+    ) -> Result<(), super::VariantShadeError> {
+        if self.aqre_rules.is_empty() && self.kurodoko.is_none() {
             return shades
                 .iter()
                 .position(|&shade| shade != 0)
-                .map_or(Ok(()), |cell| Err(AqrePositionError::InvalidShade(cell)));
+                .map_or(Ok(()), |cell| {
+                    Err(super::VariantShadeError::UnexpectedShade(cell))
+                });
         }
         for rule in &self.aqre_rules {
-            rule.check(&self.givens, entries, shades)?;
+            rule.check(&self.givens, entries, shades)
+                .map_err(super::VariantShadeError::Aqre)?;
+        }
+        if let Some(rule) = &self.kurodoko {
+            rule.check_partial(&self.givens, entries, shades)
+                .map_err(super::VariantShadeError::Kurodoko)?;
         }
         Ok(())
     }
@@ -412,7 +423,9 @@ mod tests {
         shades[1] = 2;
         assert_eq!(
             rule.check_shades(&[0; CELLS], &shades),
-            Err(AqrePositionError::RegionCount(0))
+            Err(crate::VariantShadeError::Aqre(
+                AqrePositionError::RegionCount(0)
+            ))
         );
 
         let mut incomplete = regions.clone();
@@ -450,13 +463,17 @@ mod tests {
         shades[0..4].fill(2);
         assert_eq!(
             rule.check_shades(&[0; CELLS], &shades),
-            Err(AqrePositionError::LongRun(0))
+            Err(crate::VariantShadeError::Aqre(AqrePositionError::LongRun(
+                0
+            )))
         );
         shades = [0; CELLS];
         shades[20] = 2;
         assert_eq!(
             rule.check_shades(&[0; CELLS], &shades),
-            Err(AqrePositionError::GivenShade(20))
+            Err(crate::VariantShadeError::Aqre(
+                AqrePositionError::GivenShade(20)
+            ))
         );
     }
 
@@ -473,12 +490,16 @@ mod tests {
             std::array::from_fn(|cell| if (cell / 9 + cell % 9) % 2 == 0 { 2 } else { 1 });
         assert_eq!(
             rule.check_shades(&[0; CELLS], &shades),
-            Err(AqrePositionError::Disconnected)
+            Err(crate::VariantShadeError::Aqre(
+                AqrePositionError::Disconnected
+            ))
         );
         shades[0] = 1;
         assert_eq!(
             rule.check_shades(&[0; CELLS], &shades),
-            Err(AqrePositionError::RegionCount(0))
+            Err(crate::VariantShadeError::Aqre(
+                AqrePositionError::RegionCount(0)
+            ))
         );
     }
 
@@ -499,7 +520,9 @@ mod tests {
         }
         assert_eq!(
             rule.check_shades(&entries, &shades),
-            Err(AqrePositionError::NonConsecutiveDigits(0))
+            Err(crate::VariantShadeError::Aqre(
+                AqrePositionError::NonConsecutiveDigits(0)
+            ))
         );
         for (cell, digit) in [5, 6, 7, 8, 9].into_iter().enumerate() {
             entries[cell * 2] = digit;

@@ -1,11 +1,12 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { fogView } from '../../sudoku/fog'
 import { CLASSIC_GRID } from '../../sudoku/grid'
-import { completeCandidateMasks, conflictsOf, hasUniquenessProof, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
+import { completeCandidateMasks, conflictsOf, hasUniquenessProof, kurodokoShadeConflicts, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
 import { variantRuleSections } from '../../sudoku/variants'
 import type { HintPosition } from '../../sudoku/puzzle-help'
+import { runEngine } from '../../sudoku/engine'
 import { candidateDigitColorSummaries } from './play-model'
-import { variantPosition } from '../../sudoku/variant-play'
+import { kurodokoShadeCandidates, variantPosition } from '../../sudoku/variant-play'
 
 /** Derive the immutable puzzle view consumed by Play tools and panels. */
 export function usePlayGameModel(game: Game) {
@@ -17,8 +18,30 @@ export function usePlayGameModel(game: Game) {
     : visibleGivens[40] === '0' ? 40 : Math.max(0, visibleGivens.indexOf('0'))
   const values = useMemo(() => valuesOf(game), [givens, game.position.entries, variant])
   const { center, corner, eliminations, shades } = game.position
-  const aqreShades = useMemo(() => variant ? variantPosition(variant, game.position).shades : undefined,
+  const cellShades = useMemo(() => variant ? variantPosition(variant, game.position).shades : undefined,
     [variant, game.position.entries, game.position.shades])
+  const shadeCandidateGame = useMemo(() => variant ? {
+    ...game,
+    position: { ...game.position, entries: '0'.repeat(game.position.entries.length) },
+  } : null, [game.id, variant, game.givens, game.position.entries.length, game.position.shades])
+  const [shadeCandidateState, setShadeCandidateState] = useState<{
+    puzzle: NonNullable<Game['variant']>['puzzle']; shades: string; masks: number[]
+  } | null>(null)
+  useEffect(() => {
+    let current = true
+    if (!shadeCandidateGame?.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko') || !cellShades) {
+      setShadeCandidateState(null)
+      return () => { current = false }
+    }
+    void kurodokoShadeCandidates(shadeCandidateGame, runEngine).then(masks => {
+      if (current && masks) setShadeCandidateState({ puzzle: shadeCandidateGame.variant!.puzzle, shades: cellShades, masks })
+    }).catch(() => {
+      if (current) setShadeCandidateState(null)
+    })
+    return () => { current = false }
+  }, [shadeCandidateGame, cellShades])
+  const shadeCandidates = shadeCandidateState && shadeCandidateState.puzzle === variant?.puzzle && shadeCandidateState.shades === cellShades
+    ? shadeCandidateState.masks : undefined
   const displayedCandidates = useMemo(() => completeCandidateMasks(game), [values, center, corner])
   const candidateDigitColors = useMemo(() => candidateDigitColorSummaries({ values, masks: displayedCandidates,
     colors: game.position.candidateColors, gridSize, visibleCells: fog?.cells }),
@@ -27,7 +50,11 @@ export function usePlayGameModel(game: Game) {
   const hintPosition = useMemo<HintPosition>(() => ({
     gameId: id, givens, values, puzzle: variant?.puzzle, grid, algebraic, sized, center, corner, eliminations, shades,
   }), [id, givens, values, variant?.puzzle, grid, algebraic, sized, center, corner, eliminations, shades])
-  const conflicts = useMemo(() => conflictsOf(values, puzzle, grid, sized?.rules), [values, puzzle, grid, sized])
+  const conflicts = useMemo(() => {
+    const result = conflictsOf(values, puzzle, grid, sized?.rules)
+    for (const cell of kurodokoShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
+    return result
+  }, [values, puzzle, grid, sized, game.position.shades])
   const draft = game.source === 'draft'
   const mixedVariant = !grid && variant?.id === 'mixed'
   const ruleSections = useMemo(() => puzzle ? variantRuleSections(puzzle, variant?.fog) : [], [puzzle, variant?.fog])
@@ -38,7 +65,7 @@ export function usePlayGameModel(game: Game) {
   return {
     id, givens, difficulty, score, variant, algebraic, sized, grid, gridSize, source, uniquenessProof,
     generatedWithAuto: game.generatedWithAuto, nonUnique: game.nonUnique,
-    fog, visibleGivens, start, values, center, corner, eliminations, displayedCandidates, candidateDigitColors, aqreShades,
+    fog, visibleGivens, start, values, center, corner, eliminations, displayedCandidates, candidateDigitColors, cellShades, shadeCandidates,
     puzzle, hintPosition, conflicts, draft, mixedVariant, ruleSections, solutionIdentity, verifiedOriginal,
   }
 }

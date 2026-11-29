@@ -245,6 +245,9 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'distinct-cells':
         for (const cell of rule.cells) labels[cell].push('Shaded group, all digits differ')
         break
+      case 'kurodoko':
+        for (const cell of rule.clueCells) labels[cell].push('Kurodoko clue, counts visible light cells in its row and column, including itself, stopping at dark cells')
+        break
       case 'inside-grid':
         rule.rows.forEach((row, i) => row.forEach((cell, j) =>
           labels[cell].push(`Inside Grid row ${i + 1}, column ${j + 1}`)))

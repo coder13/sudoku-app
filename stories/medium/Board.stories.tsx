@@ -61,19 +61,54 @@ type Story = Omit<StoryObj<typeof meta>, 'args'> & { args?: StoryArgs }
 
 type BoardExampleProps = Pick<BoardContent, 'givens' | 'values'> &
   Partial<Pick<BoardContent, 'variantPuzzle' | 'fog' | 'whispersGuide' | 'givenCellColors' | 'grid' | 'algebraicCages' | 'sizedRules' | 'aqreShades' | 'candidates' | 'position'>> &
+  Partial<Pick<BoardContent, 'cellShades' | 'shadeCandidates'>> &
   Partial<Pick<BoardAppearance, 'authoredArtwork' | 'showGuides' | 'label'>> &
-  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade'>>
+  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade' | 'onCellShade'>>
 
 /** Keep Storybook fixture props flat while exercising Board's grouped public API. */
 function BoardExample({
-  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, candidates, position,
-  authoredArtwork, showGuides, label, selected, onCell, onAqreShade,
+  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, candidates, position,
+  authoredArtwork, showGuides, label, selected, onCell, onAqreShade, onCellShade,
 }: BoardExampleProps) {
   return <Board
-    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, candidates, position }}
+    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, candidates, position }}
     appearance={{ authoredArtwork, showGuides, label }}
-    interaction={{ selected, onCell, onAqreShade }}
+    interaction={{ selected, onCell, onAqreShade, onCellShade }}
   />
+}
+
+function KurodokoBoard() {
+  const clueCells = [10, 14, 36, 60]
+  const givens = Array(81).fill('0')
+  for (const [cell, digit] of [[10, '3'], [14, '2'], [36, '4'], [60, '3']] as const) givens[cell] = digit
+  givens[4] = '8'
+  const variantPuzzle: VariantPuzzle = { version: 1, givens: givens.join(''), rules: [{ type: 'kurodoko', clueCells }] }
+  const shadeCandidates = Array(81).fill(0)
+  shadeCandidates[1] = 1
+  shadeCandidates[3] = 2
+  shadeCandidates[5] = 3
+  const [cellShades, setCellShades] = useState(() => {
+    const shades = Array(81).fill('0')
+    for (const cell of clueCells) shades[cell] = '1'
+    for (const cell of [0, 2, 8, 18, 20, 22, 26, 28, 32, 34, 38, 40, 42, 46, 48, 52, 54, 56, 62, 64, 66, 68, 70, 72, 74, 76, 78, 80]) shades[cell] = '2'
+    return shades.join('')
+  })
+  return <div>
+    <p>Each circled digit counts light cells in its row and column, including itself, stopping at dark cells. Dark cells cannot share an edge, and the light cells connect orthogonally.</p>
+    <BoardExample variantPuzzle={variantPuzzle} givens={variantPuzzle.givens} values={variantPuzzle.givens} cellShades={cellShades} shadeCandidates={shadeCandidates}
+      selected={[10]} onCellShade={(cell, shade) => setCellShades(current => {
+        if (clueCells.includes(cell)) return current
+        const next = [...current]
+        next[cell] = shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2'
+        return next.join('')
+      })} />
+  </div>
+}
+
+export const KurodokoShading: Story = { render: () => <KurodokoBoard /> }
+export const KurodokoShadingNarrow: Story = {
+  render: () => <KurodokoBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 
 export const ReadOnly: Story = {}

@@ -96,8 +96,8 @@ pub use technique::{ProfileError, SolverProfile, Technique};
 pub use variant::{
     AqreCount, AqreGivenShade, AqreKind, AqrePositionError, AqreRegion, AqreShade, ClueDirection,
     CompiledVariant, ConditionalNeighborAlternative, DEFAULT_VARIANT_SEARCH_NODES, Diagonal,
-    DigitRestrictionShape, EntropyGroup, KillerCage, LetteredQuadruple, MarkedPairs,
-    NeighborMatchClue, Parity, PuzzleRule, RegionLayout, VARIANT_FORMAT_VERSION,
+    DigitRestrictionShape, EntropyGroup, KillerCage, KurodokoPositionError, LetteredQuadruple,
+    MarkedPairs, NeighborMatchClue, Parity, PuzzleRule, RegionLayout, VARIANT_FORMAT_VERSION,
     VARIANT_SCORING_VERSION, VariantClueScope, VariantConstraintCheck, VariantConstraintScope,
     VariantDeduction, VariantDefinitionError, VariantEntropyAreaProof, VariantEvidence,
     VariantExclusionPremise, VariantGroupLineHouseCase, VariantGroupLineHouseConflict,
@@ -112,9 +112,9 @@ pub use variant::{
     VariantRegionSumHouseProof, VariantRegionSumPart, VariantRegionSumProof,
     VariantRenbanGroupConflict, VariantRenbanGroupPlacement, VariantRenbanGroupProjection,
     VariantRenbanGroupProof, VariantRenbanHouseProof, VariantRenbanSumHouseProof,
-    VariantRenbanSumHouseWitness, VariantRenbanSumProof, VariantReplay, VariantSumPairProof,
-    VariantTechnique, VariantThermometerHouseProof, VariantTrace, VariantTrialFailure,
-    VariantVisibility, VariantVisibilityError, canonical_variant,
+    VariantRenbanSumHouseWitness, VariantRenbanSumProof, VariantReplay, VariantShadeError,
+    VariantSumPairProof, VariantTechnique, VariantThermometerHouseProof, VariantTrace,
+    VariantTrialFailure, VariantVisibility, VariantVisibilityError, canonical_variant,
 };
 #[cfg(all(feature = "variants", any(feature = "generation", test)))]
 pub use variant::{

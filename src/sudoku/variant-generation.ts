@@ -204,6 +204,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         case 'clone': return { ...rule, groups: rule.groups.map(group => group.map(cell)) }
         case 'inequality': return { ...rule, less: cell(rule.less), greater: cell(rule.greater) }
         case 'minimum': case 'maximum': return { ...rule, cells: rule.cells.map(cell) }
+        case 'kurodoko': return { ...rule, clueCells: rule.clueCells.map(cell) }
         case 'labeled-dots': return { ...rule, marks: rule.marks.map(mark => ({
           ...mark, cells: [cell(mark.cells[0]), cell(mark.cells[1])] as const,
         })) }
