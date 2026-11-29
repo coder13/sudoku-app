@@ -13,6 +13,9 @@ import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coa
 import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
 import { tournamentQuadrupleCode, tournamentQuadrupleRules, tournamentQuadrupleSolution } from './fixtures/tournament-quadruple.ts'
 import { coachCode } from './helpers/coach-code.ts'
+import { useWasmWorker } from './helpers/wasm-worker.ts'
+
+useWasmWorker()
 
 const jankoChaos = JSON.parse(readFileSync(new URL('./fixtures/janko-chaos-sudoku-001.json', import.meta.url), 'utf8')) as {
   title: string; sourceUrl: string; author: string; size: 4; givens: string; regionLabels: number[]; solution: string
@@ -34,7 +37,10 @@ test('published Symmetrical Inside imports outside-digit rules with its Renban p
   assert.equal(imported.format, 'Sudoku Coach')
   assert.deepEqual(imported.grid, { size: 9, boxRows: 3, boxColumns: 3 })
   assert.equal(imported.authoredSolution, coachInsideDigitGroups.metadata.solution)
+  assert.equal(imported.authoredArtwork?.length, 10)
+  assert.ok(imported.authoredArtwork?.every(mark => mark.type === 'arrow'))
   const rules = imported.sizedRules ?? []
+  assert.equal(rules.filter(rule => rule.type === 'little-killer').length, 0)
   const clues = rules.filter((rule): rule is Extract<typeof rule, { type: 'outside-text' }> => rule.type === 'outside-text')
   assert.deepEqual(Object.fromEntries(clues.map(rule => [rule.label, [rule.direction, rule.cells]])), {
     '257': ['south-west', [8, 16, 24, 32, 40, 48, 56, 64, 72]],
@@ -51,6 +57,11 @@ test('published Symmetrical Inside imports outside-digit rules with its Renban p
   assert.equal(rules.filter(rule => rule.type === 'digit-count').length, 24)
   assert.equal(rules.filter(rule => rule.type === 'renban').length, 7)
   assert.equal(isSizedRuleList(rules, imported.grid!), true)
+  const preview = await prepareImportedPuzzle(coachInsideDigitGroups.metadata.sudoku)
+  assert.deepEqual(preview.game.authoredArtwork, imported.authoredArtwork)
+  assert.deepEqual(readGame(preview.game.id, JSON.stringify(preview.game))?.authoredArtwork, imported.authoredArtwork)
+  assert.equal(preview.game.sized?.solution, coachInsideDigitGroups.metadata.solution)
+  assert.equal(preview.game.sized?.rules.filter(rule => rule.type === 'little-killer').length, 0)
   assert.deepEqual(conflictsOf(coachInsideDigitGroups.metadata.solution, undefined, imported.grid, rules), new Set())
   const firstClue = clues[0]
   assert.ok(firstClue)
@@ -91,7 +102,9 @@ test('Symmetrical Inside raw-code and short-link imports keep the same authored 
   const linked = await detectPuzzle('https://sudoku.coach/en/s/DLeM')
   assert.equal(linked.title, 'Symmetrical Inside')
   assert.deepEqual(linked.grid, { size: 9, boxRows: 3, boxColumns: 3 })
-  assert.deepEqual(linked.sizedRules, (await detectPuzzle(coachInsideDigitGroups.metadata.sudoku)).sizedRules)
+  const pasted = await detectPuzzle(coachInsideDigitGroups.metadata.sudoku)
+  assert.deepEqual(linked.sizedRules, pasted.sizedRules)
+  assert.deepEqual(linked.authoredArtwork, pasted.authoredArtwork)
 })
 
 test('outside digit clues do not reinterpret unrelated zero-valued Little Killer arrows', async () => {

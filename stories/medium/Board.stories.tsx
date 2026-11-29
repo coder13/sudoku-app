@@ -199,6 +199,24 @@ export const CoachCosmeticLineArtwork: Story = {
   },
 }
 
+export const CoachDecorativeLittleKillerArrows: Story = {
+  args: {
+    content: {
+      givens: '0'.repeat(81),
+      values: '0'.repeat(81),
+    },
+    appearance: {
+      label: 'Little Killer arrows used as decoration',
+      authoredArtwork: [
+        { type: 'arrow', points: [[9.5, -.5], [8.5, .5], [7.5, 1.5], [6.5, 2.5], [5.5, 3.5], [4.5, 4.5], [3.5, 5.5], [2.5, 6.5], [1.5, 7.5], [.5, 8.5]], thickness: .06, color: 'board-ink' },
+        { type: 'arrow', points: [[-.5, 4.5], [.5, 3.5], [1.5, 2.5], [2.5, 1.5], [3.5, .5]], thickness: .06, color: 'board-ink' },
+        { type: 'arrow', points: [[3.5, -.5], [4.5, .5], [5.5, 1.5], [6.5, 2.5], [7.5, 3.5], [8.5, 4.5]], thickness: .06, color: 'board-ink' },
+        { type: 'arrow', points: [[4.5, 9.5], [3.5, 8.5], [2.5, 7.5], [1.5, 6.5], [.5, 5.5]], thickness: .06, color: 'board-ink' },
+      ],
+    },
+  },
+}
+
 function DoubledCluesBoard({ finished = false }: { finished?: boolean }) {
   const [puzzle, setPuzzle] = useState<{ givens: string; solution: string; grid: SizedGrid; rules: readonly SizedConstraintRule[] }>()
   useEffect(() => {

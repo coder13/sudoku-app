@@ -5,13 +5,13 @@ import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { parseCoachEntropyWindowGroups } from '../src/sudoku/entropy-window-groups.ts'
-import { validAuthoredArtwork } from '../src/sudoku/authored-artwork.ts'
+import { sameAuthoredArtwork, validAuthoredArtwork } from '../src/sudoku/authored-artwork.ts'
 import { readCoachCosmeticLineArtwork } from '../src/sudoku/authored-artwork.ts'
 import { readReviewedCoachAqre } from '../src/sudoku/puzzle-import/coach-aqre.ts'
 import { readReviewedCoachTextClues } from '../src/sudoku/puzzle-import/coach-text-clues.ts'
 import { isSolved, makeGame, setAqreShade } from '../src/sudoku/game.ts'
 import { variantPosition } from '../src/sudoku/variant-play.ts'
-import { puzzleDefinitionForSharing } from '../src/sudoku/puzzle-sharing.ts'
+import { parsePuzzleExport, puzzleDefinitionForSharing, puzzleExportText } from '../src/sudoku/puzzle-sharing.ts'
 import { readGame } from '../src/sudoku/storage.ts'
 import { syncRequest } from '../src/sudoku/sync-engine.ts'
 import { syncDatabase } from './helpers/sync-database.ts'
@@ -59,6 +59,56 @@ test('Coach cosmetic grid lines import as artwork without changing the rule set'
     assert.deepEqual(shared.authoredArtwork, imported.authoredArtwork)
     assert.deepEqual(shared.variant.puzzle.rules, imported.variant.puzzle.rules)
   } finally { sqlite.close() }
+})
+
+test('zero-total Coach Little Killer arrows import as artwork beside active Little Killer clues', async () => {
+  const source = JSON.parse(readFileSync(new URL('./fixtures/little-killer-symmetrical-inside.json', import.meta.url), 'utf8')) as {
+    metadata: { sudoku: string }
+  }
+  const data = await decodeSudokuCoachPayload(source.metadata.sudoku)
+  const [arrows, , renbans] = data.givenConstraints as Record<string, unknown>[]
+  const decorativeArrows = arrows.segments as Record<string, unknown>[]
+  const code = coachCode({
+    ...data,
+    givenConstraints: [
+      { ...arrows, segments: [...decorativeArrows, { cells: [[0, -1]], parameters: { positive: false, value: 36 } }] },
+      renbans,
+    ],
+  })
+  const imported = await detectPuzzle(code)
+  const rules = imported.variant?.puzzle.rules
+  assert.equal(rules?.filter(rule => rule.type === 'renban').length, 7)
+  assert.deepEqual(rules?.filter(rule => rule.type === 'little-killer'), [
+    { type: 'little-killer', direction: 'south-east', cells: [1, 11, 21, 31, 41, 51, 61, 71], sum: 36 },
+  ])
+  assert.equal(imported.authoredArtwork?.length, decorativeArrows.length)
+  assert.deepEqual(imported.authoredArtwork?.[0], {
+    type: 'arrow', color: 'board-ink', thickness: .06,
+    points: [[9.5, -.5], [8.5, .5], [7.5, 1.5], [6.5, 2.5], [5.5, 3.5], [4.5, 4.5],
+      [3.5, 5.5], [2.5, 6.5], [1.5, 7.5], [.5, 8.5]],
+  })
+  assert.equal(validAuthoredArtwork(imported.authoredArtwork), true)
+  assert.equal(sameAuthoredArtwork(imported.authoredArtwork, JSON.parse(JSON.stringify(imported.authoredArtwork))), true)
+
+  const exactSource = await detectPuzzle(source.metadata.sudoku)
+  assert.equal(exactSource.authoredArtwork?.length, 10)
+  assert.ok(exactSource.authoredArtwork?.every(mark => mark.type === 'arrow' && validAuthoredArtwork([mark])))
+  assert.equal(exactSource.sizedRules?.filter(rule => rule.type === 'little-killer').length ?? 0, 0)
+
+  const game = {
+    ...makeGame('coach-little-killer-arrow-artwork', 'Coach Little Killer arrow artwork', imported.givens, 'imported', 1),
+    variant: { ...imported.variant!, solution: '123456789'.repeat(9) },
+    authoredArtwork: imported.authoredArtwork,
+  }
+  assert.deepEqual(readGame(game.id, JSON.stringify(game))?.authoredArtwork, imported.authoredArtwork)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.authoredArtwork, imported.authoredArtwork)
+
+  const unsupportedSettings = coachCode({
+    ...data,
+    givenConstraints: [{ ...arrows, settings: { colour: 'orange' } }, renbans],
+  })
+  await assert.rejects(detectPuzzle(unsupportedSettings), /cosmetic Little Killer arrow uses an unsupported color/)
 })
 
 test('Coach cosmetic grid line artwork rejects unreviewed settings and geometry', () => {
