@@ -297,6 +297,10 @@ export function SudokuShell({ children }: { children: ReactNode }) {
   useEffect(() => roomStore.onPlay(id => {
     const location = new URL(window.location.href)
     const legacyLink = PUZZLE_LINK.test(location.hash.slice(1))
+    if (legacyLink && id && /^import=/i.test(location.hash.slice(1))) {
+      // Keep the pending launch fallback aligned with the puzzle just imported.
+      localLaunchPuzzleId.current = id
+    }
     if (!legacyLink) {
       setOpeningOnLaunch(false)
       if (id) playSession.set(id, 'launchPaused', false)
