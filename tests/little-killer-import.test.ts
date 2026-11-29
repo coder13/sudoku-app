@@ -96,15 +96,20 @@ test('Little Killer accepts complete rays of one through nine cells and rejects 
     }
 })
 
-test('Coach diagonal parameters map every direction and corner; generic cosmetic zero arrows stay unsupported', async () => {
+test('Coach diagonal parameters map every direction and corner; zero totals become cosmetic arrows', async () => {
   const data = (parameters: unknown, cells: unknown = [[0, -1]], settings: unknown = {}) =>
     coachCode({ givenConstraints: [{ type: 'littleKiller', segments: [{ cells, parameters }], settings }] })
   const imported = await detectPuzzle(data({ positive: false, value: 8 }))
   assert.deepEqual(imported.variant!.puzzle.rules, [
     { type: 'little-killer', direction: 'south-east', cells: [1, 11, 21, 31, 41, 51, 61, 71], sum: 8 },
   ])
+  const decorative = await detectPuzzle(data({ positive: false, value: 0 }))
+  assert.equal(decorative.variant?.puzzle.rules?.some(rule => rule.type === 'little-killer') ?? false, false)
+  assert.deepEqual(decorative.authoredArtwork, [{
+    type: 'arrow', color: 'board-ink', thickness: .06,
+    points: [[.5, -.5], [1.5, .5], [2.5, 1.5], [3.5, 2.5], [4.5, 3.5], [5.5, 4.5], [6.5, 5.5], [7.5, 6.5], [8.5, 7.5]],
+  }])
   for (const parameters of [
-    { positive: false, value: 0 },
     { positive: 'false', value: 8 },
     { value: 8 },
     { positive: false, value: '8' },
