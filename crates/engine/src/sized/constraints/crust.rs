@@ -557,4 +557,62 @@ mod tests {
             None
         );
     }
+
+    #[test]
+    fn crust_region_propagation_uses_possible_zone_digit_multiplicity() {
+        let size = 4;
+        let mut edges = Vec::new();
+        for row in 0..size {
+            for column in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: row,
+                    bit: 1 << column,
+                    cells: [cell, cell + 1],
+                });
+            }
+        }
+        for column in 0..size {
+            for row in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: size + column,
+                    bit: 1 << row,
+                    cells: [cell, cell + size],
+                });
+            }
+        }
+        let crust = Crust {
+            size,
+            clues: Vec::new(),
+            shared_region: None,
+            fixed_edges: Vec::new(),
+            fixed_edge_domains: Vec::new(),
+            sets: DigitSets::new(size),
+            lines: Vec::new(),
+            edges,
+            geometry: RegionGeometry::new(size),
+        };
+        let mut boundaries = [Edges::open(size); 2 * MAX_SIZE];
+        for edge in &crust.edges {
+            if edge.cells[0] / size == 1 && edge.cells[1] / size == 2 {
+                boundaries[edge.line].internal &= !edge.bit;
+            }
+        }
+        let mut candidates = [0b1111; MAX_CELLS];
+        candidates[0] = 0b0011;
+        candidates[5] = 0b0011;
+        for cell in 0..8 {
+            if cell != 0 && cell != 5 {
+                candidates[cell] = 0b1110;
+            }
+        }
+
+        assert_eq!(
+            crust.restrict_regions(&mut boundaries, &mut candidates),
+            Some((false, true))
+        );
+        assert_eq!(candidates[0], 0b0001);
+        assert_eq!(candidates[5], 0b0001);
+    }
 }
