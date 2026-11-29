@@ -3,7 +3,7 @@ import { insideGridColumns, validInsideGridRows } from './inside-grid.ts'
 import { isHexColor } from './imported-colors.ts'
 import { isFogDefinition, FOG_RULE, type FogDefinition } from './fog.ts'
 import { DIFFICULTY_OPTIONS, currentDifficulty, difficultyOptionLabel, type DifficultyPreference } from './difficulty.ts'
-import type { Difficulty, VariantClueLayout, VariantHouse, VariantPuzzle, VariantRule } from './engine.ts'
+import type { Difficulty, SizedConstraintRule, VariantClueLayout, VariantHouse, VariantPuzzle, VariantRule } from './engine.ts'
 import { lineGroupMask } from './line-groups.ts'
 import { lineSkipsCells } from './line-geometry.ts'
 import { regionSumParts } from './region-sum.ts'
@@ -1046,7 +1046,7 @@ export function variantName(variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
   return [...new Set(names)].filter(Boolean).join(' + ')
 }
 
-export type VariantRuleSectionId = 'classic' | 'jigsaw' | 'partial-regions' | VariantRule['type']
+export type VariantRuleSectionId = 'classic' | 'jigsaw' | 'partial-regions' | VariantRule['type'] | SizedConstraintRule['type']
 export type VariantRuleSection = { id: VariantRuleSectionId; title: string; descriptions: string[] }
 
 function baseRuleSection(puzzle: VariantPuzzle): VariantRuleSection {

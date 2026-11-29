@@ -95,10 +95,8 @@ import {
   type Game,
   type Position,
 } from '../sudoku/game'
-import { sizedRuleDescriptions } from '../sudoku/sized-rule-game'
-import { algebraicRules } from '../sudoku/algebraic-play'
-import { ALGEBRAIC_CAGES_NAME, MINI_NAME, MINI_RULE, sizedGridName } from '../sudoku/new-puzzle'
-import { CLASSIC_GRID, gridCellsShareEdge, sizedClassicPosition } from '../sudoku/grid'
+import { ALGEBRAIC_CAGES_NAME, MINI_NAME, sizedGridName } from '../sudoku/new-puzzle'
+import { CLASSIC_GRID, gridCellsShareEdge } from '../sudoku/grid'
 import { cellReference, describeHintRemovals, hintChoiceKey, techniqueLabel, type CellReferenceStyle } from '../sudoku/hints'
 import { activeHighlightDigit, functionKeyDigit, givenDigitAt, nextIncompleteDigit } from '../sudoku/highlighting'
 import { lessonValues } from '../sudoku/lesson-diagram'
@@ -2899,18 +2897,16 @@ export function Worktable({
           <Info size={16} aria-hidden="true" />
         </IconButton>
       ) : (
-        (variant || grid) && (
-          <Button
-            variant="quiet"
-            className="variant-rules-button"
-            onClick={() => setVariantRulesOpen(true)}
-            aria-label={grid ? `${sizedName} rules` : `${variantName(variant)} Sudoku rules`}
-            aria-haspopup="dialog"
-          >
-            <Info size={16} aria-hidden="true" />
-            {grid ? sizedName : variantName(variant)}
-          </Button>
-        )
+        <Button
+          variant="quiet"
+          className="variant-rules-button"
+          onClick={() => (openPuzzlePanels.includes('rules') ? showRulesTab() : setVariantRulesOpen(true))}
+          aria-label={grid ? `${sizedName} rules` : variant ? `${variantName(variant)} Sudoku rules` : 'Classic Sudoku rules'}
+          aria-haspopup={openPuzzlePanels.includes('rules') ? undefined : 'dialog'}
+        >
+          <Info size={16} aria-hidden="true" />
+          {grid ? sizedName : variant ? variantName(variant) : 'Classic Sudoku'}
+        </Button>
       )}
     </>
   )
@@ -3550,9 +3546,9 @@ export function Worktable({
           })
         }
       />
-      {variant && !grid && (
+      {(
         <Modal
-          title={mixedVariant ? <span className="sr-only">Puzzle rules</span> : `${variantName(variant)} rules`}
+          title={mixedVariant ? <span className="sr-only">Puzzle rules</span> : `${grid ? sizedName : variant ? variantName(variant) : 'Classic Sudoku'} rules`}
           className="variant-rules-dialog"
           open={variantRulesOpen}
           onClose={() => setVariantRulesOpen(false)}
@@ -3561,21 +3557,15 @@ export function Worktable({
           <div className="variant-rules-layout">
             <div className="variant-rules-preview">
               <Board
-                content={{
-                  variantPuzzle: variant.puzzle,
-                  fog: game.paused ? fogView(variant) : fog,
-                  whispersGuide: game.whispersGuide,
-                  givens: givens,
-                  values: game.paused ? EMPTY : values,
-                }}
-                appearance={{
-                  highlightedRule: dialogRule,
-                  label: 'Rule preview',
-                  showGuides: false,
-                }}
+                content={{ ...boardContent, values: game.paused ? EMPTY : values }}
+                appearance={{ ...boardAppearance, label: 'Rule preview', showGuides: false }}
               />
             </div>
-            <VariantRules key={id} sections={ruleSections} active={variantRulesOpen} onHighlight={setDialogRule} />
+            <div>
+              {algebraic?.source?.author && <p>By {algebraic.source.author}</p>}
+              {sized?.author && <p>By {sized.author}</p>}
+              <VariantRules key={id} sections={ruleSections} active={variantRulesOpen} onHighlight={setDialogRule} />
+            </div>
           </div>
           {panelAvailable('rules') && (
             <div className="dialog-actions">
@@ -3590,17 +3580,6 @@ export function Worktable({
               </Button>
             </div>
           )}
-        </Modal>
-      )}
-      {grid && (
-        <Modal title={`${sizedName} rules`} open={variantRulesOpen} onClose={() => setVariantRulesOpen(false)}>
-          <div className="variant-rules-copy">
-            {algebraic?.source?.author && <p>By {algebraic.source.author}</p>}
-            {sized?.author && <p>By {sized.author}</p>}
-            {(algebraic ? algebraicRules(algebraic) : sized ? sizedRuleDescriptions(grid, sized.rules) : [MINI_RULE]).map((rule) => (
-              <p key={rule}>{rule}</p>
-            ))}
-          </div>
         </Modal>
       )}
       {dialogResult && <PuzzleCheckResult result={dialogResult} onClose={() => setDialogResult(null)} />}

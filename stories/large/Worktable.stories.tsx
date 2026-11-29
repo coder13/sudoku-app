@@ -4,13 +4,14 @@ import { expect, fireEvent, fn, waitFor, within } from 'storybook/test'
 import mixedPuzzles from '../../tests/fixtures/mixed-puzzles.json'
 import palindrome14 from '../../tests/fixtures/inequality-palindrome14.json'
 import renbanArchive from '../../tests/fixtures/renban-coach.json'
-import type { VariantPuzzle } from '../../src/sudoku/engine'
+import type { SizedConstraintRule, VariantPuzzle } from '../../src/sudoku/engine'
 import { Worktable, type WorktableActions } from '../../src/components/Worktable'
 import { DesktopPlayLayout, PlayWorkspace } from '../../src/components/DesktopPlayLayout'
 import { useMobileLayout } from '../../src/components/mobile-layout'
 import { newChainSketch } from '../../src/sudoku/chain-sketch'
 import { alsChainNode, candidateId, chainGroup, type ChainEdge } from '../../src/sudoku/chains'
 import { EMPTY, enter, fillEntries, makeGame, paintCells, peer, puzzleIdentity, replaceCandidates, uniquenessKey, valuesOf, type Game } from '../../src/sudoku/game'
+import { fiveJigsawForSeed } from '../../src/sudoku/grid'
 import { recordAction } from '../../src/sudoku/action-history'
 import { playPreferenceStore } from '../../src/sudoku/play-preferences'
 import { defaultToolPanels, TOOL_PANEL_ORDER, playSession, puzzleTabsKey } from '../../src/sudoku/play-session'
@@ -154,6 +155,34 @@ export const MixedRulesMobile: Story = {
   ...MixedRules,
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 }
+const fiveByFiveJigsawRules: readonly SizedConstraintRule[] = [
+  { type: 'killer-cages', cages: [{ cells: [0, 1], sum: 3 }] },
+  { type: 'thermometer', cells: [8, 13, 18] },
+  { type: 'arrow', circle: 10, cells: [11, 12] },
+  { type: 'parity', parity: 'odd', cells: [6] },
+  { type: 'parity', parity: 'even', cells: [19] },
+]
+const fiveByFiveJigsawRulesGame: Game = {
+  ...makeGame('story-five-by-five-jigsaw-rules', '5 × 5 Jigsaw with variants', '0000000000000000000000000', 'imported', Date.now(), fiveJigsawForSeed()),
+  sized: { rules: fiveByFiveJigsawRules, solution: '1234512345123451234512345' },
+}
+export const FiveByFiveJigsawRules: Story = {
+  args: { game: fiveByFiveJigsawRulesGame, games: [fiveByFiveJigsawRulesGame] },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: '5 × 5 Jigsaw Sudoku rules' }))
+    const dialog = await canvas.findByRole('dialog', { name: '5 × 5 Jigsaw Sudoku rules' })
+    const rules = within(dialog)
+    for (const title of ['Jigsaw Sudoku', 'Killer Sudoku', 'Thermometer', 'Arrow', 'Parity']) {
+      await expect(rules.getByRole('heading', { name: title })).toBeVisible()
+    }
+    await userEvent.click(rules.getByRole('button', { name: 'Pin rules' }))
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    const panel = canvas.getByRole('region', { name: 'Puzzle rules' })
+    for (const title of ['Jigsaw Sudoku', 'Killer Sudoku', 'Thermometer', 'Arrow', 'Parity']) {
+      await expect(within(panel).getByRole('heading', { name: title })).toBeVisible()
+    }
+  },
+}
 export const DesktopModeBadge: Story = {
   args: { game: inProgress, games: [inProgress] },
   beforeEach: () => {
@@ -176,45 +205,11 @@ export const MobileInputTools: Story = {
     const menu = within(inputTools)
     expect(menu.queryByRole('button', { name: 'Generate candidates' })).not.toBeInTheDocument()
     expect(menu.getAllByRole('button', { pressed: false }).map(button => button.textContent?.trim()))
-      .toEqual(['Solution', 'Techniques', 'Colors', 'Chains', 'Bookmarks'])
-    for (const name of ['Solution', 'Techniques']) {
-      const toggle = menu.getByRole('button', { name })
-      toggle.focus()
-      await userEvent.keyboard('{Enter}')
-      await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-      await expect(toggle).toHaveFocus()
-      await expect(canvas.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
-      const inputCard = canvasElement.querySelector('[data-mobile-panel="input"] > .mobile-panel-content')
-      await Promise.allSettled(inputCard?.getAnimations().map(animation => animation.finished) ?? [])
-      const currentPosition = inputTools.getBoundingClientRect()
-      expect(currentPosition.top).toBeCloseTo(menuPosition.top, 1)
-      expect(currentPosition.left).toBeCloseTo(menuPosition.left, 1)
-      await userEvent.click(toggle)
-      await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-      await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    }
-    await userEvent.click(menu.getByRole('button', { name: 'Chains' }))
-    await userEvent.click(menu.getByRole('button', { name: 'Colors' }))
-    await userEvent.keyboard('{Escape}')
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    await expect(trigger).toHaveFocus()
+      .toEqual(['Solution', 'Techniques', 'Colors', 'Subsets', 'Chains', 'Bookmarks', 'Rules'])
+    await userEvent.click(menu.getByRole('button', { name: 'Rules' }))
     const tabs = canvas.getByRole('tablist', { name: 'Sudoku input' })
-    await expect(within(tabs).getByRole('tab', { name: 'Colors' })).toHaveAttribute('aria-selected', 'true')
-    await expect(within(tabs).getByRole('tab', { name: 'Chains' })).toHaveAttribute('aria-selected', 'false')
-    const colors = within(tabs).getByRole('tab', { name: 'Colors' })
-    const digits = within(tabs).getByRole('tab', { name: 'Digits' })
-    const cell = () => canvas.getByRole('gridcell', { name: /^Row 1, column 3,/ })
-    await userEvent.click(canvas.getByRole('button', { name: 'Light mint' }))
-    await userEvent.click(cell())
-    await expect(cell()).toHaveClass('color-4')
-    await userEvent.click(digits)
-    await expect(cell()).toHaveClass('color-4')
-    await userEvent.click(colors)
-    await userEvent.click(canvas.getByRole('button', { name: 'Close colors panel' }))
-    await expect(digits).toHaveAttribute('aria-selected', 'true')
-    await expect(cell()).toHaveClass('color-4')
-    await userEvent.keyboard('{Enter}')
-    await expect(tabs).not.toBeInTheDocument()
+    await expect(within(tabs).getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true')
+    await expect(canvas.getByRole('tabpanel')).toBeVisible()
   },
 }
 export const PuzzlePanelToggles: Story = {

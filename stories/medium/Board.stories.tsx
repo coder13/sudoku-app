@@ -729,6 +729,24 @@ export const FiveJigsaw: Story = {
     ),
   ],
 }
+export const FiveJigsawHighlights: Story = {
+  args: {
+    content: {
+      grid: fiveJigsawForSeed(),
+      givens: '0'.repeat(25),
+      values: '0'.repeat(25),
+      candidates: Array(25).fill(0b11111),
+    },
+    appearance: { showGuides: false, highlightedDigit: 3 },
+  },
+  decorators: [
+    (Story) => (
+      <Width width={320}>
+        <Story />
+      </Width>
+    ),
+  ],
+}
 export const SevenJigsawThermometer: Story = {
   args: {
     content: {

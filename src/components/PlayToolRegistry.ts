@@ -30,7 +30,7 @@ export const PLAY_TOOL_REGISTRY = {
   subsets: { id: 'subsets', label: 'Subsets', Icon: Layers, supported: always, availableAfterSolve: false },
   chains: { id: 'chains', label: 'Chains', Icon: Link2, supported: context => !context.gridPuzzle, availableAfterSolve: false },
   bookmarks: { id: 'bookmarks', label: 'Bookmarks', Icon: Bookmark, supported: always, availableAfterSolve: true },
-  rules: { id: 'rules', label: 'Rules', Icon: Info, supported: context => context.mixedVariant, availableAfterSolve: true },
+  rules: { id: 'rules', label: 'Rules', Icon: Info, supported: always, availableAfterSolve: true },
 } satisfies Record<PuzzleTool, PlayToolDefinition>
 
 export function playToolSupported(tool: PuzzleTool, context: PlayToolContext) {
