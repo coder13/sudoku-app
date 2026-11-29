@@ -5,7 +5,7 @@ use super::{MAX_CELLS, MAX_SIZE, SizedGrid};
 use crate::Analysis;
 use crate::variant::ClueDirection;
 use line::{CrustLine, DigitSets, Edges, EndClue};
-use regions::{RegionGeometry, all_different_possible, all_different_support};
+use regions::{Exhausted, RegionGeometry, all_different_possible, all_different_support};
 
 fn valid_sized_ray(cells: &[usize], direction: ClueDirection, diagonal: bool, size: usize) -> bool {
     let (dr, dc) = match direction {
@@ -547,6 +547,29 @@ impl Crust {
                 self.restrict_regions(&mut boundaries, candidates)?;
             narrower |= region_digits;
             if !changed && !region_edges && !region_digits {
+                let mut internal_edges = Vec::new();
+                let mut boundary_edges = Vec::new();
+                for edge in &self.edges {
+                    let status = boundaries[edge.line];
+                    if status.boundary & edge.bit == 0 {
+                        internal_edges.push(edge.cells);
+                    }
+                    if status.internal & edge.bit == 0 {
+                        boundary_edges.push(edge.cells);
+                    }
+                }
+                let mut budget = 256;
+                match self.geometry.possible_partition(
+                    self.size,
+                    &candidates[..self.size * self.size],
+                    &internal_edges,
+                    &boundary_edges,
+                    self.shared_region,
+                    &mut budget,
+                ) {
+                    Ok(false) => return None,
+                    Ok(true) | Err(Exhausted) => {}
+                }
                 return Some(narrower);
             }
         }

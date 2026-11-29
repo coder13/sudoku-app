@@ -5,7 +5,6 @@ import { test } from 'node:test'
 import { syncDatabase } from './helpers/sync-database.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
-import { validation } from '../src/sudoku/puzzle-validation.ts'
 import { makeGame } from '../src/sudoku/game.ts'
 import { MAX_DECODED_LENGTH, MAX_IMPORT_LENGTH } from '../src/sudoku/puzzle-import/shared.ts'
 import { puzzleExportText } from '../src/sudoku/puzzle-sharing.ts'
@@ -122,7 +121,6 @@ const expectedRejections = new Map([
   ['parity-coach.json:$.examples[0].coach', /3 × 3 Jigsaw grid needs three connected regions of three cells/],
   ['parity-coach.json:$.examples[1].coach', /3 × 3 Jigsaw grid needs three connected regions of three cells/],
 ])
-const expectedPreviewSearchLimits = new Set(['sudoku-coach-crust.json:$[0].code'])
 
 test('every preserved raw Coach fixture imports or matches its explicit unsupported control', async () => {
   assert.equal(codes.size, 125)
@@ -143,22 +141,14 @@ test('every preserved raw Coach fixture imports or matches its explicit unsuppor
   assert.deepEqual([...rejected].sort(), [...expectedRejections.keys()].sort())
 })
 
-test('every preserved Coach import reaches validated Preview or its explicit search-limit control', async () => {
+test('every supported preserved Coach import reaches validated Preview', async () => {
   let prepared = 0
-  const limited: string[] = []
   for (const [code, source] of [...codes].sort(([, left], [, right]) => left.localeCompare(right))) {
     if (expectedRejections.has(source)) continue
-    if (expectedPreviewSearchLimits.has(source)) {
-      await assert.rejects(prepareImportedPuzzle(code, [], { deferRating: true }), error =>
-        error instanceof Error && error.message === validation['search-limit'].text, source)
-      limited.push(source)
-      continue
-    }
     await prepareImportedPuzzle(code, [], { deferRating: true })
     prepared++
   }
-  assert.equal(prepared, codes.size - expectedRejections.size - expectedPreviewSearchLimits.size)
-  assert.deepEqual(limited.sort(), [...expectedPreviewSearchLimits].sort())
+  assert.equal(prepared, codes.size - expectedRejections.size)
 })
 
 test('SCv7 Coach solution sources preserve authored data with an appended solution-valid Ratio clue', async () => {
