@@ -77,6 +77,20 @@ function InsideGridClue({ rows }: Extract<VariantRule, { type: 'inside-grid' }>)
   </g>
 }
 
+function AmbiguousLinesClue({ lines }: {
+  lines: Extract<VariantRule, { type: 'ambiguous-lines' }>['lines']
+}) {
+  return <g className="variant-ambiguous-lines">
+    {lines.map((line, lineIndex) => <g key={lineIndex} data-ambiguous-line={lineIndex + 1}>
+      <polyline points={points(line.cells)} />
+      {lineSkipsCells(line.cells) && line.cells.slice(1, -1).map(cell => {
+        const [cx, cy] = center(cell)
+        return <circle key={cell} cx={cx} cy={cy} r=".075" />
+      })}
+    </g>)}
+  </g>
+}
+
 function ExtremumMarks({ rules, size = 9 }: { rules: readonly (VariantRule | SizedConstraintRule)[]; size?: number }) {
   const marks = new Map<number, Set<'minimum' | 'maximum'>>()
   for (const rule of rules) if (rule.type === 'minimum' || rule.type === 'maximum') {
@@ -111,6 +125,7 @@ const overlapColors: Partial<Record<VariantRule['type'], string>> = {
   'parity-line': '#c45673',
   entropic: '#bc6c27',
   modular: '#288e93',
+  'ambiguous-lines': '#738091',
   between: 'var(--board-ink)',
   lockout: 'var(--lockout-ink)',
 }
@@ -773,7 +788,9 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
         const endpoints = rule.type === 'between' || rule.type === 'lockout' ? [rule.cells[0], rule.cells[rule.cells.length - 1]]
           : rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' ? [rule.cells[0]] : undefined
         const dashed = (rule.type === 'between' || rule.type === 'lockout') && lineSkipsCells(rule.cells) || rule.type === 'region-sum' && (rule.segments ?? [rule.cells]).some(path => lineSkipsCells(path))
-        const color = rule.type === 'region-sum' ? regionSumColor(index) : overlapColors[rule.type] ?? renbanColor(index)
+        const color = rule.type === 'region-sum' ? regionSumColor(index)
+          : rule.type === 'ambiguous-lines' ? overlapColors[rule.type]!
+            : overlapColors[rule.type] ?? renbanColor(index)
         return <g key={`${index}-line-overlap`} className={`variant-${rule.type}-overlap`} data-renban={rule.type === 'renban' ? renbanIndices.get(index)! + 1 : undefined}
           data-region-sum={rule.type === 'region-sum' ? regionSumIndices.get(index)! + 1 : undefined}>
           {coloredLanes.get(index)!.map((lane, part) =>
@@ -867,6 +884,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
               </>}
           </g>
         }
+        case 'ambiguous-lines':
+          return <AmbiguousLinesClue key={index} lines={rule.lines} />
         case 'renban':
           return <RenbanClue key={index} {...rule} number={renbanIndices.get(index)! + 1} />
         case 'between': case 'lockout':

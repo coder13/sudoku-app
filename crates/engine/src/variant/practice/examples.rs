@@ -2745,7 +2745,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
         FullHouse | NakedSingle | HiddenSingle | Classic(_) => {
             unreachable!("these use the classic exercise library")
         }
-        SameParityLine | ParityLine => {
+        SameParityLine | ParityLine | AmbiguousLine => {
             unreachable!("the practice dispatcher skips these unseeded techniques")
         }
         AverageArrow => {

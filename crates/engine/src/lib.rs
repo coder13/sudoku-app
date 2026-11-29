@@ -94,10 +94,11 @@ pub use sized::{
 pub use technique::{ProfileError, SolverProfile, Technique};
 #[cfg(feature = "variants")]
 pub use variant::{
-    AqreCount, AqreGivenShade, AqreKind, AqrePositionError, AqreRegion, AqreShade, ClueDirection,
-    CompiledVariant, ConditionalNeighborAlternative, DEFAULT_VARIANT_SEARCH_NODES, Diagonal,
-    DigitRestrictionShape, EntropyGroup, KillerCage, KurodokoPositionError, LetteredQuadruple,
-    MarkedPairs, NeighborMatchClue, Parity, PuzzleRule, RegionLayout, VARIANT_FORMAT_VERSION,
+    AmbiguousLine, AmbiguousLineInterpretation, AqreCount, AqreGivenShade, AqreKind,
+    AqrePositionError, AqreRegion, AqreShade, ClueDirection, CompiledVariant,
+    ConditionalNeighborAlternative, DEFAULT_VARIANT_SEARCH_NODES, Diagonal, DigitRestrictionShape,
+    EntropyGroup, KillerCage, KurodokoPositionError, LetteredQuadruple, MarkedPairs,
+    NeighborMatchClue, Parity, PuzzleRule, RegionLayout, VARIANT_FORMAT_VERSION,
     VARIANT_SCORING_VERSION, VariantClueScope, VariantConstraintCheck, VariantConstraintScope,
     VariantDeduction, VariantDefinitionError, VariantEntropyAreaProof, VariantEvidence,
     VariantExclusionPremise, VariantGroupLineHouseCase, VariantGroupLineHouseConflict,

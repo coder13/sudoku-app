@@ -235,6 +235,30 @@ export const SameAndAlternatingParityLines: Story = {
   parameters: { gridWidth: 360 },
 }
 
+const ambiguousLinesPuzzle: VariantPuzzle = {
+  version: 1,
+  givens: '0'.repeat(81),
+  rules: [{
+    type: 'ambiguous-lines',
+    lines: [
+      { cells: [0, 10, 20, 30, 40], interpretations: ['entropic', 'modular', 'parity-line'], exactly: 2 },
+      { cells: [18, 19, 20, 21, 22], interpretations: ['entropic', 'modular', 'parity-line'], exactly: 2 },
+    ],
+  }],
+}
+
+export const AmbiguousLines: Story = {
+  args: {
+    content: { givens: ambiguousLinesPuzzle.givens, values: ambiguousLinesPuzzle.givens,
+      variantPuzzle: ambiguousLinesPuzzle },
+    appearance: { label: 'Ambiguous line paths crossing at one cell' },
+  },
+  parameters: {
+    gridWidth: 360,
+    docs: { description: { story: 'Each dashed path has exactly two of the Entropic, Modular, and Alternating-Parity interpretations. The crossing preserves two separate ordered paths.' } },
+  },
+}
+
 const cmdtStory = (finished: boolean): Story => ({
   args: {
     content: { givens: '0'.repeat(81), values: '0'.repeat(81) },

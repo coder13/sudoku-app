@@ -200,6 +200,16 @@ impl VariantPuzzle {
                     )?;
                     compiled.lines.push(line);
                 }
+                PuzzleRule::AmbiguousLines { lines } => {
+                    if lines.is_empty() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    for line in lines {
+                        compiled
+                            .lines
+                            .push(LineConstraint::compile_ambiguous(index, line)?);
+                    }
+                }
                 PuzzleRule::Aqre {
                     kind,
                     regions,

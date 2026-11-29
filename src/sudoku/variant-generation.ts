@@ -176,6 +176,10 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         // Global Entropy's optional groups partition digits, so the rule itself
         // has no geometry to transform.
         case 'global-entropy': return rule
+        case 'ambiguous-lines': return { ...rule, lines: rule.lines.map(line => ({
+          ...line,
+          cells: line.cells.map(cell),
+        })) }
         case 'digit-order': return { ...rule, cells: rule.cells.map(cell) }
         case 'distant-neighbors': return { ...rule, markedCells: rule.markedCells.map(cell) }
         case 'lettered-quadruples': return { ...rule, clues: rule.clues.map(clue => ({

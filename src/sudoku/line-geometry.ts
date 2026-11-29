@@ -12,6 +12,7 @@ export function lineSkipsCells(cells: readonly number[], size = 9) {
 function paths(rule: VariantRule): readonly (readonly number[])[] {
   switch (rule.type) {
     case 'palindrome': case 'renban': case 'region-sum': return rule.segments ?? [rule.cells]
+    case 'ambiguous-lines': return rule.lines.map(line => line.cells)
     case 'thermometer': case 'slow-thermometer': case 'fast-thermometer': case 'bulbless-thermometer': case 'between': case 'lockout': case 'whispers': case 'same-parity-line': case 'parity-line': case 'entropic': case 'modular': return [rule.cells]
     case 'arrow': case 'average-arrow': case 'product-arrow': return [[rule.circle, ...rule.cells]]
     case 'pill-arrow': return [[pillArrowAttachmentCell(rule), ...rule.cells]]
@@ -66,7 +67,8 @@ export function coloredLineOverlapLanes(rules: readonly VariantRule[], size = 9)
   rules.forEach((rule, index) => {
     if (rule.type !== 'renban' && rule.type !== 'entropic' && rule.type !== 'modular' && rule.type !== 'between' &&
       rule.type !== 'lockout' && rule.type !== 'region-sum' && rule.type !== 'whispers' && rule.type !== 'same-parity-line' && rule.type !== 'parity-line' &&
-      rule.type !== 'thermometer' && rule.type !== 'slow-thermometer' && rule.type !== 'fast-thermometer' && rule.type !== 'bulbless-thermometer') return
+      rule.type !== 'thermometer' && rule.type !== 'slow-thermometer' && rule.type !== 'fast-thermometer' && rule.type !== 'bulbless-thermometer' &&
+      rule.type !== 'ambiguous-lines') return
     for (const edge of new Set(edges(paths(rule), size))) {
       const list = owners.get(edge) ?? []
       list.push(index); owners.set(edge, list)

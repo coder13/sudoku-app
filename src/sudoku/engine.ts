@@ -38,6 +38,7 @@ type GenerationCommand =
 export type MarkedPairs = { pairs?: readonly (readonly [number, number])[]; negative?: boolean }
 type ClueDirection = 'north' | 'east' | 'south' | 'west'
 type DiagonalDirection = 'north-east' | 'south-east' | 'south-west' | 'north-west'
+export type AmbiguousLineInterpretation = 'entropic' | 'modular' | 'parity-line'
 
 export type VariantRule =
   | { type: 'diagonal'; diagonal: 'main' | 'anti' }
@@ -73,6 +74,11 @@ export type VariantRule =
   | { type: 'renban'; cells: readonly number[]; segments?: readonly (readonly number[])[] }
   | { type: 'entropic'; cells: readonly number[] }
   | { type: 'modular'; cells: readonly number[] }
+  | { type: 'ambiguous-lines'; lines: readonly {
+      cells: readonly number[]
+      interpretations: readonly AmbiguousLineInterpretation[]
+      exactly: 2
+    }[] }
   | { type: 'same-parity-line' | 'parity-line'; cells: readonly number[] }
   | { type: 'global-entropy'; groups?: readonly (readonly number[])[] }
   | { type: 'entropy-window-group'; cells: readonly [number, number, number, number]; group: 'low' | 'middle' | 'high' }

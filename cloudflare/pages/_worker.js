@@ -790,6 +790,11 @@ const aqreRegion = value => fields(value, { cells: uniqueCells(1, 81) }, { count
   connectedCells(value.cells, 9) && (!value.count || value.count.type === 'fixed'
     ? !value.count || value.count.value <= value.cells.length
     : value.cells.includes(value.count.cell))
+const ambiguousLine = value => fields(value, {
+  cells: uniqueCells(3, 81),
+  interpretations: list(oneOf('entropic', 'modular', 'parity-line'), 3, 3),
+  exactly: integer(2, 2),
+}) && new Set(value.interpretations).size === 3
 const aqreRule = value => fields(value, {
   type: oneOf('aqre'), kind: oneOf('snake', 'plus'), regions: list(aqreRegion, 1, 81),
   givenShades: list(shade => fields(shade, { cell, shade: oneOf('unshaded', 'shaded') }), 0, 81),
@@ -801,6 +806,7 @@ const aqreRule = value => fields(value, {
   (value.kind !== 'plus' || value.regions.every(region => region.count?.type === 'digit-cell'))
 const ruleFields = {
   'adjacent-total': [{ cells: list(cell, 2, 2), sum: integer(3, 17) }],
+  'ambiguous-lines': [{ lines: list(ambiguousLine, 1, 81) }],
   between: [{ cells: list(cell, 3, 81) }],
   lockout: [{ cells: uniqueCells(2, 81) }],
   clone: [{ groups: list(list(cell, 2, 81), 1) }],

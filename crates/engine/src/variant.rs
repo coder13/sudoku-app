@@ -317,6 +317,38 @@ pub struct TerrainValueTransform {
     pub offset: i8,
 }
 
+/// A line rule that may be one of several interpretations.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum AmbiguousLineInterpretation {
+    /// Every three successive cells use low, medium, and high digits.
+    Entropic,
+    /// Every three successive cells use different remainders modulo three.
+    Modular,
+    /// Neighboring cells alternate odd and even digits.
+    ParityLine,
+}
+
+/// One ordered ambiguous path and its permitted line interpretations.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase", deny_unknown_fields)
+)]
+pub struct AmbiguousLine {
+    /// Cell indices in authored path order.
+    pub cells: Vec<usize>,
+    /// The possible rule types for this path.
+    pub interpretations: Vec<AmbiguousLineInterpretation>,
+    /// The exact number of interpretations that apply to this path.
+    pub exactly: u8,
+}
+
 // One list supplies the wire identifiers and the protocol's supported-rule check.
 macro_rules! rules {
     ($(
@@ -646,6 +678,11 @@ rules! {
         /// Ordered walk, retaining closures and revisits. Two positions use different groups.
         /// One position is unrestricted. Every reference must be in the grid.
         cells: Vec<usize>,
+    }
+    /// Require exactly the declared number of line interpretations on each path.
+    AmbiguousLines => "ambiguous-lines" {
+        /// Ordered paths. Each path retains its own alternatives, including crossings.
+        lines: Vec<AmbiguousLine>,
     }
     /// Require one digit from each of three groups in every 2 × 2 area.
     GlobalEntropy => "global-entropy" {

@@ -72,6 +72,7 @@ pub fn variant_practice_examples(
         technique,
         VariantTechnique::SameParityLine
             | VariantTechnique::ParityLine
+            | VariantTechnique::AmbiguousLine
             | VariantTechnique::AverageArrow
             | VariantTechnique::ProductArrow
     ) {

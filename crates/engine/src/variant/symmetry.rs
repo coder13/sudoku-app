@@ -413,6 +413,11 @@ impl SquareTransform {
             | DigitOrder { cells, .. }
             | Lockout { cells }
             | Between { cells } => self.path(cells),
+            AmbiguousLines { lines } => {
+                for line in lines {
+                    self.path(&mut line.cells);
+                }
+            }
             ForbiddenEntropicConnection { cells } => self.path(cells),
             Sandwich {
                 cells, direction, ..

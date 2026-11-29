@@ -314,6 +314,18 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of new Set(rule.cells)) labels[cell].push(`Modular line ${number}, ${rule.cells.length === 1 ? 'one-cell path, any digit 1–9' : rule.cells.length === 2 ? 'two positions from different groups {1, 4, 7}, {2, 5, 8} or {3, 6, 9}' : 'every three successive positions contain one digit from each group {1, 4, 7}, {2, 5, 8} and {3, 6, 9}'}`)
         break
       }
+      case 'ambiguous-lines': {
+        const names = { entropic: 'Entropic', modular: 'Modular', 'parity-line': 'Alternating-Parity' }
+        const format = new Intl.ListFormat('en', { type: 'conjunction' })
+        const offset = rules.slice(0, index).reduce((count, prior) =>
+          count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
+        rule.lines.forEach((line, lineIndex) => {
+          const interpretations = format.format(line.interpretations.map(type => names[type]))
+          for (const cell of new Set(line.cells)) labels[cell].push(
+            `Ambiguous line ${offset + lineIndex + 1}, exactly ${line.exactly} of ${interpretations} apply across the whole path`)
+        })
+        break
+      }
       case 'renban':
         for (const cell of rule.cells) labels[cell].push(`Renban line ${rules.slice(0, index + 1).filter(rule => rule.type === 'renban').length}, ${rule.cells.length === 1 ? 'one-cell set, any digit 1–9' : `${rule.cells.length} different consecutive digits in any order`}`)
         break

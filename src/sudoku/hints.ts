@@ -89,6 +89,7 @@ const TECHNIQUE_LABELS: Record<string, string> = {
   'whispers-house-support': 'Whispers and shared houses',
   'same-parity-line': 'Same-Parity Line',
   'parity-line': 'Alternating-Parity Line',
+  'ambiguous-line': 'Ambiguous Line Interpretation',
   'renban-locked-digit': 'Renban locked digit',
   'renban-house-support': 'Renban in one house',
   'renban-group-counts': 'Renban and group counts',

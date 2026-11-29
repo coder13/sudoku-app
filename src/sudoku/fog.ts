@@ -164,6 +164,10 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
       case 'parity-line':
         // Every contiguous run keeps the original pairwise phase relationships.
         return allVisible(rule.cells) ? [rule] : visiblePaths(rule.cells, visible).map(cells => ({ ...rule, cells }))
+      case 'ambiguous-lines': {
+        const lines = rule.lines.filter(line => allVisible(line.cells))
+        return lines.length ? [{ ...rule, lines }] : []
+      }
       case 'clone': {
         const groups = rule.groups.filter(allVisible)
         return groups.length ? [{ ...rule, groups }] : []
@@ -230,6 +234,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
 
 const lineFragments = {
   between: 'Between line', lockout: 'Lockout Line', 'consecutive-run': 'Consecutive Line', entropic: 'Entropic line', modular: 'Modular line', palindrome: 'Palindrome line',
+  'ambiguous-lines': 'Ambiguous line',
   renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', 'slow-thermometer': 'Slow Thermometer', 'bulbless-thermometer': 'Bulbless Thermometer', whispers: 'Whispers line',
   'same-parity-line': 'Same-Parity Line', 'parity-line': 'Alternating-Parity Line',
 } as const
@@ -259,6 +264,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
       case 'between': case 'lockout': case 'consecutive-run': case 'entropic': case 'modular': case 'palindrome':
       case 'renban': case 'region-sum': case 'thermometer': case 'slow-thermometer': case 'bulbless-thermometer': case 'whispers': case 'same-parity-line': case 'parity-line':
         addFragment(rule.cells, `part of a ${lineFragments[rule.type]}`)
+        break
+      case 'ambiguous-lines':
+        for (const line of rule.lines) addFragment(line.cells, `part of an ${lineFragments[rule.type]}`)
         break
       case 'fast-thermometer':
         addFragment(rule.cells, `part of a Fast Thermometer with a minimum increase of ${rule.minStep} per step`)

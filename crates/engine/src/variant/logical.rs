@@ -192,6 +192,8 @@ catalog! {
     SameParityLine: "same-parity-line", 12, Easy;
     /// Apply alternating odd and even parity along one line.
     ParityLine: "parity-line", 12, Easy;
+    /// Check which complete line interpretations can coexist on an ambiguous path.
+    AmbiguousLine: "ambiguous-line", 48, Medium;
     /// Apply the repeating low, medium and high groups along an Entropic line.
     Entropic: "entropic", 27, Medium;
     /// Apply the repeating remainder groups along a Modular line, including when a two-cell sum fixes or excludes a group.
@@ -2184,8 +2186,8 @@ impl CompiledVariant {
             KropkiHouseSupport => self.kropki_house_proofs(position, &mut proofs),
             Arrow | AverageArrow | ProductArrow | PillArrow | Between | Lockout
             | ConsecutiveRun | BulblessThermometer | InsideGrid | DistinctCells | Entropic
-            | Modular | DigitOrder | LittleKiller | RegionSum | Renban | Sandwich | Skyscrapers
-            | XSum => {
+            | Modular | AmbiguousLine | DigitOrder | LittleKiller | RegionSum | Renban
+            | Sandwich | Skyscrapers | XSum => {
                 self.direct_line_proofs(position, technique, &mut proofs);
             }
         }

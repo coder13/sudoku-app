@@ -231,6 +231,7 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'consecutive-run', label: 'Consecutive Lines' },
   { id: 'entropic', label: 'Entropic Lines' },
   { id: 'modular', label: 'Modular Lines' },
+  { id: 'ambiguous-lines', label: 'Ambiguous Lines' },
   { id: 'palindrome', label: 'Palindrome' },
   { id: 'renban', label: 'Renban' },
   { id: 'region-sum', label: 'Region Sum Lines' },
@@ -661,6 +662,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'distinct-cells': ['type', 'cells', 'color'],
   entropic: ['type', 'cells'],
   modular: ['type', 'cells'],
+  'ambiguous-lines': ['type', 'lines'],
   whispers: ['type', 'cells', 'minDifference'],
   'same-parity-line': ['type', 'cells'],
   'parity-line': ['type', 'cells'],
@@ -818,6 +820,12 @@ function isPlayableRule(rule: VariantRule): boolean {
         validCells(rule.cells, 2) && rule.cells.length <= 8 && (rule.color === undefined || isHexColor(rule.color))
     case 'entropic': case 'modular': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && Array.isArray(rule.cells) && rule.cells.length > 0 &&
       rule.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81)
+    case 'ambiguous-lines': return Object.keys(rule).every(key => key === 'type' || key === 'lines') &&
+      Array.isArray(rule.lines) && rule.lines.length > 0 && rule.lines.length <= 81 && rule.lines.every(line =>
+        line && typeof line === 'object' && Object.keys(line).every(key => ['cells', 'interpretations', 'exactly'].includes(key)) &&
+        validCells(line.cells, 3) && line.exactly === 2 && Array.isArray(line.interpretations) &&
+        line.interpretations.length === 3 && new Set(line.interpretations).size === 3 &&
+        ['entropic', 'modular', 'parity-line'].every(type => line.interpretations.includes(type)))
     case 'whispers': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
       rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1])) &&
       Number.isInteger(rule.minDifference) && rule.minDifference >= 1 && rule.minDifference <= 8
@@ -932,6 +940,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'region-sum': VARIANTS['region-sum'].name,
   entropic: PUZZLE_VARIANTS.entropic.name,
   modular: PUZZLE_VARIANTS.modular.name,
+  'ambiguous-lines': 'Ambiguous Lines',
   'little-killer': VARIANTS['little-killer'].name,
   sandwich: VARIANTS.sandwich.name,
   'terrain-sandwich': 'Terrain Sandwich',
@@ -1070,6 +1079,21 @@ function describedVariantRules(puzzle: VariantPuzzle) {
       case 'modular':
         descriptions.push(PUZZLE_VARIANTS.modular.rule)
         break
+      case 'ambiguous-lines': {
+        const name: Record<string, string> = {
+          entropic: 'Entropic',
+          modular: 'Modular',
+          'parity-line': 'Alternating-Parity',
+        }
+        const format = new Intl.ListFormat('en', { type: 'conjunction' })
+        const lineOffset = rules.slice(0, index).reduce((count, prior) =>
+          count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
+        rule.lines.forEach((line, lineIndex) => {
+          const interpretations = format.format(line.interpretations.map(type => name[type]))
+          descriptions.push(`Ambiguous line ${lineOffset + lineIndex + 1}: exactly ${line.exactly} of ${interpretations} apply to the whole line.`)
+        })
+        break
+      }
       case 'between':
         descriptions.push(PUZZLE_VARIANTS.between.rule)
         if (lineSkipsCells(rule.cells)) {

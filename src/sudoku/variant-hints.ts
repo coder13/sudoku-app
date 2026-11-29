@@ -342,6 +342,23 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
       return { description,
         reason: `${known.length ? 'Along this line, ' + known.slice(0, 3).join(' and ') + '. ' : ''}The groups repeat every three positions. A crossed-out candidate fits no group order allowed by every highlighted cell. Cells three positions apart share a group, not necessarily a digit.` }
     }
+    case 'ambiguous-lines': {
+      const line = rule.lines.find(candidate => candidate.cells.length === cells.length &&
+        candidate.cells.every((cell, index) => cell === cells[index]))
+      const names: Record<string, string> = {
+        entropic: 'Entropic',
+        modular: 'Modular',
+        'parity-line': 'Alternating-Parity',
+      }
+      const interpretations = line?.interpretations ?? ['entropic', 'modular', 'parity-line']
+      const pairs = interpretations.flatMap((left, index) => interpretations.slice(index + 1)
+        .map(right => `${names[left]} + ${names[right]}`))
+      const pairList = conjunction.format(pairs)
+      return {
+        description: `This line must satisfy exactly two of ${conjunction.format(interpretations.map(type => names[type]))}.`,
+        reason: `For each crossed-out candidate, the current entries and candidates leave no complete line assignment for any required pair: ${pairList}. The line needs one of those pairs to hold across the whole path.`,
+      }
+    }
     case 'renban':
       return { description: `This line needs ${cells.length} different consecutive digits, in any order.`,
         reason: 'No consecutive set can fill every line cell with a crossed-out digit in its marked position.' }

@@ -12,8 +12,8 @@ pub(super) use group_sums::{
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use super::{
-    ClueDirection, CompiledVariant, PuzzleRule, TerrainValueTransform, VariantDefinitionError,
-    VariantHouseKind, VariantTechnique, cell_mask,
+    AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, CompiledVariant, PuzzleRule,
+    TerrainValueTransform, VariantDefinitionError, VariantHouseKind, VariantTechnique, cell_mask,
 };
 use crate::{
     CELLS, DIGITS,
@@ -51,6 +51,9 @@ enum LineKind {
     DistinctCells,
     InsideGrid(inside_grid::InsideGrid),
     ThreeGroups(groups::GroupLine),
+    AmbiguousLine {
+        exactly: u8,
+    },
     DigitOrder {
         digits: Vec<u8>,
     },
@@ -61,6 +64,92 @@ enum LineKind {
     TerrainSandwich {
         satisfying_rows: Arc<TerrainSandwichRows>,
     },
+}
+
+const AMBIGUOUS_LINE_PAIR_STATES: usize = 100;
+const AMBIGUOUS_LINE_STATUS_COUNT: usize = 8;
+const AMBIGUOUS_LINE_STATES: usize = AMBIGUOUS_LINE_PAIR_STATES * AMBIGUOUS_LINE_STATUS_COUNT;
+
+fn ambiguous_line_state(first: usize, second: usize, failed: u8) -> usize {
+    (first * 10 + second) * AMBIGUOUS_LINE_STATUS_COUNT + usize::from(failed)
+}
+
+fn ambiguous_line_advance(state: usize, digit: usize) -> usize {
+    let failed = (state % AMBIGUOUS_LINE_STATUS_COUNT) as u8;
+    let pair = state / AMBIGUOUS_LINE_STATUS_COUNT;
+    let first = pair / 10;
+    let second = pair % 10;
+    let mut failed = failed;
+    if second < 9 && (second + 1) % 2 == (digit + 1) % 2 {
+        failed |= 0b100;
+    }
+    if first < 9 {
+        let bands = [first / 3, second / 3, digit / 3];
+        if bands[0] == bands[1] || bands[0] == bands[2] || bands[1] == bands[2] {
+            failed |= 0b001;
+        }
+        let remainders = [first % 3, second % 3, digit % 3];
+        if remainders[0] == remainders[1]
+            || remainders[0] == remainders[2]
+            || remainders[1] == remainders[2]
+        {
+            failed |= 0b010;
+        }
+    }
+    ambiguous_line_state(second, digit, failed)
+}
+
+/// Return exact candidate support for the rule that exactly `exactly` of the
+/// Entropic, Modular, and alternating-parity interpretations apply.
+fn ambiguous_line_support(domains: &[u16], exactly: u8, support: &mut [u16]) {
+    if domains.contains(&0) {
+        return;
+    }
+    let length = domains.len();
+    let mut forward = vec![vec![false; AMBIGUOUS_LINE_STATES]; length + 1];
+    forward[0][ambiguous_line_state(9, 9, 0)] = true;
+    for index in 0..length {
+        for state in 0..AMBIGUOUS_LINE_STATES {
+            if !forward[index][state] {
+                continue;
+            }
+            for digit in 0..9 {
+                if domains[index] & (1 << digit) != 0 {
+                    forward[index + 1][ambiguous_line_advance(state, digit)] = true;
+                }
+            }
+        }
+    }
+
+    let mut backward = vec![vec![false; AMBIGUOUS_LINE_STATES]; length + 1];
+    for state in 0..AMBIGUOUS_LINE_STATES {
+        let failed = state % AMBIGUOUS_LINE_STATUS_COUNT;
+        backward[length][state] = 3 - (failed as u8).count_ones() as u8 == exactly;
+    }
+    for index in (0..length).rev() {
+        for state in 0..AMBIGUOUS_LINE_STATES {
+            backward[index][state] = (0..9).any(|digit| {
+                domains[index] & (1 << digit) != 0
+                    && backward[index + 1][ambiguous_line_advance(state, digit)]
+            });
+        }
+    }
+
+    for index in 0..length {
+        for state in 0..AMBIGUOUS_LINE_STATES {
+            if !forward[index][state] {
+                continue;
+            }
+            for digit in 0..9 {
+                let bit = 1 << digit;
+                if domains[index] & bit != 0
+                    && backward[index + 1][ambiguous_line_advance(state, digit)]
+                {
+                    support[index] |= bit;
+                }
+            }
+        }
+    }
 }
 
 /// Bit-sliced set of satisfying digit permutations for one transformed clue.
@@ -512,6 +601,35 @@ impl LineConstraint {
         })
     }
 
+    pub(super) fn compile_ambiguous(
+        index: usize,
+        line: &AmbiguousLine,
+    ) -> Result<Self, VariantDefinitionError> {
+        let invalid = VariantDefinitionError::InvalidRule(index);
+        let expected = [
+            AmbiguousLineInterpretation::Entropic,
+            AmbiguousLineInterpretation::Modular,
+            AmbiguousLineInterpretation::ParityLine,
+        ];
+        let mut interpretations = line.interpretations.clone();
+        interpretations.sort_unstable();
+        if !(3..=CELLS).contains(&line.cells.len())
+            || cell_mask(&line.cells).is_none()
+            || interpretations.as_slice() != expected
+            || line.exactly != 2
+        {
+            return Err(invalid);
+        }
+        Ok(Self {
+            cells: line.cells.clone(),
+            kind: LineKind::AmbiguousLine {
+                exactly: line.exactly,
+            },
+            technique: VariantTechnique::AmbiguousLine,
+            rule_index: index,
+        })
+    }
+
     pub(super) fn group_phases(&self) -> Option<(&[usize], [u16; 3])> {
         let LineKind::ThreeGroups(line) = &self.kind else {
             return None;
@@ -688,6 +806,9 @@ impl LineConstraint {
                 }
             }
             LineKind::ThreeGroups(line) => line.support(domains, support),
+            LineKind::AmbiguousLine { exactly } => {
+                ambiguous_line_support(domains, *exactly, support)
+            }
             LineKind::DigitOrder { digits } => digit_order_support(digits, domains, support),
             LineKind::ForbiddenEntropicConnection => {
                 forbidden_entropic_connection_support(domains, support)

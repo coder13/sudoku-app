@@ -21,6 +21,7 @@ import { xSumState } from './x-sum.ts'
 import { skyscrapersState } from './skyscrapers.ts'
 import { regionSumState, sizedRegionSumState } from './region-sum.ts'
 import { isPuzzleVariantId, puzzleForVariantTools, variantDigitExclusions, variantHouseCells, variantPeers, type VariantGame, type VariantToolId } from './variants.ts'
+import { ambiguousLineSupport } from './ambiguous-lines.ts'
 import type { RatingAttempt } from './player-rating.ts'
 import type { ActionHistoryEntry } from './action-history.ts'
 import { createUuid } from '../uuid.ts'
@@ -442,6 +443,14 @@ export function conflictsOf(values: string, puzzle?: VariantPuzzle, grid: PlayGr
           conflicts.add(first)
           conflicts.add(other)
         }
+      }
+    }
+  }
+  for (const rule of puzzle?.rules ?? []) if (rule.type === 'ambiguous-lines') {
+    for (const line of rule.lines) {
+      const domains = line.cells.map(cell => values[cell] === '0' ? 511 : 1 << (positionDigit(values[cell]) - 1))
+      if (ambiguousLineSupport(domains, line.exactly).some(mask => mask === 0)) {
+        for (const cell of line.cells) if (values[cell] !== '0') conflicts.add(cell)
       }
     }
   }
