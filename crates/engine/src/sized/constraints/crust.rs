@@ -5,7 +5,7 @@ use super::{MAX_CELLS, MAX_SIZE, SizedGrid};
 use crate::Analysis;
 use crate::variant::ClueDirection;
 use line::{CrustLine, DigitSets, Edges, EndClue};
-use regions::RegionGeometry;
+use regions::{RegionGeometry, all_different_support};
 
 fn valid_sized_ray(cells: &[usize], direction: ClueDirection, diagonal: bool, size: usize) -> bool {
     let (dr, dc) = match direction {
@@ -278,7 +278,41 @@ impl Crust {
             }
         }
 
+        let mut forced_cells = [usize::MAX; MAX_CELLS];
+        let mut next_cell = [usize::MAX; MAX_CELLS];
+        for cell in 0..count {
+            let root = forced.find(cell);
+            next_cell[cell] = forced_cells[root];
+            forced_cells[root] = cell;
+        }
+
         let mut narrowed = false;
+        for root in 0..count {
+            if forced.find(root) != root || forced.sizes[root] <= 1 {
+                continue;
+            }
+            let mut cells = [0usize; MAX_SIZE];
+            let mut domains = [0u16; MAX_SIZE];
+            let mut cell_count = 0;
+            let mut cell = forced_cells[root];
+            while cell != usize::MAX {
+                cells[cell_count] = cell;
+                domains[cell_count] = candidates[cell];
+                cell_count += 1;
+                cell = next_cell[cell];
+            }
+            let mut support = [0u16; MAX_SIZE];
+            if !all_different_support(&domains[..cell_count], &mut support[..cell_count]) {
+                return None;
+            }
+            for index in 0..cell_count {
+                let cell = cells[index];
+                let mask = support[index];
+                narrowed |= candidates[cell] != mask;
+                candidates[cell] = mask;
+            }
+        }
+
         for (cell, mask) in candidates[..count].iter_mut().enumerate() {
             let root = forced.find(cell);
             let zone = possible.find(cell);
@@ -348,5 +382,64 @@ impl Components {
         }
         self.parents[b] = a;
         self.sizes[a] += self.sizes[b];
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{MAX_CELLS, MAX_SIZE};
+    use super::{Crust, GridEdge, line::DigitSets, regions::RegionGeometry};
+    use crate::sized::constraints::crust::line::Edges;
+
+    #[test]
+    fn forced_region_group_filters_candidates_through_matching_support() {
+        let size = 4;
+        let mut edges = Vec::new();
+        for row in 0..size {
+            for column in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: row,
+                    bit: 1 << column,
+                    cells: [cell, cell + 1],
+                });
+            }
+        }
+        for column in 0..size {
+            for row in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: size + column,
+                    bit: 1 << row,
+                    cells: [cell, cell + size],
+                });
+            }
+        }
+        let crust = Crust {
+            size,
+            clues: Vec::new(),
+            shared_region: None,
+            fixed_edges: Vec::new(),
+            fixed_edge_domains: Vec::new(),
+            sets: DigitSets::new(size),
+            lines: Vec::new(),
+            edges,
+            geometry: RegionGeometry::new(size),
+        };
+        let mut boundaries = [Edges::open(size); 2 * MAX_SIZE];
+        for edge in &crust.edges {
+            if edge.cells == [0, 1] || edge.cells == [1, 5] {
+                boundaries[edge.line].boundary &= !edge.bit;
+            }
+        }
+        let mut candidates = [0b1111; MAX_CELLS];
+        candidates[0] = 0b0011;
+        candidates[1] = 0b0011;
+
+        assert_eq!(
+            crust.restrict_regions(&mut boundaries, &mut candidates),
+            Some((false, true))
+        );
+        assert_eq!(candidates[5], 0b1100);
     }
 }
