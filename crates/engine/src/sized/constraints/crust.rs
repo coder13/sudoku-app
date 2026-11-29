@@ -108,6 +108,26 @@ fn restrict_region_digit_counts(
     }
 }
 
+fn restrict_possible_zone(size: usize, cells: &[usize], candidates: &mut [u16]) -> Option<bool> {
+    let mut narrowed = false;
+    if cells.len() == size {
+        let mut domains = [0; MAX_SIZE];
+        let mut support = [0; MAX_SIZE];
+        for (index, &cell) in cells.iter().enumerate() {
+            domains[index] = candidates[cell];
+        }
+        if !all_different_support(&domains[..size], &mut support[..size]) {
+            return None;
+        }
+        for (index, &cell) in cells.iter().enumerate() {
+            narrowed |= candidates[cell] != support[index];
+            candidates[cell] = support[index];
+        }
+    }
+    narrowed |= restrict_region_digit_counts(size, cells, candidates)?;
+    Some(narrowed)
+}
+
 /// The total ends at a region boundary. `crossed` counts the earlier
 /// boundaries inside the sum, excluding the boundary that ends it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -397,7 +417,7 @@ impl Crust {
                 cell_count += 1;
                 cell = next_possible_cell[cell];
             }
-            narrowed |= restrict_region_digit_counts(size, &zone_cells[..cell_count], candidates)?;
+            narrowed |= restrict_possible_zone(size, &zone_cells[..cell_count], candidates)?;
         }
 
         for (cell, mask) in candidates[..count].iter_mut().enumerate() {
@@ -476,7 +496,8 @@ impl Components {
 mod tests {
     use super::super::{MAX_CELLS, MAX_SIZE};
     use super::{
-        Crust, GridEdge, line::DigitSets, regions::RegionGeometry, restrict_region_digit_counts,
+        Crust, GridEdge, line::DigitSets, regions::RegionGeometry, restrict_possible_zone,
+        restrict_region_digit_counts,
     };
     use crate::sized::constraints::crust::line::Edges;
 
@@ -556,6 +577,16 @@ mod tests {
             restrict_region_digit_counts(4, &(0..8).collect::<Vec<_>>(), &mut too_few_possible),
             None
         );
+    }
+
+    #[test]
+    fn single_region_possible_zone_applies_matching_support() {
+        let mut candidates = [0b0011, 0b0011, 0b0111, 0b1111];
+        assert_eq!(
+            restrict_possible_zone(4, &[0, 1, 2, 3], &mut candidates),
+            Some(true)
+        );
+        assert_eq!(&candidates[2..], &[0b0100, 0b1000]);
     }
 
     #[test]
