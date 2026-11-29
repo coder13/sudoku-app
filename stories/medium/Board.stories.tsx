@@ -862,10 +862,9 @@ function CoachWindokuJigsawHighlightsExample() {
     void detectPuzzle(coachWindoku.code).then(result => { if (active) setPuzzle(result) })
     return () => { active = false }
   }, [])
-  if (!puzzle?.variant || !puzzle.grid) return <p>Loading the published 9×9 Jigsaw…</p>
+  if (!puzzle?.variant) return <p>Loading the published 9×9 Jigsaw…</p>
   return <Board
     content={{
-      grid: puzzle.grid,
       givens: puzzle.givens,
       values: puzzle.givens,
       variantPuzzle: puzzle.variant.puzzle,
