@@ -112,6 +112,38 @@ export const KurodokoShadingNarrow: Story = {
   decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 
+function ColoredGroupsBoard() {
+  const clueCells = [10, 14, 36, 60]
+  const givens = Array(81).fill('0')
+  for (const [cell, digit] of [[10, '3'], [14, '2'], [36, '4'], [60, '3'], [4, '8']] as const) givens[cell] = digit
+  const variantPuzzle: VariantPuzzle = { version: 1, givens: givens.join(''), rules: [{ type: 'colored-groups', clueCells }] }
+  const shadeCandidates = Array(81).fill(0)
+  shadeCandidates[1] = 1
+  shadeCandidates[3] = 2
+  shadeCandidates[5] = 3
+  const [cellShades, setCellShades] = useState(() => {
+    const shades = Array(81).fill('0')
+    for (const cell of [9, 10, 11, 59, 60, 61, 14, 15, 27, 36, 45, 54]) shades[cell] = '1'
+    shades[4] = '2'
+    return shades.join('')
+  })
+  return <div>
+    <p>Cells with the same digit share a color. Each circled digit equals the size of its connected same-color group.</p>
+    <BoardExample variantPuzzle={variantPuzzle} givens={variantPuzzle.givens} values={variantPuzzle.givens} cellShades={cellShades} shadeCandidates={shadeCandidates}
+      selected={[10]} onCellShade={(cell, shade) => setCellShades(current => {
+        const next = [...current]
+        next[cell] = shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2'
+        return next.join('')
+      })} />
+  </div>
+}
+
+export const ColoredGroupsShading: Story = { render: () => <ColoredGroupsBoard /> }
+export const ColoredGroupsShadingNarrow: Story = {
+  render: () => <ColoredGroupsBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
+}
+
 export const ReadOnly: Story = {}
 
 export const CoachCosmeticLineArtwork: Story = {
