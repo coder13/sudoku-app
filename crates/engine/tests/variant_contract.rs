@@ -87,6 +87,7 @@ fn knight_pair_relations_allow_any_listed_relation_and_reject_invalid_edges() {
         )),
         "{proofs:?}"
     );
+    #[cfg(feature = "teaching")]
     assert_eq!(
         sudoku_app_engine::variant_practice_examples(
             sudoku_app_engine::VariantTechnique::KnightPairRelations

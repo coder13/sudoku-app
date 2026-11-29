@@ -7113,6 +7113,52 @@
           "difficulty": "easy"
         },
         {
+          "id": "knight-pair-relations",
+          "title": "Knight Pair Relations",
+          "summary": "In Underpromotion, each marked pair of cells is a knight’s move apart. The digits in a pair must be equal, consecutive, add to 10, or have a 2:1 ratio.",
+          "kind": "technique",
+          "difficulty": "easy",
+          "prerequisites": [
+            "candidate-logic"
+          ],
+          "blocks": [
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Check candidates across a marked pair"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Use this rule when a marked pair has more than one candidate in either cell. Compare the candidates across the pair. They must be equal, consecutive, sum to 10, or have a 2:1 ratio.",
+                "A candidate works only if at least one candidate in the partner cell satisfies one of these relations. Check every marked pair that touches the cell. Remove a candidate when it has no compatible partner in any one of those pairs.",
+                "For example, if R4C2 is 6, a partner can be 3, 4, 5, 6, or 7. The pair 3 and 6 has a 2:1 ratio, 4 and 6 sums to 10, 5 and 6 are consecutive, 6 matches 6, and 6 and 7 are consecutive."
+              ]
+            },
+            {
+              "type": "practice",
+              "instruction": "Check the marked pairs and remove a candidate with no allowed partner.",
+              "drills": [
+                {
+                  "example": "knight-pair-relations",
+                  "title": "Underpromotion"
+                }
+              ],
+              "guide": {
+                "start": "Choose a marked knight pair and list the candidates in each cell.",
+                "check": "For each candidate at one end, check whether a candidate at the other end is equal, consecutive, sums to 10, or has a 2:1 ratio.",
+                "reason": "Remove a candidate only when no candidate in its partner cell satisfies an allowed relation."
+              }
+            }
+          ],
+          "references": [
+            {
+              "label": "Underpromotion by hanson",
+              "href": "https://sudoku.coach/en/s/7GQB"
+            }
+          ]
+        },
+        {
           "id": "anti-king",
           "title": "Anti-King",
           "summary": "Under the Anti-King rule, cells that touch at an edge or a corner must have different digits. The extra restriction matters at corners across box boundaries, where the usual row, column, and box rules allow a repeat.",

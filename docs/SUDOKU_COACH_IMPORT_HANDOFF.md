@@ -44,11 +44,15 @@ only when the export omits authored meaning or an identity such as its title.
 - The focused Coach authored-layer tests pass, including Underpromotion rule
   import/share checks and the exact 9J9J rejection control. The Wasm-backed
   Knight Pair Relations practice test, Rust engine contract, TypeScript
-  `tsc --noEmit`, Rust formatting check, and `git diff --check` pass.
-- `npm run build:wasm` passed after the engine and scoring-version changes.
-- `npm run check` previously stopped at `build:collections` with an `EPERM`
-  unlink error in this managed worktree; the worktree is outside the writable
-  project root. TypeScript itself passed. Re-run CI checks on the PR runner.
+  `tsc --noEmit`, Rust formatting check, and `git diff --check` pass. The
+  new technique also has a Learn article and verified practice puzzle.
+- `cargo check --locked -p sudoku-app-engine --no-default-features --features
+  variants --all-targets` passes; the practice-example assertion is gated on
+  the teaching feature.
+- `npm run build:wasm` and `npm run build:cloudflare` pass in this worktree.
+  The earlier PR CI run failed because the technique had no Learn article and
+  the variants-only test referenced a teaching-only API. Both issues are
+  fixed in the latest local changes; CI must run again on the updated head.
 - F1aa “Crust of Void [II]” reaches validated Preview with bounded partial
   domain pruning, but Preview success does not prove uniqueness. Its source
   provides no completion. Prior solver experiments are recorded in the local
