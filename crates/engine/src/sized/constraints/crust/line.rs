@@ -327,8 +327,43 @@ mod tests {
                     crossed += 1;
                 }
             }
-            target && clue.crossed.is_none_or(|count| count == crossed)
+            target
+                && clue
+                    .crossed
+                    .is_none_or(|count| usize::from(count) == crossed)
         })
+    }
+
+    #[test]
+    fn explicit_zero_edge_count_stops_at_the_first_region_boundary() {
+        let clue = EndClue {
+            total: 6,
+            crossed: Some(0),
+        };
+        let edges = EdgeCounts::new(5, Some((3, clue)), None)
+            .support(Edges::open(5))
+            .unwrap();
+
+        assert_eq!(edges.internal & 0b0011, 0b0011);
+        assert_eq!(edges.boundary & 0b0011, 0);
+        assert_eq!(edges.internal & 0b0100, 0);
+        assert_eq!(edges.boundary & 0b0100, 0b0100);
+    }
+
+    #[test]
+    fn edge_count_totals_allow_only_the_declared_earlier_region_boundaries() {
+        let clue = EndClue {
+            total: 6,
+            crossed: Some(1),
+        };
+        let edges = EdgeCounts::new(5, Some((3, clue)), None)
+            .support(Edges::open(5))
+            .unwrap();
+
+        assert_eq!(edges.internal & 0b0011, 0b0011);
+        assert_eq!(edges.boundary & 0b0011, 0b0011);
+        assert_eq!(edges.internal & 0b0100, 0);
+        assert_eq!(edges.boundary & 0b0100, 0b0100);
     }
 
     #[test]
