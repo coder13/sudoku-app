@@ -24,6 +24,10 @@ impl Cells {
         other.without(self).empty()
     }
 
+    fn intersects(self, other: Self) -> bool {
+        self.0[0] & other.0[0] != 0 || self.0[1] & other.0[1] != 0
+    }
+
     fn empty(self) -> bool {
         self == Self::default()
     }
@@ -94,6 +98,7 @@ impl RegionGeometry {
         {
             return Ok(None);
         }
+        search.restrict_required_edges();
         let mut needed: Vec<_> = search
             .required
             .iter()
@@ -223,6 +228,7 @@ fn augment_digit_matching(
 
 struct Count {
     edges: Vec<Cells>,
+    possible: Vec<Cells>,
     inside: u8,
 }
 
@@ -246,7 +252,7 @@ struct RegionSearch<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cells, Count, RegionGeometry, RegionSearch, all_different_support};
+    use super::{Cells, Count, Group, RegionGeometry, RegionSearch, all_different_support};
 
     fn support(domains: &[u16]) -> Option<Vec<u16>> {
         let mut result = vec![0; domains.len()];
@@ -312,9 +318,59 @@ mod tests {
     }
 
     #[test]
+    fn impossible_forced_components_are_not_counted_as_possible_internal_edges() {
+        let mut groups = vec![Group::default(); 9];
+        let singleton = |cell, digit| Group {
+            cells: Cells::of(cell),
+            digits: 1u16 << digit,
+            ..Group::default()
+        };
+        groups[0] = singleton(0, 0);
+        groups[1] = singleton(1, 0);
+        groups[2] = Group {
+            cells: Cells::of(2).union(Cells::of(8)),
+            digits: 0b0011,
+            ..Group::default()
+        };
+        groups[3] = Group {
+            cells: Cells::of(3).union(Cells::of(7)),
+            digits: 0b1100,
+            ..Group::default()
+        };
+        groups[4] = singleton(4, 1);
+        groups[4].forbidden = Cells::of(5);
+        groups[5] = singleton(5, 2);
+        groups[6] = singleton(6, 3);
+        groups[7] = singleton(7, 4);
+        let edges = vec![
+            Cells::of(0).union(Cells::of(1)),
+            Cells::of(2).union(Cells::of(3)),
+            Cells::of(4).union(Cells::of(5)),
+            Cells::of(6).union(Cells::of(7)),
+        ];
+        let mut search = RegionSearch {
+            size: 3,
+            digits: &[1, 2, 3, 1, 2, 3, 1, 2, 3],
+            geometry: &RegionGeometry::new(3),
+            forbidden: vec![Cells::default(); 9],
+            joined: vec![Cells::default(); 9],
+            groups,
+            required: vec![Count {
+                edges: edges.clone(),
+                possible: Vec::new(),
+                inside: 1,
+            }],
+        };
+
+        search.restrict_required_edges();
+
+        assert_eq!(search.required[0].possible, vec![edges[3]]);
+    }
+
+    #[test]
     fn partial_region_prunes_impossible_required_boundary_counts() {
         let geometry = RegionGeometry::new(3);
-        let digits = [1; 9];
+        let digits = [1, 1, 2, 3, 1, 2, 3, 1, 2];
         let search = RegionSearch {
             size: 3,
             digits: &digits,
@@ -327,22 +383,56 @@ mod tests {
                     Cells::of(0).union(Cells::of(1)),
                     Cells::of(2).union(Cells::of(3)),
                 ],
-                inside: 0,
+                possible: vec![Cells::of(2).union(Cells::of(3))],
+                inside: 1,
             }],
         };
         let remaining = Cells::of(0)
             .union(Cells::of(1))
             .union(Cells::of(2))
             .union(Cells::of(3));
-        let members = Cells::of(0).union(Cells::of(1));
+        let equal_digit_edge = Cells::of(0).union(Cells::of(1));
+        let distinct_digit_edge = Cells::of(2).union(Cells::of(3));
 
-        assert!(search.required_counts_possible(remaining, members, &[1]));
-        assert!(!search.required_counts_possible(remaining, members, &[0]));
-        assert!(!search.required_counts_possible(members, members, &[2]));
+        assert!(search.required_counts_possible(remaining, Cells::default(), &[1]));
+        assert!(!search.required_counts_possible(remaining, Cells::default(), &[2]));
+        assert!(!search.required_counts_possible(equal_digit_edge, Cells::default(), &[1]));
+        assert!(search.required_counts_possible(distinct_digit_edge, distinct_digit_edge, &[1]));
     }
 }
 
 impl RegionSearch<'_> {
+    fn restrict_required_edges(&mut self) {
+        let groups = &self.groups;
+        let size = self.size;
+        for requirement in &mut self.required {
+            requirement.possible = requirement
+                .edges
+                .iter()
+                .copied()
+                .filter(|edge| {
+                    let mut cells = edge.indices();
+                    let (Some(a), Some(b)) = (cells.next(), cells.next()) else {
+                        return false;
+                    };
+                    let left = groups[a];
+                    let right = groups[b];
+                    if left.cells == right.cells {
+                        return true;
+                    }
+                    left.digits & right.digits == 0
+                        && left.cells.0[0].count_ones()
+                            + left.cells.0[1].count_ones()
+                            + right.cells.0[0].count_ones()
+                            + right.cells.0[1].count_ones()
+                            <= size as u32
+                        && !left.forbidden.intersects(right.cells)
+                        && !right.forbidden.intersects(left.cells)
+                })
+                .collect();
+        }
+    }
+
     fn ban_edge(&mut self, a: usize, b: usize) {
         self.forbidden[a] = self.forbidden[a].union(Cells::of(b));
         self.forbidden[b] = self.forbidden[b].union(Cells::of(a));
@@ -385,9 +475,10 @@ impl RegionSearch<'_> {
                     let edges = clue.cells[..=last]
                         .windows(2)
                         .map(|pair| Cells::of(pair[0]).union(Cells::of(pair[1])))
-                        .collect();
+                        .collect::<Vec<_>>();
                     self.required.push(Count {
                         edges,
+                        possible: Vec::new(),
                         inside: inside as u8,
                     });
                 }
@@ -545,7 +636,7 @@ impl RegionSearch<'_> {
                     .filter(|&&edge| members.contains(edge))
                     .count();
                 let still_possible = requirement
-                    .edges
+                    .possible
                     .iter()
                     .filter(|&&edge| remaining.contains(edge))
                     .count();
