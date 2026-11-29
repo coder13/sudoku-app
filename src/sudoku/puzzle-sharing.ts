@@ -201,7 +201,7 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     (whispersGuide !== undefined && (whispersGuide !== true || variant?.id !== 'whispers' || !whispersLinkCounts(variant.puzzle))) ||
     (givenCellColors !== undefined && (variant?.fog !== undefined ||
       !validGivenCellColors(givenCellColors, variant, grid))) ||
-    (authoredArtwork !== undefined && ((grid !== undefined ? grid.size !== 9 : !variant || variant.fog !== undefined) ||
+    (authoredArtwork !== undefined && ((grid !== undefined ? grid.size !== 9 : variant?.fog !== undefined) ||
       !validAuthoredArtwork(authoredArtwork))) ||
     (collection !== undefined && !isCollectionReference(collection))) {
     throw new Error(unsupported)

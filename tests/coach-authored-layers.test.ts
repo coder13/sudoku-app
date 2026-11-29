@@ -129,6 +129,29 @@ const fixture = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-authore
 const magicSquareFixture = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-magic-square.json', import.meta.url), 'utf8')) as {
   issue: number; code: string; solution: string
 }
+const underpromotionFixture = JSON.parse(readFileSync(new URL('./fixtures/coach-underpromotion.json', import.meta.url), 'utf8')) as {
+  title: string; code: string
+}
+
+test('Coach Underpromotion square marks import as cosmetic artwork', async () => {
+  const imported = await detectPuzzle(underpromotionFixture.code)
+  const artwork = imported.authoredArtwork ?? []
+  const tiles = artwork.filter(mark => mark.type === 'tile')
+
+  assert.equal(imported.title, underpromotionFixture.title)
+  assert.equal(tiles.length, 33)
+  assert.equal(tiles.filter(mark => mark.type === 'tile' && mark.borderColor !== undefined).length, 33)
+  assert.equal(Object.keys(imported.givenCellColors ?? {}).length, 33)
+  assert.deepEqual(tiles.flatMap(mark => mark.type === 'tile' && mark.borderColor !== undefined
+    ? [(mark.center[1] - .5) * 9 + mark.center[0] - .5] : []).sort((a, b) => a - b),
+  Object.keys(imported.givenCellColors ?? {}).map(Number).sort((a, b) => a - b))
+  assert.equal(imported.variant?.puzzle.rules.length ?? 0, 0)
+  assert.ok(validAuthoredArtwork(artwork))
+  const { game } = await prepareImportedPuzzle(underpromotionFixture.code, [], { deferRating: true })
+  assert.deepEqual(game.authoredArtwork, artwork)
+  assert.equal(Object.keys(game.givenCellColors ?? {}).length, 33)
+  assert.deepEqual(parsePuzzleExport(puzzleExportText(game)).authoredArtwork, artwork)
+})
 
 test('#423 imports the authored Magic Square and unnumbered nine-cell cages', async () => {
   const imported = await detectPuzzle(magicSquareFixture.code)

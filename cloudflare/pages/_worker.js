@@ -729,7 +729,10 @@ const artworkTile = mark => fields(mark, {
   rotation: value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 360,
   color: artworkColor,
   opacity: value => Number.isInteger(value) && value >= 0 && value <= 255,
-})
+}, {
+  borderColor: artworkColor,
+  borderThickness: value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= .1,
+}) && (mark.borderColor === undefined) === (mark.borderThickness === undefined)
 const artworkText = mark => fields(mark, {
   type: oneOf('text'), center: artworkPoint,
   text: value => typeof value === 'string' && value.length > 0 && value.length <= 100,
@@ -1045,7 +1048,7 @@ async function sharePuzzle(request, db, path) {
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => (data.grid === undefined
-        ? data.variant && data.variant.fog === undefined
+        ? data.variant?.fog === undefined
         : data.grid.size === 9) && authoredArtwork(value),
       progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&

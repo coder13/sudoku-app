@@ -173,7 +173,7 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
       (value.givenCellColors === undefined || !draft && !value.variant?.fog &&
         validGivenCellColors(value.givenCellColors, value.variant, value.grid)) &&
       (value.authoredArtwork === undefined || !draft &&
-        (value.grid ? value.grid.size === 9 : value.variant && !value.variant.fog) && validAuthoredArtwork(value.authoredArtwork)) &&
+        (value.grid ? value.grid.size === 9 : !value.variant || !value.variant.fog) && validAuthoredArtwork(value.authoredArtwork)) &&
       validPosition(value.position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction) &&
       Array.isArray(value.past) && value.past.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&
       Array.isArray(value.future) && value.future.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&

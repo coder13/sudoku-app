@@ -878,6 +878,7 @@ const coach220VLineColoursExport = '7cf6d6e8cb55e93db7199f2d9c6c90e64f60dde46df8
 const reviewedCoachColorExports = new Map<string, { title?: string; constraintCount?: number }>([
   ['3c5e14b3fada38879b5f42667ad02820548f06ea6282db2b98d07edc8cfe3d17', { title: 'Entro Quad Rainbow Jigsaw', constraintCount: 2 }],
   ['b255fa64004bfdd04e71a07ac68863131e8906d992bf77af35af53296d812228', { title: 'Revival', constraintCount: 2 }],
+  ['1b522faa00bd4721d2454072da44f7dac880b966a4e0584af4d7c221aa7772f1', { title: 'Underpromotion', constraintCount: 1 }],
   // This puzzle's description uses green cells to illustrate a property of
   // Anti-Knight + Anti-King + Non-Consecutive Sudoku. Keep its fills as visual
   // annotations; the encoded rule layers remain the complete engine rules.

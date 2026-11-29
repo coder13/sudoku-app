@@ -27,6 +27,8 @@ import irregularFortress from '../../tests/fixtures/aspartagcus-irregular-fortre
 import coachDistantNeighbors from '../../tests/fixtures/sudoku-coach-distant-neighbors.json'
 import coachInsideDigitGroups from '../../tests/fixtures/little-killer-symmetrical-inside.json'
 import coachWrappedJigsaw from '../../tests/fixtures/coach-mini-wrapped-jigsaw.json'
+import coachWindoku from '../../tests/fixtures/sudoku-coach-windoku-v.json'
+import underpromotion from '../../tests/fixtures/coach-underpromotion.json'
 import coachEntropy from '../../tests/fixtures/entropic-coach.json'
 import coachLittleKillerBetween from '../../tests/fixtures/little-killer-between-GJBz.json'
 import zipperRegionSum from '../../tests/fixtures/zipper-region-sum.json'
@@ -645,6 +647,24 @@ export const CoachAuthoredShapeArtwork: Story = {
   render: () => <CoachShapeArtworkExample />,
   decorators: [(Story) => <Width width={530}><Story /></Width>],
 }
+
+function CoachSquareMarkerArtworkExample() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    let active = true
+    void detectPuzzle(underpromotion.code).then(result => { if (active) setPuzzle(result) })
+    return () => { active = false }
+  }, [])
+  if (!puzzle) return <p>Loading the reviewed Sudoku Coach export…</p>
+  return <BoardExample showGuides label="Underpromotion square markers" givens={puzzle.givens} values={puzzle.givens}
+    variantPuzzle={puzzle.variant?.puzzle} authoredArtwork={puzzle.authoredArtwork} onCell={() => {}} />
+}
+
+export const CoachSquareMarkerArtwork: Story = {
+  render: () => <CoachSquareMarkerArtworkExample />,
+  decorators: [(Story) => <Width width={530}><Story /></Width>],
+}
+
 export const AuthoredCellFills: Story = {
   args: {
     content: {
@@ -834,6 +854,34 @@ export const FiveJigsawHighlights: Story = {
     ),
   ],
 }
+
+function CoachWindokuJigsawHighlightsExample() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    let active = true
+    void detectPuzzle(coachWindoku.code).then(result => { if (active) setPuzzle(result) })
+    return () => { active = false }
+  }, [])
+  if (!puzzle?.variant || !puzzle.grid) return <p>Loading the published 9×9 Jigsaw…</p>
+  return <Board
+    content={{
+      grid: puzzle.grid,
+      givens: puzzle.givens,
+      values: puzzle.givens,
+      variantPuzzle: puzzle.variant.puzzle,
+      givenCellColors: puzzle.givenCellColors,
+      candidates: Array(81).fill(0b111111111),
+    }}
+    appearance={{ authoredArtwork: puzzle.authoredArtwork, showGuides: false, highlightedDigit: 3 }}
+    interaction={{ selected: [40] }}
+  />
+}
+
+export const CoachWindokuJigsawHighlights: Story = {
+  render: () => <CoachWindokuJigsawHighlightsExample />,
+  decorators: [(Story) => <Width width={530}><Story /></Width>],
+}
+
 export const SevenJigsawThermometer: Story = {
   args: {
     content: {
