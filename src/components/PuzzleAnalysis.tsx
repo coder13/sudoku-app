@@ -122,11 +122,12 @@ const algebraicTechniques = [...MINI_TECHNIQUES, ALGEBRAIC_CAGE_TECHNIQUE]
 export function PuzzleAnalysisContents(props: ContentsProps) {
   const activity = usePanelActivity()
   const active = props.active ?? activity === 'active'
-  const activeProps = { ...props, active }
-  return props.game.grid ? <SizedAnalysis {...activeProps} /> : <StandardAnalysis {...activeProps} />
+  return props.game.grid
+    ? <SizedAnalysis game={props.game} onSelectTechnique={props.onSelectTechnique} />
+    : <StandardAnalysis {...props} active={active} />
 }
 
-function SizedAnalysis({ game, active = true, onSelectTechnique }: ContentsProps) {
+function SizedAnalysis({ game, onSelectTechnique }: ContentsProps) {
   const values = valuesOf(game)
   const { algebraic, grid, sized } = game
   const techniques = sized ? SIZED_RULE_TECHNIQUES : algebraic ? algebraicTechniques : MINI_TECHNIQUES
@@ -139,7 +140,7 @@ function SizedAnalysis({ game, active = true, onSelectTechnique }: ContentsProps
   const [hideZero, setHideZero] = useHideZeroTechniques()
   const [failedKey, setFailedKey] = useState<string>()
   useEffect(() => {
-    if (!active || solved) return
+    if (solved) return
     let current = true
     let engine: ReturnType<typeof createEngineSession> | null = null
     const timer = window.setTimeout(() => {
@@ -167,7 +168,7 @@ function SizedAnalysis({ game, active = true, onSelectTechnique }: ContentsProps
       }, () => { if (current) setFailedKey(key) })
     }, SCAN_DEBOUNCE_MS)
     return () => { current = false; window.clearTimeout(timer); engine?.close() }
-  }, [active, algebraic, grid, sized, solved, values, eliminations, key, techniques])
+  }, [algebraic, grid, sized, solved, values, eliminations, key, techniques])
 
   const results = scan?.key === key ? scan.results : {}
   const categories = sized || algebraic ? analysisGroupsForCatalog(techniques)
@@ -209,7 +210,6 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
   const [hideZero, changeHideZero] = useHideZeroTechniques()
 
   useEffect(() => {
-    if (!active) return
     let current = true
     setCatalogError(null)
     setCatalog(null)
@@ -219,37 +219,17 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
       if (current) setCatalogError(reason instanceof Error ? reason.message : 'Could not load techniques.')
     })
     return () => { current = false }
-  }, [active, variant, retry])
+  }, [variant, retry])
 
   const groups = useMemo(() => analysisGroupsForCatalog(catalog?.techniques.map(({ id }) => id) ?? []), [catalog])
   const techniques = techniqueOrder
 
   useEffect(() => {
-    if (!active || solved || !catalog) return
+    if (solved || !catalog) return
     const cached = { ...cachedTechniqueCounts(snapshotKey), ...immediateCounts }
     const missing = techniques.filter((technique) => !cached[technique])
     setScan({ key: snapshotKey, results: cached })
     let current = true
-    let recorded = false
-
-    function recordAssistance() {
-      if (recorded) return
-      recorded = true
-      roomStore.update(game.id, (latest) => {
-        if (latest.source === 'draft' || isSolved(latest)) return latest
-        const latestValues = valuesOf(latest)
-        if (latestValues !== values) return latest
-        const masks = hintEliminations(latestValues, completeCandidateMasks(latest), latest.position.eliminations)
-        if (techniqueScanKey(latestValues, masks,
-          latest.variant && variantPosition(latest.variant, latest.position).puzzle, undefined, techniqueOrder) !== snapshotKey) return latest
-        const attempt = latest.ratingAttempt
-        const ratingAttempt = attempt && addAnalysisAssistance(attempt)
-        return latest.analysisUsed && ratingAttempt === attempt ? latest
-          : { ...latest, analysisUsed: true, ratingAttempt }
-      })
-    }
-
-    if (missing.length < techniques.length) recordAssistance()
     // Variant errors block variant-aware scans, but not the classic results above.
     if (positionProblem || missing.length === 0) return
 
@@ -270,7 +250,6 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
             const count = await scan!.count(technique)
             if (!current) return
             showResult(technique, { count })
-            recordAssistance()
           } catch (reason) {
             if (!current) return
             const error = reason instanceof Error ? reason.message : 'This technique could not be scanned.'
@@ -280,13 +259,30 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
       })()
     }, SCAN_DEBOUNCE_MS)
     return () => { current = false; window.clearTimeout(timer); scan?.close() }
-  }, [active, solved, catalog, techniques, techniqueOrder, snapshotKey, values, game.id, retry, positionProblem, immediateCounts])
+  }, [solved, catalog, techniques, techniqueOrder, snapshotKey, values, retry, positionProblem, immediateCounts])
 
   const workerResults = scan?.key === snapshotKey ? scan.results : cachedTechniqueCounts(snapshotKey)
   const results = { ...workerResults, ...immediateCounts }
   const completed = Object.keys(results).length
   const total = groups.reduce((count, group) => count + group.techniques.length, 0)
   const visibleGroups = filterAnalysisGroups(groups, results, hideZero, solved)
+  const hasResults = completed > 0
+
+  useEffect(() => {
+    if (!active || solved || !catalog || !hasResults) return
+    roomStore.update(game.id, (latest) => {
+      if (latest.source === 'draft' || isSolved(latest)) return latest
+      const latestValues = valuesOf(latest)
+      if (latestValues !== values) return latest
+      const masks = hintEliminations(latestValues, completeCandidateMasks(latest), latest.position.eliminations)
+      if (techniqueScanKey(latestValues, masks,
+        latest.variant && variantPosition(latest.variant, latest.position).puzzle, undefined, techniqueOrder) !== snapshotKey) return latest
+      const attempt = latest.ratingAttempt
+      const ratingAttempt = attempt && addAnalysisAssistance(attempt)
+      return latest.analysisUsed && ratingAttempt === attempt ? latest
+        : { ...latest, analysisUsed: true, ratingAttempt }
+    })
+  }, [active, solved, catalog, hasResults, game.id, values, techniqueOrder, snapshotKey])
 
   return (
     <div className="puzzle-analysis-content">
