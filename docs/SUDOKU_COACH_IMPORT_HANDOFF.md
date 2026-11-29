@@ -1,7 +1,7 @@
 # Sudoku Coach import work handoff
 
 Branch: `codex/coach-knight-pair`\
-Worktree: `/Users/cailyn/.codex/worktrees/sudoku-coach-import`\
+Worktree: `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`\
 Base: `origin/main` at `4d1f376d3ce5e9c28dbdc5a46260b69337776158` when prepared.
 
 This PR gathers the import work currently in the dedicated worktree. It is an
@@ -80,10 +80,13 @@ only when the export omits authored meaning or an identity such as its title.
 
 The branch already includes the current `origin/main` merge. Keep this
 permanent worktree current with `origin/main` before adding follow-up work.
-Continue in this worktree, never in the user's primary checkout. The private
-`.coach-import-todo.md` contains additional local source and performance notes;
-it and the untracked `node_modules` directory must not be staged. The
-Underpromotion fixture is intentional and should be committed.
+Continue in this worktree, never in the user's primary checkout. The current
+local commit and PR head have identical file trees. This host cannot fetch or
+push over SSH, so check the PR head before creating further commits through
+the connected GitHub integration. The private `.coach-import-todo.md` contains
+additional local source and performance notes; it and the untracked
+`node_modules` directory must not be staged. The Underpromotion and 9J9J
+source fixtures are committed.
 
 Before merge, run the required CI checks and review the current diff. The 9×9
 Storybook preview has already been checked in the local session.
