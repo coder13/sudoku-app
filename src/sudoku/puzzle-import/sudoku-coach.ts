@@ -986,7 +986,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
     }))
     const title = crust.source === 'BKR7' ? 'Crust of Void'
       : crust.source === 'ABjn' ? 'Crust of Edge-Count [7x7]'
-        : crust.source === '9Z8C' ? 'Crust of Edge-Count [9x9]' : 'Mini Random Crust #1'
+        : crust.source === '9Z8C' ? 'Crust of Edge-Count [9x9]' : crust.source === 'F1aa' ? 'Crust of Void [II]' : 'Mini Random Crust #1'
     const givens = '0'.repeat(crust.size ** 2)
     const progress = readCoachProgress(data, givens, crust.size)
     const rules = [{

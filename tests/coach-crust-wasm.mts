@@ -14,8 +14,8 @@ const sources = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-crust.j
   id: string; title: string; code: string; solution?: string
 }[]
 
-test('reviewed Sudoku Coach Crust imports verify through the sized Rust engine', async () => {
-  for (const source of sources.filter(item => item.id !== 'BKR7')) {
+test('reviewed Sudoku Coach Crust imports with known completions verify through the sized Rust engine', async () => {
+  for (const source of sources.filter(item => item.id !== 'BKR7' && item.id !== 'F1aa')) {
     const { game } = await prepareImportedPuzzle(source.code)
     assert.equal(game.title, source.title)
     assert.ok(game.grid && game.sized?.rules[0]?.type === 'crust')

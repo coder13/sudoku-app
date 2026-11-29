@@ -8,6 +8,7 @@ import { LessonPage } from '../../src/routes/learn.$technique'
 import { LessonOverview } from '../../src/routes/learn.index'
 import { Route as ImportRoute } from '../../src/routes/import'
 import { Route as NewPuzzleRoute } from '../../src/routes/puzzles.new'
+import { Route as SolvedPuzzlesRoute } from '../../src/routes/puzzles.solved'
 import { Route as GameTypesRoute } from '../../src/routes/puzzles.games'
 import { KakuroDifficultyPage, KakuroPlay } from '../../src/components/Kakuro'
 import { CalcudokuDifficultyPage, CalcudokuPlay } from '../../src/components/Calcudoku'
@@ -63,6 +64,12 @@ export function PreviewRouter({ children, path = '/', shell = false }: {
     })
     const importPuzzle = createRoute({ getParentRoute: () => root, path: 'import', component: ImportRoute.options.component })
     const puzzles = createRoute({ getParentRoute: () => root, path: 'puzzles' })
+    const solvedPuzzles = createRoute({
+      getParentRoute: () => puzzles, path: 'solved',
+      validateSearch: SolvedPuzzlesRoute.options.validateSearch,
+      component: IndexSlot,
+    })
+    const browsePuzzles = createRoute({ getParentRoute: () => puzzles, path: 'browse', component: IndexSlot })
     const standalone = { standalonePuzzlePage: true }
     const gameTypes = createRoute({
       getParentRoute: () => puzzles, path: 'games',
@@ -108,7 +115,7 @@ export function PreviewRouter({ children, path = '/', shell = false }: {
     return createRouter({
       routeTree: root.addChildren([
         index, settings.addChildren([settingsSection, sync.addChildren([syncStep])]), importPuzzle,
-        puzzles.addChildren([newPuzzle.addChildren([difficulty, custom, save]), gameTypes, ...numberGames]), learn.addChildren([overview, lesson]),
+        puzzles.addChildren([newPuzzle.addChildren([difficulty, custom, save]), solvedPuzzles, browsePuzzles, gameTypes, ...numberGames]), learn.addChildren([overview, lesson]),
       ]),
       history: createMemoryHistory({ initialEntries: [path] }),
       defaultPreload: false,

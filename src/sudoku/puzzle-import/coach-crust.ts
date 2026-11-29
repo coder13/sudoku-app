@@ -8,7 +8,7 @@ export type CoachCrustBoundaryClue = {
 }
 
 export type CoachCrustDefinition = {
-  source: 'BKR7' | 'ABjn' | 'DZEy' | '9Z8C'
+  source: 'BKR7' | 'ABjn' | 'DZEy' | '9Z8C' | 'F1aa'
   size: 7 | 9
   clues: CoachCrustBoundaryClue[]
   authoredSolution?: string
@@ -26,6 +26,7 @@ const reviewedCrustExports = new Map<string, CoachCrustDefinition['source']>([
   ['3a29ef6e95b1ed3c2adb86ff7f93242599576825158053581cb5fc2e73cd966b', 'ABjn'],
   ['376114ca23e4f6337af419d2aba6ade8d68da829f2aa89e66baa328fa541316e', 'DZEy'],
   ['2eb387c8fe073e88a2e1a1fb53dc148642f61ad4cd006be6cc4a4980a907f8a0', '9Z8C'],
+  ['6ef853e762bfd5e96c1a5c6776b7c4cca09cd81335531ca3aeeddc72b42584c0', 'F1aa'],
 ])
 
 type TextClue = { x: number; y: number; text: string }
@@ -94,7 +95,7 @@ export async function readReviewedCoachCrust(code: string, data: Record<string, 
     if (match) { source = match; baseConstraintCount = count; break }
   }
   if (!source) return
-  const size = source === 'BKR7' || source === '9Z8C' ? 9 : 7
+  const size = source === 'BKR7' || source === '9Z8C' || source === 'F1aa' ? 9 : 7
   const isNineEdgeCount = source === '9Z8C'
   if (data.gridSize !== size || !Array.isArray(data.regions) || data.regions.length !== 0 ||
     data.givenDigits !== undefined && data.givenDigits !== '0'.repeat(size * size) ||
@@ -103,7 +104,8 @@ export async function readReviewedCoachCrust(code: string, data: Record<string, 
   const expectedLayers = source === 'BKR7' ? [{ settings: { textSize: 60 }, count: 17 }]
     : source === 'ABjn' ? [{ settings: { textSize: 70 }, count: 15 }, { settings: { textSize: 45 }, count: 15 }]
       : source === 'DZEy' ? [{ settings: { gridZoomOut: 1, textSize: 54 }, count: 28 }]
-        : [{ settings: { textSize: 70 }, count: 27 }, { settings: { textSize: 50 }, count: 27 }]
+        : source === '9Z8C' ? [{ settings: { textSize: 70 }, count: 27 }, { settings: { textSize: 50 }, count: 27 }]
+          : [{ settings: { gridZoomOut: 1, textSize: 60 }, count: 16 }]
   const layers = data.givenConstraints.slice(0, expectedLayers.length).map((layer, index) =>
     record(layer) ? textClues(layer, expectedLayers[index].settings, expectedLayers[index].count) : undefined)
   if (isNineEdgeCount) {

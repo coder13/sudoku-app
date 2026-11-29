@@ -131,7 +131,9 @@ jobs:
 
       - name: Check grouped chain tools
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: node --experimental-strip-types scripts/check-grouped-chains.mjs --output tools/react-board-performance/results/grouped-chains-ci.json --screenshots tools/react-board-performance/results/grouped-chains-screenshots
+        run: |
+          npm --prefix tools/react-board-performance ci
+          node --experimental-strip-types scripts/check-grouped-chains.mjs --output tools/react-board-performance/results/grouped-chains-ci.json --screenshots tools/react-board-performance/results/grouped-chains-screenshots
 
       - name: Upload browser check results
         if: always() && (github.event_name == 'pull_request' || steps.preview.outputs.sha != '')

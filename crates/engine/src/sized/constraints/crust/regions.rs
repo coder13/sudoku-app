@@ -89,26 +89,10 @@ impl RegionGeometry {
             joined: vec![Cells::default(); size * size],
             groups: vec![Group::default(); size * size],
             required: Vec::new(),
-            options: Vec::new(),
-            by_cell: vec![Vec::new(); size * size],
         };
         if !search.add_clues(clues, shared_region, fixed_edges) || !search.connect_required_cells()
         {
             return Ok(None);
-        }
-        // Each region contains exactly one 1. Use that cell as its root so
-        // a connected set is generated for a single root.
-        for (cell, &digit) in digits[..size * size].iter().enumerate() {
-            if digit == 1 {
-                let group = search.groups[cell];
-                search.expand(
-                    group.cells,
-                    group.digits,
-                    group.frontier,
-                    &mut HashSet::new(),
-                    budget,
-                )?;
-            }
         }
         let mut needed: Vec<_> = search
             .required
@@ -116,14 +100,13 @@ impl RegionGeometry {
             .map(|requirement| requirement.inside)
             .collect();
         let mut found = Vec::with_capacity(size);
-        Ok(search
-            .cover(self.full, &mut needed, &mut found, budget)?
-            .then(|| {
-                found
-                    .into_iter()
-                    .map(|region| region.indices().collect())
-                    .collect()
-            }))
+        let partition = search.expand_partition(self.full, &mut needed, &mut found, budget)?;
+        Ok(partition.then(|| {
+            found
+                .into_iter()
+                .map(|region| region.indices().collect())
+                .collect()
+        }))
     }
 }
 
@@ -138,11 +121,6 @@ fn visit(budget: &mut u32) -> Result<(), Exhausted> {
 struct Count {
     edges: Vec<Cells>,
     inside: u8,
-}
-
-struct OptionRegion {
-    cells: Cells,
-    counts: Vec<u8>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -161,8 +139,6 @@ struct RegionSearch<'a> {
     joined: Vec<Cells>,
     groups: Vec<Group>,
     required: Vec<Count>,
-    options: Vec<OptionRegion>,
-    by_cell: Vec<Vec<usize>>,
 }
 
 impl RegionSearch<'_> {
@@ -258,94 +234,94 @@ impl RegionSearch<'_> {
         true
     }
 
-    fn expand(
+    fn expand_partition(
         &mut self,
-        members: Cells,
-        used: u16,
-        frontier: Cells,
-        seen: &mut HashSet<Cells>,
-        budget: &mut u32,
-    ) -> Result<(), Exhausted> {
-        if !seen.insert(members) {
-            return Ok(());
-        }
-        visit(budget)?;
-        if used.count_ones() as usize == self.size {
-            let mut counts = Vec::with_capacity(self.required.len());
-            for requirement in &self.required {
-                let count = requirement
-                    .edges
-                    .iter()
-                    .filter(|&&edge| members.contains(edge))
-                    .count() as u8;
-                if count > requirement.inside {
-                    return Ok(());
-                }
-                counts.push(count);
-            }
-            for cell in members.indices() {
-                self.by_cell[cell].push(self.options.len());
-            }
-            self.options.push(OptionRegion {
-                cells: members,
-                counts,
-            });
-            return Ok(());
-        }
-        for cell in frontier.without(members).indices() {
-            let group = self.groups[cell];
-            if used & group.digits == 0 && members.without(group.forbidden) == members {
-                self.expand(
-                    members.union(group.cells),
-                    used | group.digits,
-                    frontier.union(group.frontier),
-                    seen,
-                    budget,
-                )?;
-            }
-        }
-        Ok(())
-    }
-
-    fn cover(
-        &self,
         remaining: Cells,
         needed: &mut [u8],
         found: &mut Vec<Cells>,
         budget: &mut u32,
     ) -> Result<bool, Exhausted> {
-        visit(budget)?;
-        if remaining.empty() {
-            return Ok(needed.iter().all(|&count| count == 0));
+        let Some(root) = remaining.indices().find(|&cell| self.digits[cell] == 1) else {
+            return Ok(remaining.empty() && needed.iter().all(|&count| count == 0));
+        };
+        let group = self.groups[root];
+        self.expand_region(
+            group.cells,
+            group.digits,
+            group.frontier,
+            remaining,
+            needed,
+            found,
+            &mut HashSet::new(),
+            budget,
+        )
+    }
+
+    fn expand_region(
+        &mut self,
+        members: Cells,
+        used: u16,
+        frontier: Cells,
+        remaining: Cells,
+        needed: &mut [u8],
+        found: &mut Vec<Cells>,
+        seen: &mut HashSet<Cells>,
+        budget: &mut u32,
+    ) -> Result<bool, Exhausted> {
+        if !seen.insert(members) {
+            return Ok(false);
         }
-        let choices = remaining
-            .indices()
-            .map(|cell| {
-                self.by_cell[cell]
+        visit(budget)?;
+        if used.count_ones() as usize == self.size {
+            let counts: Vec<_> = self
+                .required
+                .iter()
+                .map(|requirement| {
+                    requirement
+                        .edges
+                        .iter()
+                        .filter(|&&edge| members.contains(edge))
+                        .count() as u8
+                })
+                .collect();
+            if !remaining.contains(members)
+                || needed
                     .iter()
-                    .map(|&id| &self.options[id])
-                    .filter(|option| {
-                        remaining.contains(option.cells)
-                            && needed
-                                .iter()
-                                .zip(&option.counts)
-                                .all(|(&target, &count)| target >= count)
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .min_by_key(Vec::len)
-            .unwrap_or_default();
-        for candidate in choices {
-            for (target, count) in needed.iter_mut().zip(&candidate.counts) {
+                    .zip(&counts)
+                    .any(|(&target, &count)| target < count)
+            {
+                return Ok(false);
+            }
+            for (target, count) in needed.iter_mut().zip(&counts) {
                 *target -= count;
             }
-            found.push(candidate.cells);
-            if self.cover(remaining.without(candidate.cells), needed, found, budget)? {
+            found.push(members);
+            if self.expand_partition(remaining.without(members), needed, found, budget)? {
                 return Ok(true);
             }
             found.pop();
-            for (target, count) in needed.iter_mut().zip(&candidate.counts) {
+            for (target, count) in needed.iter_mut().zip(counts) {
                 *target += count;
+            }
+            return Ok(false);
+        }
+        for cell in frontier.without(members).indices() {
+            let group = self.groups[cell];
+            if remaining.contains(group.cells)
+                && used & group.digits == 0
+                && members.without(group.forbidden) == members
+                && self.expand_region(
+                    members.union(group.cells),
+                    used | group.digits,
+                    frontier.union(group.frontier),
+                    remaining,
+                    needed,
+                    found,
+                    seen,
+                    budget,
+                )?
+            {
+                return Ok(true);
             }
         }
         Ok(false)
