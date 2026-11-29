@@ -6,13 +6,16 @@ import { reflectVariant } from './variant-generation.ts'
 const singles = new Set(SINGLE_TECHNIQUES)
 
 // Variant trainers whose rules and givens support a verified opening in Play.
-const variantPractice: Readonly<Record<string, 'singles' | 'fallback' | { singles: boolean; seeds: readonly number[] }>> = {
+// `techniqueFirst` keeps the focus ahead of classic singles that solve these sample grids.
+const variantPractice: Readonly<Record<string, 'singles' | 'fallback' | {
+  singles: boolean; seeds: readonly number[]; techniqueFirst?: boolean
+}>> = {
   'adjacent-total': 'singles',
-  'alternative-cage': { singles: false, seeds: [0, 1, 2] },
+  'alternative-cage': { singles: false, seeds: [0, 1, 2], techniqueFirst: true },
   'anti-king': 'fallback',
   'anti-knight': 'singles',
   arrow: 'singles',
-  'border-sum': { singles: false, seeds: [0, 1, 2] },
+  'border-sum': { singles: false, seeds: [0, 1, 2], techniqueFirst: true },
   between: { singles: true, seeds: [3, 26, 33] },
   'cage-combinations': 'singles',
   'cage-house-sum': 'singles',
@@ -45,7 +48,7 @@ const variantPractice: Readonly<Record<string, 'singles' | 'fallback' | { single
   'region-sum': 'singles',
   'region-sum-distinct': { singles: false, seeds: [12] },
   'region-sum-house': 'singles',
-  'row-indexer': { singles: false, seeds: [0, 1, 2] },
+  'row-indexer': { singles: false, seeds: [0, 1, 2], techniqueFirst: true },
   renban: 'singles',
   'renban-group-counts': 'fallback',
   'renban-house-support': { singles: true, seeds: [14, 25, 44] },
@@ -138,7 +141,10 @@ export async function variantPracticeTechniqueOrder(technique: string, run: Engi
   const target = catalog.get(technique)
   if (!target) return []
   const order = new Set([...variant.defaultOrder, ...classic.defaultOrder])
-  return [...SINGLE_TECHNIQUES, technique, ...[...order].filter(id => {
+  const plan = variantPractice[technique]
+  const techniqueFirst = typeof plan === 'object' && plan.techniqueFirst === true
+  const leading = techniqueFirst ? [technique, ...SINGLE_TECHNIQUES] : [...SINGLE_TECHNIQUES, technique]
+  return [...leading, ...[...order].filter(id => {
     const item = catalog.get(id)
     return item && id !== technique && !singles.has(id) && !id.startsWith('direct-') &&
       difficultyRank(item) <= difficultyRank(target)
@@ -154,6 +160,7 @@ export async function generateVariantPracticePuzzle(
   const current = exclude.length ? JSON.stringify(exclude[0]) : undefined
   const plan = variantPractice[technique]
   const preferSingles = typeof plan === 'string' ? plan === 'singles' : plan.singles
+  const techniqueFirst = typeof plan === 'object' && plan.techniqueFirst === true
   let fallback: VerifiedVariantPractice | undefined
   let earlierPuzzle: VerifiedVariantPractice | undefined
   const withPlacements = (givens: string, entries: string) =>
@@ -162,8 +169,10 @@ export async function generateVariantPracticePuzzle(
   async function verifyPuzzle(puzzle: VariantPuzzle) {
     try {
       const start = await run({ type: 'variant', operation: 'trace', position: { puzzle }, techniqueOrder: SINGLE_TECHNIQUES })
-      if (start.rating.status !== 'stalled') return
-      puzzle = { ...puzzle, givens: withPlacements(puzzle.givens, start.end.entries) }
+      if (!techniqueFirst) {
+        if (start.rating.status !== 'stalled') return
+        puzzle = { ...puzzle, givens: withPlacements(puzzle.givens, start.end.entries) }
+      }
       const path = await run({ type: 'variant', operation: 'trace', position: { puzzle }, techniqueOrder })
       const { rating } = path
       // The chosen technique must open the path; later single moves may have a higher rating cost.
