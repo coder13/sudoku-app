@@ -4,20 +4,33 @@ import { test } from 'node:test'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { readReviewedCoachCrust } from '../src/sudoku/puzzle-import/coach-crust.ts'
-import { isSizedGrid } from '../src/sudoku/grid.ts'
+import { isSizedGrid, NINE_BOXLESS_GRID, SEVEN_BOXLESS_GRID, SIX_BOXLESS_GRID } from '../src/sudoku/grid.ts'
+import { gameVariantId, isGameVariantId, sizedGridName } from '../src/sudoku/new-puzzle.ts'
 import { isSizedRuleList } from '../src/sudoku/sized-rule-game.ts'
 import worker from '../cloudflare/pages/_worker.js'
 import { coachCode } from './helpers/coach-code.ts'
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-crust.json', import.meta.url), 'utf8')) as {
-  id: 'BKR7' | 'ABjn' | 'DZEy' | '9Z8C'; title: string; code: string; description: string; solution?: string
+  id: 'BKR7' | 'ABjn' | 'DZEy' | '9Z8C' | 'F1aa'; title: string; code: string; description: string; solution?: string
 }[]
 const expectedClues = {
   BKR7: ['b2:16', 'b4:13', 'b5:26', 'l0:25', 'l3:17', 'l4:16', 'l5:18', 'l7:19', 'r2:11', 'r3:15', 'r4:25', 'r5:23', 'r7:22', 't1:21', 't4:23', 't5:13', 't7:23'],
   ABjn: ['b0:5/0', 'b1:23/3', 'l0:18/1', 'l1:10/0', 'l2:10/1', 'l3:15/2', 'l4:22/3', 'r0:20/1', 'r1:18/3', 'r2:23/3', 'r3:13/1', 'r4:19/4', 't1:10/2', 't2:22/0', 't3:18/1'],
   DZEy: ['b0:16', 'b1:6', 'b2:14', 'b3:5', 'b4:9', 'b5:9', 'b6:16', 'l0:11', 'l1:6', 'l2:22', 'l3:11', 'l4:6', 'l5:4', 'l6:7', 'r0:17', 'r1:5', 'r2:5', 'r3:1', 'r4:12', 'r5:6', 'r6:3', 't0:3', 't1:2', 't2:11', 't3:8', 't4:7', 't5:9', 't6:12'],
   '9Z8C': ['b0:10/1', 'b5:16/2', 'b6:39/4', 'b7:23/1', 'b8:21/1', 'l0:29/0', 'l1:19/0', 'l2:39/4', 'l3:10/0', 'l4:42/4', 'l5:38/3', 'r0:16/0', 'r1:24/1', 'r2:20/2', 'r3:29/1', 'r4:6/1', 'r5:20/1', 'r6:40/2', 't0:35/1', 't1:2/0', 't2:9/1', 't3:3/0', 't4:10/0', 't5:15/0', 't6:18/1', 't7:30/2', 't8:23/0'],
-} satisfies Record<'BKR7' | 'ABjn' | 'DZEy' | '9Z8C', string[]>
+  F1aa: ['b3:22', 'b5:14', 'b7:24', 'b8:15', 'l0:25', 'l2:15', 'l3:21', 'l5:21', 'l7:24', 'r1:25', 'r3:21', 'r5:24', 't1:21', 't4:24', 't6:17', 't7:15'],
+} satisfies Record<'BKR7' | 'ABjn' | 'DZEy' | '9Z8C' | 'F1aa', string[]>
+
+test('boxless grid names use their actual imported size', () => {
+  assert.equal(sizedGridName(SIX_BOXLESS_GRID), '6 × 6 Boxless Sudoku')
+  assert.equal(sizedGridName(SEVEN_BOXLESS_GRID), '7 × 7 Boxless Sudoku')
+  assert.equal(sizedGridName(NINE_BOXLESS_GRID), '9 × 9 Boxless Sudoku')
+  for (const [grid, id] of [[SIX_BOXLESS_GRID, 'boxless-six'], [NINE_BOXLESS_GRID, 'boxless-nine']] as const) {
+    const game = { grid, variant: undefined, algebraic: undefined }
+    assert.equal(gameVariantId(game), id)
+    assert.ok(isGameVariantId(id))
+  }
+})
 
 test('reviewed Crust exports parse outside totals and the Edge-Count companion layer', async () => {
   for (const fixture of fixtures) {
@@ -25,8 +38,8 @@ test('reviewed Crust exports parse outside totals and the Edge-Count companion l
     const crust = await readReviewedCoachCrust(fixture.code, data)
     assert.ok(crust, fixture.id)
     assert.equal(crust.source, fixture.id)
-    assert.equal(crust.size, fixture.id === 'BKR7' || fixture.id === '9Z8C' ? 9 : 7)
-    assert.equal(crust.clues.length, fixture.id === 'BKR7' ? 17 : fixture.id === 'ABjn' ? 15 : fixture.id === '9Z8C' ? 27 : 28)
+    assert.equal(crust.size, fixture.id === 'BKR7' || fixture.id === '9Z8C' || fixture.id === 'F1aa' ? 9 : 7)
+    assert.equal(crust.clues.length, fixture.id === 'BKR7' ? 17 : fixture.id === 'ABjn' ? 15 : fixture.id === '9Z8C' ? 27 : fixture.id === 'F1aa' ? 16 : 28)
     if (fixture.id === 'BKR7') assert.equal(crust.authoredSolution, fixture.solution)
     assert.equal(new Set(crust.clues.map(clue => `${clue.side}:${clue.index}`)).size, crust.clues.length)
     assert.ok(crust.clues.every(clue => Number.isInteger(clue.total) && clue.total > 0))
@@ -80,15 +93,19 @@ test('reviewed 9 × 9 Crust imports preserve placed progress', async () => {
 test('reviewed Crust exports become no-region sized engine imports', async () => {
   for (const fixture of fixtures) {
     const imported = await detectPuzzle(fixture.code)
-    assert.equal(imported.givens.length, (fixture.id === 'BKR7' || fixture.id === '9Z8C' ? 9 : 7) ** 2)
-    assert.deepEqual(imported.grid, { size: fixture.id === 'BKR7' || fixture.id === '9Z8C' ? 9 : 7, noRegions: true })
+    assert.equal(imported.title, fixture.title)
+    assert.equal(imported.givens.length, (fixture.id === 'BKR7' || fixture.id === '9Z8C' || fixture.id === 'F1aa' ? 9 : 7) ** 2)
+    assert.deepEqual(imported.grid, { size: fixture.id === 'BKR7' || fixture.id === '9Z8C' || fixture.id === 'F1aa' ? 9 : 7, noRegions: true })
+    assert.equal(sizedGridName(imported.grid), `${imported.grid.size} × ${imported.grid.size} Boxless Sudoku`)
+    assert.equal(gameVariantId({ grid: imported.grid, variant: undefined, algebraic: undefined }),
+      imported.grid.size === 9 ? 'boxless-nine' : 'boxless-seven')
     assert.equal(imported.sizedRules?.length, 1)
     assert.equal(imported.sizedRules?.[0].type, 'crust')
     assert.ok(imported.grid && isSizedGrid(imported.grid))
     assert.ok(imported.grid && isSizedRuleList(imported.sizedRules, imported.grid))
     const rule = imported.sizedRules?.[0]
     assert.equal(rule?.type === 'crust' ? rule.clues.length : 0,
-      fixture.id === 'BKR7' ? 17 : fixture.id === 'ABjn' ? 15 : fixture.id === '9Z8C' ? 27 : 28)
+      fixture.id === 'BKR7' ? 17 : fixture.id === 'ABjn' ? 15 : fixture.id === '9Z8C' ? 27 : fixture.id === 'F1aa' ? 16 : 28)
   }
 })
 

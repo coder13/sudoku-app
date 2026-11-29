@@ -9447,6 +9447,80 @@
           "difficulty": "hard"
         },
         {
+          "id": "terrain-sandwich",
+          "title": "Terrain Sandwich",
+          "summary": "Terrain changes some cells’ arithmetic values while their Sudoku digits stay the same. A clue gives the greatest total between any transformed 1 and 9 in its row or column.",
+          "kind": "technique",
+          "difficulty": "hard",
+          "prerequisites": [
+            "sandwich"
+          ],
+          "blocks": [
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Keep Sudoku digits separate from arithmetic values"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "A cell’s color changes the value used in arithmetic. It does not change the Sudoku digit: rows, columns, and boxes still require each digit from 1 through 9 once.",
+                "Use the cell colors when a clue asks for a sum. Apply the matching change to each digit before checking the clue."
+              ]
+            },
+            {
+              "type": "table",
+              "caption": "Terrain cell values",
+              "columns": [
+                "Cell color",
+                "Arithmetic value"
+              ],
+              "rows": [
+                [
+                  "Yellow",
+                  "2 × digit"
+                ],
+                [
+                  "Green",
+                  "digit + 3"
+                ],
+                [
+                  "Purple",
+                  "digit − 3"
+                ],
+                [
+                  "No color",
+                  "digit"
+                ]
+              ]
+            },
+            {
+              "type": "heading",
+              "id": "find-the-greatest-sandwich-total",
+              "title": "Find the greatest Sandwich total"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "For one clue, look along its row or column and convert each digit to its Terrain value. Find positions whose converted values are 1 and 9; either value can come from a different Sudoku digit after a color change.",
+                "For each distinct 1-and-9 pair, add the converted values strictly between them. Leave both endpoints out. If the line has several such pairs, the clue is the greatest of their totals.",
+                "In the published puzzle’s row 4, the transformed values are 9, 2, 3, 7, 1, 8, 5, 9, 1. The four 1-and-9 pairs give totals 12, 13, 35, and 0. R4C1’s 9 and R4C9’s 1 enclose 2 + 3 + 7 + 1 + 8 + 5 + 9 = 35, the greatest total and the clue.",
+                "When testing a candidate, keep it only if at least one valid digit arrangement makes the greatest total equal the clue. A zero or negative value between the endpoints still contributes to the sum."
+              ]
+            }
+          ],
+          "references": [
+            {
+              "label": "Hanson: Terrain Variants I: Diamond Sandwich",
+              "href": "https://sudoku.coach/en/s/D8HP"
+            },
+            {
+              "label": "Sandwich sums",
+              "href": "/learn/sandwich"
+            }
+          ]
+        },
+        {
           "id": "digit-order",
           "title": "Digit order",
           "summary": "A digit-order clue marks three digits that must appear in ascending order along one row or column. Their possible positions can rule out candidates elsewhere in the line.",

@@ -10,6 +10,7 @@ import { fiveJigsawForSeed, MINI_GRID, NINE_BOXLESS_GRID, SEVEN_BOXLESS_GRID, SI
 import { decodeSudokuCoachPayload } from '../../src/sudoku/puzzle-import/sudoku-coach'
 import { coachNonogramRules } from '../../src/sudoku/coach-nonogram'
 import { coachSkyscrapersRules } from '../../src/sudoku/coach-skyscrapers'
+import { sizedGridName } from '../../src/sudoku/new-puzzle'
 import { sizedRuleDescriptions } from '../../src/sudoku/sized-rule-game'
 import { variantRuleDescriptions } from '../../src/sudoku/variants'
 import { decodeCoachSix, detectPuzzle } from '../../src/sudoku/puzzle-import.ts'
@@ -352,6 +353,7 @@ function CoachCrustBoard({ finished = false }: { finished?: boolean }) {
   }, [])
   if (!puzzle) return <p>Loading the published 9×9 Crust of Edge-Count puzzle…</p>
   return <div>
+    <h3>{sizedGridName(NINE_BOXLESS_GRID)}</h3>
     <p>{sizedRuleDescriptions(NINE_BOXLESS_GRID, puzzle.rules).join(' ')}</p>
     <BoardExample grid={NINE_BOXLESS_GRID} givens={puzzle.givens} values={finished ? coachCrustEdgeCount.solution! : puzzle.givens}
       sizedRules={puzzle.rules} showGuides selected={finished ? [] : [42]} />

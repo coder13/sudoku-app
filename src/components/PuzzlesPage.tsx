@@ -22,7 +22,7 @@ import { techniqueHistory } from '../sudoku/technique-history'
 import { MIN_TECHNIQUE_PUZZLES } from '../sudoku/technique-progress'
 import {
   ALGEBRAIC_CAGES_NAME, EIGHT_NAME, FIVE_BOXLESS_NAME, FIVE_JIGSAW_NAME, gameVariantId, isGameVariantId, isSizedPuzzleId,
-  newPuzzleDifficulty, MINI_NAME, SEVEN_BOXLESS_NAME, SEVEN_JIGSAW_NAME, SIX_NAME, rectangularBoxRows,
+  newPuzzleDifficulty, MINI_NAME, NINE_BOXLESS_NAME, SEVEN_BOXLESS_NAME, SEVEN_JIGSAW_NAME, SIX_BOXLESS_NAME, SIX_NAME, rectangularBoxRows,
   rectangularPuzzleSize, sizedGridName, sizedPuzzleOptions, type NewPuzzleId, type SizedPuzzleId,
 } from '../sudoku/new-puzzle'
 import { VARIANTS, PUZZLE_VARIANTS, variantDifficultyLabel, variantName } from '../sudoku/variants'
@@ -111,9 +111,11 @@ function SolvedPuzzleLibrary({ games, active, loading }: { games: Game[]; active
         <option value="six">{SIX_NAME}</option>
         <option value="jigsaw-five">{FIVE_JIGSAW_NAME}</option>
         <option value="boxless-five">{FIVE_BOXLESS_NAME}</option>
+        <option value="boxless-six">{SIX_BOXLESS_NAME}</option>
         <option value="jigsaw-seven">{SEVEN_JIGSAW_NAME}</option>
         <option value="eight">{EIGHT_NAME}</option>
         <option value="boxless-seven">{SEVEN_BOXLESS_NAME}</option>
+        <option value="boxless-nine">{NINE_BOXLESS_NAME}</option>
         <option value="algebraic-cages">{ALGEBRAIC_CAGES_NAME}</option>
         <option value="mixed">Mixed rules</option>
       </SelectControl>

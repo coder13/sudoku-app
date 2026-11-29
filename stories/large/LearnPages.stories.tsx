@@ -18,6 +18,7 @@ type Story = StoryObj<typeof meta>
 export const Overview: Story = { render: () => <PreviewRouter path="/learn" /> }
 export const Technique: Story = { render: () => <PreviewRouter path="/learn/naked-single" /> }
 export const TechniqueVariant: Story = { render: () => <PreviewRouter path="/learn/finned-x-wing" /> }
+export const TerrainSandwich: Story = { render: () => <PreviewRouter path="/learn/terrain-sandwich" /> }
 export const MobilePracticeShortcut: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
   render: () => <PreviewRouter shell path="/learn/wxyz-wing" />,
