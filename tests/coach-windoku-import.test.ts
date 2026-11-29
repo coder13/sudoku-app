@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { hasUniquenessProof } from '../src/sudoku/game.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
+import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
+import { assertVariantCompletion } from './helpers/variant-truth.ts'
+import { useWasmWorker } from './helpers/wasm-worker.ts'
 
 const source = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-windoku-v.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string
 }
+
+useWasmWorker()
 
 test('Windoku V imports its jigsaw rules and preserves window shading as artwork', async () => {
   const payload = await decodeSudokuCoachPayload(source.code)
@@ -22,4 +28,17 @@ test('Windoku V imports its jigsaw rules and preserves window shading as artwork
     mark.rotation === 0 && mark.color === '#000000' && mark.opacity === 30))
   assert.equal(new Set(imported.authoredArtwork?.flatMap(mark => mark.type === 'tile'
     ? [(mark.center[1] - .5) * 9 + mark.center[0] - .5] : [])).size, 36)
+})
+
+test('Windoku V reaches a verified Preview with its jigsaw rules and window artwork', async () => {
+  const imported = await detectPuzzle(source.code)
+  const preview = await prepareImportedPuzzle(source.code, [], { deferRating: true })
+
+  assert.ok(preview.game.variant)
+  assert.equal(preview.game.variant.puzzle.regions?.type, 'jigsaw')
+  assert.equal(preview.game.variant.puzzle.rules.length, 9)
+  assert.deepEqual(preview.game.authoredArtwork, imported.authoredArtwork)
+  assert.ok(preview.game.variant.solution)
+  assert.equal(hasUniquenessProof(preview.game), true)
+  assertVariantCompletion(preview.game.variant.puzzle, preview.game.variant.solution)
 })

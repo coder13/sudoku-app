@@ -162,6 +162,10 @@ pub(super) fn all_different_support(domains: &[u16], support: &mut [u16]) -> boo
     true
 }
 
+pub(super) fn all_different_possible(domains: &[u16]) -> bool {
+    domains.len() <= 16 && has_digit_matching(domains, None)
+}
+
 fn has_digit_matching(domains: &[u16], forced: Option<(usize, u16)>) -> bool {
     let mut allowed = [0u16; 16];
     allowed[..domains.len()].copy_from_slice(domains);
