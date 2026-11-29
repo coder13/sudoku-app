@@ -43,6 +43,7 @@ pub(super) use lower_paths::lower_techniques;
 mod conditional_neighbors;
 mod quadruples;
 mod region_singles;
+mod row_indexers;
 mod rule_proofs;
 pub(super) use rule_proofs::RuleProofIndex;
 mod exclusions;
@@ -201,6 +202,8 @@ catalog! {
     Modular: "modular", 27, Medium;
     /// Remove digits that cannot be assigned to the cells of a Killer cage.
     CageCombinations: "cage-combinations", 34, Easy;
+    /// Fit distinct digits to either total of an alternative cage.
+    AlternativeCage: "alternative-cage", 34, Easy;
     /// Find assignments whose path digits add to the digit in the circle.
     Arrow: "arrow", 36, Easy;
     /// Find assignments whose path average equals the digit in the circle.
@@ -225,6 +228,10 @@ catalog! {
     EntropyQuadruple: "entropy-quadruple", 58, Hard;
     /// Apply the count of visible heights in a row or column.
     Skyscrapers: "skyscrapers", 70, Hard;
+    /// Add the first three digits from a Border Sum clue.
+    BorderSum: "border-sum", 70, Hard;
+    /// Match a Row Indexer marker with the row containing its digit.
+    RowIndexer: "row-indexer", 70, Hard;
     /// Apply a sum between 1 and 9 in a row or column.
     Sandwich: "sandwich", 76, Hard;
     /// Apply a sum of the first X digits of a row or column.
@@ -2165,6 +2172,7 @@ impl CompiledVariant {
             ConditionalNeighbor => {
                 self.conditional_neighbor_proofs(position, technique, &mut proofs);
             }
+            RowIndexer => self.row_indexer_proofs(position, technique, &mut proofs),
             DigitRestriction => {
                 proofs.extend(self.digit_restriction_clues.iter().filter_map(|clue| {
                     position.explain_constraint(
@@ -2202,6 +2210,9 @@ impl CompiledVariant {
             | ConsecutiveRun | BulblessThermometer | InsideGrid | DistinctCells | Entropic
             | Modular | AmbiguousLine | DigitOrder | LittleKiller | RegionSum | Renban
             | Sandwich | Skyscrapers | XSum => {
+                self.direct_line_proofs(position, technique, &mut proofs);
+            }
+            AlternativeCage | BorderSum => {
                 self.direct_line_proofs(position, technique, &mut proofs);
             }
         }

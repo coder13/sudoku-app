@@ -6967,6 +6967,56 @@
           "difficulty": "easy"
         },
         {
+          "id": "alternative-cage",
+          "title": "Alternative cage combinations",
+          "summary": "An Alternative Cage has two possible totals. Its digits must be different and add to one total or the other, so each candidate needs support from at least one valid combination.",
+          "kind": "technique",
+          "difficulty": "easy",
+          "blocks": [
+            {
+              "type": "text",
+              "paragraphs": [
+                "A cage marked A/B can total A or B, and its digits cannot repeat. The two totals give you two sets of distinct-digit combinations to check against the cage cells."
+              ]
+            },
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Check both totals against the cage candidates"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Use this rule when a candidate in an A/B cage seems restricted. Count the cells, list the distinct-digit combinations for each total, and compare them with the candidates in each cell.",
+                "A candidate remains only if it appears in at least one combination that fits either total. If every combination needs an unavailable digit or repeats a digit in the cage, remove that candidate."
+              ]
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "alternative-cage",
+                  "title": "Alternative cage combinations"
+                }
+              ],
+              "guide": {
+                "start": "Choose one of the cage’s two totals and list its distinct-digit combinations.",
+                "check": "Fit each combination to the candidates in the cage cells. Repeat for the other total.",
+                "reason": "A candidate needs support from a valid combination for at least one of the two totals."
+              }
+            }
+          ],
+          "references": [
+            {
+              "label": "Killer cage combinations",
+              "href": "/learn/cage-combinations"
+            }
+          ],
+          "prerequisites": [
+            "candidate-logic"
+          ]
+        },
+        {
           "id": "cage-house-sum",
           "title": "Killer cage and house sums",
           "summary": "Every complete row, column, or box adds up to 45. The totals of cages inside it can reveal the sum of the cells left over, even when those cells have no total of their own.",
@@ -8020,6 +8070,51 @@
           ],
           "references": [],
           "difficulty": "easy"
+        },
+        {
+          "id": "row-indexer",
+          "title": "Row Indexer",
+          "summary": "A blue marker in row X points to the row where digit X appears in that column. The digit in the marked cell tells you which row to check.",
+          "kind": "technique",
+          "difficulty": "hard",
+          "blocks": [
+            {
+              "type": "text",
+              "paragraphs": [
+                "Every blue marker sits in row X. If the marked cell contains digit D, then digit X must appear in row D of that same column. Each candidate in the marked cell points to a target cell in its column."
+              ]
+            },
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Follow a marker candidate to its target row"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Use this rule when a candidate in a blue cell or its column seems restricted. For each candidate in the marked cell, look at the row named by that digit. The target cell in that column must contain the marker’s row number.",
+                "If R4C2 is 9, then 4 must appear in R9C2. If R9C2 cannot be 4, remove 9 from R4C2."
+              ]
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "row-indexer",
+                  "title": "Row Indexer"
+                }
+              ],
+              "guide": {
+                "start": "Find a blue cell in row X and choose one of its candidates.",
+                "check": "Look in the same column, in the row named by that candidate. Check whether digit X can go there.",
+                "reason": "A marker candidate needs its target cell to support the marker’s row number. Remove it when that target cannot contain the required digit."
+              }
+            }
+          ],
+          "references": [],
+          "prerequisites": [
+            "candidate-logic"
+          ]
         }
       ]
     },
@@ -9494,6 +9589,56 @@
             }
           ],
           "difficulty": "hard"
+        },
+        {
+          "id": "border-sum",
+          "title": "Border Sum clues",
+          "summary": "A Border Sum clue gives the total of the three nearest digits in its row or column. It narrows the cells nearest that edge.",
+          "kind": "technique",
+          "difficulty": "hard",
+          "blocks": [
+            {
+              "type": "text",
+              "paragraphs": [
+                "A Border Sum clue totals exactly the first three cells inward from the edge. The clue tells you their sum; the other cells in the row or column do not count."
+              ]
+            },
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Read three cells from the clue inward"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Use this clue when a candidate lies in one of its three nearest cells. Read those cells from the edge, add any placed digits, and compare the remainder with the candidates in the empty cells. The three digits must be different because they share a row or column.",
+                "Remove a candidate if no distinct pair of other digits can complete the printed total."
+              ]
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "border-sum",
+                  "title": "Border Sum clues"
+                }
+              ],
+              "guide": {
+                "start": "Start at the edge clue and identify the three nearest cells.",
+                "check": "Add the placed digits. Find distinct candidates in the empty cells that reach the printed total.",
+                "reason": "Each candidate needs at least one valid pair of partners among the other two cells."
+              }
+            }
+          ],
+          "references": [
+            {
+              "label": "X-sums",
+              "href": "/learn/x-sum"
+            }
+          ],
+          "prerequisites": [
+            "candidate-logic"
+          ]
         },
         {
           "id": "terrain-sandwich",

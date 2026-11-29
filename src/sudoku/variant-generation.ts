@@ -135,6 +135,7 @@ export function variantGenerationRequest(
 }
 
 export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): VariantPuzzle {
+  if (puzzle.rules?.some(rule => rule.type === 'row-indexer')) symmetry &= 4
   function cell(index: number) {
     let row = Math.floor(index / 9)
     let column = index % 9
@@ -158,10 +159,12 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         }
         case 'magic-square': return { ...rule, cells: rule.cells.map(cell) }
         case 'unknown-cage-sums': return { ...rule, cages: rule.cages.map(cage => cage.map(cell)) }
+        case 'alternative-cages': return { ...rule, cages: rule.cages.map(cage => ({ ...cage, cells: cage.cells.map(cell) })) }
         case 'anti-knight': case 'anti-king': return rule
         case 'killer-cages':
           return { ...rule, cages: rule.cages.map((cage) => ({ ...cage, cells: cage.cells.map(cell),
             ...(cage.ignoredCells && { ignoredCells: cage.ignoredCells.map(cell) }) })) }
+        case 'row-indexer': return { ...rule, cells: rule.cells.map(cell) }
         case 'parity': case 'digit-restriction': case 'extra-house': case 'distinct-cells': case 'consecutive-run': return { ...rule, cells: rule.cells.map(cell) }
         case 'entropy-window-group': return { ...rule, cells: rule.cells.map(cell).sort((a, b) => a - b) as [number, number, number, number] }
         case 'forbidden-entropic-connection': return { ...rule, cells: rule.cells.map(cell) as [number, number, number, number] }
@@ -202,7 +205,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
           const direction = row < 0 ? column < 0 ? 'north-west' : 'north-east' : column < 0 ? 'south-west' : 'south-east'
           return { ...rule, cells: rule.cells.map(cell), direction }
         }
-        case 'sandwich': case 'terrain-sandwich': case 'x-sum': case 'skyscrapers': {
+        case 'sandwich': case 'border-sum': case 'terrain-sandwich': case 'x-sum': case 'skyscrapers': {
           const cells = rule.cells.map(cell), step = cells[1] - cells[0]
           return { ...rule, cells, direction: step === 1 ? 'east' : step === -1 ? 'west' : step === 9 ? 'south' : 'north' }
         }

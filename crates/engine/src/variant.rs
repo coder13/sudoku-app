@@ -16,6 +16,8 @@ mod lines;
 mod logical;
 mod pairs;
 pub(crate) use pairs::PairConstraint;
+mod row_indexer;
+use row_indexer::CompiledRowIndexer;
 #[cfg(any(feature = "teaching", test))]
 mod practice;
 mod quadruple;
@@ -434,6 +436,16 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default))]
         cover_grid: bool,
     }
+    /// Require each cage to use distinct digits with either of its two totals.
+    AlternativeCages => "alternative-cages" {
+        /// Cages with two possible totals.
+        cages: Vec<AlternativeCage>,
+    }
+    /// A marked cell in row X identifies the row of digit X in its column.
+    RowIndexer => "row-indexer" {
+        /// Marked cells.
+        cells: Vec<usize>,
+    }
     /// Require the printed digit occurrences in the four cells touching a circle.
     Quadruple => "quadruple" {
         /// Top-left cell index of the four-cell area.
@@ -753,6 +765,15 @@ rules! {
         /// Sum of digits strictly between 1 and 9.
         sum: u16,
     }
+    /// Require the first three cells from an outside clue to add to its total.
+    BorderSum => "border-sum" {
+        /// The row or column, ordered from the clue into the grid.
+        cells: Vec<usize>,
+        /// Direction from the clue.
+        direction: ClueDirection,
+        /// Sum of the first three digits.
+        sum: u16,
+    }
     /// Require the maximum transformed value sum between any transformed 1/9 pair.
     TerrainSandwich => "terrain-sandwich" {
         /// The complete row or column, ordered from the clue into the grid.
@@ -815,6 +836,20 @@ pub struct KillerCage {
         )
     )]
     pub ignored_cells: Option<Vec<usize>>,
+}
+
+/// A distinct-digit cage with two possible totals.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(deny_unknown_fields)
+)]
+pub struct AlternativeCage {
+    /// Cell indices in the cage.
+    pub cells: Vec<usize>,
+    /// Either sum allowed for the cage.
+    pub sums: [u16; 2],
 }
 
 /// Versioned givens and rules for a 9 × 9 Sudoku puzzle.
@@ -1073,6 +1108,7 @@ pub struct CompiledVariant {
     conditional_neighbors: Vec<CompiledConditionalNeighbor>,
     magic_squares: Vec<CompiledMagicSquare>,
     unknown_cage_sums: Vec<CompiledUnknownCageSums>,
+    row_indexers: Vec<CompiledRowIndexer>,
     global_entropy: Option<usize>,
     global_entropy_groups: [u16; 3],
     entropy_window_groups: Vec<(usize, [usize; 4], EntropyGroup)>,

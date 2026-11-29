@@ -168,6 +168,18 @@ export const PUZZLE_VARIANTS = {
     name: 'Slow Thermometer',
     rule: 'Digits along each Slow Thermometer may stay the same or increase from the bulb to the tip.',
   },
+  'alternative-cages': {
+    name: 'Alternative Cages',
+    rule: 'Digits in each outlined cage do not repeat and add to either printed total.',
+  },
+  'row-indexer': {
+    name: 'Row Indexer',
+    rule: 'The digit in each blue cell gives the row where the digit matching that cell’s row appears in the same column.',
+  },
+  'border-sum': {
+    name: 'Border Sum',
+    rule: 'Each outside clue is the sum of the three nearest digits in its row or column.',
+  },
   'fast-thermometer': {
     name: 'Fast Thermometer',
     rule: 'Digits along each Fast Thermometer increase from the bulb to the tip by at least the stated minimum at every step.',
@@ -250,9 +262,12 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'lettered-quadruples', label: 'Lettered Quadruples' },
   { id: 'global-entropy', label: 'Global Entropy' },
   { id: 'sandwich', label: 'Sandwich' },
+  { id: 'border-sum', label: 'Border Sum' },
   { id: 'x-sum', label: 'X-Sums' },
   { id: 'little-killer', label: 'Little Killer' },
   { id: 'skyscrapers', label: 'Skyscrapers' },
+  { id: 'alternative-cages', label: 'Alternative cages' },
+  { id: 'row-indexer', label: 'Row Indexer' },
   { id: 'kurodoko', label: 'Kurodoko shading' },
   { id: 'colored-groups', label: 'Colored Groups' },
 ] as const
@@ -452,6 +467,7 @@ export function variantPeers(puzzle: VariantPuzzle | undefined, a: number, b: nu
     }
     if (rule.type === 'killer-cages') return rule.cages.some(({ cells, ignoredCells = [] }) =>
       !ignoredCells.includes(a) && !ignoredCells.includes(b) && cells.includes(a) && cells.includes(b))
+    if (rule.type === 'alternative-cages') return rule.cages.some(({ cells }) => cells.includes(a) && cells.includes(b))
     if (rule.type === 'extra-house' || rule.type === 'distinct-cells') return rule.cells.includes(a) && rule.cells.includes(b)
     if (rule.type === 'inside-grid') {
       const row = rule.rows.find(row => row.includes(a))
@@ -660,6 +676,7 @@ function validAuthoredRegions(regions: unknown, partial: boolean): boolean {
 const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'little-killer': ['type', 'cells', 'direction', 'sum'],
   sandwich: ['type', 'cells', 'direction', 'sum'],
+  'border-sum': ['type', 'cells', 'direction', 'sum'],
   'terrain-sandwich': ['type', 'cells', 'direction', 'maximum', 'transforms'],
   'x-sum': ['type', 'cells', 'direction', 'sum'],
   skyscrapers: ['type', 'cells', 'direction', 'count'],
@@ -683,6 +700,8 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'conditional-neighbor': ['type', 'triggerDigit', 'alternatives'],
   'magic-square': ['type', 'cells'],
   'unknown-cage-sums': ['type', 'cages', 'consecutivePairs'],
+  'alternative-cages': ['type', 'cages'],
+  'row-indexer': ['type', 'cells'],
   'distant-neighbors': ['type', 'markedCells'],
   'anti-knight': ['type'],
   'anti-king': ['type'],
@@ -727,6 +746,8 @@ function isPlayableRule(rule: VariantRule): boolean {
       Number.isInteger(rule.sum) && validOutsideRay(rule.cells, rule.direction, true) && rule.sum >= rule.cells.length && rule.sum <= rule.cells.length * 9
     case 'sandwich': return Object.keys(rule).every(key => ['type', 'cells', 'direction', 'sum'].includes(key)) &&
       Number.isInteger(rule.sum) && rule.sum >= 0 && rule.sum <= 35 && validOutsideRay(rule.cells, rule.direction)
+    case 'border-sum': return Number.isInteger(rule.sum) && rule.sum >= 6 && rule.sum <= 24 &&
+      validOutsideRay(rule.cells, rule.direction)
     case 'terrain-sandwich': return Object.keys(rule).every(key => ['type', 'cells', 'direction', 'maximum', 'transforms'].includes(key)) &&
       Number.isInteger(rule.maximum) && rule.maximum >= -14 && rule.maximum <= 126 &&
       validOutsideRay(rule.cells, rule.direction) && Array.isArray(rule.transforms) && rule.transforms.length === 9 &&
@@ -905,6 +926,23 @@ function isPlayableRule(rule: VariantRule): boolean {
       Number.isInteger(cage.sum) && cage.sum >= 1 && cage.sum <= 45 &&
       (cage.showSum === undefined || typeof cage.showSum === 'boolean') && validIgnoredCells(cage.ignoredCells, cage.cells) &&
       cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
+    case 'alternative-cages': {
+      if (!Array.isArray(rule.cages) || !rule.cages.length) return false
+      const cages = rule.cages as readonly { cells: readonly number[]; sums: readonly [number, number] }[]
+      const occupied = new Set<number>()
+      return cages.every(cage => {
+        if (!cage || Object.keys(cage).some(key => key !== 'cells' && key !== 'sums') ||
+          !validCells(cage.cells, 1) || cage.cells.length > 9 || !Array.isArray(cage.sums) || cage.sums.length !== 2 ||
+          !cage.sums.every(Number.isInteger) || cage.sums[0] === cage.sums[1]) return false
+        const length = cage.cells.length
+        const minimum = length * (length + 1) / 2
+        const maximum = length * (19 - length) / 2
+        if (cage.sums.some((sum: number) => sum < minimum || sum > maximum) || cage.cells.some((cell: number) => occupied.has(cell))) return false
+        cage.cells.forEach(cell => occupied.add(cell))
+        return true
+      })
+    }
+    case 'row-indexer': return validCells(rule.cells, 1)
     case 'labeled-dots': {
       if (rule.relation !== 'ratio' && rule.relation !== 'difference' ||
         rule.negative !== undefined && typeof rule.negative !== 'boolean') return false
@@ -980,6 +1018,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'ambiguous-lines': 'Ambiguous Lines',
   'little-killer': VARIANTS['little-killer'].name,
   sandwich: VARIANTS.sandwich.name,
+  'border-sum': PUZZLE_VARIANTS['border-sum'].name,
   'terrain-sandwich': 'Terrain Sandwich',
   'x-sum': VARIANTS['x-sum'].name,
   skyscrapers: VARIANTS.skyscrapers.name,
@@ -994,6 +1033,8 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'conditional-neighbor': 'Conditional Neighbors',
   'magic-square': 'Magic Square',
   'unknown-cage-sums': 'Unique Cages',
+  'alternative-cages': PUZZLE_VARIANTS['alternative-cages'].name,
+  'row-indexer': PUZZLE_VARIANTS['row-indexer'].name,
   'distant-neighbors': 'Distant Neighbors',
   renban: PUZZLE_VARIANTS.renban.name,
   'adjacent-total': PUZZLE_VARIANTS['adjacent-total'].name,
@@ -1076,6 +1117,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'sandwich':
         descriptions.push(VARIANTS.sandwich.rule, outsideClueLabel(rule))
+        break
+      case 'border-sum':
+        descriptions.push(PUZZLE_VARIANTS['border-sum'].rule, outsideClueLabel(rule))
         break
       case 'terrain-sandwich':
         descriptions.push('Each cell has a transformed value: yellow doubles its digit, green adds 3, purple subtracts 3, and uncolored cells keep their digit. For each outside clue, use transformed 1 and 9 endpoints and add the transformed values between them. If several endpoint pairs qualify, use the largest sum.', outsideClueLabel(rule))
@@ -1272,6 +1316,16 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'unknown-cage-sums':
         descriptions.push('Cages have unknown totals, and digits cannot repeat within a cage. The 15 cage totals form a consecutive sequence with no repeats. A C link between two cages means their totals differ by 1.')
+        break
+      case 'alternative-cages':
+        descriptions.push(PUZZLE_VARIANTS['alternative-cages'].rule)
+        for (const { cells, sums } of rule.cages) {
+          const corner = cells.reduce((smallest, cell) => Math.min(smallest, cell))
+          descriptions.push(`Alternative cage at R${Math.floor(corner / 9) + 1}C${corner % 9 + 1} can total ${sums[0]} or ${sums[1]}.`)
+        }
+        break
+      case 'row-indexer':
+        descriptions.push(PUZZLE_VARIANTS['row-indexer'].rule)
         break
       case 'distant-neighbors':
         descriptions.push('The digit in each marked cell gives the identity of its 3 × 3 box.')

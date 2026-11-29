@@ -8,9 +8,11 @@ const singles = new Set(SINGLE_TECHNIQUES)
 // Variant trainers whose rules and givens support a verified opening in Play.
 const variantPractice: Readonly<Record<string, 'singles' | 'fallback' | { singles: boolean; seeds: readonly number[] }>> = {
   'adjacent-total': 'singles',
+  'alternative-cage': { singles: false, seeds: [0, 1, 2] },
   'anti-king': 'fallback',
   'anti-knight': 'singles',
   arrow: 'singles',
+  'border-sum': { singles: false, seeds: [0, 1, 2] },
   between: { singles: true, seeds: [3, 26, 33] },
   'cage-combinations': 'singles',
   'cage-house-sum': 'singles',
@@ -43,6 +45,7 @@ const variantPractice: Readonly<Record<string, 'singles' | 'fallback' | { single
   'region-sum': 'singles',
   'region-sum-distinct': { singles: false, seeds: [12] },
   'region-sum-house': 'singles',
+  'row-indexer': { singles: false, seeds: [0, 1, 2] },
   renban: 'singles',
   'renban-group-counts': 'fallback',
   'renban-house-support': { singles: true, seeds: [14, 25, 44] },

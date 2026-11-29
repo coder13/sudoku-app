@@ -1,4 +1,5 @@
 use super::{ExampleSeed, seed};
+use crate::variant::AlternativeCage as AlternativeCageSpec;
 use crate::{
     AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, ConditionalNeighborAlternative,
     Diagonal, KillerCage, LetteredQuadruple, MarkedPairs, Parity as CellParity, PuzzleRule,
@@ -1879,6 +1880,41 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 }],
             ),
         ],
+        AlternativeCage => [
+            seed(
+                "023056789056789123789123456234567891567891234891234567345678912678912345912345678",
+                0,
+                4,
+                [PuzzleRule::AlternativeCages {
+                    cages: vec![AlternativeCageSpec {
+                        cells: vec![0],
+                        sums: [1, 5],
+                    }],
+                }],
+            ),
+            seed(
+                "123456789056789123089123056234567891567891234891234567345678912678912345912345678",
+                18,
+                4,
+                [PuzzleRule::AlternativeCages {
+                    cages: vec![AlternativeCageSpec {
+                        cells: vec![18],
+                        sums: [7, 9],
+                    }],
+                }],
+            ),
+            seed(
+                "123456789056789123789123456234567891567891234891234567305678912678912345012305678",
+                72,
+                4,
+                [PuzzleRule::AlternativeCages {
+                    cages: vec![AlternativeCageSpec {
+                        cells: vec![72],
+                        sums: [8, 9],
+                    }],
+                }],
+            ),
+        ],
         Between => [
             seed(
                 "700320006950061270060078150010640030003010040400000080004500710035006020097084360",
@@ -2680,6 +2716,38 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 }],
             ),
         ],
+        BorderSum => [
+            seed(
+                "023056789056789123789123456234567891567891234891234567345678912678912345912345678",
+                0,
+                4,
+                [PuzzleRule::BorderSum {
+                    cells: (0..9).collect(),
+                    direction: ClueDirection::East,
+                    sum: 6,
+                }],
+            ),
+            seed(
+                "123456789056789123789123456234567891567891234891234567305678912678912345012305678",
+                72,
+                4,
+                [PuzzleRule::BorderSum {
+                    cells: (72..81).collect(),
+                    direction: ClueDirection::East,
+                    sum: 12,
+                }],
+            ),
+            seed(
+                "123456789056789123089123056234567891567891234891234567345678912678912345912345678",
+                18,
+                4,
+                [PuzzleRule::BorderSum {
+                    cells: (18..27).collect(),
+                    direction: ClueDirection::East,
+                    sum: 24,
+                }],
+            ),
+        ],
         XSum => [
             seed(
                 "000300005074081000021500000000800564005026703067950000000704829003098601008165047",
@@ -2742,6 +2810,26 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     direction: ClueDirection::West,
                     count: 3,
                 }],
+            ),
+        ],
+        RowIndexer => [
+            seed(
+                "120456789056789120789123456234567891567891234891234567045678912678912345912345678",
+                9,
+                3,
+                [PuzzleRule::RowIndexer { cells: vec![9] }],
+            ),
+            seed(
+                "123456789056789123089123056234567891567891234891234567345678912678912345912345678",
+                18,
+                4,
+                [PuzzleRule::RowIndexer { cells: vec![18] }],
+            ),
+            seed(
+                "123456789056789123789123456230567891560891230891234567345678912678912345912345678",
+                38,
+                4,
+                [PuzzleRule::RowIndexer { cells: vec![38] }],
             ),
         ],
         SameParityLine => [

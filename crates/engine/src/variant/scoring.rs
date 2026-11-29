@@ -190,9 +190,8 @@ pub(super) fn deduction_cost(deduction: &VariantDeduction, puzzle: &VariantPuzzl
         | DigitOrder | GlobalEntropy | Quadruple => 14 + span + choices,
         // Compare each candidate sequence with three patterns and require exactly two.
         AmbiguousLine => 32 + span + 2 * choices,
-        CageCombinations | Arrow | AverageArrow | ProductArrow | PillArrow | LittleKiller => {
-            24 + span + 2 * choices
-        }
+        CageCombinations | AlternativeCage | Arrow | AverageArrow | ProductArrow | PillArrow
+        | LittleKiller => 24 + span + 2 * choices,
         Renban | RegionSum => 28 + span + 2 * choices,
         RenbanLockedDigit => 24 + span + choices,
         RenbanHouseSupport => 22 + span + 2 * choices,
@@ -201,7 +200,7 @@ pub(super) fn deduction_cost(deduction: &VariantDeduction, puzzle: &VariantPuzzl
         RenbanSumRayHouses => 46 + span + 2 * choices + 3 * supporting_rules,
         RenbanSumHouse => 54 + span + 2 * choices,
         CageHouseSum => 52 + 3 * supporting_rules + span + 2 * choices,
-        Skyscrapers | Sandwich | XSum => 40 + span + 2 * choices,
+        Skyscrapers | Sandwich | BorderSum | XSum => 40 + span + 2 * choices,
         _ => deduction.technique.cost(),
     }
 }

@@ -11,9 +11,11 @@ pub(super) use group_sums::{
 
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
+use super::cages::{digit_sets, distinct_support};
 use super::{
-    AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, CompiledVariant, PuzzleRule,
-    TerrainValueTransform, VariantDefinitionError, VariantHouseKind, VariantTechnique, cell_mask,
+    AlternativeCage, AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, CompiledVariant,
+    PuzzleRule, TerrainValueTransform, VariantDefinitionError, VariantHouseKind, VariantTechnique,
+    cell_mask,
 };
 use crate::{
     CELLS, DIGITS,
@@ -61,6 +63,9 @@ enum LineKind {
     Between,
     Lockout,
     Outside(OutsideClue),
+    AlternativeCage {
+        combinations: Vec<u16>,
+    },
     TerrainSandwich {
         satisfying_rows: Arc<TerrainSandwichRows>,
     },
@@ -242,6 +247,7 @@ impl TerrainSandwichRows {
 #[derive(Clone, Copy, Debug)]
 enum OutsideClue {
     Sandwich(u8),
+    BorderSum(u8),
     XSum(u8),
     Skyscrapers(u8),
 }
@@ -624,6 +630,20 @@ impl LineConstraint {
                     VariantTechnique::Sandwich,
                 )
             }
+            PuzzleRule::BorderSum {
+                cells,
+                direction,
+                sum,
+            } => {
+                if !(6..=24).contains(sum) || !valid_ray(cells, *direction, false) {
+                    return Err(invalid);
+                }
+                (
+                    cells.clone(),
+                    LineKind::Outside(OutsideClue::BorderSum(*sum as u8)),
+                    VariantTechnique::BorderSum,
+                )
+            }
             PuzzleRule::TerrainSandwich {
                 cells,
                 direction,
@@ -689,6 +709,41 @@ impl LineConstraint {
             kind,
             technique,
             rule_index: index,
+        })
+    }
+
+    pub(super) fn compile_alternative_cage(
+        puzzle: &mut CompiledVariant,
+        rule_index: usize,
+        cage_index: usize,
+        cage: &AlternativeCage,
+        occupied: &mut u128,
+    ) -> Result<Self, VariantDefinitionError> {
+        let invalid = VariantDefinitionError::InvalidRule(rule_index);
+        if !(1..=9).contains(&cage.cells.len()) || cage.sums[0] == cage.sums[1] {
+            return Err(invalid);
+        }
+        let mask = cell_mask(&cage.cells).ok_or(invalid)?;
+        if mask.count_ones() as usize != cage.cells.len() || *occupied & mask != 0 {
+            return Err(VariantDefinitionError::InvalidCage(cage_index));
+        }
+        let mut combinations: Vec<_> = cage
+            .sums
+            .iter()
+            .flat_map(|&sum| digit_sets(cage.cells.len(), sum))
+            .collect();
+        combinations.sort_unstable();
+        combinations.dedup();
+        if combinations.is_empty() {
+            return Err(VariantDefinitionError::InvalidCageSum(cage_index));
+        }
+        puzzle.add_peers(mask);
+        *occupied |= mask;
+        Ok(Self {
+            cells: cage.cells.clone(),
+            kind: LineKind::AlternativeCage { combinations },
+            technique: VariantTechnique::AlternativeCage,
+            rule_index,
         })
     }
 
@@ -916,6 +971,11 @@ impl LineConstraint {
                 } else {
                     clue.record_support(DIGITS, [0, 0], domains, support, &mut HashMap::new());
                 }
+            }
+            LineKind::AlternativeCage { combinations } => {
+                support.copy_from_slice(
+                    &distinct_support(domains, combinations.iter().copied())[..domains.len()],
+                );
             }
             LineKind::TerrainSandwich { satisfying_rows } => {
                 terrain_sandwich_support(satisfying_rows, domains, support)
@@ -1825,6 +1885,18 @@ impl OutsideClue {
                     _ => (value + digit < target).then_some([value + digit, left - 1]),
                 }
             }
+            Self::BorderSum(target) => {
+                if length >= 3 {
+                    Some([target, 3])
+                } else {
+                    let total = value + digit;
+                    if length == 2 {
+                        (total == target).then_some([target, 3])
+                    } else {
+                        (total < target).then_some([total, length + 1])
+                    }
+                }
+            }
             Self::Skyscrapers(target) => {
                 let highest = (DIGITS ^ remaining).checked_ilog2();
                 let visible = value + u8::from(highest.is_none_or(|max| bit > 1 << max));
@@ -2035,6 +2107,7 @@ mod fixed_outside_tests {
             let technique = match clue {
                 OutsideClue::XSum(_) => VariantTechnique::XSum,
                 OutsideClue::Sandwich(_) => VariantTechnique::Sandwich,
+                OutsideClue::BorderSum(_) => VariantTechnique::BorderSum,
                 OutsideClue::Skyscrapers(_) => VariantTechnique::Skyscrapers,
             };
             let line = LineConstraint {

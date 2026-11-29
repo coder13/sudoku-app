@@ -47,8 +47,10 @@ export type VariantRule =
   | { type: 'consecutive-run'; cells: readonly number[]; color?: string; fromBulb?: boolean }
   | { type: 'inside-grid'; rows: readonly (readonly number[])[] }
   | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean }
+  | { type: 'alternative-cages'; cages: readonly { cells: readonly number[]; sums: readonly [number, number] }[] }
   | { type: 'magic-square'; cells: readonly number[] }
   | { type: 'unknown-cage-sums'; cages: readonly (readonly number[])[]; consecutivePairs: readonly (readonly [number, number])[] }
+  | { type: 'row-indexer'; cells: readonly number[] }
   | { type: 'distant-neighbors'; markedCells: readonly number[] }
   | { type: 'quadruple'; topLeft: number; digits: readonly number[] }
   | { type: 'lettered-quadruples'; clues: readonly import('./lettered-quadruples.ts').LetteredQuadruple[] }
@@ -99,6 +101,7 @@ export type VariantRule =
   | { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number]; cells: readonly number[]; fromTens?: boolean; fromHundreds?: boolean }
   | { type: 'region-sum'; cells: readonly number[]; groupByRegion?: boolean; segments?: readonly (readonly number[])[] }
   | { type: 'sandwich'; direction: ClueDirection; cells: readonly number[]; sum: number }
+  | { type: 'border-sum'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'terrain-sandwich'; direction: ClueDirection; cells: readonly number[]; maximum: number; transforms: readonly { multiplier: number; offset: number }[] }
   | { type: 'x-sum'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'little-killer'; direction: DiagonalDirection; cells: readonly number[]; sum: number }
@@ -122,7 +125,7 @@ export type VariantClueLayout =
   | { type: 'inequality'; cells: readonly [number, number] }
   | { type: 'adjacent-total'; cells: readonly [number, number] }
   | { type: 'markers'; family: 'kropki' | 'xv'; negative?: readonly [boolean, boolean]; count?: number }
-  | { type: 'outside'; clue: 'sandwich' | 'x-sum' | 'skyscrapers'; direction: ClueDirection; cells: readonly number[] }
+  | { type: 'outside'; clue: 'sandwich' | 'border-sum' | 'x-sum' | 'skyscrapers'; direction: ClueDirection; cells: readonly number[] }
   | { type: 'outside'; clue: 'little-killer'; direction: DiagonalDirection; cells: readonly number[] }
 
 export type VariantGenerationRequest = {

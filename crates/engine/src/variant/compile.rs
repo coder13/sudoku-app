@@ -4,8 +4,8 @@ use std::sync::OnceLock;
 
 use super::{
     AqreConstraint, ColoredGroupsConstraint, CompiledConditionalNeighbor, CompiledMagicSquare,
-    CompiledNeighborMatch, CompiledUnknownCageSums, CompiledVariant, KurodokoConstraint,
-    LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple, RegionLayout,
+    CompiledNeighborMatch, CompiledRowIndexer, CompiledUnknownCageSums, CompiledVariant,
+    KurodokoConstraint, LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple, RegionLayout,
     VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse, VariantHouseKind, VariantPuzzle,
     cell_mask, cells_in,
     lines::{TerrainSandwichCache, compile_line_sums},
@@ -76,6 +76,7 @@ impl VariantPuzzle {
             conditional_neighbors: Vec::new(),
             magic_squares: Vec::new(),
             unknown_cage_sums: Vec::new(),
+            row_indexers: Vec::new(),
             global_entropy: None,
             global_entropy_groups: [0b000000111, 0b000111000, 0b111000000],
             entropy_window_groups: Vec::new(),
@@ -114,6 +115,7 @@ impl VariantPuzzle {
             }
         }
         let mut occupied_cages = 0;
+        let mut occupied_alternative_cages = 0;
         let mut pairs = PairCompiler::default();
         let mut terrain_sandwich_cache = TerrainSandwichCache::new();
         pairs.exempt_edges(xv_exemptions, kropki_exemptions);
@@ -139,6 +141,23 @@ impl VariantPuzzle {
                     {
                         return Err(VariantDefinitionError::IncompleteCages);
                     }
+                }
+                PuzzleRule::AlternativeCages { cages } => {
+                    for (cage_index, cage) in cages.iter().enumerate() {
+                        let line = LineConstraint::compile_alternative_cage(
+                            &mut compiled,
+                            index,
+                            cage_index,
+                            cage,
+                            &mut occupied_alternative_cages,
+                        )?;
+                        compiled.lines.push(line);
+                    }
+                }
+                PuzzleRule::RowIndexer { cells } => {
+                    compiled
+                        .row_indexers
+                        .push(CompiledRowIndexer::compile(index, cells)?);
                 }
                 PuzzleRule::GlobalEntropy { groups } => {
                     let groups = if groups.is_empty() {
@@ -311,6 +330,7 @@ impl VariantPuzzle {
                 | PuzzleRule::Lockout { .. }
                 | PuzzleRule::RegionSum { .. }
                 | PuzzleRule::Sandwich { .. }
+                | PuzzleRule::BorderSum { .. }
                 | PuzzleRule::TerrainSandwich { .. }
                 | PuzzleRule::LittleKiller { .. }
                 | PuzzleRule::XSum { .. }

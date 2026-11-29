@@ -416,25 +416,24 @@ export function Board(props: BoardProps) {
     }
     return { edges, descriptions }
   }, [gridSize, sizedClueRules, fullValues, position?.regionEdges])
-  const cageTotals = useMemo(
-    () =>
-      new Map(
-        (drawingRules ?? sizedClueRules)?.flatMap((rule) =>
-          rule.type === 'killer-cages'
-            ? rule.cages.flatMap(({ cells, sum }) => {
-                const corner = Math.min(...cells)
-                return !clipCells || clipCells.has(corner) ? [[corner, sum] as const] : []
-              })
-            : rule.type === 'product-cage'
-              ? (() => {
-                  const corner = Math.min(...rule.cells)
-                  return !clipCells || clipCells.has(corner) ? [[corner, rule.product] as const] : []
-                })()
-            : []
-        )
-      ),
-    [clipCells, drawingRules, sizedClueRules]
-  )
+  const cageTotals = useMemo(() => {
+    const totals = new Map<number, number | string>()
+    for (const rule of drawingRules ?? sizedClueRules) {
+      if (rule.type === 'killer-cages') for (const { cells, sum } of rule.cages) {
+        const corner = Math.min(...cells)
+        if (!clipCells || clipCells.has(corner)) totals.set(corner, sum)
+      }
+      if (rule.type === 'alternative-cages') for (const { cells, sums } of rule.cages) {
+        const corner = Math.min(...cells)
+        if (!clipCells || clipCells.has(corner)) totals.set(corner, sums.join('/'))
+      }
+      if (rule.type === 'product-cage') {
+        const corner = Math.min(...rule.cells)
+        if (!clipCells || clipCells.has(corner)) totals.set(corner, rule.product)
+      }
+    }
+    return totals
+  }, [clipCells, drawingRules, sizedClueRules])
   const algebraicLabels = useMemo(() => {
     const captions = new Map<number, string>()
     const descriptions = new Map<number, string[]>()

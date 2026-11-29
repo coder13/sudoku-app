@@ -67,6 +67,9 @@ const coachNonogramExport = 'a93ddbfd210363b5c78ca7ed2fec53a12eaa5d79a99c17a49ce
 // membership clues. Its zero-valued Little Killer layers only draw arrows.
 const coachInsideDigitGroupsExport = '3b05826519fdda35c4c377ed03d4b3ed946cd7c3a63ef64ec46c31caf04d5675'
 const coachInsideDigitGroupsSolution = '678243195953718624142965738487531962365492871291876453826157349534689217719324586'
+// Exact published exports whose cosmetic shapes and labels encode gameplay rules.
+const coachRowIndexerExport = '633e495543d93fb0fc593b64763d219038942e52fccfb6b2ae25b36cba36e500'
+const coachBorderSumExport = 'a97e8a9e2f4a951542abc69ed463c8ffec6e11505677f16880f604a317b8c0e2'
 const COACH_FIELDS = new Set([
   'gridSize', 'givenDigits', 'regions', 'givenConstraints', 'meta', 'metaSolver', 'colours',
   'constructorPreviewDigits', 'constructorConstructionParameters', 'quickDrawLineSegments', 'quickDrawSymbols', 'cells', 'acid', 'givenColours', 'user_like',
@@ -227,7 +230,7 @@ type CoachTypedDeclaration = { globalEntropy: true; adjacentTotals: readonly [7,
 type CoachPublication = {
   hasAuthorInstructions: boolean
   title?: string
-  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround'
+  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum'
   declaredRules?: CoachTypedDeclaration
   whispersGuide?: true
 }
@@ -1052,6 +1055,17 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const isFogLayer = (layer: unknown): layer is Record<string, unknown> => record(layer) && layer.type === 'fog'
   let fog = readCoachFog(encodedLayers.filter(isFogLayer))
   const constraints = fog ? encodedLayers.filter(layer => !isFogLayer(layer)) : encodedLayers
+  const coachSourceDigest = await sourceHash(code, data)
+  const rowIndexerMatched = coachSourceDigest === coachRowIndexerExport
+  const borderSumMatched = coachSourceDigest === coachBorderSumExport
+  if (publication?.authoredRule === 'row-indexer' && !rowIndexerMatched) {
+    throw new Error('The Sudoku Coach export does not match its published Row Indexer markers.')
+  }
+  if (publication?.authoredRule === 'border-sum' && !borderSumMatched) {
+    throw new Error('The Sudoku Coach export does not match its published Border Sum clues.')
+  }
+  const rowIndexerRule = rowIndexerMatched ? readCoachRowIndexer(constraints) : undefined
+  const borderSumRules = borderSumMatched ? readCoachBorderSumLayers(constraints) : []
   const boxlessNine = await readReviewedCoachBoxlessNine(code, data)
   if (boxlessNine) {
     if (publication?.hasAuthorInstructions) {
@@ -1135,7 +1149,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const artworkData = sunnyEntropyMatch
     ? { ...data, givenConstraints: (data.givenConstraints as unknown[]).slice(0, 6) } : data
   const reviewedArtwork = await readReviewedCoachArtwork(code, constraints, artworkData)
-  const cosmeticLineArtwork = !reviewedArtwork && !reviewed220VLineLegend
+  const cosmeticLineArtwork = !borderSumMatched && !reviewedArtwork && !reviewed220VLineLegend
     ? readCoachCosmeticLineArtwork(constraints) : undefined
   const artwork = reviewedArtwork ?? cosmeticLineArtwork
   if (publication?.authoredRule === 'reviewed-artwork' && !artwork?.layers) {
@@ -1193,8 +1207,13 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   }
   const authoredRule = rawQuadArrows ? 'quad-arrows' : magicSquare ? 'magic-square' : unknownCageSums ? 'unknown-cage-sums' :
     distantNeighbors ? 'distant-neighbors' : authoredAsnFXSums ? 'x-sum' :
-      reviewed220VLineLegend ? 'line-colours' : authoredAllBlackDots ? 'all-black-dots' : publication?.authoredRule
-  const sourceRules = distantNeighbors ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticLine') : encodedRules
+      reviewed220VLineLegend ? 'line-colours' : authoredAllBlackDots ? 'all-black-dots' :
+        rowIndexerMatched ? 'row-indexer' : borderSumMatched ? 'border-sum' : publication?.authoredRule
+  const sourceRules = rowIndexerMatched
+    ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticShape')
+    : borderSumMatched
+      ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticText' && layer.type !== 'cosmeticLine')
+      : distantNeighbors ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticLine') : encodedRules
   // Lettered Quadruples use decorative text and shapes alongside unrelated
   // guide artwork. Keep their captions and circles while filtering guide art.
   const letteredLayers = constraints.filter(layer => {
@@ -1216,6 +1235,8 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   if (magicSquare) rules.push(magicSquare)
   if (unknownCageSums) rules.push(unknownCageSums.rule)
   if (distantNeighbors) rules.push(distantNeighbors)
+  if (rowIndexerRule) rules.push(rowIndexerRule)
+  if (borderSumRules.length) rules.push(...borderSumRules)
   if (entropyGroups) rules.push(...entropyGroups.map(group => ({ type: 'entropy-window-group' as const, ...group })))
   const reviewedRomeoAndJuliet = exportHash === coachRomeoAndJulietExport && !publication?.hasAuthorInstructions
   if (artwork?.partialRegions) {
@@ -1334,6 +1355,103 @@ function coachOutsideRay(side: OutsideSide, index: number, size = 9) {
   const cells = Array.from({ length: size }, (_, i) => side === 'top' ? i * size + index : side === 'bottom' ? (size - 1 - i) * size + index
     : side === 'left' ? index * size + i : index * size + size - 1 - i)
   return { direction, cells } as const
+}
+
+function readCoachRowIndexer(constraints: readonly unknown[]): Extract<VariantRule, { type: 'row-indexer' }> {
+  const invalid = new Error('The Sudoku Coach export does not match its published Row Indexer markers.')
+  const layers = constraints.filter((layer): layer is Record<string, unknown> => record(layer) && layer.type === 'cosmeticShape')
+  if (layers.length !== 1) throw invalid
+  const [layer] = layers
+  const settings = layer.settings
+  if (Object.keys(layer).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
+    !record(settings) || Object.keys(settings).length !== 4 || settings.opacity !== 90 || settings.colour !== '#1a90ff' ||
+    settings.shapeSize !== 100 || settings.borderThickness !== 0 || !Array.isArray(layer.segments) || layer.segments.length !== 23) throw invalid
+  const cells = layer.segments.map(segment => {
+    if (!record(segment) || Object.keys(segment).some(key => key !== 'cells' && key !== 'parameters') ||
+      !Array.isArray(segment.cells) || segment.cells.length !== 1 || !Array.isArray(segment.cells[0]) ||
+      segment.cells[0].length !== 2 || !record(segment.parameters) || Object.keys(segment.parameters).length !== 1 ||
+      segment.parameters.shape !== 'rect') throw invalid
+    const [column, row] = segment.cells[0]
+    if (typeof column !== 'number' || typeof row !== 'number' ||
+      ![column, row].every(value => Number.isInteger(value - .5) && value >= .5 && value <= 8.5)) throw invalid
+    return (row - .5) * 9 + column - .5
+  })
+  if (new Set(cells).size !== cells.length) throw invalid
+  return { type: 'row-indexer', cells: cells.sort((a, b) => a - b) }
+}
+
+function readCoachBorderSums(constraint: Record<string, unknown>): Extract<VariantRule, { type: 'border-sum' }>[] {
+  const invalid = new Error('The Sudoku Coach export does not match its published Border Sum clues.')
+  const settings = constraint.settings
+  if (constraint.type !== 'cosmeticText' ||
+    Object.keys(constraint).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
+    !record(settings) || Object.keys(settings).length !== 2 || settings.gridZoomOut !== 1 || settings.textSize !== 75 ||
+    !Array.isArray(constraint.segments) || constraint.segments.length !== 16) throw invalid
+  const cellCenter = (coordinate: number) => coordinate >= .5 && coordinate <= 8.5 && Number.isInteger(coordinate - .5)
+  const clues: Extract<VariantRule, { type: 'border-sum' }>[] = []
+  const seen = new Set<string>()
+  for (const segment of constraint.segments) {
+    if (!record(segment) || Object.keys(segment).some(key => key !== 'cells' && key !== 'parameters') ||
+      !Array.isArray(segment.cells) || segment.cells.length !== 1 || !Array.isArray(segment.cells[0]) ||
+      segment.cells[0].length !== 2 || !segment.cells[0].every(Number.isFinite) || !record(segment.parameters) ||
+      Object.keys(segment.parameters).length !== 1 || typeof segment.parameters.text !== 'string') throw invalid
+    const [x, y] = segment.cells[0] as [number, number]
+    const side = cellCenter(x) && y === -.5 ? 'top' : cellCenter(x) && y === 9.5 ? 'bottom'
+      : cellCenter(y) && x === -.5 ? 'left' : cellCenter(y) && x === 9.5 ? 'right' : undefined
+    const sum = Number(segment.parameters.text)
+    if (!side || !/^(?:[6-9]|1[0-9]|2[0-4])$/.test(segment.parameters.text) || sum < 6 || sum > 24) throw invalid
+    const index = (side === 'top' || side === 'bottom' ? x : y) - .5
+    const line = `${side}:${index}`
+    if (seen.has(line)) throw invalid
+    seen.add(line)
+    clues.push({ type: 'border-sum', ...coachOutsideRay(side, index), sum })
+  }
+  return clues
+}
+
+function readCoachAlternativeCages(constraint: Record<string, unknown>): Extract<VariantRule, { type: 'alternative-cages' }> {
+  const invalid = new Error('The Sudoku Coach export does not match its published Border Sum cages.')
+  const settings = constraint.settings
+  if (constraint.type !== 'cosmeticText' ||
+    Object.keys(constraint).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
+    !record(settings) || Object.keys(settings).length !== 4 || settings.gridResolution !== 4 || settings.textSize !== 35 ||
+    settings.outlineColour !== '#000000' || settings.outlineThickness !== 1 ||
+    !Array.isArray(constraint.segments) || constraint.segments.length !== 4) throw invalid
+  const cages: { cells: number[]; sums: [number, number] }[] = []
+  const seen = new Set<number>()
+  for (const segment of constraint.segments) {
+    if (!record(segment) || Object.keys(segment).some(key => key !== 'cells' && key !== 'parameters') ||
+      !Array.isArray(segment.cells) || segment.cells.length !== 1 || !Array.isArray(segment.cells[0]) ||
+      segment.cells[0].length !== 2 || !segment.cells[0].every(Number.isFinite) || !record(segment.parameters) ||
+      Object.keys(segment.parameters).length !== 1 || typeof segment.parameters.text !== 'string') throw invalid
+    const [columnCenter, rowOffset] = segment.cells[0] as [number, number]
+    const row = rowOffset - .125
+    if (columnCenter < .5 || columnCenter > 8.5 || !Number.isInteger(columnCenter - .5) ||
+      row < 0 || row > 8 || !Number.isInteger(row)) throw invalid
+    const match = /^(\d{1,2})\/(\d{1,2})$/.exec(segment.parameters.text)
+    if (!match) throw invalid
+    const sums = match.slice(1).map(Number)
+    if (sums.some(sum => sum < 1 || sum > 9) || sums[0] === sums[1]) throw invalid
+    const cell = row * 9 + columnCenter - .5
+    if (seen.has(cell)) throw invalid
+    seen.add(cell)
+    cages.push({ cells: [cell], sums: [sums[0], sums[1]] })
+  }
+  return { type: 'alternative-cages', cages }
+}
+
+function readCoachBorderSumLayers(constraints: readonly unknown[]): Extract<VariantRule, { type: 'border-sum' | 'alternative-cages' }>[] {
+  const invalid = new Error('The Sudoku Coach export does not match its published Border Sum artwork.')
+  const textLayers = constraints.filter((layer): layer is Record<string, unknown> => record(layer) && layer.type === 'cosmeticText')
+  const lineLayers = constraints.filter((layer): layer is Record<string, unknown> => record(layer) && layer.type === 'cosmeticLine')
+  if (textLayers.length !== 2 || lineLayers.length !== 1) throw invalid
+  const [lineLayer] = lineLayers
+  const settings = lineLayer.settings
+  if (!Array.isArray(lineLayer.segments) || lineLayer.segments.length !== 40 || !record(settings) ||
+    Object.keys(settings).length !== 6 || settings.lineThickness !== 4 || settings.borderColour !== '#000000' ||
+    settings.borderThickness !== 1 || settings.gridResolution !== 9 || settings.gridSnapToCentres !== false ||
+    settings.gridSnapToCorners !== true) throw invalid
+  return [...readCoachBorderSums(textLayers[0]), readCoachAlternativeCages(textLayers[1])]
 }
 
 function readCoachXSums(constraint: Record<string, unknown>, segments: readonly unknown[], size = 9) {
@@ -1979,7 +2097,7 @@ function readPublication(coach: unknown): CoachPublication | null {
   return record(coach) && typeof coach.hasAuthorInstructions === 'boolean'
     ? { hasAuthorInstructions: coach.hasAuthorInstructions,
       ...((coach.authoredRule === 'x-sum' || coach.authoredRule === 'all-black-dots' ||
-        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround') && { authoredRule: coach.authoredRule }),
+        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum') && { authoredRule: coach.authoredRule }),
       ...(isCoachTypedDeclaration(coach.declaredRules) && { declaredRules: coach.declaredRules }),
       ...(coach.whispersGuide === true && { whispersGuide: true }),
       title: typeof coach.title === 'string' ? coach.title.trim().slice(0, 72) : undefined }

@@ -56,8 +56,18 @@ fn key_impl(
     normalize: impl Fn(&mut VariantPuzzle),
 ) -> VariantPuzzle {
     let rename_digits = puzzle.rules.iter().all(digit_invariant);
-    SquareTransform::ALL
-        .into_iter()
+    let transforms: &[SquareTransform] = if puzzle
+        .rules
+        .iter()
+        .any(|rule| matches!(rule, PuzzleRule::RowIndexer { .. }))
+    {
+        &SquareTransform::ROW_INDEXER
+    } else {
+        &SquareTransform::ALL
+    };
+    transforms
+        .iter()
+        .copied()
         .map(|transform| {
             let mut copy = puzzle.clone();
             transform.puzzle(&mut copy);
@@ -121,6 +131,8 @@ impl SquareTransform {
         Self(6),
         Self(7),
     ];
+    /// Geometric symmetries that preserve row-numbered Row Indexer rules.
+    pub const ROW_INDEXER: [Self; 2] = [Self(0), Self(4)];
 
     pub fn cell(self, cell: usize) -> usize {
         debug_assert!(cell < CELLS);
@@ -305,6 +317,13 @@ impl SquareTransform {
                 }
                 cages.sort_unstable();
             }
+            AlternativeCages { cages } => {
+                for cage in &mut *cages {
+                    self.unordered(&mut cage.cells);
+                }
+                cages.sort_unstable();
+            }
+            RowIndexer { cells } => self.unordered(cells),
             UnknownCageSums {
                 cages,
                 consecutive_pairs,
@@ -447,6 +466,9 @@ impl SquareTransform {
             }
             ForbiddenEntropicConnection { cells } => self.path(cells),
             Sandwich {
+                cells, direction, ..
+            }
+            | BorderSum {
                 cells, direction, ..
             }
             | TerrainSandwich {
