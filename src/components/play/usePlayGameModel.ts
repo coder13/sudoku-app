@@ -2,7 +2,9 @@ import { useMemo } from 'react'
 import { fogView } from '../../sudoku/fog'
 import { CLASSIC_GRID } from '../../sudoku/grid'
 import { completeCandidateMasks, conflictsOf, hasUniquenessProof, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
-import { variantRuleSections } from '../../sudoku/variants'
+import { VARIANTS, variantRuleSections } from '../../sudoku/variants'
+import { sizedRuleSections } from '../../sudoku/sized-rule-game'
+import { algebraicRules } from '../../sudoku/algebraic-play'
 import type { HintPosition } from '../../sudoku/puzzle-help'
 import { candidateDigitColorSummaries } from './play-model'
 import { variantPosition } from '../../sudoku/variant-play'
@@ -30,7 +32,12 @@ export function usePlayGameModel(game: Game) {
   const conflicts = useMemo(() => conflictsOf(values, puzzle, grid, sized?.rules), [values, puzzle, grid, sized])
   const draft = game.source === 'draft'
   const mixedVariant = !grid && variant?.id === 'mixed'
-  const ruleSections = useMemo(() => puzzle ? variantRuleSections(puzzle, variant?.fog) : [], [puzzle, variant?.fog])
+  const ruleSections = useMemo(() => {
+    if (puzzle) return variantRuleSections(puzzle, variant?.fog)
+    if (algebraic) return [{ id: 'classic' as const, title: 'Algebraic Cages', descriptions: algebraicRules(algebraic) }]
+    if (grid) return sizedRuleSections(grid, sized?.rules ?? [])
+    return [{ id: 'classic' as const, title: 'Normal Sudoku', descriptions: [VARIANTS.classic.rule] }]
+  }, [puzzle, variant?.fog, algebraic, grid, sized])
   const solutionIdentity = useMemo(() => puzzleIdentity({ givens, variant, algebraic, grid, sized }), [givens, variant, algebraic, grid, sized])
   const verifiedOriginal = useMemo(() => hasUniquenessProof({ givens, variant, grid, source, uniquenessProof }),
     [givens, variant, grid, source, uniquenessProof])
