@@ -7,7 +7,7 @@ import { WINDOKU_REGIONS, isPlayablePuzzle, variantName, variantRuleDescriptions
 import { countMixedSolutions } from './helpers/mixed-oracle.ts'
 import { mixedFixtures } from './helpers/mixed-fixtures.ts'
 import { coachCode as coach } from './helpers/coach-code.ts'
-import { jigsawMembership, MINI_GRID } from '../src/sudoku/grid.ts'
+import { jigsawMembership, MINI_GRID, SIX_BOXLESS_GRID } from '../src/sudoku/grid.ts'
 import { conflictsOf, EMPTY, enter, makeGame } from '../src/sudoku/game.ts'
 import { detectPuzzle, MAX_IMPORT_LENGTH } from '../src/sudoku/puzzle-import.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
@@ -663,6 +663,20 @@ test('supported SudokuPad hosts, compact codes, and encoded f-puzzles exports pr
   for (const input of [`scf${shortGrid}`, `fpuz${code}`, `fpuzzles${code}`]) {
     assert.equal((await detectPuzzle(input)).givens, STARTER, input)
   }
+})
+
+test('imports the published Chaos Construction: Seven puzzle and thermometers', async () => {
+  const puzzle = await detectPuzzle('https://sudokupad.app/xqp0zvrs5f')
+  assert.equal(puzzle.format, 'SudokuPad')
+  assert.equal(puzzle.title, 'Chaos Construction: Seven')
+  assert.equal(puzzle.sizedAuthor, 'Phistomefel')
+  assert.equal(puzzle.givens, '0'.repeat(36))
+  assert.deepEqual(puzzle.grid, SIX_BOXLESS_GRID)
+  assert.deepEqual(puzzle.sizedRules, [
+    { type: 'chaos-construction' },
+    { type: 'thermometer', cells: [9, 8] },
+    { type: 'thermometer', cells: [15, 21, 26] },
+  ])
 })
 
 test('SudokuPad endless links preserve Windoku and X-Sudoku rules', async ({ mock }) => {

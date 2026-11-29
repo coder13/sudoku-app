@@ -5,15 +5,17 @@ import { isQuadrupleRule, quadrupleCells } from './variants.ts'
 
 const ALL_DIGITS = 511
 const digitMask = (digit: number) => 1 << (digit - 1)
+const ODD_DIGITS = 0b101010101
+const EVEN_DIGITS = 0b010101010
 
-function thermometerSupport(cells: readonly number[], values: string) {
+function thermometerSupport(cells: readonly number[], values: string, minimumStep = 1) {
   const low: number[] = []
   let minimum = 1
   for (const cell of cells) {
     const placed = Number(values[cell])
     if (placed && placed < minimum || minimum > 9) return
     low.push(placed || minimum)
-    minimum = (placed || minimum) + 1
+    minimum = (placed || minimum) + minimumStep
   }
   const masks: number[] = []
   let maximum = 9
@@ -22,9 +24,16 @@ function thermometerSupport(cells: readonly number[], values: string) {
     const high = placed || maximum
     if (high > maximum || low[i] > high) return
     masks[i] = (1 << high) - digitMask(low[i])
-    maximum = high - 1
+    maximum = high - minimumStep
   }
   return masks
+}
+
+function bulblessThermometerSupport(cells: readonly number[], values: string) {
+  const rising = thermometerSupport(cells, values)
+  const falling = thermometerSupport([...cells].reverse(), values)
+  if (!rising && !falling) return
+  return cells.map((_, index) => (rising?.[index] ?? 0) | (falling?.[cells.length - index - 1] ?? 0))
 }
 
 const quadrupleSums = (() => {
@@ -90,14 +99,15 @@ function quadrupleSupport(cells: readonly number[], required: readonly number[],
   return support[0] ? support : undefined
 }
 
-type PlacedRule = Extract<VariantRule, { type: 'parity' | 'digit-restriction' | 'thermometer' | 'inside-grid' | 'consecutive-run' | 'quadruple' | 'quadruple-sum' | 'lettered-quadruples' }>
+type PlacedRule = Extract<VariantRule, { type: 'parity' | 'digit-restriction' | 'thermometer' | 'slow-thermometer' | 'fast-thermometer' | 'bulbless-thermometer' | 'inside-grid' | 'consecutive-run' | 'quadruple' | 'quadruple-sum' | 'lettered-quadruples' }>
 
 /** Local restrictions from placed digits. Other rules still contribute their own checks. */
 export function variantPlacedRuleState(puzzle: VariantPuzzle | undefined, values: string) {
   const conditionalNeighbors = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'conditional-neighbor' }> => rule.type === 'conditional-neighbor') ?? []
-  const rules = puzzle?.rules?.filter((rule): rule is PlacedRule => rule.type === 'parity' || rule.type === 'digit-restriction' || rule.type === 'thermometer' || rule.type === 'inside-grid' || rule.type === 'lettered-quadruples' ||
+  const parityLines = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'same-parity-line' | 'parity-line' }> => rule.type === 'same-parity-line' || rule.type === 'parity-line') ?? []
+  const rules = puzzle?.rules?.filter((rule): rule is PlacedRule => rule.type === 'parity' || rule.type === 'digit-restriction' || rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' || rule.type === 'bulbless-thermometer' || rule.type === 'inside-grid' || rule.type === 'lettered-quadruples' ||
     rule.type === 'consecutive-run' && rule.fromBulb || isQuadrupleRule(rule))
-  if (!rules?.length && !conditionalNeighbors.length) return
+  if (!rules?.length && !conditionalNeighbors.length && !parityLines.length) return
   const allowed = Array<number>(81).fill(ALL_DIGITS)
   const conflicts = new Set<number>()
   for (const rule of conditionalNeighbors) {
@@ -165,12 +175,46 @@ export function variantPlacedRuleState(puzzle: VariantPuzzle | undefined, values
       }
       continue
     }
-    const cells = rule.type === 'thermometer' ? rule.cells : quadrupleCells(rule.topLeft)
-    const support = rule.type === 'thermometer'
-      ? thermometerSupport(cells, values) : quadrupleSupport(cells, rule.digits, values, puzzle?.regions, rule.type === 'quadruple-sum')
+    const isThermometer = rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' || rule.type === 'bulbless-thermometer'
+    const cells = isThermometer ? rule.cells : quadrupleCells(rule.topLeft)
+    const support = isThermometer
+      ? rule.type === 'bulbless-thermometer' ? bulblessThermometerSupport(cells, values)
+        : thermometerSupport(cells, values, rule.type === 'slow-thermometer' ? 0 : rule.type === 'fast-thermometer' ? rule.minStep : 1)
+      : quadrupleSupport(cells, rule.digits, values, puzzle?.regions, rule.type === 'quadruple-sum')
     for (const [i, cell] of cells.entries()) {
       if (!support && values[cell] !== '0') conflicts.add(cell)
       else if (support && values[cell] === '0') allowed[cell] &= support[i]
+    }
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const rule of parityLines) for (let index = 1; index < rule.cells.length; index++) {
+      const left = rule.cells[index - 1], right = rule.cells[index]
+      const leftPlaced = values[left] !== '0', rightPlaced = values[right] !== '0'
+      const leftDomain = leftPlaced ? digitMask(Number(values[left])) : allowed[left]
+      const rightDomain = rightPlaced ? digitMask(Number(values[right])) : allowed[right]
+      const leftOdd = leftDomain & ODD_DIGITS, leftEven = leftDomain & EVEN_DIGITS
+      const rightOdd = rightDomain & ODD_DIGITS, rightEven = rightDomain & EVEN_DIGITS
+      const sameParity = rule.type === 'same-parity-line'
+      let leftSupport = 0, rightSupport = 0
+      if (sameParity) {
+        if (leftOdd && rightOdd) { leftSupport |= leftOdd; rightSupport |= rightOdd }
+        if (leftEven && rightEven) { leftSupport |= leftEven; rightSupport |= rightEven }
+      } else {
+        if (leftOdd && rightEven) { leftSupport |= leftOdd; rightSupport |= rightEven }
+        if (leftEven && rightOdd) { leftSupport |= leftEven; rightSupport |= rightOdd }
+      }
+      if (leftPlaced && !leftSupport) conflicts.add(left)
+      else if (!leftPlaced) {
+        const next = allowed[left] & leftSupport
+        if (next !== allowed[left]) { allowed[left] = next; changed = true }
+      }
+      if (rightPlaced && !rightSupport) conflicts.add(right)
+      else if (!rightPlaced) {
+        const next = allowed[right] & rightSupport
+        if (next !== allowed[right]) { allowed[right] = next; changed = true }
+      }
     }
   }
   return { allowed, conflicts }

@@ -362,7 +362,11 @@ pub(super) fn build(
                     .into_iter()
                     .map(|cells| {
                         let sum = cells.iter().map(|&cell| u16::from(solution[cell])).sum();
-                        KillerCage { cells, sum }
+                        KillerCage {
+                            cells,
+                            sum,
+                            ignored_cells: None,
+                        }
                     })
                     .collect();
                 PuzzleRule::KillerCages { cages, cover_grid }

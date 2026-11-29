@@ -250,6 +250,7 @@ fn numeric_rules_distinguish_the_exact_outcomes() {
             PuzzleRule::Renban {
                 cells: vec![1, 2, 0],
                 segments: None,
+                ignored_cells: None,
             },
             [8, 9],
             [5, 9],
@@ -275,6 +276,7 @@ fn numeric_rules_distinguish_the_exact_outcomes() {
                 cages: vec![KillerCage {
                     cells: vec![0, 1],
                     sum: 8,
+                    ignored_cells: None,
                 }],
                 cover_grid: false,
             },

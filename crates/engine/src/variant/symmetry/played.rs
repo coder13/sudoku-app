@@ -22,6 +22,7 @@ pub(super) fn key(puzzle: &VariantPuzzle) -> VariantPuzzle {
     // segmentation or repeated edges. Keep this normalization private to played
     // exclusions; public definitions and proof indices retain the original paths.
     let mut whispers = std::collections::BTreeMap::<[usize; 2], u8>::new();
+    let mut parity_lines = std::collections::BTreeSet::<(bool, [usize; 2])>::new();
     logical.rules.retain(|rule| {
         if let PuzzleRule::Whispers {
             cells,
@@ -35,6 +36,15 @@ pub(super) fn key(puzzle: &VariantPuzzle) -> VariantPuzzle {
                     .entry(pair)
                     .and_modify(|gap| *gap = (*gap).max(*min_difference))
                     .or_insert(*min_difference);
+            }
+            false
+        } else if let PuzzleRule::SameParityLine { cells } | PuzzleRule::ParityLine { cells } = rule
+        {
+            let same_parity = matches!(rule, PuzzleRule::SameParityLine { .. });
+            for edge in cells.windows(2) {
+                let mut pair = [edge[0], edge[1]];
+                pair.sort_unstable();
+                parity_lines.insert((same_parity, pair));
             }
             false
         } else {
@@ -51,6 +61,19 @@ pub(super) fn key(puzzle: &VariantPuzzle) -> VariantPuzzle {
                     min_difference,
                 }),
         );
+    logical
+        .rules
+        .extend(parity_lines.into_iter().map(|(same_parity, cells)| {
+            if same_parity {
+                PuzzleRule::SameParityLine {
+                    cells: cells.to_vec(),
+                }
+            } else {
+                PuzzleRule::ParityLine {
+                    cells: cells.to_vec(),
+                }
+            }
+        }));
     for rule in &mut logical.rules {
         match rule {
             PuzzleRule::Palindrome { segments, .. }
@@ -85,7 +108,9 @@ pub(super) fn key(puzzle: &VariantPuzzle) -> VariantPuzzle {
 fn normalize_sum_paths(rules: &mut [PuzzleRule]) {
     for rule in rules {
         match rule {
-            PuzzleRule::Arrow { cells, .. } => cells.sort_unstable(),
+            PuzzleRule::Arrow { cells, .. }
+            | PuzzleRule::AverageArrow { cells, .. }
+            | PuzzleRule::ProductArrow { cells, .. } => cells.sort_unstable(),
             PuzzleRule::RegionSum { cells, .. } if cells.first() > cells.last() => cells.reverse(),
             PuzzleRule::LittleKiller {
                 cells, direction, ..

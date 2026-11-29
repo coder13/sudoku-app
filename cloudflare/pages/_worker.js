@@ -554,6 +554,9 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     return rule.paths.every((path, index) => rule.paths.slice(0, index).every(previous =>
       !samePath(path, previous) && !samePath(path, [...previous].reverse())))
   }
+  const chaosConstruction = rule => noRegions && size === 6 &&
+    fields(rule, { type: oneOf('chaos-construction') }, { boundaryClues: list(pair, 0, 60) }) &&
+    (!rule.boundaryClues || new Set(rule.boundaryClues.map(([a, b]) => Math.min(a, b) * size ** 2 + Math.max(a, b))).size === rule.boundaryClues.length)
   const validCage = cage => {
     if (!fields(cage, { cells: list(cell, 1, size), sum: integer(1, size * (size + 1) / 2) })) return false
     const count = cage.cells.length
@@ -565,7 +568,7 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     return true
   }
   valid = rule => fields(rule, { type: oneOf('diagonal'), diagonal: oneOf('main', 'anti') }) ||
-    outsideText(rule) || sumModulo(rule) || alternatives(rule) ||
+    outsideText(rule) || sumModulo(rule) || alternatives(rule) || chaosConstruction(rule) ||
     fields(rule, { type: oneOf('anti-king', 'anti-knight') }) ||
     (fields(rule, { type: oneOf('inequality'), less: cell, greater: cell }) && rule.less !== rule.greater && sharesGridEdge(rule.less, rule.greater, size)) ||
     (fields(rule, { type: oneOf('minimum', 'maximum'), cells: list(cell, 1, size * size) },
@@ -586,6 +589,8 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     (fields(rule, { type: oneOf('parity-line'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
       rule.cells.every((index, offset) => offset === 0 || sharesGridEdge(index, rule.cells[offset - 1], size))) ||
     (fields(rule, { type: oneOf('slow-thermometer'), cells: list(cell, 2, size) }) && new Set(rule.cells).size === rule.cells.length) ||
+    (size === 9 && fields(rule, { type: oneOf('fast-thermometer'), cells: list(cell, 2, size), minStep: integer(2, 3) }) &&
+      new Set(rule.cells).size === rule.cells.length && rule.cells.length <= Math.floor((size - 1) / rule.minStep) + 1) ||
     (fields(rule, { type: oneOf('corner-kropki') }, { consecutive: cornerMarks, ratioTwo: cornerMarks }) &&
       ((rule.consecutive?.length ?? 0) > 0 || (rule.ratioTwo?.length ?? 0) > 0)) ||
     (fields(rule, { type: oneOf('nonogram'), axis: oneOf('row', 'column'), index: integer(0, size - 1),
@@ -645,6 +650,8 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     (fields(rule, { type: oneOf('little-killer'), direction: diagonalDirection,
       cells: value => littleKillerRay(value, rule.direction), sum: value => Number.isInteger(value) && value >= rule.cells.length && value <= size * rule.cells.length })) ||
     (fields(rule, { type: oneOf('thermometer'), cells: list(cell, 2, size) }) && new Set(rule.cells).size === rule.cells.length) ||
+    (fields(rule, { type: oneOf('bulbless-thermometer'), cells: list(cell, 2, 9) }) &&
+      new Set(rule.cells).size === rule.cells.length) ||
     (fields(rule, { type: oneOf('palindrome'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
       rule.cells.every((index, offset) => offset === 0 || sharesGridEdge(index, rule.cells[offset - 1], size))) ||
     (fields(rule, { type: oneOf('renban'), cells: list(cell, 1, size) }, { segments: drawing }) && coversCells(rule)) ||
@@ -783,6 +790,11 @@ const aqreRegion = value => fields(value, { cells: uniqueCells(1, 81) }, { count
   connectedCells(value.cells, 9) && (!value.count || value.count.type === 'fixed'
     ? !value.count || value.count.value <= value.cells.length
     : value.cells.includes(value.count.cell))
+const ambiguousLine = value => fields(value, {
+  cells: uniqueCells(3, 81),
+  interpretations: list(oneOf('entropic', 'modular', 'parity-line'), 3, 3),
+  exactly: integer(2, 2),
+}) && new Set(value.interpretations).size === 3
 const aqreRule = value => fields(value, {
   type: oneOf('aqre'), kind: oneOf('snake', 'plus'), regions: list(aqreRegion, 1, 81),
   givenShades: list(shade => fields(shade, { cell, shade: oneOf('unshaded', 'shaded') }), 0, 81),
@@ -794,6 +806,7 @@ const aqreRule = value => fields(value, {
   (value.kind !== 'plus' || value.regions.every(region => region.count?.type === 'digit-cell'))
 const ruleFields = {
   'adjacent-total': [{ cells: list(cell, 2, 2), sum: integer(3, 17) }],
+  'ambiguous-lines': [{ lines: list(ambiguousLine, 1, 81) }],
   between: [{ cells: list(cell, 3, 81) }],
   lockout: [{ cells: uniqueCells(2, 81) }],
   clone: [{ groups: list(list(cell, 2, 81), 1) }],
@@ -814,6 +827,8 @@ const ruleFields = {
   'region-sum': [{ cells }, { groupByRegion: boolean, segments }],
   renban: [{ cells: list(cell, 1, 9) }, { segments }],
   whispers: [{ cells: list(cell, 2, 82), minDifference: integer(1, 8) }],
+  'same-parity-line': [{ cells: list(cell, 2, 82) }],
+  'parity-line': [{ cells: list(cell, 2, 82) }],
   'x-sum': [{ direction, cells: house, sum: integer(1, 45) }],
   'terrain-sandwich': [{ direction, cells: house, maximum: integer(-14, 126), transforms: list(terrainTransform, 9, 9) }],
   'unknown-cage-sums': [{ cages: list(cage => list(cell, 1, 9)(cage), 15, 15),
@@ -824,6 +839,7 @@ const ruleFields = {
   arrow: [{ circle: cell, cells }],
   'pill-arrow': [{ pill: uniqueCells(2, 2), cells: uniqueCells(1, 79) }, { fromTens: boolean }],
   diagonal: [{ diagonal: oneOf('main', 'anti') }],
+  kurodoko: [{ clueCells: uniqueCells(1, 81) }],
   'extra-house': [{ cells: house }],
   'distinct-cells': [{ cells: uniqueCells(2, 8) }, { color: clueColor }],
   'consecutive-run': [{ cells: uniqueCells(2, 9) }, { color: clueColor, fromBulb: boolean }],
@@ -839,6 +855,9 @@ const ruleFields = {
   sandwich: [{ direction, cells: house, sum: integer(0, 35) }],
   skyscrapers: [{ direction, cells: house, count: integer(1, 9) }],
   thermometer: [{ cells: list(cell, 2, 81) }],
+  'slow-thermometer': [{ cells: list(cell, 2, 81) }],
+  'fast-thermometer': [{ cells: list(cell, 2, 5), minStep: integer(2, 3) }],
+  'bulbless-thermometer': [{ cells: list(cell, 2, 9) }],
 }
 const rule = value => {
   if (value?.type === 'labeled-dots') return numberedDotRule(value, 9)
@@ -846,6 +865,9 @@ const rule = value => {
   if (typeof value?.type !== 'string' || !Object.hasOwn(ruleFields, value.type)) return false
   const [required, optional] = ruleFields[value.type]
   if (!fields(value, { type: oneOf(value.type), ...required }, optional)) return false
+  if (value.type === 'fast-thermometer' && (new Set(value.cells).size !== value.cells.length ||
+    value.cells.length > Math.floor(8 / value.minStep) + 1)) return false
+  if (value.type === 'bulbless-thermometer' && new Set(value.cells).size !== value.cells.length) return false
   if (value.type === 'terrain-sandwich') return outsideNineRay(value.cells, value.direction)
   if (value.type === 'digit-order') {
     if (new Set(value.cells).size !== 9 || ![[1, 2, 3], [4, 5, 6], [7, 8, 9]].some(group =>
@@ -891,25 +913,99 @@ const rule = value => {
   return Math.abs(Math.floor(a / 9) - Math.floor(b / 9)) <= 1 && Math.abs(a % 9 - b % 9) <= 1 &&
     !value.cells.some(cell => value.pill.includes(cell))
 }
-const variantRules = value => list(rule, 0)(value) && value.filter(rule => rule.type === 'lettered-quadruples').length <= 1
+const variantRules = (value, givenText) => list(rule, 0)(value) && value.filter(rule => rule.type === 'lettered-quadruples').length <= 1 &&
+  value.filter(rule => rule.type === 'kurodoko').length <= 1 &&
+  value.filter(rule => rule.type === 'kurodoko').every(rule => rule.clueCells.every(cell => givenText[cell] !== '0'))
 const variant = (value, grid) => fields(value, {
   id: id => typeof id === 'string' && (['jigsaw', 'windoku', 'mixed'].includes(id) || Object.hasOwn(ruleFields, id)),
-  puzzle: puzzle => fields(puzzle, { version: oneOf(1), givens: oneOf(grid) }, { regions, rules: variantRules, extendedLogic: boolean }),
+  puzzle: puzzle => fields(puzzle, { version: oneOf(1), givens: oneOf(grid) }, {
+    regions, rules: rules => variantRules(rules, puzzle.givens), extendedLogic: boolean,
+  }),
 }, { fog: fog => value.id === 'mixed' && fields(fog, { initialCells: cells }, { cellColors }) && new Set(fog.initialCells).size === fog.initialCells.length })
 const collection = value => fields(value, {
   collectionId: id => typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id),
   puzzleId: id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id),
 })
+const rollDefinition = value => fields(value, {
+  version: oneOf(1),
+  title: title => typeof title === 'string' && title.trim().length > 0 && title.length <= 72,
+  givens: digits => typeof digits === 'string' && /^[0-9]{108}$/.test(digits),
+  roll: definition => fields(definition, {
+    code: code => typeof code === 'string' && code.length <= 10_000 && /^(?:scl|ctc)[A-Za-z0-9+/=]+$/i.test(code),
+  }),
+})
+function validDeconstructionProgress(progress, data) {
+  const digits = value => typeof value === 'string' && /^[0-9]{121}$/.test(value)
+  if (!fields(progress, {
+    entries: digits,
+    boxOrigins: list(integer(0, 120), 0, 9),
+    emptyCells: list(integer(0, 120), 0, 121),
+  })) return false
+  const active = new Set()
+  const origins = new Set()
+  for (const origin of progress.boxOrigins) {
+    const row = Math.floor(origin / 11), column = origin % 11
+    if (row > 8 || column > 8 || origins.has(origin)) return false
+    origins.add(origin)
+    for (let r = row; r < row + 3; r++) for (let c = column; c < column + 3; c++) {
+      const cell = r * 11 + c
+      if (active.has(cell)) return false
+      active.add(cell)
+    }
+  }
+  if (new Set(progress.emptyCells).size !== progress.emptyCells.length ||
+    progress.emptyCells.some(cell => active.has(cell) || data.givens[cell] !== '0') ||
+    [...progress.entries].some((digit, cell) => (!active.has(cell) || data.givens[cell] !== '0') && digit !== '0')) return false
+  return true
+}
+const deconstructionDefinition = value => fields(value, {
+  version: oneOf(1),
+  title: title => typeof title === 'string' && title.trim().length > 0 && title.length <= 72,
+  givens: digits => typeof digits === 'string' && /^[0-9]{121}$/.test(digits),
+  deconstruction: definition => fields(definition, {
+    code: code => typeof code === 'string' && code.length <= 10_000 && /^(?:scl|ctc)[A-Za-z0-9+/=]+$/i.test(code),
+  }),
+}, { progress: progress => validDeconstructionProgress(progress, value) })
 
 function canonicalDefinition(data) {
   return JSON.stringify(data, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
 }
 
+function validChaosProgress(progress, data) {
+  const givenText = data.givens
+  const grid = data.grid
+  const rules = data.sizedRules
+  if (grid?.size !== 6 || grid.noRegions !== true || !Array.isArray(rules) ||
+    !rules.some(rule => rule?.type === 'chaos-construction') ||
+    !fields(progress, { entries: value => givens(value, 6) }, {
+      regionEdges: value => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length <= 60 &&
+        Object.entries(value).every(([key, relation]) => {
+          const match = /^(0|[1-9]\d*):(0|[1-9]\d*)$/.exec(key)
+          if (!match || relation !== 'boundary' && relation !== 'join') return false
+          const a = Number(match[1]), b = Number(match[2])
+          return a < b && b < 36 && sharesGridEdge(a, b, 6)
+        }),
+    })) return false
+  if ([...progress.entries].some((digit, cell) => givenText[cell] !== '0' && digit !== '0')) return false
+  return true
+}
+
+function validKurodokoProgress(progress, data) {
+  const rules = data.variant?.puzzle?.rules
+  const kurodokoRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'kurodoko') : []
+  if (kurodokoRules.length !== 1 || !fields(progress, {
+    entries: value => typeof value === 'string' && /^0{81}$/.test(value),
+    shades: value => typeof value === 'string' && /^[012]{81}$/.test(value) && /[12]/.test(value),
+  })) return false
+  return kurodokoRules[0].clueCells.every(cell => progress.shades[cell] !== '2')
+}
+
 async function sharePuzzle(request, db, path) {
   if (path === 'shares' && request.method === 'POST') {
     const data = await input(request, maxDefinitionBytes, 'This puzzle definition is too large to share.')
-    if (!fields(data, {
+    const valid = Object.hasOwn(data, 'roll') ? rollDefinition(data)
+      : Object.hasOwn(data, 'deconstruction') ? deconstructionDefinition(data) : fields(data, {
       version: oneOf(1), title: title => typeof title === 'string' && title.trim().length > 0 && title.length <= 72,
       givens: value => givens(value, data.grid?.size),
     }, { grid: sizedGrid, algebraic: value => data.grid?.size === 4 && algebraic(value),
@@ -921,8 +1017,10 @@ async function sharePuzzle(request, db, path) {
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => data.grid === undefined && data.variant && data.variant.fog === undefined && authoredArtwork(value),
-      whispersGuide: value => data.variant?.id === 'whispers' && value === true }) ||
-      (data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))) {
+      progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data),
+      whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
+      !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))
+    if (!valid) {
       throw new HttpError(400, 'Invalid puzzle definition.')
     }
     const id = crypto.randomUUID()

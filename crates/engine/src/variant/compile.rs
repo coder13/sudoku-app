@@ -3,10 +3,11 @@
 use std::sync::OnceLock;
 
 use super::{
-    AqreConstraint, CompiledConditionalNeighbor, CompiledMagicSquare, CompiledNeighborMatch,
-    CompiledUnknownCageSums, CompiledVariant, LetteredQuadruples, LineConstraint, PuzzleRule,
-    Quadruple, RegionLayout, VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse,
-    VariantHouseKind, VariantPuzzle, cell_mask, cells_in,
+    AqreConstraint, ColoredGroupsConstraint, CompiledConditionalNeighbor, CompiledMagicSquare,
+    CompiledNeighborMatch, CompiledUnknownCageSums, CompiledVariant, KurodokoConstraint,
+    LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple, RegionLayout,
+    VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse, VariantHouseKind, VariantPuzzle,
+    cell_mask, cells_in,
     lines::{TerrainSandwichCache, compile_line_sums},
     pairs::{PairCompiler, positive_sums},
 };
@@ -79,6 +80,8 @@ impl VariantPuzzle {
             global_entropy_groups: [0b000000111, 0b000111000, 0b111000000],
             entropy_window_groups: Vec::new(),
             aqre_rules: Vec::new(),
+            kurodoko: None,
+            colored_groups: None,
             pair_clues: Vec::new(),
             positive_sums: Vec::new(),
             pair_clue_memberships: std::array::from_fn(|_| Vec::new()),
@@ -128,16 +131,11 @@ impl VariantPuzzle {
                     compiled.add_house(house, cells)?;
                 }
                 PuzzleRule::KillerCages { cages, cover_grid } => {
-                    let first_cage = compiled.cages.len();
                     for (cage_index, cage) in cages.iter().enumerate() {
                         compiled.add_cage(cage, index, cage_index, &mut occupied_cages)?;
                     }
                     if *cover_grid
-                        && compiled.cages[first_cage..]
-                            .iter()
-                            .map(|cage| cage.cells.len())
-                            .sum::<usize>()
-                            != CELLS
+                        && cages.iter().map(|cage| cage.cells.len()).sum::<usize>() != CELLS
                     {
                         return Err(VariantDefinitionError::IncompleteCages);
                     }
@@ -199,6 +197,16 @@ impl VariantPuzzle {
                     )?;
                     compiled.lines.push(line);
                 }
+                PuzzleRule::AmbiguousLines { lines } => {
+                    if lines.is_empty() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    for line in lines {
+                        compiled
+                            .lines
+                            .push(LineConstraint::compile_ambiguous(index, line)?);
+                    }
+                }
                 PuzzleRule::Aqre {
                     kind,
                     regions,
@@ -210,6 +218,24 @@ impl VariantPuzzle {
                     let aqre = AqreConstraint::compile(*kind, regions, given_shades)
                         .map_err(|_| VariantDefinitionError::InvalidRule(index))?;
                     compiled.aqre_rules.push(aqre);
+                }
+                PuzzleRule::Kurodoko { clue_cells } => {
+                    if compiled.kurodoko.is_some() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    compiled.kurodoko = Some(
+                        KurodokoConstraint::compile(clue_cells, &self.givens)
+                            .map_err(|_| VariantDefinitionError::InvalidRule(index))?,
+                    );
+                }
+                PuzzleRule::ColoredGroups { clue_cells } => {
+                    if compiled.colored_groups.is_some() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    compiled.colored_groups = Some(
+                        ColoredGroupsConstraint::compile(clue_cells)
+                            .map_err(|_| VariantDefinitionError::InvalidRule(index))?,
+                    );
                 }
                 PuzzleRule::Quadruple { top_left, digits }
                 | PuzzleRule::QuadrupleSum { top_left, digits } => {
@@ -271,8 +297,11 @@ impl VariantPuzzle {
                         )?);
                 }
                 PuzzleRule::Arrow { .. }
+                | PuzzleRule::AverageArrow { .. }
+                | PuzzleRule::ProductArrow { .. }
                 | PuzzleRule::PillArrow { .. }
                 | PuzzleRule::Renban { .. }
+                | PuzzleRule::BulblessThermometer { .. }
                 | PuzzleRule::ConsecutiveRun { .. }
                 | PuzzleRule::DistinctCells { .. }
                 | PuzzleRule::InsideGrid { .. }
@@ -310,8 +339,12 @@ impl VariantPuzzle {
                 | PuzzleRule::Xv { .. }
                 | PuzzleRule::AdjacentTotal { .. }
                 | PuzzleRule::Thermometer { .. }
+                | PuzzleRule::SlowThermometer { .. }
+                | PuzzleRule::FastThermometer { .. }
                 | PuzzleRule::Palindrome { .. }
-                | PuzzleRule::Whispers { .. } => {
+                | PuzzleRule::Whispers { .. }
+                | PuzzleRule::SameParityLine { .. }
+                | PuzzleRule::ParityLine { .. } => {
                     pairs.compile_rule(&mut compiled, index, rule)?;
                 }
             }
@@ -392,6 +425,8 @@ impl VariantPuzzle {
         if compiled.global_entropy.is_some()
             || compiled.lettered_quadruples.is_some()
             || !compiled.aqre_rules.is_empty()
+            || compiled.kurodoko.is_some()
+            || compiled.colored_groups.is_some()
         {
             compiled.extra_rule_cells = (1u128 << CELLS) - 1;
         }

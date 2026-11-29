@@ -316,7 +316,8 @@ fn generated_clues_read_their_values_and_directions_from_the_sampled_solution() 
     assert!(result.puzzle.rules.contains(&PuzzleRule::KillerCages {
         cages: vec![KillerCage {
             cells: vec![0, 1],
-            sum: 8
+            sum: 8,
+            ignored_cells: None,
         }],
         cover_grid: false,
     }));
@@ -423,6 +424,7 @@ fn drawing_metadata_cannot_bypass_logical_puzzle_exclusions() {
         PuzzleRule::Renban {
             cells: vec![0, 3],
             segments: None,
+            ignored_cells: None,
         },
         PuzzleRule::RegionSum {
             cells: vec![0, 1, 5],
@@ -438,7 +440,9 @@ fn drawing_metadata_cannot_bypass_logical_puzzle_exclusions() {
         let mut equivalent = generated.puzzle;
         match &mut equivalent.rules[0] {
             PuzzleRule::Palindrome { cells, segments }
-            | PuzzleRule::Renban { cells, segments }
+            | PuzzleRule::Renban {
+                cells, segments, ..
+            }
             | PuzzleRule::RegionSum {
                 cells, segments, ..
             } => *segments = Some(vec![cells.clone()]),

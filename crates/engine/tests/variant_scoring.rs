@@ -198,9 +198,14 @@ fn estimate(deduction: &VariantDeduction, puzzle: &VariantPuzzle) -> u16 {
         }
         // Read the shared set and check each inside row and column.
         InsideGrid => 20 + 4 * (cells.len() as u16).isqrt(),
-        Kropki | Xv | AdjacentTotal | Thermometer | Between | Lockout | Whispers | Entropic
-        | Modular | DigitOrder | GlobalEntropy | Quadruple => 14 + span + choices,
-        CageCombinations | Arrow | PillArrow | LittleKiller => 24 + span + 2 * choices,
+        Kropki | Xv | AdjacentTotal | Thermometer | SlowThermometer | BulblessThermometer
+        | Between | Lockout | Whispers | SameParityLine | ParityLine | Entropic | Modular
+        | DigitOrder | GlobalEntropy | Quadruple => 14 + span + choices,
+        // Compare each candidate sequence with three patterns and require exactly two.
+        AmbiguousLine => 32 + span + 2 * choices,
+        CageCombinations | Arrow | AverageArrow | ProductArrow | PillArrow | LittleKiller => {
+            24 + span + 2 * choices
+        }
         Renban | RegionSum => 28 + span + 2 * choices,
         RenbanLockedDigit => 24 + span + choices,
         RenbanHouseSupport => 22 + span + 2 * choices,
@@ -277,6 +282,18 @@ fn focused_examples_keep_their_technique_and_bill_once_per_deduction() {
                 .map(VariantTechnique::Classic),
             );
         }
+        if matches!(
+            technique,
+            VariantTechnique::SlowThermometer | VariantTechnique::BulblessThermometer
+        ) {
+            // These examples also need the standard Classic order to finish their grids.
+            order.extend(
+                Technique::default_order()
+                    .iter()
+                    .copied()
+                    .map(VariantTechnique::Classic),
+            );
+        }
         if technique == VariantTechnique::MatchingLayoutForcing {
             order.extend([
                 VariantTechnique::MatchingDigitContradiction,
@@ -287,7 +304,7 @@ fn focused_examples_keep_their_technique_and_bill_once_per_deduction() {
                 VariantTechnique::Classic(Technique::HiddenPair),
             ]);
         }
-        for example in examples {
+        for (index, example) in examples.into_iter().enumerate() {
             let position = example.position;
             let trace = position.solve_logically(&order).unwrap();
             assert_eq!(trace.steps[0].technique, technique);
@@ -302,12 +319,23 @@ fn focused_examples_keep_their_technique_and_bill_once_per_deduction() {
             );
             assert_eq!(trace.rating, position.rate(&order).unwrap());
             let SolveStatus::Solved(difficulty) = trace.rating.status else {
-                panic!("{} calibration path stalled", technique.id());
+                panic!(
+                    "{} calibration path {index} stalled after {:?}",
+                    technique.id(),
+                    trace.rating.counts
+                );
             };
             assert_eq!(trace.rating.technique_order, order);
             let expected_version = match technique {
                 VariantTechnique::GroupOrderElimination => VARIANT_SCORING_VERSION + 1,
                 VariantTechnique::ConditionalNeighbor => VARIANT_SCORING_VERSION + 2,
+                VariantTechnique::SlowThermometer
+                | VariantTechnique::BulblessThermometer
+                | VariantTechnique::SameParityLine
+                | VariantTechnique::ParityLine
+                | VariantTechnique::AmbiguousLine
+                | VariantTechnique::AverageArrow
+                | VariantTechnique::ProductArrow => VARIANT_SCORING_VERSION + 5,
                 _ => VARIANT_SCORING_VERSION,
             };
             assert_eq!(trace.rating.scoring_version, expected_version);

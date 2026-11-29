@@ -7,6 +7,7 @@ import { type CellAnnotation, type CandidateAnnotation } from './BoardAnnotation
 import { colorTone, colorToneStyle } from './color-tone'
 import { cellColorGradient } from './cell-color-gradient'
 import { candidateMarkDescriptions } from './board-mark-resolution'
+import type { ChaosRegionEdgeRelation } from '../sudoku/chaos-construction.ts'
 
 export type CandidateSlot = Candidate & { slotted: boolean }
 
@@ -40,6 +41,8 @@ export type CellGeometry = {
   boxEdge: boolean
   regionRight: boolean
   regionBottom: boolean
+  regionMarkRight?: ChaosRegionEdgeRelation
+  regionMarkBottom?: ChaosRegionEdgeRelation
   wrapTop: boolean
   wrapRight: boolean
   wrapBottom: boolean
@@ -74,7 +77,9 @@ export type BoardCellContent = {
 
 export type BoardCellAppearance = {
   cellAnnotation?: CellAnnotation
-  aqreShade?: 'unshaded' | 'shaded'
+  cellShade?: 'unshaded' | 'shaded'
+  shadeCandidateMask?: number
+  shadeLabels?: 'light-dark' | 'shaded-unshaded' | 'color-one-color-two'
   candidateAnnotations?: ReadonlyMap<number, CandidateAnnotation>
   annotationsOnTop: boolean
   selected: boolean
@@ -158,7 +163,7 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
     digitSlots, annotatedSlots, candidateColors, importedCandidateColors, colorShades, importedColors,
   } = content
   const {
-    cellAnnotation, aqreShade, candidateAnnotations, annotationsOnTop, selected, selectionEdges, active, pointerFocused,
+    cellAnnotation, cellShade, shadeCandidateMask, shadeLabels, candidateAnnotations, annotationsOnTop, selected, selectionEdges, active, pointerFocused,
     error, related, matching, ruleHighlighted, cellHighlight, countHighlighted, candidateHighlightMask,
     highlightLabel, countLabel, linkTargetMask, highlightsLinkTargetCell, canSelectLinkCandidate,
     eraseChainNodes, highlightedLinkDigit, selectedCandidateMask,
@@ -251,7 +256,13 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
     regionAtCell !== undefined && `region ${regionAtCell + 1}`,
     cellAnnotation?.label,
     ...(setMarkers ? new Set(setMarkers.map(marker => marker.label)) : []),
-    aqreShade,
+    cellShade && (shadeLabels === 'light-dark'
+      ? cellShade === 'shaded' ? 'dark' : 'light'
+      : shadeLabels === 'color-one-color-two' ? cellShade === 'shaded' ? 'color two' : 'color one' : cellShade),
+    shadeCandidateMask !== undefined && shadeCandidateMask !== 0 && `${shadeLabels === 'color-one-color-two' ? 'color' : 'shade'} candidates ${[
+      shadeCandidateMask & 1 ? shadeLabels === 'light-dark' ? 'light' : shadeLabels === 'color-one-color-two' ? 'color one' : 'unshaded' : '',
+      shadeCandidateMask & 2 ? shadeLabels === 'light-dark' ? 'dark' : shadeLabels === 'color-one-color-two' ? 'color two' : 'shaded' : '',
+    ].filter(Boolean).join(' and ')}`,
     geometry.whispersLinks ? `Whispers neighbors need at least ${geometry.whispersLinks} distinct digit${geometry.whispersLinks === 1 ? '' : 's'}` : '',
     !fogged && geometry.clues,
     !value && candidateLabel,
@@ -275,7 +286,8 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
   const hasAnnotationFill = Boolean(cellAnnotation?.fill || cellAnnotation?.fills?.length)
   const classes = [
     'cell', canSelectLinkCandidate ? 'chain-cell-target' : '', fixed ? 'given' : 'entry', related ? 'peer' : '', matching ? 'matching' : '',
-    cellHighlight, countHighlighted ? 'candidate-count-match' : '', aqreShade && `aqre-${aqreShade}`,
+    cellHighlight, countHighlighted ? 'candidate-count-match' : '', cellShade && `cell-${cellShade}`,
+    shadeLabels === 'light-dark' && cellShade === 'shaded' ? 'cell-kurodoko-dark' : '',
     color ? `colored${colorShades && colorShades.length > 1 ? ' player-multi-colors' : ''}`
       : importedColors && (!hasAnnotationFill || annotationsOnTop) ? 'colored imported-colors' : '',
     !error && !annotationsOnTop && (cellAnnotation?.fills?.length ?? 0) > 1 ? 'cell-annotation-multi' : '',
@@ -367,13 +379,16 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
   ], [cageTotal, geometry.cageStyle, cellItems])
 
   return <Cell role="gridcell" data-cell={index} data-fogged={fogged || undefined} data-clone={geometry.cloneLabel} className={classes} style={renderedCellStyle} aria-label={label}
+    data-shade-candidates={shadeCandidateMask}
     data-region-color={geometry.regionColor} data-house-fill={geometry.houseFill || undefined}
     data-reference-highlight={cellAnnotation?.referenceHighlight || undefined}
     data-whispers-links={geometry.whispersLinks} data-pointer-focused={pointerFocused || undefined}
     aria-description={preview ? `${previewAction === 'add' ? 'Add' : 'Remove'} ${previewDigits.length === 1 ? 'candidate' : 'candidates'} ${previewDigits.join(', ')}` : undefined}
     data-box-edge={geometry.boxEdge || undefined} data-region-right={geometry.regionRight || undefined}
+    data-region-mark-right={geometry.regionMarkRight}
     data-rule-highlighted={ruleHighlighted || undefined} data-selection-edge={selectionEdges || undefined}
     data-region-bottom={geometry.regionBottom || undefined} data-alternate-box={geometry.alternateBox || undefined}
+    data-region-mark-bottom={geometry.regionMarkBottom}
     data-wrap-top={geometry.wrapTop || undefined} data-wrap-right={geometry.wrapRight || undefined}
     data-wrap-bottom={geometry.wrapBottom || undefined} data-wrap-left={geometry.wrapLeft || undefined}
     data-cage-total={cageTotal !== undefined || undefined}
@@ -386,6 +401,7 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
       selectCandidate(highlightedLinkDigit, visibleGridCandidates.includes(highlightedLinkDigit))
     } : undefined}
     onDoubleClick={onCellDoubleClick && ((event) => onCellDoubleClick(index, event))}>
+    {shadeCandidateMask !== undefined && shadeCandidateMask !== 0 && <span className={`shade-candidate-marker shade-candidate-${shadeCandidateMask}`} aria-hidden="true" />}
     {setStyle && <span className="cell-set-tint" aria-hidden="true" style={setStyle} />}
     {cellAnnotation?.referenceHighlight && !setStyle && <span className="cell-reference-wash" aria-hidden="true" />}
     <BoardMarks items={gridItems} group={candidateAction ? INTERACTIVE_CANDIDATE_GROUP : HIDDEN_CANDIDATE_GROUP} />

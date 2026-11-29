@@ -1,6 +1,7 @@
 #![cfg_attr(all(feature = "variants", feature = "generation", feature = "teaching"), doc = include_str!("../README.md"))]
 #![cfg_attr(not(all(feature = "variants", feature = "generation", feature = "teaching")), doc = include_str!("../BUILD_FEATURES.md"))]
 
+mod composite;
 #[cfg(any(feature = "generation", test))]
 mod generation;
 mod hints;
@@ -21,6 +22,10 @@ mod technique;
 #[cfg(feature = "variants")]
 mod variant;
 
+pub use composite::{
+    CompositeDeduction, CompositeExtraHouse, CompositeGrid, CompositeHints, CompositeHouse,
+    CompositeHouseAlias, CompositeHouseKind, CompositeSubgrid, CompositeTrace,
+};
 #[cfg(any(feature = "generation", test))]
 pub use generation::{
     GeneratedPuzzle, GenerationConflict, GenerationConstraints, GenerationCriteria,
@@ -89,10 +94,11 @@ pub use sized::{
 pub use technique::{ProfileError, SolverProfile, Technique};
 #[cfg(feature = "variants")]
 pub use variant::{
-    AqreCount, AqreGivenShade, AqreKind, AqrePositionError, AqreRegion, AqreShade, ClueDirection,
+    AmbiguousLine, AmbiguousLineInterpretation, AqreCount, AqreGivenShade, AqreKind,
+    AqrePositionError, AqreRegion, AqreShade, ClueDirection, ColoredGroupsPositionError,
     CompiledVariant, ConditionalNeighborAlternative, DEFAULT_VARIANT_SEARCH_NODES, Diagonal,
-    DigitRestrictionShape, EntropyGroup, KillerCage, LetteredQuadruple, MarkedPairs,
-    NeighborMatchClue, Parity, PuzzleRule, RegionLayout, VARIANT_FORMAT_VERSION,
+    DigitRestrictionShape, EntropyGroup, KillerCage, KurodokoPositionError, LetteredQuadruple,
+    MarkedPairs, NeighborMatchClue, Parity, PuzzleRule, RegionLayout, VARIANT_FORMAT_VERSION,
     VARIANT_SCORING_VERSION, VariantClueScope, VariantConstraintCheck, VariantConstraintScope,
     VariantDeduction, VariantDefinitionError, VariantEntropyAreaProof, VariantEvidence,
     VariantExclusionPremise, VariantGroupLineHouseCase, VariantGroupLineHouseConflict,
@@ -107,9 +113,9 @@ pub use variant::{
     VariantRegionSumHouseProof, VariantRegionSumPart, VariantRegionSumProof,
     VariantRenbanGroupConflict, VariantRenbanGroupPlacement, VariantRenbanGroupProjection,
     VariantRenbanGroupProof, VariantRenbanHouseProof, VariantRenbanSumHouseProof,
-    VariantRenbanSumHouseWitness, VariantRenbanSumProof, VariantReplay, VariantSumPairProof,
-    VariantTechnique, VariantThermometerHouseProof, VariantTrace, VariantTrialFailure,
-    VariantVisibility, VariantVisibilityError, canonical_variant,
+    VariantRenbanSumHouseWitness, VariantRenbanSumProof, VariantReplay, VariantShadeError,
+    VariantSumPairProof, VariantTechnique, VariantThermometerHouseProof, VariantTrace,
+    VariantTrialFailure, VariantVisibility, VariantVisibilityError, canonical_variant,
 };
 #[cfg(all(feature = "variants", any(feature = "generation", test)))]
 pub use variant::{

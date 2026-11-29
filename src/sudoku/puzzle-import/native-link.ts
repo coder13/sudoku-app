@@ -7,18 +7,27 @@ import { decodeSizedSudokuPad } from '../sized-sudoku-pad.ts'
 import { isPlayablePuzzle, isPuzzleVariantId } from '../variants.ts'
 import { parseJSON, record } from './shared.ts'
 import { fromSudokuPad } from './sudoku-pad.ts'
+import { DECONSTRUCTION_SIZE } from '../deconstruction.ts'
 import type { ImportResult } from './types.ts'
 
 const format = 'Puzzle link'
 export type NativeImport = ImportResult & { format: typeof format }
 
 export async function importSharedPuzzle(id: string, signal?: AbortSignal): Promise<NativeImport> {
-  const { givens, variant, collection, title, grid, algebraic, sizedRules, sizedAuthor, whispersGuide, givenCellColors, authoredArtwork } = await downloadSharedPuzzle(id, signal)
+  const { givens, variant, collection, title, grid, algebraic, sizedRules, sizedAuthor, deconstruction, whispersGuide, givenCellColors, authoredArtwork, progress } = await downloadSharedPuzzle(id, signal)
+  if (deconstruction) return { givens, title, deconstruction, ...(progress && { progress: { ...progress,
+    boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
+    emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
+    center: Array(DECONSTRUCTION_SIZE ** 2).fill(0), corner: Array(DECONSTRUCTION_SIZE ** 2).fill(0) } }),
+    sharedPuzzleId: id.toLowerCase(), format }
   const sizing = algebraic && 'sudokuPad' in algebraic ? decodeSizedSudokuPad(algebraic.sudokuPad) : undefined
   if (sizing && sizing.givens !== givens) throw new Error('The SudokuPad definition does not match the shared givens.')
   const cages = sizing ? { rules: sizing.rules, source: sizing.source } : algebraic && 'rules' in algebraic ? algebraic : undefined
   return { givens, variant, collection, title, grid, sizedRules, sizedAuthor, ...(cages && { algebraic: cages }),
     ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }), ...(authoredArtwork && { authoredArtwork }),
+    ...(progress && { progress: { ...progress, boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
+      emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
+      center: Array(givens.length).fill(0), corner: Array(givens.length).fill(0) } }),
     sharedPuzzleId: id.toLowerCase(), format }
 }
 

@@ -24,6 +24,9 @@ import { isImportedColor, validGivenCellColors, validImportedCellColors } from '
 import { validImportedDrawings } from './imported-drawings.ts'
 import { validAuthoredArtwork } from './authored-artwork.ts'
 import { hasPracticePuzzles, hasVariantPracticePuzzles } from './practice-play.ts'
+import { isRollPositionText, readRollCode, validRollSolution } from './roll-import.ts'
+import { validChaosRegionEdgeMarks } from './chaos-construction.ts'
+import { isDeconstructionText, readDeconstructionCode, validDeconstructionPosition } from './deconstruction.ts'
 
 export { GAME_PREFIX } from './puzzle-saves.ts'
 
@@ -68,7 +71,8 @@ function validCandidateColors(value: unknown, grid: PlayGrid, validShade: (shade
   })
 }
 
-function validPosition(value: unknown, grid: PlayGrid, draft: boolean, cageDraft: boolean): value is Position {
+function validPosition(value: unknown, grid: PlayGrid, draft: boolean, cageDraft: boolean, roll = false, allowChaosEdges = false,
+  deconstruction = false): value is Position {
   if (!value || typeof value !== 'object') return false
   const position = value as HistoryPosition & { draftSixRules?: Position['draftSizedRules'] }
   if (position.draftSixRules !== undefined) {
@@ -76,7 +80,26 @@ function validPosition(value: unknown, grid: PlayGrid, draft: boolean, cageDraft
     position.draftSizedRules = position.draftSixRules
     delete position.draftSixRules
   }
-  const { entries, shades, center, corner, colors, cellColors, importedCellColors, candidateColors, importedCandidateColors, importedDrawings, eliminations, draftCages, draftSizedRules, draftRegions, chainSketch } = position
+  const { entries, shades, center, corner, colors, cellColors, importedCellColors, candidateColors, importedCandidateColors, importedDrawings, eliminations, draftCages, draftSizedRules, draftRegions, chainSketch, regionEdges } = position
+  if (roll) {
+    const allowed = ['entries', 'center', 'corner', 'colors', 'eliminations']
+    const validDigits = (items: unknown, max: number) => Array.isArray(items) && items.length === 108 &&
+      items.every(item => Number.isInteger(item) && item >= 0 && item <= max)
+    return !draft && Object.keys(position).every(key => allowed.includes(key)) && isRollPositionText(entries) &&
+      validDigits(center, 511) && validDigits(corner, 511) && validDigits(colors, COLORS.length) &&
+      (eliminations === undefined || validDigits(eliminations, 511))
+  }
+  if (deconstruction) {
+    const allowed = ['entries', 'center', 'corner', 'colors', 'eliminations', 'boxOrigins', 'emptyCells', 'chainSketch']
+    const validDeconstructionDigits = (items: unknown, max: number) => Array.isArray(items) && items.length === 121 &&
+      items.every(item => Number.isInteger(item) && item >= 0 && item <= max)
+    return !draft && Object.keys(position).every(key => allowed.includes(key)) &&
+      validDeconstructionPosition({ entries, boxOrigins: position.boxOrigins, emptyCells: position.emptyCells }) &&
+      validDeconstructionDigits(center, 511) && validDeconstructionDigits(corner, 511) &&
+      validDeconstructionDigits(colors, COLORS.length) &&
+      (eliminations === undefined || validDeconstructionDigits(eliminations, 511)) &&
+      (chainSketch == null || validChainSketchState(chainSketch))
+  }
   if (draft && 'regions' in grid) {
     if (!draftRegions) return false
     const layout: JigsawGrid = { size: grid.size, regions: draftRegions, ...(grid.wrapAround && { wrapAround: true }) }
@@ -95,6 +118,7 @@ function validPosition(value: unknown, grid: PlayGrid, draft: boolean, cageDraft
     }))
   const mask = (1 << grid.size) - 1
   return isGridText(entries, grid) &&
+    (regionEdges === undefined || allowChaosEdges && grid.size === 6 && 'noRegions' in grid && validChaosRegionEdgeMarks(regionEdges, grid.size)) &&
     (shades === undefined || typeof shades === 'string' && shades.length === entries.length && /^[012]+$/.test(shades)) &&
     validDigits(center, mask) && validDigits(corner, mask) && validDigits(colors, COLORS.length) && validCellColors(cellColors) &&
     (draftSizedRules === undefined ? !(draft && grid.size !== 4 && grid.size !== 9) :
@@ -117,23 +141,41 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
     if (value.grid !== undefined && (!isSizedGrid(value.grid) || value.variant !== undefined)) return
     const grid = value.grid ?? CLASSIC_GRID
     const draft = value.source === 'draft'
+    const roll = value.roll !== undefined
+    const deconstruction = value.deconstruction !== undefined
     const cageDraft = draft && grid.size === 4 && value.position?.draftCages !== undefined
     if (value.six !== undefined) {
       if (grid.size !== 6 || value.sized !== undefined) return
       value.sized = value.six
       delete value.six
     }
+    const allowChaosEdges = Boolean(grid.size === 6 && 'noRegions' in grid &&
+      value.sized?.rules.some(rule => rule.type === 'chaos-construction'))
+    if (roll) {
+      if (value.source !== 'imported' || value.grid || value.variant || value.algebraic || value.sized || !value.roll ||
+        Object.keys(value.roll).some(key => !['code', 'solution'].includes(key)) ||
+        typeof value.roll.code !== 'string' || typeof value.roll.solution !== 'string' || !isRollPositionText(value.givens)) return
+      const puzzle = readRollCode(value.roll.code)
+      if (puzzle.position.digits.join('') !== value.givens || !validRollSolution(puzzle, value.roll.solution)) return
+    }
+    if (deconstruction) {
+      if (value.source !== 'imported' || value.grid || value.variant || value.algebraic || value.sized || value.roll || !value.deconstruction ||
+        Object.keys(value.deconstruction).some(key => key !== 'code') || typeof value.deconstruction.code !== 'string' ||
+        !isDeconstructionText(value.givens)) return
+      const puzzle = readDeconstructionCode(value.deconstruction.code)
+      if (puzzle.givens !== value.givens) return
+    }
     if (
       value.id === id && typeof value.title === 'string' && value.title.length <= 72 &&
-      sources.includes(value.source) && isGridText(value.givens, grid) &&
+      sources.includes(value.source) && (roll ? isRollPositionText(value.givens) : deconstruction ? isDeconstructionText(value.givens) : isGridText(value.givens, grid)) &&
       (value.variant === undefined || validVariantSave(value.variant, value.givens)) &&
       (value.whispersGuide === undefined || value.whispersGuide === true && value.variant?.id === 'whispers') &&
       (value.givenCellColors === undefined || !draft && !value.variant?.fog &&
         validGivenCellColors(value.givenCellColors, value.variant, value.grid)) &&
       (value.authoredArtwork === undefined || !draft && !value.grid && value.variant && !value.variant.fog && validAuthoredArtwork(value.authoredArtwork)) &&
-      validPosition(value.position, grid, draft, cageDraft) &&
-      Array.isArray(value.past) && value.past.every(position => validPosition(position, grid, draft, cageDraft)) &&
-      Array.isArray(value.future) && value.future.every(position => validPosition(position, grid, draft, cageDraft)) &&
+      validPosition(value.position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction) &&
+      Array.isArray(value.past) && value.past.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&
+      Array.isArray(value.future) && value.future.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&
       Number.isSafeInteger(value.elapsed) && value.elapsed >= 0 && Number.isSafeInteger(value.created) &&
       typeof value.started === 'boolean' && typeof value.paused === 'boolean' &&
       (value.saved === undefined || typeof value.saved === 'boolean') &&
@@ -178,7 +220,7 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
         const bookmarks = !draft && Array.isArray(value.bookmarks) ? value.bookmarks.filter(bookmark => {
           if (!bookmark || typeof bookmark.id !== 'string' || !bookmark.id || bookmark.id.length > 100 || ids.has(bookmark.id) ||
             typeof bookmark.name !== 'string' || !bookmark.name.trim() || bookmark.name.length > BOOKMARK_NAME_LIMIT ||
-            !validPosition(bookmark.position, grid, false, false) ||
+            !validPosition(bookmark.position, grid, false, false, false, allowChaosEdges, deconstruction) ||
             (bookmark.chainSketch !== undefined && !validChainSketchState(bookmark.chainSketch))) return false
           ids.add(bookmark.id)
           return true

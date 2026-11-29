@@ -6,7 +6,11 @@ use sudoku_app_engine::{
 
 fn puzzle(cells: Vec<usize>, segments: Option<Vec<Vec<usize>>>) -> VariantPuzzle {
     let mut puzzle = VariantPuzzle::classic([0; 81]);
-    puzzle.rules.push(PuzzleRule::Renban { cells, segments });
+    puzzle.rules.push(PuzzleRule::Renban {
+        cells,
+        segments,
+        ignored_cells: None,
+    });
     puzzle
 }
 

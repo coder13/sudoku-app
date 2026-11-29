@@ -132,13 +132,49 @@ export const VARIANTS = {
 
 export const PUZZLE_VARIANTS = {
   ...VARIANTS,
+  kurodoko: {
+    name: 'Kurodoko',
+    rule: 'Marked clue digits count visible light cells in four directions, including the clue cell; dark cells block sight. Dark cells cannot share an edge, and all light cells must form one connected area.',
+  },
+  'colored-groups': {
+    name: 'Colored Groups',
+    rule: 'Use two colors, with every occurrence of a digit sharing one color. Orthogonally connected cells of one color form a group. Each circled digit equals the size of its group.',
+  },
+  'same-parity-line': {
+    name: 'Same-Parity Lines',
+    rule: 'All digits along each Same-Parity Line are odd or all are even. Each line chooses either parity, and different lines choose independently.',
+  },
+  'parity-line': {
+    name: 'Alternating-Parity Lines',
+    rule: 'Digits on each Alternating-Parity Line switch between odd and even in neighboring cells. Either end may start with either parity.',
+  },
   'pill-arrow': {
     name: 'Pill Arrows',
-    rule: 'The digits on the arrow add to the two-digit number in the pill.',
+    rule: 'The arrow digits add to the number in the pill, read from hundreds to ones or tens to ones.',
+  },
+  'average-arrow': {
+    name: 'Average Arrow',
+    rule: 'The digit in each circle equals the average of the digits along its arrow.',
+  },
+  'product-arrow': {
+    name: 'Product Arrows',
+    rule: 'The digits along each arrow multiply to the digit in its circle. Digits may repeat if the other puzzle rules allow it.',
   },
   lockout: {
     name: 'Lockout Lines',
     rule: 'The two diamonds differ by at least 4. Every interior digit is smaller than both diamonds or larger than both.',
+  },
+  'slow-thermometer': {
+    name: 'Slow Thermometer',
+    rule: 'Digits along each Slow Thermometer may stay the same or increase from the bulb to the tip.',
+  },
+  'fast-thermometer': {
+    name: 'Fast Thermometer',
+    rule: 'Digits along each Fast Thermometer increase from the bulb to the tip by at least the stated minimum at every step.',
+  },
+  'bulbless-thermometer': {
+    name: 'Bulbless Thermometer',
+    rule: 'Digits along each Bulbless Thermometer strictly increase or decrease from one end to the other.',
   },
 } as const
 
@@ -180,18 +216,26 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'anti-king', label: 'Anti-King' },
   { id: 'non-consecutive', label: 'Non-Consecutive' },
   { id: 'thermometer', label: 'Thermometer' },
+  { id: 'slow-thermometer', label: 'Slow Thermometer' },
+  { id: 'fast-thermometer', label: 'Fast Thermometer' },
+  { id: 'bulbless-thermometer', label: 'Bulbless Thermometer' },
   { id: 'arrow', label: 'Arrow' },
+  { id: 'average-arrow', label: 'Average Arrow' },
+  { id: 'product-arrow', label: 'Product Arrows' },
   { id: 'pill-arrow', label: 'Pill Arrows' },
   { id: 'kropki', label: 'Kropki' },
   { id: 'numbered-dots', label: 'Numbered dots' },
   { id: 'xv', label: 'XV' },
   { id: 'adjacent-total', label: 'Two-cell sums' },
   { id: 'whispers', label: 'Whispers' },
+  { id: 'same-parity-line', label: 'Same-Parity Lines' },
+  { id: 'parity-line', label: 'Alternating-Parity Lines' },
   { id: 'between', label: 'Between Lines' },
   { id: 'lockout', label: 'Lockout Lines' },
   { id: 'consecutive-run', label: 'Consecutive Lines' },
   { id: 'entropic', label: 'Entropic Lines' },
   { id: 'modular', label: 'Modular Lines' },
+  { id: 'ambiguous-lines', label: 'Ambiguous Lines' },
   { id: 'palindrome', label: 'Palindrome' },
   { id: 'renban', label: 'Renban' },
   { id: 'region-sum', label: 'Region Sum Lines' },
@@ -209,6 +253,8 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'x-sum', label: 'X-Sums' },
   { id: 'little-killer', label: 'Little Killer' },
   { id: 'skyscrapers', label: 'Skyscrapers' },
+  { id: 'kurodoko', label: 'Kurodoko shading' },
+  { id: 'colored-groups', label: 'Colored Groups' },
 ] as const
 export type VariantToolId = typeof VARIANT_TOOL_OPTIONS[number]['id']
 const variantToolIds = new Set<string>(VARIANT_TOOL_OPTIONS.map(({ id }) => id))
@@ -276,6 +322,17 @@ export function variantDifficultyLabel(variant: VariantId | undefined, preferenc
 const cells = Array.from({ length: 9 }, (_, i) => i)
 const mainDiagonal = cells.map((i) => i * 10)
 const antiDiagonal = cells.map((i) => i * 8 + 8)
+const activeRenbanCellsCache = new WeakMap<object, readonly number[]>()
+
+export function activeRenbanCells(rule: Extract<VariantRule, { type: 'renban' }>): readonly number[] {
+  if (!rule.ignoredCells?.length) return rule.cells
+  const cached = activeRenbanCellsCache.get(rule)
+  if (cached) return cached
+  const ignored = new Set(rule.ignoredCells)
+  const active = rule.cells.filter(cell => !ignored.has(cell))
+  activeRenbanCellsCache.set(rule, active)
+  return active
+}
 
 export function hasAuthoredRegions(regions: VariantPuzzle['regions']): regions is Extract<VariantPuzzle['regions'], { type: 'jigsaw' | 'partial' }> {
   return regions?.type === 'jigsaw' || regions?.type === 'partial'
@@ -369,8 +426,9 @@ export function variantHouseMasks(puzzle: VariantPuzzle, values: string, elimina
       }
     }
     if (rule.type === 'renban') {
-      const used = rule.cells.reduce((mask, cell) => mask | (values[cell] === '0' ? 0 : 1 << (Number(values[cell]) - 1)), 0)
-      for (const cell of rule.cells) masks[cell] &= ~used
+      const active = activeRenbanCells(rule)
+      const used = active.reduce((mask, cell) => mask | (values[cell] === '0' ? 0 : 1 << (Number(values[cell]) - 1)), 0)
+      for (const cell of active) masks[cell] &= ~used
     }
   }
   return masks
@@ -392,7 +450,8 @@ export function variantPeers(puzzle: VariantPuzzle | undefined, a: number, b: nu
     if (rule.type === 'anti-king') {
       return Math.abs(Math.floor(a / 9) - Math.floor(b / 9)) === 1 && Math.abs(a % 9 - b % 9) === 1
     }
-    if (rule.type === 'killer-cages') return rule.cages.some(({ cells }) => cells.includes(a) && cells.includes(b))
+    if (rule.type === 'killer-cages') return rule.cages.some(({ cells, ignoredCells = [] }) =>
+      !ignoredCells.includes(a) && !ignoredCells.includes(b) && cells.includes(a) && cells.includes(b))
     if (rule.type === 'extra-house' || rule.type === 'distinct-cells') return rule.cells.includes(a) && rule.cells.includes(b)
     if (rule.type === 'inside-grid') {
       const row = rule.rows.find(row => row.includes(a))
@@ -400,12 +459,18 @@ export function variantPeers(puzzle: VariantPuzzle | undefined, a: number, b: nu
     }
     if (rule.type === 'whispers') return rule.cells.some((cell, i) => i > 0 &&
       (cell === a && rule.cells[i - 1] === b || cell === b && rule.cells[i - 1] === a))
+    if (rule.type === 'parity-line') return rule.cells.some((cell, i) => i > 0 &&
+      (cell === a && rule.cells[i - 1] === b || cell === b && rule.cells[i - 1] === a))
     if (rule.type === 'entropic' || rule.type === 'modular') return rule.cells.includes(a) && rule.cells.includes(b) && rule.cells.indexOf(a) % 3 !== rule.cells.indexOf(b) % 3
     if ((rule.type === 'between' || rule.type === 'lockout') && rule.cells.includes(a) && rule.cells.includes(b)) {
       const ends = [rule.cells[0], rule.cells[rule.cells.length - 1]]
       return ends.includes(a) || ends.includes(b)
     }
-    if (rule.type === 'thermometer' || rule.type === 'renban' || rule.type === 'consecutive-run') return rule.cells.includes(a) && rule.cells.includes(b)
+    if (rule.type === 'renban') {
+      const active = activeRenbanCells(rule)
+      return active.includes(a) && active.includes(b)
+    }
+    if (rule.type === 'thermometer' || rule.type === 'fast-thermometer' || rule.type === 'bulbless-thermometer' || rule.type === 'consecutive-run') return rule.cells.includes(a) && rule.cells.includes(b)
     return false
   })
 }
@@ -431,9 +496,11 @@ export function sumLabel(sum: number) {
   return ROMAN_TOTALS[sum - 3] ?? String(sum)
 }
 
-type CellExclusionRule = Extract<VariantRule, { type: 'entropic' | 'modular' | 'renban' | 'consecutive-run' | 'adjacent-total' | 'inequality' | 'palindrome' | 'whispers' }>
+type CellExclusionRule = Extract<VariantRule, { type: 'entropic' | 'modular' | 'renban' | 'consecutive-run' | 'adjacent-total' | 'inequality' | 'palindrome' | 'whispers' | 'same-parity-line' | 'parity-line' | 'fast-thermometer' }>
 type EdgeExclusionRule = Extract<VariantRule, { type: 'non-consecutive' | 'xv' | 'minimum' | 'maximum' }>
 const noCellExclusions: readonly CellExclusionRule[] = []
+const ODD_DIGIT_MASK = 0b101010101
+const EVEN_DIGIT_MASK = 0b010101010
 const exclusionIndexes = new WeakMap<readonly VariantRule[], ReturnType<typeof indexExclusions>>()
 
 // Puzzle definitions share an immutable rule list across Play positions.
@@ -447,9 +514,10 @@ function indexExclusions(rules: readonly VariantRule[]) {
       case 'kropki': case 'labeled-dots': kropki.push(rule); continue
       case 'xv': case 'non-consecutive': case 'minimum': case 'maximum': edgeRules.push(rule); continue
       case 'clone': clones ??= cloneLayout(rules).at; continue
-      case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers':
+      case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers': case 'same-parity-line': case 'parity-line': case 'fast-thermometer':
       case 'inequality': {
-        const cells = rule.type === 'inequality' ? [rule.less, rule.greater] : new Set(rule.cells)
+        const cells = rule.type === 'inequality' ? [rule.less, rule.greater]
+          : rule.type === 'renban' ? activeRenbanCells(rule) : new Set(rule.cells)
         for (const cell of cells) (byCell[cell] ??= []).push(rule)
       }
     }
@@ -474,8 +542,9 @@ export function variantDigitExclusions(puzzle: VariantPuzzle | undefined, from: 
       const group = lineGroupMask(rule.type, digit)
       excluded |= samePhase ? 511 & ~group : group
     }
-    if (rule.type === 'renban' && rule.cells.includes(to)) {
-      for (let other = 1; other <= 9; other++) if (Math.abs(digit - other) >= rule.cells.length) excluded |= 1 << (other - 1)
+    if (rule.type === 'renban' && activeRenbanCells(rule).includes(to)) {
+      const activeLength = activeRenbanCells(rule).length
+      for (let other = 1; other <= 9; other++) if (Math.abs(digit - other) >= activeLength) excluded |= 1 << (other - 1)
     }
     if (rule.type === 'consecutive-run' && rule.cells.includes(to)) {
       const gap = rule.cells.indexOf(to) - rule.cells.indexOf(from)
@@ -484,6 +553,13 @@ export function variantDigitExclusions(puzzle: VariantPuzzle | undefined, from: 
         excluded |= expected >= 1 && expected <= 9 ? 511 & ~(1 << (expected - 1)) : 511
       } else {
         for (let other = 1; other <= 9; other++) if (Math.abs(digit - other) !== Math.abs(gap)) excluded |= 1 << (other - 1)
+      }
+    }
+    if (rule.type === 'fast-thermometer' && rule.cells.includes(to)) {
+      const steps = rule.cells.indexOf(to) - rule.cells.indexOf(from)
+      const bound = digit + steps * rule.minStep
+      for (let other = 1; other <= 9; other++) {
+        if (steps > 0 ? other < bound : other > bound) excluded |= 1 << (other - 1)
       }
     }
     if (rule.type === 'adjacent-total' && (rule.cells[0] === from && rule.cells[1] === to || rule.cells[1] === from && rule.cells[0] === to)) {
@@ -502,6 +578,14 @@ export function variantDigitExclusions(puzzle: VariantPuzzle | undefined, from: 
     if (rule.type === 'whispers' && rule.cells.some((cell, i) => i > 0 &&
       (cell === from && rule.cells[i - 1] === to || cell === to && rule.cells[i - 1] === from))) {
       for (let other = 1; other <= 9; other++) if (Math.abs(digit - other) < rule.minDifference) excluded |= 1 << (other - 1)
+    }
+    if (rule.type === 'same-parity-line' && rule.cells.includes(from) && rule.cells.includes(to)) {
+      excluded |= digit % 2 ? EVEN_DIGIT_MASK : ODD_DIGIT_MASK
+    }
+    if (rule.type === 'parity-line' && rule.cells.includes(from) && rule.cells.includes(to)) {
+      const distance = Math.abs(rule.cells.indexOf(from) - rule.cells.indexOf(to))
+      const sameParity = distance % 2 === 0
+      excluded |= sameParity === (digit % 2 === 1) ? EVEN_DIGIT_MASK : ODD_DIGIT_MASK
     }
   }
   if (edgeRules.length && cellsShareEdge(from, to)) for (const rule of edgeRules) {
@@ -547,6 +631,13 @@ function validCells(list: unknown, min: number) {
     new Set(list).size === list.length && list.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < 81)
 }
 
+function validIgnoredCells(ignored: unknown, cells: readonly number[]) {
+  if (ignored === undefined) return true
+  if (!validCells(ignored, 0)) return false
+  const ignoredCells = ignored as number[]
+  return ignoredCells.length < cells.length && ignoredCells.every(cell => cells.includes(cell))
+}
+
 function validMagicSquareCells(cells: unknown) {
   if (!validCells(cells, 9)) return false
   const indices = cells as number[]
@@ -586,6 +677,8 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'digit-order': ['type', 'cells', 'digits'],
   'forbidden-entropic-connection': ['type', 'cells'],
   aqre: ['type', 'kind', 'regions', 'givenShades'],
+  kurodoko: ['type', 'clueCells'],
+  'colored-groups': ['type', 'clueCells'],
   'neighbor-match': ['type', 'clues'],
   'conditional-neighbor': ['type', 'triggerDigit', 'alternatives'],
   'magic-square': ['type', 'cells'],
@@ -601,15 +694,23 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'distinct-cells': ['type', 'cells', 'color'],
   entropic: ['type', 'cells'],
   modular: ['type', 'cells'],
+  'ambiguous-lines': ['type', 'lines'],
   whispers: ['type', 'cells', 'minDifference'],
+  'same-parity-line': ['type', 'cells'],
+  'parity-line': ['type', 'cells'],
   thermometer: ['type', 'cells'],
+  'slow-thermometer': ['type', 'cells'],
+  'fast-thermometer': ['type', 'cells', 'minStep'],
+  'bulbless-thermometer': ['type', 'cells'],
   between: ['type', 'cells'],
   lockout: ['type', 'cells'],
   'region-sum': ['type', 'cells', 'groupByRegion', 'segments'],
   palindrome: ['type', 'cells', 'segments'],
-  renban: ['type', 'cells', 'segments'],
+  renban: ['type', 'cells', 'segments', 'ignoredCells'],
   arrow: ['type', 'circle', 'cells'],
-  'pill-arrow': ['type', 'pill', 'cells', 'fromTens'],
+  'average-arrow': ['type', 'circle', 'cells'],
+  'product-arrow': ['type', 'circle', 'cells'],
+  'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
@@ -702,6 +803,10 @@ function isPlayableRule(rule: VariantRule): boolean {
         Number.isInteger(given.cell) && given.cell >= 0 && given.cell < 81 &&
         (given.shade === 'unshaded' || given.shade === 'shaded')) && new Set(shadeCells).size === shadeCells.length
     }
+    case 'kurodoko': return Object.keys(rule).every(key => key === 'type' || key === 'clueCells') &&
+      validCells(rule.clueCells, 1)
+    case 'colored-groups': return Object.keys(rule).every(key => key === 'type' || key === 'clueCells') &&
+      validCells(rule.clueCells, 1)
     case 'neighbor-match': return Object.keys(rule).every(key => key === 'type' || key === 'clues') &&
       Array.isArray(rule.clues) && rule.clues.length > 0 && rule.clues.every(clue => clue &&
         Object.keys(clue).every(key => key === 'cell' || key === 'digit') && Number.isInteger(clue.cell) &&
@@ -749,10 +854,21 @@ function isPlayableRule(rule: VariantRule): boolean {
         validCells(rule.cells, 2) && rule.cells.length <= 8 && (rule.color === undefined || isHexColor(rule.color))
     case 'entropic': case 'modular': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && Array.isArray(rule.cells) && rule.cells.length > 0 &&
       rule.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81)
+    case 'ambiguous-lines': return Object.keys(rule).every(key => key === 'type' || key === 'lines') &&
+      Array.isArray(rule.lines) && rule.lines.length > 0 && rule.lines.length <= 81 && rule.lines.every(line =>
+        line && typeof line === 'object' && Object.keys(line).every(key => ['cells', 'interpretations', 'exactly'].includes(key)) &&
+        validCells(line.cells, 3) && line.exactly === 2 && Array.isArray(line.interpretations) &&
+        line.interpretations.length === 3 && new Set(line.interpretations).size === 3 &&
+        ['entropic', 'modular', 'parity-line'].every(type => line.interpretations.includes(type)))
     case 'whispers': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
       rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1])) &&
       Number.isInteger(rule.minDifference) && rule.minDifference >= 1 && rule.minDifference <= 8
-    case 'thermometer': return validCells(rule.cells, 2)
+    case 'same-parity-line': case 'parity-line': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
+      rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1]))
+    case 'thermometer': case 'slow-thermometer': return validCells(rule.cells, 2)
+    case 'bulbless-thermometer': return Object.keys(rule).length === 2 && validCells(rule.cells, 2) && rule.cells.length <= 9
+    case 'fast-thermometer': return Object.keys(rule).length === 3 && (rule.minStep === 2 || rule.minStep === 3) &&
+      validCells(rule.cells, 2) && rule.cells.length <= Math.floor(8 / rule.minStep) + 1
     case 'between': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && validCells(rule.cells, 3)
     case 'lockout': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && validCells(rule.cells, 2)
     case 'region-sum': return Object.keys(rule).every(key => ['type', 'cells', 'groupByRegion', 'segments'].includes(key)) &&
@@ -761,21 +877,34 @@ function isPlayableRule(rule: VariantRule): boolean {
         rule.segments.every(path => Array.isArray(path) && path.length > 0 && path.every(cell => Number.isInteger(cell) && rule.cells.includes(cell))) &&
         new Set(rule.segments.flat()).size === rule.cells.length)
     case 'palindrome': case 'renban': return validCells(rule.cells, rule.type === 'renban' ? 1 : 2) &&
-      (rule.type !== 'renban' || rule.cells.length <= 9) && (rule.segments === undefined ||
+      (rule.type !== 'renban' || validIgnoredCells(rule.ignoredCells, rule.cells) &&
+        rule.cells.length - (Array.isArray(rule.ignoredCells) ? rule.ignoredCells.length : 0) <= 9) && (rule.segments === undefined ||
       Array.isArray(rule.segments) && rule.segments.length > 0 &&
       rule.segments.every(path => Array.isArray(path) && path.length > 0 &&
         path.every(cell => Number.isInteger(cell) && rule.cells.includes(cell))) &&
       new Set(rule.segments.flat()).size === rule.cells.length)
-    case 'arrow': return validCells([rule.circle, ...(Array.isArray(rule.cells) ? rule.cells : [])], 2)
-    case 'pill-arrow': return Object.keys(rule).every(key => ['type', 'pill', 'cells', 'fromTens'].includes(key)) &&
-      Array.isArray(rule.pill) && rule.pill.length === 2 && Array.isArray(rule.cells) && validCells([...rule.pill, ...rule.cells], 3) &&
-      Math.abs(Math.floor(rule.pill[0] / 9) - Math.floor(rule.pill[1] / 9)) <= 1 && Math.abs(rule.pill[0] % 9 - rule.pill[1] % 9) <= 1 &&
-      (rule.fromTens === undefined || typeof rule.fromTens === 'boolean')
+    case 'arrow': case 'average-arrow': case 'product-arrow': return validCells([rule.circle, ...(Array.isArray(rule.cells) ? rule.cells : [])], 2)
+    case 'pill-arrow': {
+      if (!Object.keys(rule).every(key => ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'].includes(key)) ||
+        !Array.isArray(rule.pill) || ![2, 3].includes(rule.pill.length) || !Array.isArray(rule.cells) ||
+        !validCells([...rule.pill, ...rule.cells], 3) || rule.cells.length === 0 ||
+        rule.fromTens !== undefined && typeof rule.fromTens !== 'boolean' ||
+        rule.fromHundreds !== undefined && typeof rule.fromHundreds !== 'boolean' ||
+        rule.fromHundreds === true && rule.pill.length !== 3 || rule.fromHundreds === true && rule.fromTens === true) return false
+      const [first, second, third] = rule.pill
+      if (rule.pill.length === 2) return Math.abs(Math.floor(first / 9) - Math.floor(second / 9)) <= 1 &&
+        Math.abs(first % 9 - second % 9) <= 1
+      return Math.floor(first / 9) === Math.floor(second / 9) && Math.floor(second / 9) === Math.floor(third / 9) &&
+        Math.abs(first % 9 - second % 9) === 1 && Math.abs(second % 9 - third % 9) === 1 ||
+        first % 9 === second % 9 && second % 9 === third % 9 &&
+        Math.abs(Math.floor(first / 9) - Math.floor(second / 9)) === 1 && Math.abs(Math.floor(second / 9) - Math.floor(third / 9)) === 1
+    }
     case 'killer-cages': return (rule.coverGrid === undefined || typeof rule.coverGrid === 'boolean') &&
       Array.isArray(rule.cages) && rule.cages.length > 0 && rule.cages.every((cage) =>
-      cage && Object.keys(cage).every(key => ['cells', 'sum', 'showSum'].includes(key)) && validCells(cage.cells, 1) &&
+      cage && Object.keys(cage).every(key => ['cells', 'sum', 'showSum', 'ignoredCells'].includes(key)) && validCells(cage.cells, 1) &&
       Number.isInteger(cage.sum) && cage.sum >= 1 && cage.sum <= 45 &&
-      (cage.showSum === undefined || typeof cage.showSum === 'boolean'))
+      (cage.showSum === undefined || typeof cage.showSum === 'boolean') && validIgnoredCells(cage.ignoredCells, cage.cells) &&
+      cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
     case 'labeled-dots': {
       if (rule.relation !== 'ratio' && rule.relation !== 'difference' ||
         rule.negative !== undefined && typeof rule.negative !== 'boolean') return false
@@ -833,7 +962,10 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   // A 9×9 grid has 144 shared edges, so the cell count cannot cap its clues.
   // The interchange decoders bound the encoded and decoded input sizes.
   if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
-    rules.filter(rule => rule.type === 'lettered-quadruples').length > 1)) return false
+    rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
+    rules.filter(rule => rule.type === 'kurodoko').length > 1)) return false
+  if (rules !== undefined && rules.filter(rule => rule.type === 'colored-groups').length > 1) return false
+  if (rules?.some(rule => rule.type === 'kurodoko' && rule.clueCells.some((cell: number) => givens[cell] === '0'))) return false
   if (regions?.type === 'partial' && rules?.some(rule => rule.type === 'region-sum' &&
     rule.cells.some((cell: number) => !regions.regions.some(region => region.includes(cell))))) return false
   const kind = variantIdForPuzzle(puzzle as VariantPuzzle)
@@ -845,6 +977,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'region-sum': VARIANTS['region-sum'].name,
   entropic: PUZZLE_VARIANTS.entropic.name,
   modular: PUZZLE_VARIANTS.modular.name,
+  'ambiguous-lines': 'Ambiguous Lines',
   'little-killer': VARIANTS['little-killer'].name,
   sandwich: VARIANTS.sandwich.name,
   'terrain-sandwich': 'Terrain Sandwich',
@@ -855,6 +988,8 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'digit-order': 'Digit order',
   'forbidden-entropic-connection': 'Broken Entropic connection',
   aqre: 'Aqre',
+  kurodoko: PUZZLE_VARIANTS.kurodoko.name,
+  'colored-groups': PUZZLE_VARIANTS['colored-groups'].name,
   'neighbor-match': 'Neighbor Match',
   'conditional-neighbor': 'Conditional Neighbors',
   'magic-square': 'Magic Square',
@@ -876,10 +1011,17 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'killer-cages': VARIANTS['killer-cages'].name,
   'anti-knight': VARIANTS['anti-knight'].name,
   thermometer: VARIANTS.thermometer.name,
+  'slow-thermometer': PUZZLE_VARIANTS['slow-thermometer'].name,
+  'fast-thermometer': PUZZLE_VARIANTS['fast-thermometer'].name,
+  'bulbless-thermometer': PUZZLE_VARIANTS['bulbless-thermometer'].name,
   arrow: VARIANTS.arrow.name,
+  'average-arrow': PUZZLE_VARIANTS['average-arrow'].name,
+  'product-arrow': PUZZLE_VARIANTS['product-arrow'].name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
   whispers: PUZZLE_VARIANTS.whispers.name,
+  'same-parity-line': PUZZLE_VARIANTS['same-parity-line'].name,
+  'parity-line': PUZZLE_VARIANTS['parity-line'].name,
   palindrome: PUZZLE_VARIANTS.palindrome.name,
   between: PUZZLE_VARIANTS.between.name,
   lockout: PUZZLE_VARIANTS.lockout.name,
@@ -975,6 +1117,21 @@ function describedVariantRules(puzzle: VariantPuzzle) {
       case 'modular':
         descriptions.push(PUZZLE_VARIANTS.modular.rule)
         break
+      case 'ambiguous-lines': {
+        const name: Record<string, string> = {
+          entropic: 'Entropic',
+          modular: 'Modular',
+          'parity-line': 'Alternating-Parity',
+        }
+        const format = new Intl.ListFormat('en', { type: 'conjunction' })
+        const lineOffset = rules.slice(0, index).reduce((count, prior) =>
+          count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
+        rule.lines.forEach((line, lineIndex) => {
+          const interpretations = format.format(line.interpretations.map(type => name[type]))
+          descriptions.push(`Ambiguous line ${lineOffset + lineIndex + 1}: exactly ${line.exactly} of ${interpretations} apply to the whole line.`)
+        })
+        break
+      }
       case 'between':
         descriptions.push(PUZZLE_VARIANTS.between.rule)
         if (lineSkipsCells(rule.cells)) {
@@ -983,6 +1140,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'pill-arrow':
         descriptions.push(PUZZLE_VARIANTS['pill-arrow'].rule)
+        break
+      case 'average-arrow':
+        descriptions.push(PUZZLE_VARIANTS['average-arrow'].rule)
+        break
+      case 'product-arrow':
+        descriptions.push(PUZZLE_VARIANTS['product-arrow'].rule)
         break
       case 'lockout':
         descriptions.push(PUZZLE_VARIANTS.lockout.rule)
@@ -1011,14 +1174,31 @@ function describedVariantRules(puzzle: VariantPuzzle) {
           ? 'Digits along a Consecutive Thermometer increase by one at each step from the bulb to the tip.'
           : 'Digits along a Consecutive Line increase by one from one end to the other.')
         break
+      case 'slow-thermometer':
+        descriptions.push(PUZZLE_VARIANTS['slow-thermometer'].rule)
+        break
+      case 'fast-thermometer':
+        descriptions.push(`Fast Thermometer: digits increase by at least ${rule.minStep} at each step from the bulb to the tip.`)
+        break
+      case 'bulbless-thermometer':
+        descriptions.push(PUZZLE_VARIANTS['bulbless-thermometer'].rule)
+        break
       case 'inside-grid':
         descriptions.push(`The diamonds form a rotated ${rule.rows.length} × ${rule.rows.length} grid. Every row and column of that grid uses the same set of ${rule.rows.length} different digits.`)
         break
       case 'distinct-cells':
         descriptions.push('The cells in each shaded group contain different digits.')
         break
+      case 'kurodoko':
+        descriptions.push(PUZZLE_VARIANTS.kurodoko.rule)
+        break
+      case 'colored-groups':
+        descriptions.push(PUZZLE_VARIANTS['colored-groups'].rule)
+        break
       case 'renban':
         descriptions.push(PUZZLE_VARIANTS.renban.rule)
+        if (rule.ignoredCells?.length) descriptions.push(`This Renban ignores ${new Intl.ListFormat('en', { type: 'conjunction' }).format(
+          rule.ignoredCells.map(cell => `R${Math.floor(cell / 9) + 1}C${cell % 9 + 1}`))}.`)
         break
       case 'inequality':
         descriptions.push(PUZZLE_VARIANTS.inequality.rule)
@@ -1058,6 +1238,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         descriptions.push(`Whispers line from ${at(rule.cells[0])} to ${at(rule.cells.at(-1)!)}: neighboring digits along it must differ by at least ${rule.minDifference}. Cells farther apart on the line may repeat a digit if the other rules allow it.`)
         break
       }
+      case 'same-parity-line':
+        descriptions.push(PUZZLE_VARIANTS['same-parity-line'].rule)
+        break
+      case 'parity-line':
+        descriptions.push(PUZZLE_VARIANTS['parity-line'].rule)
+        break
       case 'palindrome':
         descriptions.push(PUZZLE_VARIANTS.palindrome.rule)
         if (rule.segments) descriptions.push(`This Palindrome clue pairs ${new Intl.ListFormat('en', { type: 'conjunction' }).format(
@@ -1123,6 +1309,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
       }
       default:
         if (isVariantId(rule.type)) descriptions.push(VARIANTS[rule.type].rule)
+    }
+    if (rule.type === 'killer-cages') {
+      for (const cage of rule.cages) if (cage.ignoredCells?.length) {
+        descriptions.push(`This Killer cage ignores ${new Intl.ListFormat('en', { type: 'conjunction' }).format(
+          cage.ignoredCells.map(cell => `R${Math.floor(cell / 9) + 1}C${cell % 9 + 1}`))}.`)
+      }
     }
     return { id: rule.type, descriptions }
   })

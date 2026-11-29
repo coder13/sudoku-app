@@ -21,6 +21,7 @@ use crate::{check_practice_move, permutation::puzzle_permutation};
 
 #[cfg(feature = "cli")]
 pub(crate) mod batch;
+mod composite;
 #[cfg(feature = "generation")]
 mod generation;
 mod hint_pages;
@@ -75,6 +76,11 @@ enum Request {
         difficulty: Option<crate::AlgebraicDifficulty>,
         #[serde(default)]
         exclude: Vec<sized_variant::Definition>,
+    },
+    Composite {
+        position: composite::Definition,
+        #[serde(flatten)]
+        operation: composite::Operation,
     },
     SizedClassic {
         position: sized::Definition,
@@ -343,6 +349,8 @@ type ResultValue<T = Value> = Result<T, (&'static str, &'static str)>;
 #[serde(untagged)]
 enum ResponseValue {
     Json(Value),
+    CompositeHints(Option<crate::CompositeHints>),
+    CompositeTrace(Option<crate::CompositeTrace>),
     SizedTrace(Option<Vec<crate::SizedTracePosition>>),
     SizedHints(Option<crate::SizedHints>),
     SizedDeduction(Option<crate::SizedDeduction>),
@@ -737,6 +745,10 @@ fn trace_value(trace: &super::LogicalSolve) -> Value {
 
 fn execute(request: Request) -> ResultValue<ResponseValue> {
     let result = match request {
+        Request::Composite {
+            position,
+            operation,
+        } => return composite::execute(position, operation),
         #[cfg(feature = "generation")]
         Request::GenerateMini {
             seed,

@@ -36,6 +36,7 @@ export async function buildBrowserEngine(profile = appEngineProfile, outputDirec
     for (const { id } of techniques) {
       if (examples[id]) continue
       const [diagram, practice] = request('practice-examples', { variant: true, technique: id })
+      if (!diagram && !practice) continue
       if (!diagram || !practice) throw new Error(`Missing variant lesson examples for ${id}.`)
       examples[id] = { ...diagram, practice }
     }

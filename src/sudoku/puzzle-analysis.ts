@@ -22,12 +22,12 @@ export const ANALYSIS_GROUPS = [
     'hidden-triple', 'naked-quadruple', 'hidden-quadruple', 'direct-hidden-pair', 'direct-hidden-triple',
   ] },
   { title: 'Lines and matching digits', techniques: [
-    'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer',
-    'whispers', 'entropic', 'modular', 'digit-order', 'renban',
+    'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer', 'slow-thermometer', 'bulbless-thermometer',
+    'whispers', 'same-parity-line', 'parity-line', 'entropic', 'modular', 'ambiguous-line', 'digit-order', 'renban',
     'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban',
   ] },
   { title: 'Cages and sums', techniques: [
-    'xv', 'adjacent-total', 'cage-combinations', 'pill-arrow', 'arrow', 'region-sum',
+    'xv', 'adjacent-total', 'cage-combinations', 'pill-arrow', 'product-arrow', 'average-arrow', 'arrow', 'region-sum',
     'cage-house-sum', 'algebraic-cage-bounds', 'sized-xv', 'sized-anti-sum', 'sized-killer-cages',
     'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum',
   ] },

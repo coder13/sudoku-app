@@ -29,12 +29,13 @@ function combinations(size: number, sum: number, required: Set<number>) {
 
 export function KillerCombos({ puzzle, values, active, visible }: Props) {
   const cage = puzzle?.rules?.flatMap((rule) => rule.type === 'killer-cages' ? rule.cages : [])
-    .find(({ cells }) => cells.includes(active))
+    .find(({ cells, ignoredCells = [] }) => cells.includes(active) && !ignoredCells.includes(active))
   const combos = useMemo(() => {
     if (!cage) return []
-    const placed = cage.cells.map((cell) => Number(values[cell])).filter((digit) => digit > 0)
+    const cells = cage.cells.filter(cell => !cage.ignoredCells?.includes(cell))
+    const placed = cells.map((cell) => Number(values[cell])).filter((digit) => digit > 0)
     if (new Set(placed).size !== placed.length) return []
-    return combinations(cage.cells.length, cage.sum, new Set(placed))
+    return combinations(cells.length, cage.sum, new Set(placed))
   }, [cage, values])
 
   if (!visible || !cage || !combos.length) return null

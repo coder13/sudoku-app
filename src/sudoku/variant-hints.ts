@@ -1,5 +1,6 @@
 import type { HintChoice, HintTrace, LogicalSolution, SolvePosition, VariantDeduction, VariantHouse, VariantPuzzle, VariantRule, VariantTrace } from './engine'
 import { candidateCount, DIGITS, onlyCandidate } from './game.ts'
+import { AMBIGUOUS_LINE_INTERPRETATION_PAIRS, ambiguousLineInterpretationPairSupport } from './ambiguous-lines.ts'
 import { lineGroupMask, lineGroups } from './line-groups.ts'
 import { regionSumParts } from './region-sum.ts'
 import { cloneLayout } from './clone.ts'
@@ -9,6 +10,20 @@ import { hasMarkedPair, isVariantId, VARIANTS, variantHouseCells, variantHouseMa
 type ConstraintEvidence = Extract<VariantDeduction['evidence'], { type: 'constraint' }>
 const alternatives = new Intl.ListFormat('en', { type: 'disjunction' })
 const conjunction = new Intl.ListFormat('en', { type: 'conjunction' })
+
+function hasIncreasingAssignment(domains: readonly number[]) {
+  if (!domains.length) return false
+  let reachable = domains[0]
+  for (const domain of domains.slice(1)) {
+    let next = 0
+    for (const digit of DIGITS) {
+      const bit = 1 << (digit - 1)
+      if (domain & bit && reachable & (bit - 1)) next |= bit
+    }
+    reachable = next
+  }
+  return reachable !== 0
+}
 
 function simpleBorderReason(rule: VariantRule | undefined, cell: number, digit: number, at: (cell: number) => string) {
   if (rule?.type === 'x-sum' && rule.cells[0] === cell) {
@@ -232,6 +247,28 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'thermometer':
       return { description: `The thermometer rises from ${at(a)} to ${at(cells[cells.length - 1])}.`,
         reason: 'Each digit must exceed the one before it. No increasing sequence through these cells includes the crossed-out candidates.' }
+    case 'slow-thermometer':
+      return { description: `Digits on the Slow Thermometer stay the same or increase from the bulb at ${at(cells[0])} to the tip at ${at(cells[cells.length - 1])}.`,
+        reason: 'Check which non-decreasing sequence fits the whole Slow Thermometer. Remove candidates that fit none of those sequences.' }
+    case 'fast-thermometer':
+      return { description: `Digits on the Fast Thermometer increase by at least ${rule.minStep} at each step from the bulb at ${at(cells[0])} to the tip at ${at(cells[cells.length - 1])}.`,
+        reason: `Each step must rise by at least ${rule.minStep}. Remove candidates that cannot fit that minimum increase across the whole Fast Thermometer.` }
+    case 'bulbless-thermometer': {
+      const rising = hasIncreasingAssignment(domains)
+      const falling = hasIncreasingAssignment([...domains].reverse())
+      if (rising !== falling) {
+        const from = rising ? cells[0] : cells[cells.length - 1]
+        const to = rising ? cells[cells.length - 1] : cells[0]
+        return {
+          description: `The digits on the Bulbless Thermometer must increase from ${at(from)} to ${at(to)}.`,
+          reason: `The reverse direction has no increasing assignment. Remove candidates that do not fit a complete increasing sequence from ${at(from)} to ${at(to)}.`,
+        }
+      }
+      return {
+        description: `The digits on the Bulbless Thermometer must increase in one direction along the line from ${at(cells[0])} to ${at(cells.at(-1)!)}.`,
+        reason: 'Check both possible directions. Remove candidates that do not fit a complete increasing sequence in either direction.',
+      }
+    }
     case 'palindrome': {
       const pairs = rule.cells.slice(0, Math.floor(rule.cells.length / 2))
         .map((left, i) => [left, rule.cells[rule.cells.length - 1 - i]] as const)
@@ -256,15 +293,31 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'whispers':
       return { description: `Neighbors on this line must differ by at least ${rule.minDifference}.`,
         reason: 'A crossed-out digit leaves no way to keep that difference along the line.' }
+    case 'same-parity-line':
+      return { description: 'Every digit along this line must be odd, or every digit must be even.',
+        reason: 'The line may use either parity. Keep candidates that let all its cells share one parity.' }
+    case 'parity-line':
+      return { description: 'Neighboring digits along this line must alternate odd and even.',
+        reason: 'Either end may start with either parity. Each next cell must use the opposite parity.' }
     case 'lockout':
       return { description: `The diamonds at ${at(a)} and ${at(cells.at(-1)!)} need digits at least 4 apart. Interior digits must lie outside their range.`,
         reason: 'A crossed-out digit fits no pair of endpoints that works for the whole line.' }
     case 'arrow':
       return { description: `The ${rule.cells.length === 1 ? 'digit on the arrow equals' : 'digits on the arrow add to'} the digit in ${at(rule.circle)}.`,
         reason: 'With the current candidates, no matching sum uses a crossed-out digit in its marked cell.' }
-    case 'pill-arrow':
-      return { description: `The arrow adds to the two-digit number with tens in ${at(a)} and ones in ${at(b)}.`,
+    case 'average-arrow':
+      return { description: `The average of the digits on the arrow equals the digit in ${at(rule.circle)}.`,
+        reason: 'A crossed-out candidate fits no shaft sum equal to the circle digit multiplied by the shaft length.' }
+    case 'product-arrow':
+      return { description: `The digits on the arrow multiply to the digit in ${at(rule.circle)}.`,
+        reason: 'A crossed-out candidate fits no product of shaft digits that matches the circle.' }
+    case 'pill-arrow': {
+      const places = rule.pill.length === 3 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']
+      const number = rule.pill.length === 3 ? 'three-digit' : 'two-digit'
+      const order = rule.pill.map((cell, index) => places[index] + ' in ' + at(cell)).join(', ')
+      return { description: 'The arrow adds to the ' + number + ' number with ' + order + '.',
         reason: 'A crossed-out candidate fits no arrow sum that matches the pill.' }
+    }
     case 'entropic': case 'modular': {
       const sumRule = rules[1]
       const sum = sumRule?.type === 'adjacent-total' ? sumRule.sum : sumRule?.type === 'xv'
@@ -290,9 +343,38 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
       return { description,
         reason: `${known.length ? 'Along this line, ' + known.slice(0, 3).join(' and ') + '. ' : ''}The groups repeat every three positions. A crossed-out candidate fits no group order allowed by every highlighted cell. Cells three positions apart share a group, not necessarily a digit.` }
     }
-    case 'renban':
-      return { description: `This line needs ${cells.length} different consecutive digits, in any order.`,
-        reason: 'No consecutive set can fill every line cell with a crossed-out digit in its marked position.' }
+    case 'ambiguous-lines': {
+      const line = rule.lines.find(candidate => candidate.cells.length === cells.length &&
+        candidate.cells.every((cell, index) => cell === cells[index]))
+      const names: Record<string, string> = {
+        entropic: 'Entropic',
+        modular: 'Modular',
+        'parity-line': 'Alternating-Parity',
+      }
+      const interpretations = line?.interpretations ?? ['entropic', 'modular', 'parity-line']
+      const pairs = AMBIGUOUS_LINE_INTERPRETATION_PAIRS.map(([left, right]) => `${names[left]} + ${names[right]}`)
+      const pairList = conjunction.format(pairs)
+      const removedCandidates = focus.filter(({ cell }) => cells.includes(cell))
+      const pairSupport = removedCandidates.length ? ambiguousLineInterpretationPairSupport(domains) : []
+      const unsupported = removedCandidates.filter(({ cell, digit }) => {
+        const index = cells.indexOf(cell)
+        const bit = 1 << (digit - 1)
+        return pairSupport.every(support => !(support[index] & bit))
+      })
+      const candidateList = conjunction.format(unsupported.map(({ cell, digit }) => `${digit} in ${at(cell)}`))
+      return {
+        description: `This line must satisfy exactly two of ${conjunction.format(interpretations.map(type => names[type]))}.`,
+        reason: unsupported.length > 0 && unsupported.length === removedCandidates.length
+          ? `${unsupported.length === 1 ? 'The candidate' : 'Each candidate'} ${candidateList} leaves no complete line assignment for any allowed pair: ${pairList}. Exactly one pair must hold across the whole path.`
+          : `For each crossed-out candidate, the current entries and candidates leave no complete line assignment for any required pair: ${pairList}. The line needs one of those pairs to hold across the whole path.`,
+      }
+    }
+    case 'renban': {
+      const ignored = rule.ignoredCells?.length
+        ? ` It ignores ${conjunction.format(rule.ignoredCells.map(at))}.` : ''
+      return { description: `This Renban needs ${cells.length} different consecutive digits, in any order.${ignored}`,
+        reason: 'No consecutive set can fill every active Renban cell with a crossed-out digit in its marked position.' }
+    }
     case 'region-sum':
       return { description: rule.segments ? `These parts have equal totals: ${regionSumParts(rule, puzzle.regions)
         .map(part => part.map(at).join(' + ')).join(' = ')}.`
@@ -747,6 +829,11 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
     }
     case 'cage-sum': {
       cells = evidence.cells
+      const ignored = evidence.cages.flatMap(([ruleIndex, cageIndex]) => {
+        const rule = puzzle.rules?.[ruleIndex]
+        return rule?.type === 'killer-cages' ? rule.cages[cageIndex].ignoredCells ?? [] : []
+      })
+      const ignoredText = ignored.length ? ` The cage clues ignore ${conjunction.format([...new Set(ignored)].map(nameCell))}.` : ''
       if (evidence.house) {
         const name = houseLabel(evidence.house)
         const cageTotal = evidence.cages.reduce((total, [ruleIndex, cageIndex]) => {
@@ -755,9 +842,9 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
         }, 0)
         const inside = variantHouseCells(evidence.house, puzzle).includes(cells[0])
         const sum = inside ? `45 − ${cageTotal}` : `${cageTotal} − 45`
-        description = `The digits in ${name} add to 45. The cages total ${cageTotal}. The highlighted cells must add to ${sum} = ${evidence.sum}.`
+        description = `The digits in ${name} add to 45. The cages total ${cageTotal}. The highlighted cells must add to ${sum} = ${evidence.sum}.${ignoredText}`
       } else {
-        description = `This cage must add to ${evidence.sum} using different digits.`
+        description = `This cage must add to ${evidence.sum} using different digits.${ignoredText}`
       }
       reason = 'No assignment that puts a crossed-out digit in its marked cell reaches the required sum.'
       break
@@ -1072,13 +1159,17 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
     case 'thermometer-house': {
       const house = houseLabel(evidence.house)
       const shared = evidence.lineCells.filter(cell => evidence.cells.includes(cell))
+      const lineRule = puzzle.rules?.[evidence.rule]
+      const fastMinimum = lineRule?.type === 'fast-thermometer' ? lineRule.minStep : undefined
       cells = [...new Set([...evidence.cells, ...evidence.lineCells])]
-      description = `Read the Thermometer cells in ${house} from ${nameCell(shared[0])} to ${nameCell(shared[shared.length - 1])}. Fit the remaining digits into ${house}.`
+      description = fastMinimum === undefined
+        ? `Read the Thermometer cells in ${house} from ${nameCell(shared[0])} to ${nameCell(shared[shared.length - 1])}. Fit the remaining digits into ${house}.`
+        : `On the Fast Thermometer, each step rises by at least ${fastMinimum}. Read its cells in ${house} from ${nameCell(shared[0])} to ${nameCell(shared[shared.length - 1])}. Fit the remaining digits into ${house}.`
       const blocked = evidence.rejected.slice(0, 2).map(mask => Array.from({ length: 9 }, (_, i) => i + 1)
         .filter(digit => mask & (1 << (digit - 1))).join('–'))
       reason = [blocked.length
         ? `The sequence${blocked.length === 1 ? '' : 's'} ${alternatives.format(blocked)} leave${blocked.length === 1 ? 's' : ''} too few places for the remaining digits in ${house}.`
-        : `Check where the remaining digits can go for each set on the Thermometer.`,
+        : `Check where the remaining digits can go for each sequence on the ${fastMinimum === undefined ? 'Thermometer' : `Fast Thermometer with a minimum increase of ${fastMinimum}`}.`,
       `None of the assignments that fill ${house} uses the crossed-out candidates.`].join(' ')
       break
     }

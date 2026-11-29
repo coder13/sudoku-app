@@ -160,8 +160,14 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
       case 'whispers':
       case 'modular':
       case 'entropic':
+      case 'same-parity-line':
+      case 'parity-line':
         // Every contiguous run keeps the original pairwise phase relationships.
         return allVisible(rule.cells) ? [rule] : visiblePaths(rule.cells, visible).map(cells => ({ ...rule, cells }))
+      case 'ambiguous-lines': {
+        const lines = rule.lines.filter(line => allVisible(line.cells))
+        return lines.length ? [{ ...rule, lines }] : []
+      }
       case 'clone': {
         const groups = rule.groups.filter(allVisible)
         return groups.length ? [{ ...rule, groups }] : []
@@ -186,7 +192,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
             }))
           : [])
       }
-      case 'arrow':
+      case 'arrow': case 'average-arrow': case 'product-arrow':
         return visible.has(rule.circle) && allVisible(rule.cells) ? [rule] : []
       case 'pill-arrow':
         return allVisible(rule.pill) && allVisible(rule.cells) ? [rule] : []
@@ -205,6 +211,9 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
       case 'aqre':
         // Shading regions and their indicators cross ordinary cell visibility boundaries.
         return rule.regions.every(region => allVisible(region.cells)) ? [rule] : []
+      case 'kurodoko':
+      case 'colored-groups':
+        return allVisible(rule.clueCells) ? [rule] : []
       case 'neighbor-match':
         return rule.clues.every(({ cell }) => {
           const neighbors = [cell - 9, cell + 9, cell - 1, cell + 1].filter(neighbor =>
@@ -226,7 +235,9 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
 
 const lineFragments = {
   between: 'Between line', lockout: 'Lockout Line', 'consecutive-run': 'Consecutive Line', entropic: 'Entropic line', modular: 'Modular line', palindrome: 'Palindrome line',
-  renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', whispers: 'Whispers line',
+  'ambiguous-lines': 'Ambiguous line',
+  renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', 'slow-thermometer': 'Slow Thermometer', 'bulbless-thermometer': 'Bulbless Thermometer', whispers: 'Whispers line',
+  'same-parity-line': 'Same-Parity Line', 'parity-line': 'Alternating-Parity Line',
 } as const
 
 /** Describe visible fragments without inferring the clues' covered digits or cells. */
@@ -252,8 +263,14 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         }
         break
       case 'between': case 'lockout': case 'consecutive-run': case 'entropic': case 'modular': case 'palindrome':
-      case 'renban': case 'region-sum': case 'thermometer': case 'whispers':
+      case 'renban': case 'region-sum': case 'thermometer': case 'slow-thermometer': case 'bulbless-thermometer': case 'whispers': case 'same-parity-line': case 'parity-line':
         addFragment(rule.cells, `part of a ${lineFragments[rule.type]}`)
+        break
+      case 'ambiguous-lines':
+        for (const line of rule.lines) addFragment(line.cells, `part of an ${lineFragments[rule.type]}`)
+        break
+      case 'fast-thermometer':
+        addFragment(rule.cells, `part of a Fast Thermometer with a minimum increase of ${rule.minStep} per step`)
         break
       case 'lettered-quadruples':
         for (const clue of rule.clues) addFragment(quadrupleCells(clue.topLeft), 'part of a lettered Quadruple')
@@ -267,8 +284,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
       case 'pill-arrow':
         addFragment([...rule.pill, ...rule.cells], 'part of a Pill Arrow clue')
         break
-      case 'arrow':
-        addFragment([rule.circle, ...rule.cells], 'part of an Arrow clue')
+      case 'arrow': case 'average-arrow': case 'product-arrow':
+        addFragment([rule.circle, ...rule.cells], rule.type === 'average-arrow' ? 'part of an Average Arrow clue' :
+          rule.type === 'product-arrow' ? 'part of a Product Arrow clue' : 'part of an Arrow clue')
         break
       case 'minimum': case 'maximum':
         if (!extremaVisible(rule.cells, visible)) {

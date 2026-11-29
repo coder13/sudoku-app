@@ -12,6 +12,8 @@ import { applyPuzzleGrade, needsPuzzleGrade, puzzleGradeIsStale, ratePuzzle, typ
 import { validation } from './puzzle-validation.ts'
 import { sizedGridName } from './new-puzzle.ts'
 import { variantName } from './variants.ts'
+import { readRollCode, validRollSolution } from './roll-import.ts'
+import { readDeconstructionCode, validDeconstructionPosition } from './deconstruction.ts'
 import { solveLatin } from '../latin/engine.ts'
 import type { FutoshikiEntry } from '../futoshiki/catalog.ts'
 import type { CalcudokuEntry } from '../calcudoku/catalog.ts'
@@ -33,7 +35,7 @@ export type PuzzlePreview = {
 
 export type PhotoProgress = { entries: string; candidates?: readonly number[] }
 
-export function findImportedPuzzle(games: readonly Game[], imported: Pick<ImportedPuzzle, 'givens' | 'variant' | 'algebraic' | 'grid' | 'sizedRules' | 'givenCellColors' | 'authoredArtwork'>) {
+export function findImportedPuzzle(games: readonly Game[], imported: Pick<ImportedPuzzle, 'givens' | 'variant' | 'algebraic' | 'grid' | 'sizedRules' | 'givenCellColors' | 'authoredArtwork' | 'roll' | 'deconstruction'>) {
   const identity = puzzleIdentity(imported)
   return games.find(game => game.source !== 'draft' && puzzleIdentity(game) === identity &&
     sameImportedCellColors(game.givenCellColors, imported.givenCellColors) &&
@@ -49,6 +51,8 @@ export function findImportAttempt(games: readonly Game[], preview: PuzzlePreview
   const { entries, center, corner, importedCellColors, candidateColors, importedCandidateColors, importedDrawings } = game.position
   const identity = puzzleIdentity(game)
   return attempts.find(saved => saved.source !== 'draft' && (!startFresh || !saved.started) && saved.position.entries === entries &&
+    JSON.stringify(saved.position.boxOrigins ?? []) === JSON.stringify(game.position.boxOrigins ?? []) &&
+    JSON.stringify(saved.position.emptyCells ?? []) === JSON.stringify(game.position.emptyCells ?? []) &&
     center.every((mask, cell) => mask === saved.position.center[cell]) &&
     corner.every((mask, cell) => mask === saved.position.corner[cell]) &&
     sameCellColors(game.position, saved.position) &&
@@ -134,9 +138,35 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
       ...((futoshiki?.initialPosition || calcudoku?.initialPosition) && { hasProgress: true }),
     }
   }
-  const { givens, variant, format, title, collection, sharedPuzzleId, grid, algebraic, sizedRules, sizedAuthor,
+  const { givens, variant, format, title, collection, sharedPuzzleId, grid, algebraic, sizedRules, sizedAuthor, roll, deconstruction,
     authoredSolution, authoredSolutionOnly, progress, whispersGuide, givenCellColors, authoredArtwork } = imported
   const existing = findImportedPuzzle(games, imported)
+  if (roll) {
+    const puzzle = readRollCode(roll.code)
+    let solution = existing?.roll?.solution
+    if (!solution) {
+      const result = await run({ type: 'composite', operation: 'solve-unique', position: puzzle.position })
+      if (result.status !== 'unique') throw new PuzzleVerificationError(result.status)
+      solution = result.solution.join('')
+    }
+    if (!validRollSolution(puzzle, solution)) throw new Error('The supplied solution conflicts with the Roll Sudoku rules.')
+    const game = makeGame(createGameId(), title ?? puzzle.title, givens, 'imported', undefined, undefined,
+      { code: roll.code, solution })
+    return { game: { ...game, sharedPuzzleId, difficulty: null, score: null }, format }
+  }
+  if (deconstruction) {
+    const puzzle = readDeconstructionCode(deconstruction.code)
+    if (puzzle.givens !== givens) throw new Error('The Deconstruction Sudoku clues do not match the puzzle definition.')
+    let game = makeGame(createGameId(), title ?? puzzle.title, givens, 'imported', undefined, undefined, undefined, deconstruction)
+    if (progress) {
+      const deconstructionProgress = { entries: progress.entries, boxOrigins: progress.boxOrigins, emptyCells: progress.emptyCells }
+      if (!validDeconstructionPosition(deconstructionProgress, givens)) throw new Error('The shared Deconstruction Sudoku progress is invalid.')
+      game = markSolveUntimed({
+        ...game, position: { ...game.position, ...progress }, started: true, candidatesInitialized: true,
+      })
+    }
+    return { game: { ...game, sharedPuzzleId, difficulty: null, score: null }, format, ...(progress && { hasProgress: true as const }) }
+  }
   const name = algebraic ? (algebraic.source?.title.trim().slice(0, 72) || 'Imported Algebraic Cages')
     : variant?.id === 'mixed' && !variant.fog ? 'Imported mixed-rule puzzle'
     : variant ? `Imported ${variantName(variant)} puzzle`

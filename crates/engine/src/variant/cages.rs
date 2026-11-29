@@ -36,26 +36,46 @@ impl CompiledVariant {
         occupied: &mut u128,
     ) -> Result<(), VariantDefinitionError> {
         let index = self.cages.len();
-        if cage.cells.is_empty() || cage.cells.len() > 9 {
+        if cage.cells.is_empty() || cage.cells.len() > 81 {
             return Err(VariantDefinitionError::InvalidCage(index));
         }
-        let mask = cell_mask(&cage.cells).ok_or(VariantDefinitionError::InvalidCage(index))?;
-        if *occupied & mask != 0 {
+        let drawing_mask =
+            cell_mask(&cage.cells).ok_or(VariantDefinitionError::InvalidCage(index))?;
+        if drawing_mask.count_ones() as usize != cage.cells.len() || *occupied & drawing_mask != 0 {
             return Err(VariantDefinitionError::OverlappingCage(index));
         }
-        let combinations: Vec<_> = digit_sets(cage.cells.len(), cage.sum).collect();
+        let ignored_mask = match cage.ignored_cells.as_deref() {
+            Some(cells) => cell_mask(cells).ok_or(VariantDefinitionError::InvalidCage(index))?,
+            None => 0,
+        };
+        if ignored_mask.count_ones() as usize != cage.ignored_cells.as_deref().unwrap_or(&[]).len()
+            || ignored_mask & !drawing_mask != 0
+        {
+            return Err(VariantDefinitionError::InvalidCage(index));
+        }
+        let cells: Vec<_> = cage
+            .cells
+            .iter()
+            .copied()
+            .filter(|cell| ignored_mask & (1u128 << *cell) == 0)
+            .collect();
+        if cells.is_empty() || cells.len() > 9 {
+            return Err(VariantDefinitionError::InvalidCage(index));
+        }
+        let mask = cell_mask(&cells).ok_or(VariantDefinitionError::InvalidCage(index))?;
+        let combinations: Vec<_> = digit_sets(cells.len(), cage.sum).collect();
         if combinations.is_empty() {
             return Err(VariantDefinitionError::InvalidCageSum(index));
         }
         self.add_peers(mask);
         self.cages.push(CompiledCage {
-            cells: cage.cells.clone(),
+            cells,
             mask,
             sum: cage.sum,
             reference: [rule_index, cage_index],
             combinations,
         });
-        *occupied |= mask;
+        *occupied |= drawing_mask;
         Ok(())
     }
 

@@ -6,10 +6,12 @@ use crate::{Board, CELLS, SizedDotRelation, SizedLabeledDot};
 
 mod aqre;
 mod cages;
+mod colored_groups;
 mod compile;
 #[cfg(any(feature = "generation", test))]
 mod generation;
 pub(crate) mod global_entropy;
+mod kurodoko;
 mod lines;
 mod logical;
 mod pairs;
@@ -26,11 +28,15 @@ mod wire;
 use aqre::AqreConstraint;
 pub use aqre::{AqreCount, AqreGivenShade, AqreKind, AqrePositionError, AqreRegion, AqreShade};
 use cages::{CageHouseSum, CompiledCage};
+use colored_groups::ColoredGroupsConstraint;
+pub use colored_groups::ColoredGroupsPositionError;
 #[cfg(any(feature = "generation", test))]
 pub use generation::{
     GeneratedVariant, MarkerFamily, OutsideClueKind, RuleDependency, VariantClueLayout,
     VariantGenerationError, VariantGenerationOptions, start_variant_generation,
 };
+use kurodoko::KurodokoConstraint;
+pub use kurodoko::KurodokoPositionError;
 use lines::{
     DisjointGroupSum, GroupSumChain, GroupSumHouse, GroupSumPhase, LineConstraint, ModularSum,
 };
@@ -161,6 +167,19 @@ pub enum DigitRestrictionShape {
     Circle,
     Cross,
     Square,
+}
+
+/// A shade contradiction found in a player position.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VariantShadeError {
+    /// Invalid or inconsistent Aqre shading.
+    Aqre(AqrePositionError),
+    /// Invalid or inconsistent Kurodoko shading.
+    Kurodoko(KurodokoPositionError),
+    /// Invalid or inconsistent Colored Groups colors.
+    ColoredGroups(ColoredGroupsPositionError),
+    /// Shading was supplied for a puzzle without shade rules.
+    UnexpectedShade(usize),
 }
 
 /// The low, middle, or high digit group in an Entropy area.
@@ -303,6 +322,38 @@ pub struct TerrainValueTransform {
     pub offset: i8,
 }
 
+/// A line rule that may be one of several interpretations.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum AmbiguousLineInterpretation {
+    /// Every three successive cells use low, medium, and high digits.
+    Entropic,
+    /// Every three successive cells use different remainders modulo three.
+    Modular,
+    /// Neighboring cells alternate odd and even digits.
+    ParityLine,
+}
+
+/// One ordered ambiguous path and its permitted line interpretations.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase", deny_unknown_fields)
+)]
+pub struct AmbiguousLine {
+    /// Cell indices in authored path order.
+    pub cells: Vec<usize>,
+    /// The possible rule types for this path.
+    pub interpretations: Vec<AmbiguousLineInterpretation>,
+    /// The exact number of interpretations that apply to this path.
+    pub exactly: u8,
+}
+
 // One list supplies the wire identifiers and the protocol's supported-rule check.
 macro_rules! rules {
     ($(
@@ -359,6 +410,16 @@ rules! {
         regions: Vec<AqreRegion>,
         /// Cells whose starting shade is fixed by the author.
         given_shades: Vec<AqreGivenShade>,
+    }
+    /// Add Kurodoko visibility clues and two-color shading to Sudoku.
+    Kurodoko => "kurodoko" {
+        /// Given cells whose digits count visible light cells.
+        clue_cells: Vec<usize>,
+    }
+    /// Require equal digits to share a color and circled groups to match their size.
+    ColoredGroups => "colored-groups" {
+        /// Cells whose same-colored orthogonal group size must match their digit.
+        clue_cells: Vec<usize>,
     }
     /// Require all rows and columns of a rotated grid to use the same digit set.
     InsideGrid => "inside-grid" {
@@ -517,6 +578,23 @@ rules! {
         /// Cell indices in order, starting at the bulb.
         cells: Vec<usize>,
     }
+    /// Require digits to stay the same or increase from the bulb to the tip.
+    SlowThermometer => "slow-thermometer" {
+        /// Cell indices in order, starting at the bulb.
+        cells: Vec<usize>,
+    }
+    /// Require digits to increase by a fixed minimum from the bulb to the tip.
+    FastThermometer => "fast-thermometer" {
+        /// Cell indices in order, starting at the bulb.
+        cells: Vec<usize>,
+        /// Minimum increase between each pair of successive cells.
+        min_step: u8,
+    }
+    /// Require digits on a bulb-less thermometer to increase in either direction.
+    BulblessThermometer => "bulbless-thermometer" {
+        /// Cell indices along the line; either endpoint may be the bulb.
+        cells: Vec<usize>,
+    }
     /// Require an ordered line to read the same in both directions.
     Palindrome => "palindrome" {
         /// Distinct cell indices in logical order, paired from opposite ends.
@@ -535,6 +613,16 @@ rules! {
         /// Minimum difference between consecutive cells on the line.
         min_difference: u8,
     }
+    /// Require every digit along the line to share one parity, either odd or even.
+    SameParityLine => "same-parity-line" {
+        /// Ordered walk; every adjacent pair has the same parity.
+        cells: Vec<usize>,
+    }
+    /// Require neighboring digits along the line to alternate odd and even.
+    ParityLine => "parity-line" {
+        /// Ordered walk; every adjacent pair has opposite parity.
+        cells: Vec<usize>,
+    }
     /// Require the path's digits to add to the digit in a circle.
     Arrow => "arrow" {
         /// Index of the circle cell.
@@ -542,15 +630,32 @@ rules! {
         /// Distinct cell indices in path order, excluding the circle.
         cells: Vec<usize>,
     }
-    /// Require the path sum to equal the two-digit number in a pill.
+    /// Require the path average to equal the digit in its circle.
+    AverageArrow => "average-arrow" {
+        /// Index of the circle cell.
+        circle: usize,
+        /// Distinct cell indices in path order, excluding the circle.
+        cells: Vec<usize>,
+    }
+    /// Require the product of the path digits to equal the digit in its circle.
+    ProductArrow => "product-arrow" {
+        /// Index of the circle cell.
+        circle: usize,
+        /// Distinct cell indices in path order, excluding the circle.
+        cells: Vec<usize>,
+    }
+    /// Require the path sum to equal the ordered number in a two- or three-cell pill.
     PillArrow => "pill-arrow" {
-        /// The tens cell followed by the ones cell.
-        pill: [usize; 2],
+        /// The hundreds/tens/ones cells in place-value order (or tens/ones for a two-cell pill).
+        pill: Vec<usize>,
         /// Distinct path cells in drawing order, excluding the pill cells.
         cells: Vec<usize>,
         /// The arrow leaves the tens cell instead of the ones cell when true.
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
         from_tens: bool,
+        /// The arrow leaves the hundreds cell instead of the ones cell when true.
+        #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+        from_hundreds: bool,
     }
     /// Require a set of consecutive digits in any order without repetition.
     Renban => "renban" {
@@ -560,6 +665,9 @@ rules! {
         /// Drawing paths may revisit cells without repeating their digits.
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "Option::is_none"))]
         segments: Option<Vec<Vec<usize>>>,
+        /// Cells that are drawn on the line but ignored by this Renban.
+        #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "Option::is_none"))]
+        ignored_cells: Option<Vec<usize>>,
     }
     /// Require digits to rise or fall by one at every step along the whole path.
     ConsecutiveRun => "consecutive-run" {
@@ -583,6 +691,11 @@ rules! {
         /// Ordered walk, retaining closures and revisits. Two positions use different groups.
         /// One position is unrestricted. Every reference must be in the grid.
         cells: Vec<usize>,
+    }
+    /// Require exactly the declared number of line interpretations on each path.
+    AmbiguousLines => "ambiguous-lines" {
+        /// Ordered paths. Each path retains its own alternatives, including crossings.
+        lines: Vec<AmbiguousLine>,
     }
     /// Require one digit from each of three groups in every 2 × 2 area.
     GlobalEntropy => "global-entropy" {
@@ -692,6 +805,16 @@ pub struct KillerCage {
     pub cells: Vec<usize>,
     /// Required sum of the digits in the cage.
     pub sum: u16,
+    /// Cage cells that are drawn but ignored by this cage rule.
+    #[cfg_attr(
+        feature = "wasm-api",
+        serde(
+            rename = "ignoredCells",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )
+    )]
+    pub ignored_cells: Option<Vec<usize>>,
 }
 
 /// Versioned givens and rules for a 9 × 9 Sudoku puzzle.
@@ -840,7 +963,7 @@ pub struct VariantPosition {
         serde(default = "wire::empty_masks", with = "wire::masks")
     )]
     pub eliminations: [u16; CELLS],
-    /// Cell shades: 0 unknown, 1 unshaded, and 2 shaded.
+    /// Shade or color marks: 0 unknown, 1 first/light, and 2 second/dark.
     #[cfg_attr(
         feature = "wasm-api",
         serde(default = "wire::empty_grid", with = "wire::shades")
@@ -954,6 +1077,8 @@ pub struct CompiledVariant {
     global_entropy_groups: [u16; 3],
     entropy_window_groups: Vec<(usize, [usize; 4], EntropyGroup)>,
     aqre_rules: Vec<AqreConstraint>,
+    kurodoko: Option<KurodokoConstraint>,
+    colored_groups: Option<ColoredGroupsConstraint>,
     pair_clues: Vec<PairClue>,
     positive_sums: Vec<PositiveSum>,
     pair_clue_memberships: [Vec<usize>; CELLS],

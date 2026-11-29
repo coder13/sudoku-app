@@ -5,6 +5,7 @@ import { isQuadrupleRule, quadrupleCells, sumLabel } from '../sudoku/variants'
 import { coloredLineOverlapLanes, lineSkipsCells, sharedPalindromeEdges, sharedRegionSumEnds } from '../sudoku/line-geometry'
 import { sizedRegionSumParts } from '../sudoku/region-sum'
 import { fractionalRegionEdges } from '../sudoku/fractional-regions'
+import { pillArrowAttachmentCell } from '../sudoku/pill-arrow'
 import { buildVariantClueModel, kropkiDots, pairKey } from './variant-clue-model'
 
 // Keep these exports available to the frozen renderer used for performance comparisons.
@@ -52,15 +53,17 @@ function DiagonalClue({ diagonal, size = 9 }: { diagonal: 'main' | 'anti'; size?
     x2={diagonal === 'main' ? size : 0} y2={size} />
 }
 
-function ThermometerClue({ cells, size = 9, consecutive, color, slow }: {
-  cells: readonly number[]; size?: number; consecutive?: boolean; color?: string; slow?: boolean
+function ThermometerClue({ cells, size = 9, consecutive, color, slow, fastMinimumStep, bulbless }: {
+  cells: readonly number[]; size?: number; consecutive?: boolean; color?: string; slow?: boolean; fastMinimumStep?: number; bulbless?: boolean
 }) {
   const [bulbX, bulbY] = center(cells[0], size)
   return <g className="variant-thermometer" data-consecutive-thermometer={consecutive || undefined}
     data-slow-thermometer={slow || undefined}
+    data-bulbless-thermometer={bulbless || undefined}
+    data-fast-minimum-step={fastMinimumStep}
     style={color ? { '--line-clue-color': color } as CSSProperties : undefined}>
     <polyline points={points(cells, size)} />
-    <circle cx={bulbX} cy={bulbY} r=".32" />
+    {!bulbless && <circle cx={bulbX} cy={bulbY} r=".32" />}
   </g>
 }
 
@@ -71,6 +74,20 @@ function InsideGridClue({ rows }: Extract<VariantRule, { type: 'inside-grid' }>)
       return <rect key={cell} x={cx - .33} y={cy - .33} width=".66" height=".66" rx=".045"
         transform={`rotate(45 ${cx} ${cy})`} />
     }))}
+  </g>
+}
+
+function AmbiguousLinesClue({ lines }: {
+  lines: Extract<VariantRule, { type: 'ambiguous-lines' }>['lines']
+}) {
+  return <g className="variant-ambiguous-lines">
+    {lines.map((line, lineIndex) => <g key={lineIndex} data-ambiguous-line={lineIndex + 1}>
+      <polyline points={points(line.cells)} />
+      {lineSkipsCells(line.cells) && line.cells.slice(1, -1).map(cell => {
+        const [cx, cy] = center(cell)
+        return <circle key={cell} cx={cx} cy={cy} r=".075" />
+      })}
+    </g>)}
   </g>
 }
 
@@ -100,9 +117,15 @@ const regionSumColors = ['#258fbd', '#5875bd', '#3b8ac4', '#5975d0']
 const regionSumEndGap = .28
 const overlapColors: Partial<Record<VariantRule['type'], string>> = {
   thermometer: 'currentColor',
+  'slow-thermometer': 'currentColor',
+  'fast-thermometer': 'currentColor',
+  'bulbless-thermometer': 'currentColor',
   whispers: '#72a54e',
+  'same-parity-line': '#7256a8',
+  'parity-line': '#c45673',
   entropic: '#bc6c27',
   modular: '#288e93',
+  'ambiguous-lines': '#738091',
   between: 'var(--board-ink)',
   lockout: 'var(--lockout-ink)',
 }
@@ -128,6 +151,18 @@ function AqreRegionClue({ regions }: { regions: Extract<VariantRule, { type: 'aq
     if (row > 0 && owners.get(cell - 9) !== owners.get(cell)) edges.push(`M${column} ${row}h1`)
   }
   return <g className="variant-aqre-regions"><path d={edges.join(' ')} /></g>
+}
+
+function KurodokoClues({ clueCells }: { clueCells: readonly number[] }) {
+  return <g className="variant-kurodoko-clues">
+    {clueCells.map(cell => <circle key={cell} cx={center(cell)[0]} cy={center(cell)[1]} r=".39" />)}
+  </g>
+}
+
+function ColoredGroupsClues({ clueCells }: { clueCells: readonly number[] }) {
+  return <g className="variant-colored-groups-clues">
+    {clueCells.map(cell => <circle key={cell} cx={center(cell)[0]} cy={center(cell)[1]} r=".39" />)}
+  </g>
 }
 
 function sharedCageEdge(cages: readonly (readonly number[])[], firstCage: number, secondCage: number) {
@@ -293,6 +328,14 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
         <circle cx={x(cell, size) + .18} cy={y(cell, size) + .18} r=".13" />
         <text x={x(cell, size) + .18} y={y(cell, size) + .18}>A</text>
       </g>)}
+    </g>)}
+    {rules.map((rule, index) => rule.type === 'chaos-construction' && <g key={index} className="variant-chaos-construction">
+      {rule.boundaryClues?.map(([a, b], edgeIndex) => {
+        const ax = x(a, size), ay = y(a, size)
+        const bx = x(b, size), by = y(b, size)
+        return <path key={edgeIndex} className="variant-chaos-boundary-clue"
+          d={ay === by ? `M${Math.max(ax, bx)},${ay}v1` : `M${ax},${Math.max(ay, by)}h1`} />
+      })}
     </g>)}
     {rules.map((rule, index) => rule.type === 'parity' && <ParityClue key={index} {...rule} size={size} />)}
     {rules.map((rule, index) => rule.type === 'digit-restriction' && <DigitRestrictionClue key={index} {...rule} size={size} />)}
@@ -538,28 +581,31 @@ function arrowHead(marker: string) {
   </defs>
 }
 
-function ArrowClue({ circle, cells, marker, size = 9, pill }: {
-  circle: number; cells: readonly number[]; marker: string; size?: number; pill?: readonly [number, number]
+function ArrowClue({ circle, cells, marker, size = 9, pill, average = false, product = false }: {
+  circle: number; cells: readonly number[]; marker: string; size?: number; pill?: readonly number[]; average?: boolean; product?: boolean
 }) {
   const [cx, cy] = center(circle, size)
   const [nx, ny] = center(cells[0], size)
   const length = Math.hypot(nx - cx, ny - cy)
   const start = [cx + (nx - cx) * .33 / length, cy + (ny - cy) * .33 / length]
-  return <>
+  return <g data-average-arrow={average || undefined} className={product ? 'variant-product-arrow' : undefined}>
     <polyline className="variant-arrow-line" points={`${start.join(',')} ${points(cells, size)}`} markerEnd={`url(#${marker})`} />
     {pill ? <PillClue cells={pill} /> : <circle className="variant-arrow-circle" cx={cx} cy={cy} r=".33" />}
-  </>
+    {average && !pill && <circle className="variant-average-arrow-ring" cx={cx} cy={cy} r=".22" />}
+  </g>
 }
 
-function PillClue({ cells: [tens, ones] }: { cells: readonly [number, number] }) {
-  const [tx, ty] = center(tens)
-  const [ox, oy] = center(ones)
+function PillClue({ cells }: { cells: readonly number[] }) {
+  const [tx, ty] = center(cells[0])
+  const [ox, oy] = center(cells.at(-1)!)
   const angle = Math.atan2(oy - ty, ox - tx) * 180 / Math.PI
+  const highPlace = cells.length === 3 ? '100s' : '10s'
   return <>
     <rect className="variant-arrow-pill" x={tx - .33} y={ty - .33}
       width={Math.hypot(ox - tx, oy - ty) + .66} height=".66" rx=".33"
       transform={`rotate(${angle} ${tx} ${ty})`} />
-    {tens > ones && <text x={tx} y={ty - .35} className="variant-arrow-tens">10s</text>}
+    {cells[0] > cells.at(-1)! && <text x={tx} y={ty - .35}
+      className={`variant-arrow-${cells.length === 3 ? 'hundreds' : 'tens'}`}>{highPlace}</text>}
   </>
 }
 
@@ -724,7 +770,7 @@ export function VariantClues({ rules, viewBox = '0 0 9 9', visibleCells, cageCap
   const clip = useMemo(() => visibleCells && visibleCellPath(visibleCells), [visibleCells])
   const drawing = <VariantClueDrawing rules={rules} marker={marker} cageCaptionOffsets={cageCaptionOffsets} />
   return <svg className="variant-clues" viewBox={viewBox} aria-hidden="true" focusable="false">
-    {rules.some(rule => rule.type === 'arrow' || rule.type === 'pill-arrow') && arrowHead(marker)}
+    {rules.some(rule => rule.type === 'arrow' || rule.type === 'average-arrow' || rule.type === 'product-arrow' || rule.type === 'pill-arrow') && arrowHead(marker)}
     {clip === undefined ? drawing : <>
       <defs><clipPath id={clipId}><path d={clip} /></clipPath></defs>
       <g clipPath={`url(#${clipId})`}>{drawing}</g>
@@ -747,9 +793,11 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
       if (overlay === 'whispers-label' && rule.type === 'whispers') return <WhispersLabel key={`${index}-whispers-label`} rule={rule} markedEdges={markedEdges} />
       if (overlay === 'colored-line') {
         const endpoints = rule.type === 'between' || rule.type === 'lockout' ? [rule.cells[0], rule.cells[rule.cells.length - 1]]
-          : rule.type === 'thermometer' ? [rule.cells[0]] : undefined
+          : rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' ? [rule.cells[0]] : undefined
         const dashed = (rule.type === 'between' || rule.type === 'lockout') && lineSkipsCells(rule.cells) || rule.type === 'region-sum' && (rule.segments ?? [rule.cells]).some(path => lineSkipsCells(path))
-        const color = rule.type === 'region-sum' ? regionSumColor(index) : overlapColors[rule.type] ?? renbanColor(index)
+        const color = rule.type === 'region-sum' ? regionSumColor(index)
+          : rule.type === 'ambiguous-lines' ? overlapColors[rule.type]!
+            : overlapColors[rule.type] ?? renbanColor(index)
         return <g key={`${index}-line-overlap`} className={`variant-${rule.type}-overlap`} data-renban={rule.type === 'renban' ? renbanIndices.get(index)! + 1 : undefined}
           data-region-sum={rule.type === 'region-sum' ? regionSumIndices.get(index)! + 1 : undefined}>
           {coloredLanes.get(index)!.map((lane, part) =>
@@ -761,6 +809,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
       </g>
       switch (rule.type) {
         case 'aqre': return <AqreRegionClue key={index} regions={rule.regions} />
+        case 'kurodoko': return <KurodokoClues key={index} clueCells={rule.clueCells} />
+        case 'colored-groups': return <ColoredGroupsClues key={index} clueCells={rule.clueCells} />
         case 'clone': return <CloneClue key={index} groups={rule.groups} color={['#b6753d', '#488caa', '#9165ad', '#56876a'][cloneIndices.get(index)! % 4]} />
         case 'distant-neighbors': return <DistantNeighborsClue key={index} {...rule} />
         case 'inequality':
@@ -825,6 +875,10 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
             <polyline points={points(rule.cells)} />
           </g>
         }
+        case 'same-parity-line': case 'parity-line':
+          return <g key={index} className={`variant-${rule.type}`}>
+            <polyline points={points(rule.cells)} />
+          </g>
         case 'palindrome':
           return <g key={index} className="variant-palindrome">
             {(rule.segments ?? [rule.cells]).map((path, part) => <polyline key={part} points={points(path)} />)}
@@ -838,6 +892,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
               </>}
           </g>
         }
+        case 'ambiguous-lines':
+          return <AmbiguousLinesClue key={index} lines={rule.lines} />
         case 'renban':
           return <RenbanClue key={index} {...rule} number={renbanIndices.get(index)! + 1} />
         case 'between': case 'lockout':
@@ -846,11 +902,21 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           return <RegionSumClue key={index} rule={rule} color={regionSumColor(index)} number={regionSumIndices.get(index)! + 1} sharedEnds={sumEnds.get(index)} />
         case 'thermometer':
           return <ThermometerClue key={index} cells={rule.cells} />
+        case 'slow-thermometer':
+          return <ThermometerClue key={index} cells={rule.cells} slow />
+        case 'fast-thermometer':
+          return <ThermometerClue key={index} cells={rule.cells} fastMinimumStep={rule.minStep} />
+        case 'bulbless-thermometer':
+          return <ThermometerClue key={index} cells={rule.cells} bulbless />
         case 'arrow':
           return <ArrowClue key={index} {...rule} marker={marker} />
+        case 'average-arrow':
+          return <ArrowClue key={index} {...rule} marker={marker} average />
+        case 'product-arrow':
+          return <ArrowClue key={index} {...rule} marker={marker} product />
         case 'pill-arrow':
           return <g key={index} className="variant-pill-arrow">
-            <ArrowClue circle={rule.pill[rule.fromTens ? 0 : 1]} cells={rule.cells} pill={rule.pill} marker={marker} />
+            <ArrowClue circle={pillArrowAttachmentCell(rule)} cells={rule.cells} pill={rule.pill} marker={marker} />
           </g>
         case 'labeled-dots': {
           const kind = rule.relation === 'ratio' ? 1 : 0

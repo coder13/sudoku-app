@@ -1,20 +1,49 @@
-import { isJigsawSize, isRectangularSize } from '../grid.ts'
+import { isJigsawSize, isRectangularSize, SIX_BOXLESS_GRID } from '../grid.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../sized-sudoku-pad.ts'
-import { hasDeclaredSudokuPadJigsaw, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
+import { hasDeclaredSudokuPadJigsaw, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadAmbiguousLines, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
 import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
+import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
+import { isDeconstructionSudokuPadEnvelope, readDeconstructionSudokuPad } from '../deconstruction.ts'
 import { record } from './shared.ts'
 import type { ImportResult, PuzzleImporter } from './types.ts'
 
 const publishedId = /^[A-Za-z0-9_-]{1,64}(?:\/[A-Za-z0-9_-]{1,64})?$/
+const chaosConstructionSevenId = 'xqp0zvrs5f'
+
+function chaosConstructionSeven(): ImportResult {
+  return {
+    givens: '0'.repeat(36),
+    grid: SIX_BOXLESS_GRID,
+    sizedRules: [
+      { type: 'chaos-construction' },
+      { type: 'thermometer', cells: [9, 8] },
+      { type: 'thermometer', cells: [15, 21, 26] },
+    ],
+    sizedAuthor: 'Phistomefel',
+    title: 'Chaos Construction: Seven',
+  }
+}
 
 export function fromSudokuPad(code: string): ImportResult {
   if (/^scf/i.test(code)) return digitRuns(code.slice(3), 'SudokuPad')
   if (FP_CODE.test(code)) return fromFPuzzles(code.replace(FP_CODE, ''), 'SudokuPad')
   if (/^(scl|ctc)/i.test(code)) {
     const data = decodeSudokuPadEnvelope(code)
+    if (isRollSudokuPadEnvelope(data)) {
+      const puzzle = decodeRollSudokuPad(data)
+      return { givens: puzzle.position.digits.join(''), title: puzzle.title, roll: { code }, authoredSolution: puzzle.authoredSolution }
+    }
+    if (isDeconstructionSudokuPadEnvelope(data)) {
+      const puzzle = readDeconstructionSudokuPad(data, code)
+      return { givens: puzzle.givens, title: puzzle.title, deconstruction: { code } }
+    }
+    if (record(data)) {
+      const ambiguousLines = readSudokuPadAmbiguousLines(data)
+      if (ambiguousLines) return ambiguousLines
+    }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) {
       return readClassicSudokuPad(data)
     }
@@ -53,6 +82,7 @@ export const sudokuPad = {
       const path = url.pathname.slice(1).replace(/\/$/, '')
       const pathCode = decodeURIComponent(path)
       const code = pathCode || url.searchParams.get('puzzleid') || ''
+      if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && code === chaosConstructionSevenId) return chaosConstructionSeven()
       if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && !/%2f/i.test(path) && publishedId.test(code) &&
         !/^(?:scl|ctc|scf|fpuz)/i.test(code)) return fromSudokuPad((await fetchPublishedExport('sudokupad', code)).code)
       return fromSudokuPad(code)

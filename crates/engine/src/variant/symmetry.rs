@@ -66,9 +66,21 @@ fn key_impl(
                     if let PuzzleRule::Whispers { cells, .. }
                     | PuzzleRule::Entropic { cells }
                     | PuzzleRule::Modular { cells }
-                    | PuzzleRule::Renban { cells, .. } = rule
+                    | PuzzleRule::SameParityLine { cells }
+                    | PuzzleRule::ParityLine { cells } = rule
                     {
                         cells.sort_unstable();
+                    }
+                    if let PuzzleRule::Renban {
+                        cells,
+                        ignored_cells,
+                        ..
+                    } = rule
+                    {
+                        cells.sort_unstable();
+                        if let Some(ignored_cells) = ignored_cells {
+                            ignored_cells.sort_unstable();
+                        }
                     }
                 }
             }
@@ -223,6 +235,7 @@ impl SquareTransform {
                 }
                 given_shades.sort_by_key(|given| given.cell);
             }
+            Kurodoko { clue_cells } | ColoredGroups { clue_cells } => self.unordered(clue_cells),
             NeighborMatch { clues } => {
                 for clue in clues.iter_mut() {
                     clue.cell = self.cell(clue.cell);
@@ -286,6 +299,9 @@ impl SquareTransform {
             KillerCages { cages, .. } => {
                 for cage in &mut *cages {
                     self.unordered(&mut cage.cells);
+                    if let Some(ignored_cells) = &mut cage.ignored_cells {
+                        self.unordered(ignored_cells);
+                    }
                 }
                 cages.sort_unstable();
             }
@@ -376,7 +392,9 @@ impl SquareTransform {
                 self.markers(ten);
             }
             AdjacentTotal { cells, .. } => self.unordered(cells),
-            Arrow { circle, cells } => {
+            Arrow { circle, cells }
+            | AverageArrow { circle, cells }
+            | ProductArrow { circle, cells } => {
                 *circle = self.cell(*circle);
                 self.path(cells);
             }
@@ -384,8 +402,22 @@ impl SquareTransform {
                 self.path(pill);
                 self.path(cells);
             }
+            Renban {
+                cells,
+                segments,
+                ignored_cells,
+            } => {
+                self.path(cells);
+                if let Some(ignored_cells) = ignored_cells {
+                    self.unordered(ignored_cells);
+                }
+                if let Some(segments) = segments {
+                    for segment in segments {
+                        self.path(segment);
+                    }
+                }
+            }
             Palindrome { cells, segments }
-            | Renban { cells, segments }
             | RegionSum {
                 cells, segments, ..
             } => {
@@ -397,12 +429,22 @@ impl SquareTransform {
                 }
             }
             Thermometer { cells }
+            | SlowThermometer { cells }
+            | FastThermometer { cells, .. }
+            | BulblessThermometer { cells }
             | Entropic { cells }
             | Modular { cells }
             | Whispers { cells, .. }
+            | SameParityLine { cells }
+            | ParityLine { cells }
             | DigitOrder { cells, .. }
             | Lockout { cells }
             | Between { cells } => self.path(cells),
+            AmbiguousLines { lines } => {
+                for line in lines {
+                    self.path(&mut line.cells);
+                }
+            }
             ForbiddenEntropicConnection { cells } => self.path(cells),
             Sandwich {
                 cells, direction, ..

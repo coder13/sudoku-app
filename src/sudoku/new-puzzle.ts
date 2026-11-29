@@ -24,7 +24,7 @@ export const miniDifficulties = ['easy', 'medium'] as const
 export type MiniDifficulty = typeof miniDifficulties[number]
 export type SizedPuzzleId = 'mini' | 'algebraic-cages' | 'jigsaw-five' | 'six' | 'jigsaw-seven' | 'eight'
 export type NewPuzzleId = VariantId | SizedPuzzleId
-export type GameVariantId = PuzzleVariantId | SizedPuzzleId | 'boxless-five' | 'boxless-six' | 'boxless-seven' | 'boxless-nine'
+export type GameVariantId = PuzzleVariantId | SizedPuzzleId | 'boxless-five' | 'boxless-six' | 'boxless-seven' | 'boxless-nine' | 'roll' | 'deconstruction'
 
 export const sizedPuzzleOptions = {
   mini: { name: MINI_NAME, rule: MINI_RULE },
@@ -54,11 +54,13 @@ export function isNewPuzzleId(value: unknown): value is NewPuzzleId {
 }
 
 export function isGameVariantId(value: unknown): value is GameVariantId {
-  return value === 'boxless-five' || value === 'boxless-six' || value === 'boxless-seven' || value === 'boxless-nine' ||
-    isSizedPuzzleId(value) || isPuzzleVariantId(value)
+  return value === 'roll' || value === 'deconstruction' || value === 'boxless-five' || value === 'boxless-six' ||
+    value === 'boxless-seven' || value === 'boxless-nine' || isSizedPuzzleId(value) || isPuzzleVariantId(value)
 }
 
-export function gameVariantId(game: Pick<Game, 'grid' | 'variant' | 'algebraic'>): GameVariantId {
+export function gameVariantId(game: Pick<Game, 'grid' | 'variant' | 'algebraic' | 'roll' | 'deconstruction'>): GameVariantId {
+  if (game.roll) return 'roll'
+  if (game.deconstruction) return 'deconstruction'
   if (game.grid && 'noRegions' in game.grid) return game.grid.size === 5 ? 'boxless-five' : game.grid.size === 6 ? 'boxless-six'
     : game.grid.size === 7 ? 'boxless-seven' : 'boxless-nine'
   if (game.algebraic) return 'algebraic-cages'
@@ -72,7 +74,8 @@ export function gameVariantId(game: Pick<Game, 'grid' | 'variant' | 'algebraic'>
   }
 }
 
-export function gameGenerationVariant(game?: Pick<Game, 'grid' | 'variant' | 'algebraic' | 'sized'>): NewPuzzleId | undefined {
+export function gameGenerationVariant(game?: Pick<Game, 'grid' | 'variant' | 'algebraic' | 'sized' | 'roll'>): NewPuzzleId | undefined {
+  if (game?.roll) return
   if (game?.algebraic) return 'algebraic-cages'
   if (game?.sized?.rules.length) return
   if (game?.grid && 'noRegions' in game.grid) return

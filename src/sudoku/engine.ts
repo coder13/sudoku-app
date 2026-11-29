@@ -38,6 +38,7 @@ type GenerationCommand =
 export type MarkedPairs = { pairs?: readonly (readonly [number, number])[]; negative?: boolean }
 type ClueDirection = 'north' | 'east' | 'south' | 'west'
 type DiagonalDirection = 'north-east' | 'south-east' | 'south-west' | 'north-west'
+export type AmbiguousLineInterpretation = 'entropic' | 'modular' | 'parity-line'
 
 export type VariantRule =
   | { type: 'diagonal'; diagonal: 'main' | 'anti' }
@@ -45,7 +46,7 @@ export type VariantRule =
   | { type: 'distinct-cells'; cells: readonly number[]; color?: string }
   | { type: 'consecutive-run'; cells: readonly number[]; color?: string; fromBulb?: boolean }
   | { type: 'inside-grid'; rows: readonly (readonly number[])[] }
-  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean }[]; coverGrid?: boolean }
+  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean }
   | { type: 'magic-square'; cells: readonly number[] }
   | { type: 'unknown-cage-sums'; cages: readonly (readonly number[])[]; consecutivePairs: readonly (readonly [number, number])[] }
   | { type: 'distant-neighbors'; markedCells: readonly number[] }
@@ -64,12 +65,21 @@ export type VariantRule =
   | { type: 'xv'; five?: MarkedPairs; ten?: MarkedPairs }
   | { type: 'adjacent-total'; cells: readonly [number, number]; sum: number }
   | { type: 'thermometer'; cells: readonly number[] }
+  | { type: 'slow-thermometer'; cells: readonly number[] }
+  | { type: 'fast-thermometer'; cells: readonly number[]; minStep: 2 | 3 }
+  | { type: 'bulbless-thermometer'; cells: readonly number[] }
   | { type: 'between'; cells: readonly number[] }
   | { type: 'lockout'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[]; segments?: readonly (readonly number[])[] }
-  | { type: 'renban'; cells: readonly number[]; segments?: readonly (readonly number[])[] }
+  | { type: 'renban'; cells: readonly number[]; segments?: readonly (readonly number[])[]; ignoredCells?: readonly number[] }
   | { type: 'entropic'; cells: readonly number[] }
   | { type: 'modular'; cells: readonly number[] }
+  | { type: 'ambiguous-lines'; lines: readonly {
+      cells: readonly number[]
+      interpretations: readonly AmbiguousLineInterpretation[]
+      exactly: 2
+    }[] }
+  | { type: 'same-parity-line' | 'parity-line'; cells: readonly number[] }
   | { type: 'global-entropy'; groups?: readonly (readonly number[])[] }
   | { type: 'entropy-window-group'; cells: readonly [number, number, number, number]; group: 'low' | 'middle' | 'high' }
   | { type: 'digit-order'; cells: readonly number[]; digits: readonly number[] }
@@ -78,11 +88,15 @@ export type VariantRule =
       cells: readonly number[]
       count?: { type: 'fixed'; value: number } | { type: 'digit-cell'; cell: number }
     }[]; givenShades: readonly { cell: number; shade: 'unshaded' | 'shaded' }[] }
+  | { type: 'kurodoko'; clueCells: readonly number[] }
+  | { type: 'colored-groups'; clueCells: readonly number[] }
   | { type: 'neighbor-match'; clues: readonly { cell: number; digit: number }[] }
   | { type: 'conditional-neighbor'; triggerDigit: number; alternatives: readonly { rowOffset: number; columnOffset: number; digit: number }[] }
   | { type: 'whispers'; cells: readonly number[]; minDifference: number }
   | { type: 'arrow'; circle: number; cells: readonly number[] }
-  | { type: 'pill-arrow'; pill: readonly [number, number]; cells: readonly number[]; fromTens?: boolean }
+  | { type: 'average-arrow'; circle: number; cells: readonly number[] }
+  | { type: 'product-arrow'; circle: number; cells: readonly number[] }
+  | { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number]; cells: readonly number[]; fromTens?: boolean; fromHundreds?: boolean }
   | { type: 'region-sum'; cells: readonly number[]; groupByRegion?: boolean; segments?: readonly (readonly number[])[] }
   | { type: 'sandwich'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'terrain-sandwich'; direction: ClueDirection; cells: readonly number[]; maximum: number; transforms: readonly { multiplier: number; offset: number }[] }
@@ -157,6 +171,7 @@ type VariantRequest = {
   | ({ visibility?: VariantVisibility } & (
     | { operation?: 'normalize' }
     | { operation: 'candidates' }
+    | { operation: 'shade-candidates' }
     | { operation: 'solve-singles'; displayedCandidates?: readonly number[] }
     | { operation: 'hints'; collection?: number; techniqueOrder?: readonly string[]; limit?: number; preferProgress?: boolean; difficulty?: Difficulty }
     | { operation: 'rate'; techniqueOrder?: readonly string[] }
@@ -230,13 +245,14 @@ export type SizedOutsideTextRule = {
   type: 'outside-text'; direction: 'north-east' | 'south-east' | 'south-west' | 'north-west'; cells: readonly number[]; label: string
   firstThreeDigits?: readonly number[]
 }
+export type ChaosConstructionRule = { type: 'chaos-construction'; boundaryClues?: readonly (readonly [number, number])[] }
 export type EquationOperator = 'join' | 'add' | 'subtract' | 'multiply' | 'divide' | 'equals'
 export type SizedLineType =
   | { type: 'entropic'; groups: readonly (readonly number[])[] }
   | { type: 'region-sum' }
   | { type: 'renban' }
 
-export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
+export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'slow-thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean; shaded?: true }
   | { type: 'parity-line'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[] }
@@ -245,7 +261,6 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'anti-knight' | 'anti-king' }
   | { type: 'zipper'; cells: readonly number[] }
   | { type: 'entropic'; cells: readonly number[]; groups: readonly (readonly number[])[] }
-  | { type: 'slow-thermometer'; cells: readonly number[] }
   | SizedDifferenceRule | SizedLabeledDotsRule | SizedLinkedDoubleArrow | SizedXSumDot | SizedCornerKropkiRule | SizedNonogramRule | SizedSkyscrapersRule
   | SizedProductCageRule | SizedDigitCountRule | SizedConstraintAlternativesRule | SizedSumModuloRule | SizedOutsideTextRule
   | { type: 'anti-sum'; sum: number }
@@ -254,6 +269,7 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'fractional-regions'; pieces: readonly { quarters: readonly number[]; color: string }[] }
   | { type: 'double-arrow'; ends: readonly [number, number]; cells: readonly number[] }
   | { type: 'crust'; clues: readonly { direction: 'north' | 'east' | 'south' | 'west'; cells: readonly number[]; sum: number; crossed?: number }[]; sharedRegion?: readonly [number, number]; fixedEdges?: readonly (readonly [number, number])[] }
+  | ChaosConstructionRule
 export type SizedConstraintPosition = SizedClassicPosition & { zeroBased?: true; rules: readonly SizedConstraintRule[] }
 type SizedConstraintRequest = { type: 'sized-variant'; position: SizedConstraintPosition } & (
   | { operation: 'analyze' | 'solve' | 'solve-unique' | 'candidates' }
@@ -316,7 +332,34 @@ type SizedVariantRequest = { type: 'sized-variant'; position: SizedVariantPositi
   | { operation: 'cage-proof'; rule: number; eliminations?: readonly number[] }
 )
 
+export type CompositeSubgrid = { row: number; column: number } & (
+  { boxRows: number; boxColumns: number } | { regions: readonly (readonly number[])[] }
+)
+export type CompositePosition = {
+  version: 1
+  size: number
+  grids: readonly CompositeSubgrid[]
+  digits: readonly number[]
+  extraHouses?: readonly { grid: number; cells: readonly number[] }[]
+}
+export type CompositeLayout = {
+  coordinates: [number, number][]
+  grids: number[][]
+  houses: { cells: number[]; aliases: { grid: number; kind: 'row' | 'column' | 'box' | 'region' | 'extra'; index: number }[] }[]
+}
+export type CompositeDeduction = {
+  technique: 'naked-single' | 'hidden-single' | 'locked-candidate'
+  houses: number[]
+  candidates: Candidate[]
+  actions: DeductionAction[]
+}
+type CompositeRequest = { type: 'composite'; position: CompositePosition } & (
+  | { operation: 'layout' | 'candidates' | 'solve-unique' }
+  | { operation: 'hints' | 'trace'; eliminations?: readonly number[]; limit?: number }
+)
+
 export type EngineRequest =
+  | CompositeRequest
   | SizedClassicRequest
   | SizedVariantRequest
   | SizedConstraintRequest
@@ -657,7 +700,7 @@ type VariantResult<T extends VariantRequest> =
     status: AlternatePath['status']; positionsSearched: number; steps: VariantDeduction[]
   } :
   T extends { operation: 'solve' | 'solve-singles' } ? string :
-  T extends { operation: 'candidates' } ? number[] :
+  T extends { operation: 'candidates' | 'shade-candidates' } ? number[] :
   T extends { operation: 'hints'; collection: number } ? HintPage<VariantDeduction> :
   T extends { operation: 'hints' } ? VariantDeduction[] :
   T extends { operation: 'rate' } ? VariantRating :
@@ -792,6 +835,13 @@ type SizedUniqueSolution = { status: 'unique'; solution: SizedCompletion } | { s
 export type EngineResult<T extends EngineRequest> =
   T extends { type: 'capabilities' } ? EngineCapabilities :
   T extends VariantRequest ? VariantResult<T> :
+  T extends CompositeRequest ? (
+    T['operation'] extends 'layout' ? CompositeLayout :
+    T['operation'] extends 'solve-unique' ? { status: 'unique'; solution: number[] } | { status: Exclude<Analysis, 'unique'> } :
+    T['operation'] extends 'hints' ? { candidates: number[]; choices: CompositeDeduction[] } | null :
+    T['operation'] extends 'trace' ? { digits: number[]; steps: CompositeDeduction[] } | null :
+    number[] | null
+  ) :
   T extends SizedClassicRequest ? (
     T['operation'] extends 'analyze' ? Analysis :
     T['operation'] extends 'next-deduction' ? SizedClassicDeduction | null :
