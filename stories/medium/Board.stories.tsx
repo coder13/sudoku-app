@@ -11,6 +11,7 @@ import { decodeSudokuCoachPayload } from '../../src/sudoku/puzzle-import/sudoku-
 import { coachNonogramRules } from '../../src/sudoku/coach-nonogram'
 import { coachSkyscrapersRules } from '../../src/sudoku/coach-skyscrapers'
 import { sizedGridName } from '../../src/sudoku/new-puzzle'
+import { parsePuzzleExport } from '../../src/sudoku/puzzle-sharing'
 import { sizedRuleDescriptions } from '../../src/sudoku/sized-rule-game'
 import { variantRuleDescriptions } from '../../src/sudoku/variants'
 import { decodeCoachSix, detectPuzzle } from '../../src/sudoku/puzzle-import.ts'
@@ -141,6 +142,42 @@ function ColoredGroupsBoard() {
 export const ColoredGroupsShading: Story = { render: () => <ColoredGroupsBoard /> }
 export const ColoredGroupsShadingNarrow: Story = {
   render: () => <ColoredGroupsBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
+}
+
+function InvisibleRuleCellsBoard() {
+  const givens = '0'.repeat(81)
+  const renbanCells = Array.from({ length: 9 }, (_, column) => 27 + column)
+  const cageCells = [36, 37, 45, 46]
+  const imported = parsePuzzleExport(JSON.stringify({
+    version: 1,
+    format: 'sudoku-app-puzzle',
+    title: 'Rule-specific invisible cells',
+    givens,
+    variant: {
+      id: 'mixed',
+      puzzle: {
+        version: 1,
+        givens,
+        rules: [
+          { type: 'renban', cells: renbanCells, ignoredCells: [28, 34] },
+          { type: 'killer-cages', cages: [{ cells: cageCells, sum: 15, ignoredCells: [45] }] },
+        ],
+      },
+    },
+    givenCellColors: { 28: ['blue'], 34: ['blue'], 45: ['yellow'] },
+  }))
+  if (!imported.variant) return null
+  return <div>
+    <p>Blue cells do not count toward the Renban line. The yellow cell does not count toward the Killer cage. All cells still follow Sudoku rules.</p>
+    <BoardExample variantPuzzle={imported.variant.puzzle} givens={imported.givens} values={imported.givens}
+      givenCellColors={imported.givenCellColors} />
+  </div>
+}
+
+export const RuleSpecificInvisibleCellsImport: Story = { render: () => <InvisibleRuleCellsBoard /> }
+export const RuleSpecificInvisibleCellsImportNarrow: Story = {
+  render: () => <InvisibleRuleCellsBoard />,
   decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 
