@@ -244,18 +244,18 @@ const ambiguousLinesPuzzle: VariantPuzzle = {
       { cells: [0, 10, 20, 30, 40], interpretations: ['entropic', 'modular', 'parity-line'], exactly: 2 },
       { cells: [18, 19, 20, 21, 22], interpretations: ['entropic', 'modular', 'parity-line'], exactly: 2 },
     ],
-  }],
+  }, { type: 'entropic', cells: [3, 12, 21, 30, 39] }],
 }
 
 export const AmbiguousLines: Story = {
   args: {
     content: { givens: ambiguousLinesPuzzle.givens, values: ambiguousLinesPuzzle.givens,
       variantPuzzle: ambiguousLinesPuzzle },
-    appearance: { label: 'Ambiguous line paths crossing at one cell' },
+      appearance: { label: 'Ambiguous paths overlapping an Entropic line' },
   },
   parameters: {
     gridWidth: 360,
-    docs: { description: { story: 'Each dashed path has exactly two of the Entropic, Modular, and Alternating-Parity interpretations. The crossing preserves two separate ordered paths.' } },
+    docs: { description: { story: 'Each ambiguous path has exactly two of the Entropic, Modular, and Alternating-Parity interpretations. The additional Entropic line remains an independent active rule where it overlaps both paths.' } },
   },
 }
 

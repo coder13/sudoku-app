@@ -152,6 +152,72 @@ fn ambiguous_line_support(domains: &[u16], exactly: u8, support: &mut [u16]) {
     }
 }
 
+#[cfg(test)]
+mod ambiguous_line_tests {
+    use super::*;
+
+    const COMPLETE_GRID: [u8; CELLS] = [
+        5, 3, 4, 6, 7, 8, 9, 1, 2, 6, 7, 2, 1, 9, 5, 3, 4, 8, 1, 9, 8, 3, 4, 2, 5, 6, 7, 8, 5, 9,
+        7, 6, 1, 4, 2, 3, 4, 2, 6, 8, 5, 3, 7, 9, 1, 7, 1, 3, 9, 2, 4, 8, 5, 6, 9, 6, 1, 5, 3, 7,
+        2, 8, 4, 2, 8, 7, 4, 1, 9, 6, 3, 5, 3, 4, 5, 2, 8, 6, 1, 7, 9,
+    ];
+
+    fn ambiguous_line(cells: &[usize]) -> AmbiguousLine {
+        AmbiguousLine {
+            cells: cells.to_vec(),
+            interpretations: [
+                AmbiguousLineInterpretation::Entropic,
+                AmbiguousLineInterpretation::Modular,
+                AmbiguousLineInterpretation::ParityLine,
+            ]
+            .into(),
+            exactly: 2,
+        }
+    }
+
+    #[test]
+    fn source_rule_pair_support_and_conflict_are_exact() {
+        let mut support = [0; 3];
+        ambiguous_line_support(&[1, 1 << 3, 1 << 6], 2, &mut support);
+        assert_eq!(support, [1, 1 << 3, 1 << 6]);
+
+        support = [0; 3];
+        ambiguous_line_support(&[1 << 1, 1 << 3, 1 << 6], 2, &mut support);
+        assert_eq!(support, [0; 3]);
+    }
+
+    #[test]
+    fn mixed_line_and_cage_rules_accept_a_complete_grid() {
+        let mut puzzle = super::super::VariantPuzzle::classic([0; CELLS]);
+        puzzle.rules = vec![
+            PuzzleRule::AmbiguousLines {
+                lines: vec![ambiguous_line(&[3, 4, 5])],
+            },
+            PuzzleRule::Entropic {
+                cells: vec![12, 4, 14],
+            },
+            PuzzleRule::KillerCages {
+                cages: vec![super::super::KillerCage {
+                    cells: vec![0, 1],
+                    sum: 8,
+                }],
+                cover_grid: false,
+            },
+        ];
+        let compiled = puzzle.compile().unwrap();
+        assert!(compiled.candidates(&COMPLETE_GRID, &[0; CELLS]).is_ok());
+
+        let mut contradictory = super::super::VariantPuzzle::classic([0; CELLS]);
+        contradictory.rules.push(PuzzleRule::AmbiguousLines {
+            lines: vec![ambiguous_line(&[0, 1, 2])],
+        });
+        let compiled = contradictory.compile().unwrap();
+        let mut entries = [0; CELLS];
+        entries[..3].copy_from_slice(&[2, 4, 7]);
+        assert!(compiled.candidates(&entries, &[0; CELLS]).is_err());
+    }
+}
+
 /// Bit-sliced set of satisfying digit permutations for one transformed clue.
 #[derive(Debug, Default)]
 pub(super) struct TerrainSandwichRows {

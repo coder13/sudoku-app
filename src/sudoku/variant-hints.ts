@@ -1,5 +1,6 @@
 import type { HintChoice, HintTrace, LogicalSolution, SolvePosition, VariantDeduction, VariantHouse, VariantPuzzle, VariantRule, VariantTrace } from './engine'
 import { candidateCount, DIGITS, onlyCandidate } from './game.ts'
+import { AMBIGUOUS_LINE_INTERPRETATION_PAIRS, ambiguousLineInterpretationPairSupport } from './ambiguous-lines.ts'
 import { lineGroupMask, lineGroups } from './line-groups.ts'
 import { regionSumParts } from './region-sum.ts'
 import { cloneLayout } from './clone.ts'
@@ -351,12 +352,21 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         'parity-line': 'Alternating-Parity',
       }
       const interpretations = line?.interpretations ?? ['entropic', 'modular', 'parity-line']
-      const pairs = interpretations.flatMap((left, index) => interpretations.slice(index + 1)
-        .map(right => `${names[left]} + ${names[right]}`))
+      const pairs = AMBIGUOUS_LINE_INTERPRETATION_PAIRS.map(([left, right]) => `${names[left]} + ${names[right]}`)
       const pairList = conjunction.format(pairs)
+      const removedCandidates = focus.filter(({ cell }) => cells.includes(cell))
+      const pairSupport = removedCandidates.length ? ambiguousLineInterpretationPairSupport(domains) : []
+      const unsupported = removedCandidates.filter(({ cell, digit }) => {
+        const index = cells.indexOf(cell)
+        const bit = 1 << (digit - 1)
+        return pairSupport.every(support => !(support[index] & bit))
+      })
+      const candidateList = conjunction.format(unsupported.map(({ cell, digit }) => `${digit} in ${at(cell)}`))
       return {
         description: `This line must satisfy exactly two of ${conjunction.format(interpretations.map(type => names[type]))}.`,
-        reason: `For each crossed-out candidate, the current entries and candidates leave no complete line assignment for any required pair: ${pairList}. The line needs one of those pairs to hold across the whole path.`,
+        reason: unsupported.length > 0 && unsupported.length === removedCandidates.length
+          ? `${unsupported.length === 1 ? 'The candidate' : 'Each candidate'} ${candidateList} leaves no complete line assignment for any allowed pair: ${pairList}. Exactly one pair must hold across the whole path.`
+          : `For each crossed-out candidate, the current entries and candidates leave no complete line assignment for any required pair: ${pairList}. The line needs one of those pairs to hold across the whole path.`,
       }
     }
     case 'renban':
