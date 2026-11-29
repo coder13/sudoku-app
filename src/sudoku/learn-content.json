@@ -7217,7 +7217,11 @@
         {
           "id": "thermometer",
           "title": "Thermometers",
-          "summary": "Digits on a thermometer rise from its bulb to its tip. Every cell needs room for the smaller digits before it and the larger digits after it. A long thermometer can narrow a cell even on an otherwise empty grid.",
+          "summary": "Digits on a standard Thermometer rise from its bulb to its tip. Slow Thermometers may repeat a digit, and Bulbless Thermometers rise or fall from either end. Each rule narrows the digits that fit its path.",
+          "aliases": [
+            "slow-thermometer",
+            "bulbless-thermometer"
+          ],
           "blocks": [
             {
               "type": "heading",
@@ -7228,7 +7232,8 @@
               "type": "text",
               "paragraphs": [
                 "Count the cells before and after the position you want to fill. The third cell from the bulb must be at least 3. A cell with two more cells after it can be at most 7.",
-                "A thermometer can skip numbers. Check that a sequence of larger digits still fits all the way to the tip. A given or a short candidate list can narrow the range further."
+                "A standard Thermometer can skip digits but must rise at each step. On a Slow Thermometer, a digit may stay the same or rise. On a Bulbless Thermometer, the path must rise or fall from end to end; either end may be lower.",
+                "Use the rule named by the clue. Count the cells before and after a position on a bulb thermometer, or compare the full path in both directions on a Bulbless Thermometer. A given or a short candidate list can narrow the range further."
               ]
             },
             {
@@ -7266,7 +7271,11 @@
         {
           "id": "arrow",
           "title": "Arrows",
-          "summary": "The digit in an arrow’s circle equals the sum of the digits along its shaft. A small circle digit limits how large any one shaft digit can be. Known shaft digits narrow the circle in return.",
+          "summary": "On an Arrow, the circle digit equals the sum along its shaft. On an Average Arrow it equals their average, and on Product Arrows it equals their product. Each rule links the circle and shaft candidates.",
+          "aliases": [
+            "average-arrow",
+            "product-arrow"
+          ],
           "blocks": [
             {
               "type": "heading",
@@ -7277,7 +7286,7 @@
               "type": "text",
               "paragraphs": [
                 "Find the circle and follow its arrow. Count the cells on the arrow after the circle. Try a possible total in the circle. Find a digit for each arrow cell so their sum equals that total.",
-                "Every part of the sum must fit its own cell. Digits on the arrow can repeat only where the other puzzle rules permit it."
+                "For an Average Arrow, the circle digit is the average of the shaft digits. For Product Arrows, multiply the shaft digits to get the circle digit. Digits on a shaft can repeat only where the other puzzle rules permit it."
               ]
             },
             {
@@ -7499,7 +7508,11 @@
         {
           "id": "parity",
           "title": "Odd and even cells",
-          "summary": "A parity clue tells you whether a marked cell contains an odd or even digit. For example, an even cell can hold only 2, 4, 6, or 8 before you consider the rest of its row, column, and box.",
+          "summary": "Parity clues mark digits as odd or even. A Same-Parity Line keeps the same parity along its path, while a Parity Line alternates odd and even at each step.",
+          "aliases": [
+            "same-parity-line",
+            "parity-line"
+          ],
           "blocks": [
             {
               "type": "heading",
@@ -7510,7 +7523,8 @@
               "type": "text",
               "paragraphs": [
                 "A circle marks an odd cell. A square marks an even cell. Unmarked cells can contain either.",
-                "Compare the candidates with the allowed digits. Odd cells allow 1, 3, 5, 7, or 9. Even cells allow 2, 4, 6, or 8."
+                "Compare the candidates with the allowed digits. Odd cells allow 1, 3, 5, 7, or 9. Even cells allow 2, 4, 6, or 8.",
+                "A Same-Parity Line keeps every cell odd or every cell even. A Parity Line alternates between odd and even along the path. Start from a placed digit or a restricted candidate and follow the line one cell at a time."
               ]
             },
             {
@@ -7543,6 +7557,27 @@
             }
           ],
           "difficulty": "easy"
+        },
+        {
+          "id": "ambiguous-line",
+          "title": "Ambiguous Lines",
+          "summary": "An Ambiguous Line must obey exactly two of three patterns across its full path: Entropic, Modular, and alternating parity. It tells you which candidate sequences can fit together along the line.",
+          "blocks": [
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Test the full path against all three patterns"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Follow the cells in line order. Check a candidate sequence against the Entropic groups, the repeating Modular classes, and alternating odd and even parity. Exactly two of those patterns must fit the whole line.",
+                "Use this rule when a candidate appears on the line. Check which digits can support it across the full path. Remove the candidate if every completion fits fewer or more than two patterns."
+              ]
+            }
+          ],
+          "references": [],
+          "difficulty": "medium"
         },
         {
           "id": "non-consecutive",

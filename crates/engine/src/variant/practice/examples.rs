@@ -1,8 +1,8 @@
 use super::{ExampleSeed, seed};
 use crate::{
-    ClueDirection, ConditionalNeighborAlternative, Diagonal, KillerCage, LetteredQuadruple,
-    MarkedPairs, Parity as CellParity, PuzzleRule, VariantPosition, VariantPuzzle,
-    VariantTechnique, parse_givens,
+    AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, ConditionalNeighborAlternative,
+    Diagonal, KillerCage, LetteredQuadruple, MarkedPairs, Parity as CellParity, PuzzleRule,
+    VariantPosition, VariantPuzzle, VariantTechnique, parse_givens,
 };
 
 // Published SudokuWiki Pattern Overlay Jigsaw example, shape 14. The packed
@@ -340,27 +340,6 @@ fn region_sum_house_seed(
 // is verified against the current detector and the unique completion.
 pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
     use VariantTechnique::*;
-    const EMPTY: &str = concat!(
-        "00000000000000000000",
-        "00000000000000000000",
-        "00000000000000000000",
-        "00000000000000000000",
-        "0",
-    );
-    const ONE_AT_START: &str = concat!(
-        "1",
-        "00000000000000000000",
-        "00000000000000000000",
-        "00000000000000000000",
-        "00000000000000000000",
-    );
-    const NINE_AT_END: &str = concat!(
-        "00000000000000000000",
-        "00000000000000000000",
-        "00000000000000000000",
-        "00000000000000000000",
-        "9",
-    );
     match technique {
         ArrowHouseSupport => [
             arrow_house_seed(
@@ -1593,27 +1572,27 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
         ],
         BulblessThermometer => [
             seed(
-                ONE_AT_START,
-                40,
-                2,
-                [PuzzleRule::BulblessThermometer {
-                    cells: vec![0, 30, 40],
-                }],
-            ),
-            seed(
-                NINE_AT_END,
-                40,
-                8,
-                [PuzzleRule::BulblessThermometer {
-                    cells: vec![80, 50, 40],
-                }],
-            ),
-            seed(
-                EMPTY,
-                30,
+                "001502370060003900382690005090300082608900001005078069209460003400000010003700094",
+                32,
                 1,
                 [PuzzleRule::BulblessThermometer {
-                    cells: vec![0, 30, 40, 60],
+                    cells: vec![33, 32, 23],
+                }],
+            ),
+            seed(
+                "002000567048050000007010000801607350004108970600005002006090020300072000000501080",
+                28,
+                2,
+                [PuzzleRule::BulblessThermometer {
+                    cells: vec![31, 30, 20, 28],
+                }],
+            ),
+            seed(
+                "500000910002104350914030000300786000006002500000040806000279100051460000070050000",
+                61,
+                3,
+                [PuzzleRule::BulblessThermometer {
+                    cells: vec![78, 79, 69, 61, 70],
                 }],
             ),
         ],
@@ -2765,18 +2744,156 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 }],
             ),
         ],
+        SameParityLine => [
+            seed(
+                "041000700000104200587062100078603000023057609900281004300700025792000000005029060",
+                80,
+                8,
+                [PuzzleRule::SameParityLine { cells: vec![2, 80] }],
+            ),
+            seed(
+                "000370000002000005805400639000080026000000007010200080027008001406090003001000860",
+                16,
+                1,
+                [PuzzleRule::SameParityLine {
+                    cells: vec![11, 16],
+                }],
+            ),
+            seed(
+                "890104072020800014000005900100050030080603149000000007210009700057280000340000000",
+                61,
+                5,
+                [PuzzleRule::SameParityLine {
+                    cells: vec![54, 61],
+                }],
+            ),
+        ],
+        ParityLine => [
+            seed(
+                "041000700000104200587062100078603000023057609900281004300700025792000000005029060",
+                80,
+                8,
+                [PuzzleRule::ParityLine {
+                    cells: vec![79, 80],
+                }],
+            ),
+            seed(
+                "000370000002000005805400639000080026000000007010200080027008001406090003001000860",
+                16,
+                1,
+                [PuzzleRule::ParityLine {
+                    cells: vec![17, 16],
+                }],
+            ),
+            seed(
+                "890104072020800014000005900100050030080603149000000007210009700057280000340000000",
+                61,
+                5,
+                [PuzzleRule::ParityLine {
+                    cells: vec![60, 61],
+                }],
+            ),
+        ],
+        AmbiguousLine => [
+            seed(
+                "534678900672195348198342567859761403426853791713924856961537284287419635345286179",
+                7,
+                2,
+                [PuzzleRule::AmbiguousLines {
+                    lines: vec![ambiguous_practice_line()],
+                }],
+            ),
+            seed(
+                "534678900672195348198342567859761403426803791713924856961537284287419635345286179",
+                7,
+                2,
+                [PuzzleRule::AmbiguousLines {
+                    lines: vec![ambiguous_practice_line()],
+                }],
+            ),
+            seed(
+                "534678900672195348198342567859761403426853791713924856961537284287419605345286179",
+                7,
+                2,
+                [PuzzleRule::AmbiguousLines {
+                    lines: vec![ambiguous_practice_line()],
+                }],
+            ),
+        ],
+        AverageArrow => [
+            seed(
+                "000600410010300025008000306253846079400592600900030000000403760020960541800057000",
+                0,
+                3,
+                [PuzzleRule::AverageArrow {
+                    circle: 0,
+                    cells: vec![1, 8],
+                }],
+            ),
+            seed(
+                "000000007200000061010000200100600083408002070006740050672581009540070608083004700",
+                5,
+                5,
+                [PuzzleRule::AverageArrow {
+                    circle: 0,
+                    cells: vec![5, 14],
+                }],
+            ),
+            seed(
+                "003601809080000001971028046000080070097210000008000000005000004000802300140563080",
+                50,
+                4,
+                [PuzzleRule::AverageArrow {
+                    circle: 0,
+                    cells: vec![7, 50],
+                }],
+            ),
+        ],
+        ProductArrow => [
+            seed(
+                "000600410010300025008000306253846079400592600900030000000403760020960541800057000",
+                0,
+                3,
+                [PuzzleRule::ProductArrow {
+                    circle: 0,
+                    cells: vec![22, 23],
+                }],
+            ),
+            seed(
+                "000000007200000061010000200100600083408002070006740050672581009540070608083004700",
+                0,
+                3,
+                [PuzzleRule::ProductArrow {
+                    circle: 0,
+                    cells: vec![2, 4],
+                }],
+            ),
+            seed(
+                "003601809080000001971028046000080070097210000008000000005000004000802300140563080",
+                50,
+                4,
+                [PuzzleRule::ProductArrow {
+                    circle: 11,
+                    cells: vec![33, 50],
+                }],
+            ),
+        ],
         FullHouse | NakedSingle | HiddenSingle | Classic(_) => {
             unreachable!("these use the classic exercise library")
         }
-        SameParityLine | ParityLine | AmbiguousLine => {
-            unreachable!("the practice dispatcher skips these unseeded techniques")
-        }
-        AverageArrow => {
-            unreachable!("the practice dispatcher skips this unseeded technique")
-        }
-        ProductArrow => {
-            unreachable!("the practice dispatcher skips this unseeded technique")
-        }
+    }
+}
+
+fn ambiguous_practice_line() -> AmbiguousLine {
+    AmbiguousLine {
+        cells: vec![7, 2, 4],
+        interpretations: [
+            AmbiguousLineInterpretation::Entropic,
+            AmbiguousLineInterpretation::Modular,
+            AmbiguousLineInterpretation::ParityLine,
+        ]
+        .into(),
+        exactly: 2,
     }
 }
 

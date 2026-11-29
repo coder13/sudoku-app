@@ -66,18 +66,6 @@ pub enum VariantPracticeError {
 pub fn variant_practice_examples(
     technique: VariantTechnique,
 ) -> Result<Vec<VariantPracticeExercise>, VariantPracticeError> {
-    // These line techniques are usable in analysis, but have no curated
-    // practice seeds yet.
-    if matches!(
-        technique,
-        VariantTechnique::SameParityLine
-            | VariantTechnique::ParityLine
-            | VariantTechnique::AmbiguousLine
-            | VariantTechnique::AverageArrow
-            | VariantTechnique::ProductArrow
-    ) {
-        return Ok(Vec::new());
-    }
     let classic = match technique {
         VariantTechnique::FullHouse => Some(Technique::FullHouse),
         VariantTechnique::NakedSingle => Some(Technique::NakedSingle),

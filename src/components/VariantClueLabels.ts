@@ -35,8 +35,8 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
       for (const { cells, sum, ignoredCells = [] } of rule.cages) {
         const ignored = new Set(ignoredCells)
         for (const cell of cells) labels[cell].add(ignored.has(cell)
-          ? `Killer cage cell ignored by the cage rule; printed total ${sum}`
-          : `Killer cage cell counted toward total ${sum}`)
+          ? `Killer cage total ${sum}; this cell is ignored by the cage rule`
+          : `Killer cage total ${sum}; this cell counts toward it`)
       }
     } else if (rule.type === 'product-cage') {
       for (const cell of rule.cells) labels[cell].add(`product cage with product ${rule.product}`)
@@ -71,7 +71,7 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
     } else if (rule.type === 'renban') {
       renbanNumber++
       for (const cell of rule.cells) labels[cell].add(`Renban line ${renbanNumber}, ${rule.cells.length === 1
-        ? `one cell, any digit from 1 to ${size}` : `${rule.cells.length} different consecutive digits in any order`}`)
+        ? `one-cell set, any digit 1–${size}` : `${rule.cells.length} different consecutive digits in any order`}`)
     } else if (rule.type === 'region-sum') {
       regionSumNumber++
       for (const [part, cells] of sizedRegionSumParts(rule, grid).entries()) for (const cell of cells) {
@@ -343,7 +343,7 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         const length = rule.cells.length - ignored.size
         for (const cell of rule.cells) labels[cell].push(ignored.has(cell)
           ? `Renban line ${number}, ignored cell; does not count toward its consecutive set`
-          : `Renban line ${number}, ${length === 1 ? 'one counted cell, any digit 1–9' : `${length} different consecutive digits in any order`}`)
+          : `Renban line ${number}, ${length === 1 ? 'one-cell set, any digit 1–9' : `${length} different consecutive digits in any order`}`)
         break
       }
       case 'palindrome':
@@ -404,8 +404,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         break
       case 'pill-arrow': {
         const places = rule.pill.length === 3 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']
-        rule.pill.forEach((cell, index) => labels[cell].push(`Pill Arrow ${places[index]} digit, other pill digits at ${rule.pill
-          .filter((_, other) => other !== index).map(reference).join(' and ')}`))
+        rule.pill.forEach((cell, index) => {
+          const otherDigits = new Intl.ListFormat('en', { type: 'conjunction' }).format(rule.pill
+            .map((other, otherIndex) => otherIndex === index ? undefined : `${places[otherIndex]} digit at ${reference(other)}`)
+            .filter((description): description is string => Boolean(description)))
+          labels[cell].push(`Pill Arrow ${places[index]} digit, ${otherDigits}`)
+        })
         const number = rule.pill.length === 3 ? 'three-digit' : 'two-digit'
         for (const cell of rule.cells) labels[cell].push(`Pill Arrow path, sum equals the ${number} number in ${rule.pill.map(reference).join(', ')}`)
         break

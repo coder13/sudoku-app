@@ -604,7 +604,8 @@ function PillClue({ cells }: { cells: readonly number[] }) {
     <rect className="variant-arrow-pill" x={tx - .33} y={ty - .33}
       width={Math.hypot(ox - tx, oy - ty) + .66} height=".66" rx=".33"
       transform={`rotate(${angle} ${tx} ${ty})`} />
-    {cells[0] > cells.at(-1)! && <text x={tx} y={ty - .35} className="variant-arrow-place-value">{highPlace}</text>}
+    {cells[0] > cells.at(-1)! && <text x={tx} y={ty - .35}
+      className={`variant-arrow-${cells.length === 3 ? 'hundreds' : 'tens'}`}>{highPlace}</text>}
   </>
 }
 

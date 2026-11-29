@@ -5026,7 +5026,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 }
 .variant-product-arrow .variant-arrow-line { stroke-dasharray: .12 .08; }
 .variant-arrow-pill { fill: var(--board-bg); opacity: .86; }
-.variant-arrow-place-value { fill: var(--board-ink); font-size: .17px; text-anchor: middle; }
+.variant-arrow-tens, .variant-arrow-hundreds { fill: var(--board-ink); font-size: .17px; text-anchor: middle; }
 .variant-dot { stroke-width: .033; }
 .variant-labeled-dot text {
   font: 650 .153px var(--font-sans, sans-serif);
