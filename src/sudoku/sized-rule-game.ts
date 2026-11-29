@@ -13,6 +13,7 @@ import { sizedKillerState, validSizedKillerRule } from './sized-killer.ts'
 import { validation } from './puzzle-validation.ts'
 import { validRowEquation } from './row-equation.ts'
 import { FRACTIONAL_REGIONS_DESCRIPTION, validFractionalRegions } from './fractional-regions.ts'
+import type { VariantRuleSection } from './variants.ts'
 
 export type SizedRuleDefinition = { grid: SizedGrid; givens: string; rules: readonly SizedConstraintRule[]; author?: string; authoredSolution?: string; authoredSolutionOnly?: true }
 export type SizedRuleGame = Pick<SizedRuleDefinition, 'rules' | 'author'> & { solution: string }
@@ -710,4 +711,42 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
   const houses = 'noRegions' in grid ? 'row and column'
     : `row, column, and ${'regions' in grid ? 'region' : `${grid.boxRows} × ${grid.boxColumns} box`}`
   return [`Place each digit from 1 to ${grid.size} once in every ${houses}.`, ...clues]
+}
+
+const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = {
+  'killer-cages': 'Killer Sudoku', 'product-cage': 'Product Cages', 'digit-count': 'Digit Count',
+  'extra-house': 'Extra Regions', 'slow-thermometer': 'Slow Thermometers', 'linked-double-arrow': 'Linked Double Arrows',
+  'double-arrow': 'Double Arrows', 'row-column-sum': 'Row and Column Sums', 'anti-sum': 'Anti-Sum',
+  'x-sum-dot': 'X-Sum Totals', 'row-equation': 'Row Equations', 'fractional-regions': 'Fractional Regions',
+  'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',
+  'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',
+}
+
+function sizedRuleTitle(type: SizedConstraintRule['type']) {
+  return SIZED_RULE_TITLES[type] ?? type.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ')
+}
+
+/** Group sized-grid rules into the same named sections used by the rules dialog and docked panel. */
+export function sizedRuleSections(grid: SizedGrid, rules: SizedRuleGame['rules']): VariantRuleSection[] {
+  const baseDescription = sizedRuleDescriptions(grid, [])[0]
+  const sections: VariantRuleSection[] = [{
+    id: 'regions' in grid ? 'jigsaw' : 'classic',
+    title: 'regions' in grid ? 'Jigsaw Sudoku' : 'Normal Sudoku',
+    descriptions: [baseDescription],
+  }]
+  const byId = new Map(sections.map(section => [section.id, section]))
+  for (const rule of rules) {
+    const title = sizedRuleTitle(rule.type)
+    const descriptions = sizedRuleDescriptions(grid, [rule]).slice(1)
+    if (!descriptions.length) descriptions.push(`Follow the marked ${title.toLowerCase()} clues.`)
+    const id = rule.type
+    const current = byId.get(id)
+    if (current) current.descriptions = [...new Set([...current.descriptions, ...descriptions])]
+    else {
+      const section = { id, title, descriptions: [...new Set(descriptions)] }
+      sections.push(section)
+      byId.set(id, section)
+    }
+  }
+  return sections
 }
