@@ -52,9 +52,9 @@ fn restrict_region_digit_counts(
         return None;
     }
     let count_per_digit = cells.len() / size;
-    // A whole-board zone already has this exact multiplicity by the row
+    // Whole-board zones already have this exact multiplicity by the row
     // houses. Avoid rebuilding a global matching graph during digit search.
-    if count_per_digit == 2 && cells.len() < size * size {
+    if (2..=3).contains(&count_per_digit) && cells.len() < size * size {
         let domains: Vec<_> = cells.iter().map(|&cell| candidates[cell]).collect();
         let support = regular_digit_support(size, count_per_digit, &domains)?;
         let mut changed = false;
@@ -713,6 +713,33 @@ mod tests {
                 );
             }
         }
+
+        // Sample three-digit, three-region domains against the same
+        // exhaustive assignment oracle used for the smaller complete space.
+        let mut state = 0x6d2b_79f5u32;
+        for _ in 0..256 {
+            let domains = (0..9)
+                .map(|_| {
+                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    ((state >> 16) % 7 + 1) as u16
+                })
+                .collect::<Vec<_>>();
+            let mut expected = vec![0; domains.len()];
+            enumerate(
+                0,
+                3,
+                &domains,
+                &mut [3; 3],
+                &mut vec![0; domains.len()],
+                &mut expected,
+            );
+            let expected = expected.iter().any(|&mask| mask != 0).then_some(expected);
+            assert_eq!(
+                regular_digit_support(3, 3, &domains),
+                expected,
+                "three-region {domains:?}"
+            );
+        }
     }
 
     #[test]
@@ -730,6 +757,24 @@ mod tests {
             restrict_possible_zone(3, &(0..6).collect::<Vec<_>>(), &mut impossible),
             None
         );
+    }
+
+    #[test]
+    fn three_region_zone_matching_enforces_digit_capacity() {
+        // The first six cells can use digits 1–3; the last six can use only
+        // 3–4. Since the latter group fills all slots for digits 3 and 4, the
+        // first group must split evenly between 1 and 2. Matching removes 3
+        // even though no digit is individually fixed or saturated.
+        let mut candidates = [0b0111; 6]
+            .into_iter()
+            .chain([0b1100; 6])
+            .collect::<Vec<_>>();
+        assert_eq!(
+            restrict_possible_zone(4, &(0..12).collect::<Vec<_>>(), &mut candidates),
+            Some(true)
+        );
+        assert_eq!(&candidates[..6], &[0b0011; 6]);
+        assert_eq!(&candidates[6..], &[0b1100; 6]);
     }
 
     #[test]
