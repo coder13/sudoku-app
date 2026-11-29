@@ -976,14 +976,21 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   if (crust) {
     const grid = crust.size === 7 ? SEVEN_BOXLESS_GRID : NINE_BOXLESS_GRID
     const direction = { top: 'south', right: 'west', bottom: 'north', left: 'east' } as const
-    const clues = crust.clues.map(({ side, index, total, crossedEdges }) => ({
-      direction: direction[side],
-      cells: Array.from({ length: crust.size }, (_, offset) => side === 'top' ? offset * crust.size + index
-        : side === 'bottom' ? (crust.size - offset - 1) * crust.size + index
-          : side === 'left' ? index * crust.size + offset : index * crust.size + crust.size - offset - 1),
-      sum: total,
-      ...(crossedEdges !== undefined && { crossed: crossedEdges }),
-    }))
+    // Standard Crust outside totals end at the first region boundary. Coach
+    // only exports an edge count for the separate Edge-Count variant, where
+    // an unlabelled count must remain unconstrained.
+    const standardCrust = crust.clues.every(({ crossedEdges }) => crossedEdges === undefined)
+    const clues = crust.clues.map(({ side, index, total, crossedEdges }) => {
+      const crossed = crossedEdges ?? (standardCrust ? 0 : undefined)
+      return {
+        direction: direction[side],
+        cells: Array.from({ length: crust.size }, (_, offset) => side === 'top' ? offset * crust.size + index
+          : side === 'bottom' ? (crust.size - offset - 1) * crust.size + index
+            : side === 'left' ? index * crust.size + offset : index * crust.size + crust.size - offset - 1),
+        sum: total,
+        ...(crossed !== undefined && { crossed }),
+      }
+    })
     const title = crust.source === 'BKR7' ? 'Crust of Void'
       : crust.source === 'ABjn' ? 'Crust of Edge-Count [7x7]'
         : crust.source === '9Z8C' ? 'Crust of Edge-Count [9x9]' : crust.source === 'F1aa' ? 'Crust of Void [II]' : 'Mini Random Crust #1'

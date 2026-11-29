@@ -106,6 +106,15 @@ test('reviewed Crust exports become no-region sized engine imports', async () =>
     const rule = imported.sizedRules?.[0]
     assert.equal(rule?.type === 'crust' ? rule.clues.length : 0,
       fixture.id === 'BKR7' ? 17 : fixture.id === 'ABjn' ? 15 : fixture.id === '9Z8C' ? 27 : fixture.id === 'F1aa' ? 16 : 28)
+    if (rule?.type === 'crust') {
+      if (fixture.id === 'BKR7' || fixture.id === 'DZEy' || fixture.id === 'F1aa') {
+        assert.ok(rule.clues.every(clue => clue.crossed === 0), fixture.id)
+      } else {
+        const parsed = await readReviewedCoachCrust(fixture.code, await decodeSudokuCoachPayload(fixture.code))
+        assert.ok(parsed)
+        assert.deepEqual(rule.clues.map(clue => clue.crossed), parsed.clues.map(clue => clue.crossedEdges), fixture.id)
+      }
+    }
   }
 })
 
