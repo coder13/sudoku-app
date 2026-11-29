@@ -277,6 +277,19 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
             : `Killer cage at ${corner}, total ${sum}; this cell counts toward the cage rule`)
         }
         break
+      case 'alternative-cages':
+        for (const { cells, sums } of rule.cages) {
+          const corner = reference(Math.min(...cells))
+          const totals = new Intl.ListFormat('en', { type: 'disjunction' }).format(sums.map(String))
+          for (const cell of cells) labels[cell].push(`Alternative cage at ${corner}; digits do not repeat and total ${totals}`)
+        }
+        break
+      case 'row-indexer':
+        for (const cell of rule.cells) {
+          const row = y(cell) + 1
+          labels[cell].push(`Row Indexer blue marker in row ${row}; its digit gives the row containing ${row} in this column`)
+        }
+        break
       case 'distant-neighbors':
         for (let box = 0; box < rule.markedCells.length; box++) {
           const cell = rule.markedCells[box]

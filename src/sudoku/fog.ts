@@ -131,6 +131,14 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const cages = rule.cages.filter(cage => allVisible(cage.cells))
         return cages.length ? [{ type: 'killer-cages', cages }] : []
       }
+      case 'alternative-cages': {
+        const cages = rule.cages.filter(cage => allVisible(cage.cells))
+        return cages.length ? [{ type: 'alternative-cages', cages }] : []
+      }
+      case 'row-indexer': {
+        const cells = rule.cells.filter(cell => visible.has(cell))
+        return cells.length ? [{ ...rule, cells }] : []
+      }
       case 'kropki': {
         const consecutive = visibleMarks(rule.consecutive, visible, completeKropki)
         const ratioTwo = visibleMarks(rule.ratioTwo, visible, completeKropki)
@@ -203,6 +211,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
       case 'anti-king':
       case 'global-entropy':
       case 'sandwich':
+      case 'border-sum':
       case 'little-killer':
       case 'x-sum':
       case 'skyscrapers':

@@ -192,6 +192,7 @@ fn estimate(deduction: &VariantDeduction, puzzle: &VariantPuzzle) -> u16 {
     let span = 2 * cells.len() as u16;
     let choices = binary_choices(domains);
     match deduction.technique {
+        RowIndexer => return deduction.technique.cost(),
         Parity | DigitRestriction | AntiKing | AntiKnight | NonConsecutive | Inequality => 4 + span,
         Clone | Palindrome | ConsecutiveRun | DistinctCells | ConditionalNeighbor => {
             8 + span + choices
@@ -203,7 +204,8 @@ fn estimate(deduction: &VariantDeduction, puzzle: &VariantPuzzle) -> u16 {
         | DigitOrder | GlobalEntropy | Quadruple => 14 + span + choices,
         // Compare each candidate sequence with three patterns and require exactly two.
         AmbiguousLine => 32 + span + 2 * choices,
-        CageCombinations | Arrow | AverageArrow | ProductArrow | PillArrow | LittleKiller => {
+        CageCombinations | AlternativeCage | Arrow | AverageArrow | ProductArrow | PillArrow
+        | LittleKiller => {
             24 + span + 2 * choices
         }
         Renban | RegionSum => 28 + span + 2 * choices,
@@ -216,7 +218,7 @@ fn estimate(deduction: &VariantDeduction, puzzle: &VariantPuzzle) -> u16 {
         // Match intervals in two lines and check the conflict in their house.
         RenbanSumHouse => 54 + span + 2 * choices,
         CageHouseSum => 34 + 18 + 3 * supporting_rules + span + 2 * choices,
-        Skyscrapers | Sandwich | XSum => 40 + span + 2 * choices,
+        Skyscrapers | Sandwich | BorderSum | XSum => 40 + span + 2 * choices,
         technique => panic!("no variant scoring model for {}", technique.id()),
     }
 }

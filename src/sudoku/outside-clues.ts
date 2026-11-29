@@ -2,7 +2,7 @@ import type { VariantRule } from './engine.ts'
 import type { SizedConstraintRule, SizedOutsideTextRule } from './engine.ts'
 
 type CrustOutsideClue = { type: 'crust-clue'; direction: Direction; cells: readonly number[]; sum: number; crossed?: number }
-export type OutsideRule = Extract<VariantRule, { type: 'sandwich' | 'little-killer' | 'x-sum' | 'skyscrapers' | 'terrain-sandwich' }>
+export type OutsideRule = Extract<VariantRule, { type: 'sandwich' | 'border-sum' | 'little-killer' | 'x-sum' | 'skyscrapers' | 'terrain-sandwich' }>
   | Extract<VariantRule, { type: 'digit-order' }>
   | Extract<SizedConstraintRule, { type: 'nonogram' }>
   | SizedOutsideTextRule
@@ -10,6 +10,7 @@ export type OutsideRule = Extract<VariantRule, { type: 'sandwich' | 'little-kill
 export type OutsideRuleSource = VariantRule | Extract<SizedConstraintRule, { type: 'sandwich' | 'nonogram' | 'x-sum' | 'outside-text' }> | CrustOutsideClue
 const ORTHOGONAL_CLUES = {
   sandwich: { prefix: 'S', name: 'Sandwich' },
+  'border-sum': { prefix: 'B', name: 'Border Sum' },
   'terrain-sandwich': { prefix: 'T', name: 'Terrain Sandwich' },
   'x-sum': { prefix: 'X', name: 'X-Sums' },
   skyscrapers: { prefix: 'Sk', name: 'Skyscrapers' },
@@ -93,6 +94,8 @@ export function outsideClueLabel(rule: OutsideRule, size = 9) {
     return `Skyscrapers ${rule.count}, ${location}: looking from ${cellName(rule.cells[0], size)}, count the first building and each new tallest building. Exactly ${rule.count} ${rule.count === 1 ? 'building is' : 'buildings are'} visible.`
   if (rule.type === 'terrain-sandwich')
     return `Terrain Sandwich maximum ${rule.maximum}, ${location}: use transformed values between transformed 1 and 9.`
+  if (rule.type === 'border-sum')
+    return `Border Sum ${rule.sum}, ${location}: the three digits nearest the border add to ${rule.sum}.`
   return rule.type === 'x-sum'
     ? `X-Sum ${rule.sum}, ${location}: the first digit counts how many cells to add, including itself, starting at ${cellName(rule.cells[0], size)}.`
     : `Sandwich ${rule.sum}, ${location}: digits strictly between 1 and ${size} sum to ${rule.sum}; 1 and ${size} are excluded.`
@@ -159,7 +162,7 @@ export function outsideClueLayout(rules?: readonly OutsideRuleSource[], size = 9
       anchors.set(key, { lane: prior.lane + 1, extent })
       continue
     }
-    if (rule.type !== 'sandwich' && rule.type !== 'little-killer' && rule.type !== 'outside-text' && rule.type !== 'x-sum' &&
+    if (rule.type !== 'sandwich' && rule.type !== 'border-sum' && rule.type !== 'little-killer' && rule.type !== 'outside-text' && rule.type !== 'x-sum' &&
       rule.type !== 'terrain-sandwich' && rule.type !== 'skyscrapers' && rule.type !== 'crust-clue') continue
     const [dr, dc] = clueDelta(rule.direction),
       first = rule.cells[0]

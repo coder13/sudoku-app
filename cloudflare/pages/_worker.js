@@ -169,6 +169,15 @@ async function coachPublication(puzzle, id, code) {
   const insideGrid = puzzle.custom_constraints && id === '7FCB' &&
     await digest(code) === 'a297ab70f94568f356c282821f9566ad8ac1e2ba287781737615518c306bab3c' &&
     await digest(lines.join('\n')) === '084367b723e227b486649f3641a2d4791ae491ca32bd541059cd76faa38b2a85'
+  const rowIndexer = puzzle.custom_constraints && id === 'HMGA' &&
+    await digest(code) === 'f77cfa9cccd15a1a476a4ae8d6770f6c8b8480d01b69df194ec8b95b8ab65ec2' &&
+    lines.length === 3 && /^Rule of Row-Indexers =$/i.test(lines[0]) &&
+    /^- A blue marked cell in row X indicates the row where X appears in the column\.$/i.test(lines[1]) &&
+    /^;; There are few hints written into comments\.$/i.test(lines[2])
+  const borderSum = puzzle.custom_constraints && id === 'HKMC' &&
+    await digest(code) === '9135fd3e65877b4c4c4e0abce1057293b700667b85cf174e7faa2a8b81fcc967' &&
+    lines.length === 2 && /^Numbers outside the border indicates the sum of the digits in the three nearest cell starting from the cell adjacent to the border\.$/i.test(lines[0]) &&
+    /^Clarifying = Cages shown as A\/B, are either A or B\.$/i.test(lines[1])
   const letteredQuadruples = puzzle.custom_constraints && id === 'ALYC' &&
     await digest(code) === 'a5222a3faefbf42cdaab3c8b81958d14e5a709e89d28e45d8611fbf64a325653' &&
     await digest(lines.join('\n')) === 'c294c3a30269133929f4ac39c1144372cad5e8daf2dcfb4ad6bf08db5d9d1bdb'
@@ -226,7 +235,7 @@ async function coachPublication(puzzle, id, code) {
   const sizedEntropicRunaround = id === 'Cmki' &&
     await digest(code) === 'eaa3711145076e992c920d15677b5f02651e829cbec2b1ba95a0d37c7f93162f' &&
     await digest(normalizedDescription) === '5a81c40e9790e9877d160f43b0bf70947717ea2cea43b9cd36a804abf53ec3a1'
-  const authoredRule = coachAuthoredRule(lines) ?? (distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
+  const authoredRule = coachAuthoredRule(lines) ?? (rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
     : mirroredRenbans ? 'mirrored-renban' : neighborMatch ? 'neighbor-match'
       : sunnyEntropy ? 'entropy-window-groups' : aqreSnake ? 'aqre-snake' : xvEntropy ? 'xv-empty-cosmetic-cage'
         : aqrePlus ? 'aqre-plus' : reviewedArtwork ? 'reviewed-artwork'
@@ -831,9 +840,14 @@ const ruleFields = {
   'same-parity-line': [{ cells: list(cell, 2, 82) }],
   'parity-line': [{ cells: list(cell, 2, 82) }],
   'x-sum': [{ direction, cells: house, sum: integer(1, 45) }],
+  'border-sum': [{ direction, cells: house, sum: integer(6, 24) }],
   'terrain-sandwich': [{ direction, cells: house, maximum: integer(-14, 126), transforms: list(terrainTransform, 9, 9) }],
   'unknown-cage-sums': [{ cages: list(cage => list(cell, 1, 9)(cage), 15, 15),
     consecutivePairs: list(pair => list(integer(0, 14), 2, 2)(pair), 0, 105) }],
+  'alternative-cages': [{ cages: list(value => fields(value, {
+    cells: uniqueCells(1, 9), sums: list(integer(1, 45), 2, 2),
+  }), 1) }],
+  'row-indexer': [{ cells: uniqueCells(1, 81) }],
   xv: [{}, { five: marks, ten: marks }],
   'anti-king': [{}],
   'anti-knight': [{}],
@@ -870,6 +884,19 @@ const rule = value => {
     value.cells.length > Math.floor(8 / value.minStep) + 1)) return false
   if (value.type === 'bulbless-thermometer' && new Set(value.cells).size !== value.cells.length) return false
   if (value.type === 'terrain-sandwich') return outsideNineRay(value.cells, value.direction)
+  if (value.type === 'border-sum') return outsideNineRay(value.cells, value.direction)
+  if (value.type === 'alternative-cages') {
+    const occupied = new Set()
+    return value.cages.every(cage => {
+      const length = cage.cells.length
+      const minimum = length * (length + 1) / 2
+      const maximum = length * (19 - length) / 2
+      if (cage.sums[0] === cage.sums[1] || cage.sums.some(sum => sum < minimum || sum > maximum) ||
+        cage.cells.some(cell => occupied.has(cell))) return false
+      cage.cells.forEach(cell => occupied.add(cell))
+      return true
+    })
+  }
   if (value.type === 'digit-order') {
     if (new Set(value.cells).size !== 9 || ![[1, 2, 3], [4, 5, 6], [7, 8, 9]].some(group =>
       group.every((digit, index) => value.digits[index] === digit))) return false

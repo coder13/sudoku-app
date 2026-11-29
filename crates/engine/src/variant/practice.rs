@@ -133,7 +133,18 @@ pub(crate) fn generate_practice_example(
     let mut examples = variant_practice_examples(technique).ok()?;
     random.shuffle(&mut examples);
     for source in examples.iter().cycle().take(6) {
-        let transform = SquareTransform::ALL[random.index(SquareTransform::ALL.len())];
+        let transforms: &[SquareTransform] = if source
+            .position
+            .puzzle
+            .rules
+            .iter()
+            .any(|rule| matches!(rule, PuzzleRule::RowIndexer { .. }))
+        {
+            &SquareTransform::ROW_INDEXER
+        } else {
+            &SquareTransform::ALL
+        };
+        let transform = transforms[random.index(transforms.len())];
         let mut position = source.position.clone();
         transform.position(&mut position);
         let mut candidate = source.suggestion.candidate();

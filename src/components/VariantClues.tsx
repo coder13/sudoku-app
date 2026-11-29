@@ -828,6 +828,11 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
         }
         case 'parity':
           return <ParityClue key={index} {...rule} />
+        case 'row-indexer':
+          return <g key={index} className="variant-row-indexer">
+            {rule.cells.map(cell => <rect key={cell} className="variant-row-indexer-cell" data-row-indexer-cell={cell}
+              x={x(cell) + .06} y={y(cell) + .06} width=".88" height=".88" />)}
+          </g>
         case 'digit-restriction':
           return <DigitRestrictionClue key={index} {...rule} />
         case 'entropy-window-group':
@@ -868,6 +873,15 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
             const corner = Math.min(...cage.cells)
             return <Cage key={corner} cells={cage.cells} captionWidth={cage.sum < 10 ? .17 : .3}
               captionInset={cageCaptionOffsets?.get(corner) ?? cageLabelInset(corner, rules)} />
+          })}</g>
+        case 'alternative-cages':
+          return <g key={index}>{rule.cages.map(({ cells, sums }) => {
+            const corner = Math.min(...cells)
+            const label = sums.join('/')
+            return <g key={corner} data-alternative-cage={label}>
+              <Cage cells={cells} captionWidth={cageCaptionWidth(label, 9)}
+                captionInset={cageCaptionOffsets?.get(corner) ?? cageLabelInset(corner, rules)} />
+            </g>
           })}</g>
         case 'unknown-cage-sums': return <UnknownCagesClue key={index} rule={rule} />
         case 'whispers': {

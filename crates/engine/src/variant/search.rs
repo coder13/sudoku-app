@@ -884,6 +884,15 @@ impl CompiledVariant {
                     }
                 }
             }
+            for row_indexer in &self.row_indexers {
+                match row_indexer.restrict(&position.board, &mut position.masks) {
+                    Ok(restricted) => changed |= restricted,
+                    Err(()) => {
+                        position.masks.fill(0);
+                        return;
+                    }
+                }
+            }
             if !changed {
                 break;
             }
