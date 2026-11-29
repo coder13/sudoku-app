@@ -122,9 +122,9 @@ fn restrict_region_digit_counts(
 }
 
 /// Enforce the generalized all-different constraint for a possible zone: each
-/// digit must occur exactly `quota` times. A perfect matching to repeated digit
-/// slots gives a feasible assignment; alternating cycles identify every
-/// cell-digit edge that participates in some feasible assignment.
+/// digit must occur exactly `quota` times. A capacitated matching gives a
+/// feasible assignment; alternating cycles identify every cell-digit edge
+/// that participates in some feasible assignment.
 fn regular_digit_support(size: usize, quota: usize, domains: &[u16]) -> Option<Vec<u16>> {
     let count = domains.len();
     let valid_digits = if size == u16::BITS as usize {
@@ -146,68 +146,112 @@ fn regular_digit_support(size: usize, quota: usize, domains: &[u16]) -> Option<V
 
     let mut order: Vec<_> = (0..count).collect();
     order.sort_unstable_by_key(|&cell| domains[cell].count_ones());
-    let mut matched_slot = vec![usize::MAX; count];
-    let mut seen = vec![false; count];
+    let mut matched_digit = vec![usize::MAX; count];
+    let mut matched_cells = vec![Vec::with_capacity(quota); size];
     for cell in order {
-        seen.fill(false);
-        if !augment_regular_matching(cell, size, quota, domains, &mut matched_slot, &mut seen) {
+        let mut seen = 0u16;
+        if !augment_regular_matching(
+            cell,
+            size,
+            quota,
+            domains,
+            &mut matched_digit,
+            &mut matched_cells,
+            &mut seen,
+        ) {
             return None;
         }
     }
 
-    let mut graph = vec![Vec::new(); count * 2];
-    let mut reverse = vec![Vec::new(); count * 2];
+    // Capacitated matching avoids expanding each digit into `quota` identical
+    // slots. Its residual graph has one node per cell and digit.
+    let node_count = count + size;
+    let mut graph = vec![Vec::new(); node_count];
     for (cell, &domain) in domains.iter().enumerate() {
         let mut remaining = domain;
         while remaining != 0 {
             let digit = remaining.trailing_zeros() as usize;
             let bit = 1 << digit;
             remaining &= !bit;
-            for slot in digit * quota..(digit + 1) * quota {
-                let slot_node = count + slot;
-                let (from, to) = if matched_slot[slot] == cell {
-                    (slot_node, cell)
-                } else {
-                    (cell, slot_node)
-                };
-                graph[from].push(to);
-                reverse[to].push(from);
+            let digit_node = count + digit;
+            let (from, to) = if matched_digit[cell] == digit {
+                (digit_node, cell)
+            } else {
+                (cell, digit_node)
+            };
+            graph[from].push(to);
+        }
+    }
+
+    fn assign_components(
+        node: usize,
+        graph: &[Vec<usize>],
+        next_index: &mut usize,
+        indices: &mut [usize],
+        lowlinks: &mut [usize],
+        stack: &mut Vec<usize>,
+        on_stack: &mut [bool],
+        components: &mut [usize],
+        next_component: &mut usize,
+    ) {
+        indices[node] = *next_index;
+        lowlinks[node] = *next_index;
+        *next_index += 1;
+        stack.push(node);
+        on_stack[node] = true;
+
+        for &next in &graph[node] {
+            if indices[next] == usize::MAX {
+                assign_components(
+                    next,
+                    graph,
+                    next_index,
+                    indices,
+                    lowlinks,
+                    stack,
+                    on_stack,
+                    components,
+                    next_component,
+                );
+                lowlinks[node] = lowlinks[node].min(lowlinks[next]);
+            } else if on_stack[next] {
+                lowlinks[node] = lowlinks[node].min(indices[next]);
             }
         }
-    }
 
-    fn visit(node: usize, graph: &[Vec<usize>], seen: &mut [bool], order: &mut Vec<usize>) {
-        if seen[node] {
-            return;
-        }
-        seen[node] = true;
-        for &next in &graph[node] {
-            visit(next, graph, seen, order);
-        }
-        order.push(node);
-    }
-
-    fn assign(node: usize, graph: &[Vec<usize>], component: usize, components: &mut [usize]) {
-        if components[node] != usize::MAX {
-            return;
-        }
-        components[node] = component;
-        for &next in &graph[node] {
-            assign(next, graph, component, components);
+        if lowlinks[node] == indices[node] {
+            loop {
+                let member = stack.pop().expect("Tarjan stack contains the current node");
+                on_stack[member] = false;
+                components[member] = *next_component;
+                if member == node {
+                    break;
+                }
+            }
+            *next_component += 1;
         }
     }
 
-    let mut order = Vec::with_capacity(count * 2);
-    let mut seen = vec![false; count * 2];
-    for node in 0..count * 2 {
-        visit(node, &graph, &mut seen, &mut order);
-    }
-    let mut components = vec![usize::MAX; count * 2];
-    let mut component = 0;
-    for node in order.into_iter().rev() {
-        if components[node] == usize::MAX {
-            assign(node, &reverse, component, &mut components);
-            component += 1;
+    let mut next_index = 0;
+    let mut indices = vec![usize::MAX; node_count];
+    let mut lowlinks = vec![0; node_count];
+    let mut stack = Vec::with_capacity(node_count);
+    let mut on_stack = vec![false; node_count];
+    let mut components = vec![usize::MAX; node_count];
+    let mut next_component = 0;
+    for node in 0..node_count {
+        if indices[node] == usize::MAX {
+            assign_components(
+                node,
+                &graph,
+                &mut next_index,
+                &mut indices,
+                &mut lowlinks,
+                &mut stack,
+                &mut on_stack,
+                &mut components,
+                &mut next_component,
+            );
         }
     }
 
@@ -218,9 +262,7 @@ fn regular_digit_support(size: usize, quota: usize, domains: &[u16]) -> Option<V
             let digit = remaining.trailing_zeros() as usize;
             let bit = 1 << digit;
             remaining &= !bit;
-            if (digit * quota..(digit + 1) * quota).any(|slot| {
-                matched_slot[slot] == cell || components[cell] == components[count + slot]
-            }) {
+            if matched_digit[cell] == digit || components[cell] == components[count + digit] {
                 support[cell] |= bit;
             }
         }
@@ -236,8 +278,9 @@ fn augment_regular_matching(
     size: usize,
     quota: usize,
     domains: &[u16],
-    matched_slot: &mut [usize],
-    seen: &mut [bool],
+    matched_digit: &mut [usize],
+    matched_cells: &mut [Vec<usize>],
+    seen: &mut u16,
 ) -> bool {
     let mut remaining = domains[cell];
     while remaining != 0 {
@@ -247,16 +290,44 @@ fn augment_regular_matching(
         if digit >= size {
             continue;
         }
-        for slot in digit * quota..(digit + 1) * quota {
-            if seen[slot] {
-                continue;
+        if *seen & bit != 0 {
+            continue;
+        }
+        *seen |= bit;
+        if matched_cells[digit].len() < quota {
+            let previous_digit = matched_digit[cell];
+            if previous_digit != usize::MAX {
+                let previous_index = matched_cells[previous_digit]
+                    .iter()
+                    .position(|&previous| previous == cell)
+                    .expect("matched cell appears in its digit's capacity slots");
+                matched_cells[previous_digit].swap_remove(previous_index);
             }
-            seen[slot] = true;
-            let previous = matched_slot[slot];
-            if previous == usize::MAX
-                || augment_regular_matching(previous, size, quota, domains, matched_slot, seen)
-            {
-                matched_slot[slot] = cell;
+            matched_cells[digit].push(cell);
+            matched_digit[cell] = digit;
+            return true;
+        }
+        for index in 0..matched_cells[digit].len() {
+            let previous = matched_cells[digit][index];
+            if augment_regular_matching(
+                previous,
+                size,
+                quota,
+                domains,
+                matched_digit,
+                matched_cells,
+                seen,
+            ) {
+                let previous_digit = matched_digit[cell];
+                if previous_digit != usize::MAX {
+                    let previous_index = matched_cells[previous_digit]
+                        .iter()
+                        .position(|&matched| matched == cell)
+                        .expect("matched cell appears in its digit's capacity slots");
+                    matched_cells[previous_digit].swap_remove(previous_index);
+                }
+                matched_cells[digit].push(cell);
+                matched_digit[cell] = digit;
                 return true;
             }
         }
@@ -714,31 +785,33 @@ mod tests {
             }
         }
 
-        // Sample three-digit, three-region domains against the same
+        // Sample three-digit domains with both capacities against the same
         // exhaustive assignment oracle used for the smaller complete space.
         let mut state = 0x6d2b_79f5u32;
-        for _ in 0..256 {
-            let domains = (0..9)
-                .map(|_| {
-                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                    ((state >> 16) % 7 + 1) as u16
-                })
-                .collect::<Vec<_>>();
-            let mut expected = vec![0; domains.len()];
-            enumerate(
-                0,
-                3,
-                &domains,
-                &mut [3; 3],
-                &mut vec![0; domains.len()],
-                &mut expected,
-            );
-            let expected = expected.iter().any(|&mask| mask != 0).then_some(expected);
-            assert_eq!(
-                regular_digit_support(3, 3, &domains),
-                expected,
-                "three-region {domains:?}"
-            );
+        for quota in [2, 3] {
+            for _ in 0..256 {
+                let domains = (0..3 * quota)
+                    .map(|_| {
+                        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                        ((state >> 16) % 7 + 1) as u16
+                    })
+                    .collect::<Vec<_>>();
+                let mut expected = vec![0; domains.len()];
+                enumerate(
+                    0,
+                    3,
+                    &domains,
+                    &mut [quota; 3],
+                    &mut vec![0; domains.len()],
+                    &mut expected,
+                );
+                let expected = expected.iter().any(|&mask| mask != 0).then_some(expected);
+                assert_eq!(
+                    regular_digit_support(3, quota, &domains),
+                    expected,
+                    "three-region quota {quota} {domains:?}"
+                );
+            }
         }
     }
 
