@@ -48,7 +48,7 @@ import { DeconstructionPlay } from './DeconstructionPuzzle'
 
 type Panel = 'import' | 'share' | 'export' | 'publish' | 'cages' | 'sized-rules' | 'jigsaw-regions' | null
 type SettingsReturnLocation = { href: string; left: number; top: number; articleTop: number }
-const PUZZLE_LINK = /^(?:puzzle|variant|sized)=/
+const PUZZLE_LINK = /^(?:puzzle|variant|sized|import)=/
 type AdvancedPanelVisibility = { left: boolean; right: boolean; bottom: boolean; articles: boolean }
 const DEFAULT_ADVANCED_PANEL_VISIBILITY: AdvancedPanelVisibility = { left: true, right: true, bottom: true, articles: true }
 const COLOR_MODE_ORDER: ColorMode[] = ['system', 'light', 'dark']
