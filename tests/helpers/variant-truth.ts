@@ -70,6 +70,13 @@ export function assertVariantCompletion(puzzle: VariantPuzzle, completion: strin
           }
         }
         break
+      case 'knight-pair-relations':
+        for (const [a, b] of rule.pairs) {
+          const first = digits[a], second = digits[b]
+          assert.ok(first === second || Math.abs(first - second) === 1 || first + second === 10 ||
+            Math.max(first, second) === 2 * Math.min(first, second), `knight pair ${a}, ${b}`)
+        }
+        break
       case 'diagonal':
         assert.ok(distinct(Array.from({ length: 9 }, (_, i) => rule.diagonal === 'main' ? i * 10 : 8 + i * 8)))
         break

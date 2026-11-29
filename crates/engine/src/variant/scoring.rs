@@ -185,9 +185,9 @@ pub(super) fn deduction_cost(deduction: &VariantDeduction, puzzle: &VariantPuzzl
             8 + span + choices
         }
         InsideGrid => 20 + 4 * (cells.len() as u16).isqrt(),
-        Kropki | Xv | AdjacentTotal | Thermometer | SlowThermometer | BulblessThermometer
-        | Between | Lockout | Whispers | SameParityLine | ParityLine | Entropic | Modular
-        | DigitOrder | GlobalEntropy | Quadruple => 14 + span + choices,
+        Kropki | Xv | AdjacentTotal | KnightPairRelations | Thermometer | SlowThermometer
+        | BulblessThermometer | Between | Lockout | Whispers | SameParityLine | ParityLine
+        | Entropic | Modular | DigitOrder | GlobalEntropy | Quadruple => 14 + span + choices,
         // Compare each candidate sequence with three patterns and require exactly two.
         AmbiguousLine => 32 + span + 2 * choices,
         CageCombinations | AlternativeCage | Arrow | AverageArrow | ProductArrow | PillArrow

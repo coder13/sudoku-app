@@ -22,6 +22,9 @@ const shortGrid = STARTER.replace(/\d0{0,5}/g, (run) =>
 const wrappedJigsawSource = JSON.parse(readFileSync(new URL('./fixtures/coach-mini-wrapped-jigsaw.json', import.meta.url), 'utf8')) as {
   code: string; title: string
 }
+const outsideClueSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-outside-clues.json', import.meta.url), 'utf8')) as {
+  source: string; title: string; code: string; solution: string; sandwichSum: number; littleKillerSum: number
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -744,6 +747,78 @@ test('f-puzzles preserves diagonal directions, Killer cages, and irregular regio
   assert.deepEqual(diagonals.variant?.puzzle.rules, [{ type: 'diagonal', diagonal: 'anti' }, { type: 'diagonal', diagonal: 'main' }])
   const killer = await detectPuzzle(JSON.stringify({ size: 9, grid: plain, killercage: [{ cells: ['r1c1', 'r1c2'], value: 3 }] }))
   assert.deepEqual(killer.variant?.puzzle.rules, [{ type: 'killer-cages', cages: [{ cells: [0, 1], sum: 3 }] }])
+})
+
+test('official f-puzzles outside-clue exports import through F-puzzles and SudokuPad links', async () => {
+  assert.match(outsideClueSource.source, /f-puzzles\.com/)
+  const source = JSON.parse(lzString.decompressFromBase64(outsideClueSource.code)!)
+  assert.equal(source.title, outsideClueSource.title)
+  assert.deepEqual(source.littlekillersum, [{
+    cell: 'R0C0', cells: ['R1C1', 'R2C2', 'R3C3', 'R4C4', 'R5C5', 'R6C6', 'R7C7', 'R8C8', 'R9C9'],
+    direction: 'DR', value: String(outsideClueSource.littleKillerSum),
+  }])
+  assert.deepEqual(source.sandwichsum, [{ cell: 'R0C1', value: String(outsideClueSource.sandwichSum) }])
+
+  const expectedRules = [
+    { type: 'little-killer', direction: 'south-east', cells: [0, 10, 20, 30, 40, 50, 60, 70, 80], sum: outsideClueSource.littleKillerSum },
+    { type: 'sandwich', direction: 'south', cells: [0, 9, 18, 27, 36, 45, 54, 63, 72], sum: outsideClueSource.sandwichSum },
+  ]
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [outsideClueSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(outsideClueSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(outsideClueSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, outsideClueSource.solution)
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+    assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+    assert.equal(conflictsOf(imported.givens, imported.variant!.puzzle).size, 0)
+  }
+
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
+    sandwichsum: [{ cell: 'R5C5', value: String(outsideClueSource.sandwichSum) }],
+  })), /invalid outside clue cell/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
+    littlekillersum: [{ ...source.littlekillersum[0], cells: source.littlekillersum[0].cells.slice(1) }],
+  })), /incomplete or invalid Little Killer ray/)
+})
+
+test('f-puzzles preserves all outside clue directions', async () => {
+  const source = JSON.parse(lzString.decompressFromBase64(outsideClueSource.code)!)
+  const solution = outsideClueSource.solution
+  const lineSum = (cells: number[]) => {
+    const digits = cells.map(cell => Number(solution[cell]))
+    const endpoints = [digits.indexOf(1), digits.indexOf(9)].sort((a, b) => a - b)
+    return digits.slice(endpoints[0] + 1, endpoints[1]).reduce((sum, digit) => sum + digit, 0)
+  }
+  const sandwichLines = [
+    { cell: 'R0C1', cells: [0, 9, 18, 27, 36, 45, 54, 63, 72], direction: 'south' },
+    { cell: 'R10C2', cells: [73, 64, 55, 46, 37, 28, 19, 10, 1], direction: 'north' },
+    { cell: 'R3C0', cells: [18, 19, 20, 21, 22, 23, 24, 25, 26], direction: 'east' },
+    { cell: 'R4C10', cells: [35, 34, 33, 32, 31, 30, 29, 28, 27], direction: 'west' },
+  ] as const
+  const sandwichClues = sandwichLines.map(clue => ({ cell: clue.cell, value: String(lineSum(clue.cells)) }))
+  const littleKillerRays = [
+    { cell: 'R10C1', cells: [73, 65, 57, 49, 41, 33, 25, 17], wireDirection: 'UR', direction: 'north-east' },
+    { cell: 'R0C0', cells: [0, 10, 20, 30, 40, 50, 60, 70, 80], wireDirection: 'DR', direction: 'south-east' },
+    { cell: 'R0C10', cells: [8, 16, 24, 32, 40, 48, 56, 64, 72], wireDirection: 'DL', direction: 'south-west' },
+    { cell: 'R10C10', cells: [80, 70, 60, 50, 40, 30, 20, 10, 0], wireDirection: 'UL', direction: 'north-west' },
+  ] as const
+  const littleKillerClues = littleKillerRays.map(clue => ({
+    cell: clue.cell,
+    cells: clue.cells.map(cell => `R${Math.floor(cell / 9) + 1}C${cell % 9 + 1}`),
+    direction: clue.wireDirection,
+    value: String(clue.cells.reduce((sum, cell) => sum + Number(solution[cell]), 0)),
+  }))
+  const imported = await detectPuzzle(JSON.stringify({ ...source, sandwichsum: sandwichClues, littlekillersum: littleKillerClues }))
+  assert.deepEqual(imported.variant?.puzzle.rules?.filter(rule => rule.type === 'sandwich').map(rule => [rule.direction, rule.cells, rule.sum]),
+    sandwichLines.map(({ cells, direction }) => [direction, cells, lineSum(cells)]))
+  assert.deepEqual(imported.variant?.puzzle.rules?.filter(rule => rule.type === 'little-killer').map(rule => [rule.direction, rule.cells, rule.sum]),
+    littleKillerRays.map(({ cells, direction }) => [direction, cells, cells.reduce((sum, cell) => sum + Number(solution[cell]), 0)]))
+  assert.equal(conflictsOf(imported.givens, imported.variant!.puzzle).size, 0)
 })
 
 test('malformed formats reject invalid dimensions, regions, rules, givens, and URL data', async () => {

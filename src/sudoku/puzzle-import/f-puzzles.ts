@@ -9,7 +9,7 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
-const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer'])
+const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'littlekillersum', 'sandwichsum'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle'])
@@ -35,6 +35,97 @@ function fpCellIndex(value: unknown, size = 9) {
     throw new Error('This f-puzzles export contains an invalid cell reference.')
   }
   return (Number(match[1]) - 1) * size + Number(match[2]) - 1
+}
+
+function fpOutsidePoint(value: unknown, size: number) {
+  const match = typeof value === 'string' ? /^R(0|[1-9]\d?)C(0|[1-9]\d?)$/i.exec(value) : null
+  if (!match) throw new Error('This f-puzzles export has an invalid outside clue cell.')
+  const row = Number(match[1]) - 1
+  const column = Number(match[2]) - 1
+  const inside = row >= 0 && row < size && column >= 0 && column < size
+  if (inside || row < -1 || row > size || column < -1 || column > size) {
+    throw new Error('This f-puzzles export has an invalid outside clue cell.')
+  }
+  return { row, column }
+}
+
+function fpClueSum(value: unknown, minimum: number, maximum: number, name: string) {
+  const sum = typeof value === 'number' && Number.isSafeInteger(value) ? value
+    : typeof value === 'string' && /^(?:0|[1-9]\d*)$/.test(value) ? Number(value) : NaN
+  if (!Number.isSafeInteger(sum) || sum < minimum || sum > maximum) {
+    throw new Error(`This f-puzzles export has an invalid ${name} clue.`)
+  }
+  return sum
+}
+
+function fpSandwichClues(value: unknown, size: number): Extract<VariantRule, { type: 'sandwich' }>[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > 4 * size) throw new Error('This f-puzzles export has invalid Sandwich clues.')
+  const seen = new Set<string>()
+  return value.map(clue => {
+    if (!record(clue) || Object.keys(clue).some(key => key !== 'cell' && key !== 'value')) {
+      throw new Error('This f-puzzles export has an invalid Sandwich clue.')
+    }
+    const { row, column } = fpOutsidePoint(clue.cell, size)
+    const key = `${row}:${column}`
+    if (seen.has(key)) throw new Error('This f-puzzles export repeats a Sandwich clue cell.')
+    seen.add(key)
+    let direction: 'north' | 'east' | 'south' | 'west'
+    let cells: number[]
+    if (row === -1 && column >= 0 && column < size) {
+      direction = 'south'
+      cells = Array.from({ length: size }, (_, index) => index * size + column)
+    } else if (row === size && column >= 0 && column < size) {
+      direction = 'north'
+      cells = Array.from({ length: size }, (_, index) => (size - 1 - index) * size + column)
+    } else if (column === -1 && row >= 0 && row < size) {
+      direction = 'east'
+      cells = Array.from({ length: size }, (_, index) => row * size + index)
+    } else if (column === size && row >= 0 && row < size) {
+      direction = 'west'
+      cells = Array.from({ length: size }, (_, index) => row * size + size - 1 - index)
+    } else {
+      throw new Error('This f-puzzles export has a Sandwich clue outside a row or column.')
+    }
+    const sum = fpClueSum(clue.value, 0, size * (size - 1) / 2 - 1, 'Sandwich')
+    return { type: 'sandwich', direction, cells, sum }
+  })
+}
+
+const FP_LITTLE_KILLER_RAYS = {
+  UR: { direction: 'north-east', rowStep: -1, columnStep: 1 },
+  DR: { direction: 'south-east', rowStep: 1, columnStep: 1 },
+  DL: { direction: 'south-west', rowStep: 1, columnStep: -1 },
+  UL: { direction: 'north-west', rowStep: -1, columnStep: -1 },
+} as const
+
+function fpLittleKillerClues(value: unknown, size: number): Extract<VariantRule, { type: 'little-killer' }>[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid Little Killer clues.')
+  const seen = new Set<string>()
+  return value.map(clue => {
+    if (!record(clue) || Object.keys(clue).some(key => !['cell', 'cells', 'direction', 'value'].includes(key)) ||
+      !Array.isArray(clue.cells) || clue.cells.length === 0 || clue.cells.length > size) {
+      throw new Error('This f-puzzles export has an invalid Little Killer clue.')
+    }
+    const { row, column } = fpOutsidePoint(clue.cell, size)
+    const ray = typeof clue.direction === 'string' && Object.hasOwn(FP_LITTLE_KILLER_RAYS, clue.direction)
+      ? FP_LITTLE_KILLER_RAYS[clue.direction as keyof typeof FP_LITTLE_KILLER_RAYS] : undefined
+    if (!ray) throw new Error('This f-puzzles export has an invalid Little Killer direction.')
+    const key = `${row}:${column}:${clue.direction}`
+    if (seen.has(key)) throw new Error('This f-puzzles export repeats a Little Killer ray.')
+    seen.add(key)
+    const expected: number[] = []
+    for (let r = row + ray.rowStep, c = column + ray.columnStep;
+      r >= 0 && r < size && c >= 0 && c < size;
+      r += ray.rowStep, c += ray.columnStep) expected.push(r * size + c)
+    const cells = clue.cells.map(cell => fpCellIndex(cell, size))
+    if (!expected.length || cells.length !== expected.length || cells.some((cell, index) => cell !== expected[index])) {
+      throw new Error('This f-puzzles export has an incomplete or invalid Little Killer ray.')
+    }
+    const sum = fpClueSum(clue.value, 1, size ** 2, 'Little Killer')
+    return { type: 'little-killer', direction: ray.direction, cells, sum }
+  })
 }
 
 function fpCloneRules(data: Record<string, unknown>, size: number): Extract<VariantRule, { type: 'clone' }>[] {
@@ -405,6 +496,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     rules.push(...thermometerRules)
   }
   rules.push(...fpCloneRules(data, size))
+  rules.push(...fpLittleKillerClues(data.littlekillersum, size))
+  rules.push(...fpSandwichClues(data.sandwichsum, size))
   for (const key of ['diagonal+', 'diagonal-']) {
     if (data[key] !== undefined && typeof data[key] !== 'boolean') throw new Error('This f-puzzles export has an invalid diagonal.')
   }

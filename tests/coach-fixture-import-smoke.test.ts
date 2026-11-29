@@ -120,10 +120,11 @@ for (const name of readdirSync(fixturePath).filter(name => name.endsWith('.json'
 const expectedRejections = new Map([
   ['parity-coach.json:$.examples[0].coach', /3 × 3 Jigsaw grid needs three connected regions of three cells/],
   ['parity-coach.json:$.examples[1].coach', /3 × 3 Jigsaw grid needs three connected regions of three cells/],
+  ['coach-outside-of-the-box-9J9J.json:$.puzzleCode', /no Sandwich clues/],
 ])
 
 test('every preserved raw Coach fixture imports or matches its explicit unsupported control', async () => {
-  assert.equal(codes.size, 126)
+  assert.equal(codes.size, 127)
   const rejected = new Set<string>()
 
   for (const [code, source] of [...codes].sort(([, left], [, right]) => left.localeCompare(right))) {
@@ -518,7 +519,7 @@ test('preserved Coach exports reject unknown root, layer, setting, segment and p
       }
     }
   }
-  assert.equal(mutations, 7036)
+  assert.equal(mutations, 7063)
 })
 
 test('every preserved Coach Sudoku export survives public sharing and reopen', async () => {

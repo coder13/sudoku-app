@@ -28,24 +28,34 @@ only when the export omits authored meaning or an identity such as its title.
   active rule. Every knight-move pair among the 33 marked cells must match, be
   consecutive, sum to 10, or have a 2-to-1 ratio. The engine, hints, pair
   labels, practice examples, transforms, sharing, and rule validation support
-  this disjunction. The reviewed source fingerprint prevents unrelated tile
-  artwork from becoming a rule.
+  this disjunction. The exact reviewed square layer remains fingerprinted when
+  separate rule layers are appended, so unrelated tile artwork cannot become
+  a rule.
+- Imports official 9×9 F-Puzzles `sandwichsum` and `littlekillersum` clues
+  from both F-Puzzles and SudokuPad F-Puzzles links. Outside coordinates,
+  directions, sums, and complete Little Killer rays are validated; malformed
+  clues reject the source.
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
   published board.
-- Updates the Coach import corpus expectations to 126 preserved source codes.
+- Tracks 127 preserved Coach source codes, including three explicit rejection
+  controls for exports whose rules cannot be reconstructed safely.
 
 ## Local verification
 
-- The 126-export Coach import/Preview smoke previously passed 13 tests,
-  including whole-import rejection controls, supported Preview preparation,
-  public sharing/reopen paths, and unknown-field mutation checks.
+- The Coach import/Preview suite covers 127 source codes, whole-import
+  rejection controls, public sharing/reopen paths, and unknown-field mutation
+  checks. The full run exposed one missing Cloudflare share validator rule; the
+  focused share/reopen regression now passes with the worker fix.
 - The focused Coach authored-layer tests pass, including Underpromotion rule
   import/share checks and the exact 9J9J rejection control. The Wasm-backed
   Knight Pair Relations practice test, Rust engine contract, TypeScript
   `tsc --noEmit`, Rust formatting check, and `git diff --check` pass. The
   new technique also has a Learn article and verified practice puzzle.
+- The official F-Puzzles 1.11.3 outside-clue fixture imports through raw JSON,
+  compressed code, F-Puzzles links, and SudokuPad links. Tests cover each
+  orthogonal and diagonal direction and reject incomplete rays.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.
@@ -74,6 +84,9 @@ only when the export omits authored meaning or an identity such as its title.
 - #663 (Underpromotion / 7GQB) now imports the custom disjunctive knight-pair
   rule. The official completion satisfies all 42 pair constraints. Rule
   instructions and practice play are covered.
+- Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
+  import. Other native SudokuPad formats, F-Puzzles rules, grid sizes, and
+  mixed-rule combinations still need source coverage.
 - #662 tunnel thermometers, #664 Killer Nonogram, and #665 two-wrong-givens
   are larger semantic/model gaps; no partial import should be accepted.
 - The two user-provided mixed-rule source exports involving cosmetic lines

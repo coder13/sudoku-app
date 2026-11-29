@@ -1,5 +1,5 @@
 import type { ImportedCellColors } from './imported-colors.ts'
-import { sourceHash, withoutCoachProgress } from './puzzle-import/shared.ts'
+import { sourceHash, sourceHashPrefix, withoutCoachProgress } from './puzzle-import/shared.ts'
 
 type Point = readonly [x: number, y: number]
 type ArtworkColor = string | 'board-ink'
@@ -125,6 +125,7 @@ const reviewedShapeArtworkConstraintCount = 7
 const reviewedSquareMarkerArtwork = new Map([
   ['1b522faa00bd4721d2454072da44f7dac880b966a4e0584af4d7c221aa7772f1', 'Underpromotion'],
 ])
+const reviewedSquareMarkerArtworkConstraintCount = 1
 
 // Some published short-link titles are not stored in the copied puzzle data.
 const reviewedCoachArtworkTitles = new Map([
@@ -193,6 +194,13 @@ export async function reviewedCoachFillTitle(data: Record<string, unknown>, fill
 
 export async function readReviewedCoachArtwork(code: string, constraints: readonly unknown[], payload: Record<string, unknown>) {
   let hash = await sourceHash(code, payload)
+  if (!hash || !reviewedSquareMarkerArtwork.has(hash)) {
+    const layers = payload.givenConstraints
+    if (Array.isArray(layers) && layers.length > reviewedSquareMarkerArtworkConstraintCount) {
+      const prefixHash = await sourceHashPrefix(code, payload, reviewedSquareMarkerArtworkConstraintCount)
+      if (prefixHash && reviewedSquareMarkerArtwork.has(prefixHash)) hash = prefixHash
+    }
+  }
   const squareMarkerTitle = hash ? reviewedSquareMarkerArtwork.get(hash) : undefined
   if (squareMarkerTitle) {
     const layers = constraints.filter(layer => record(layer) && layer.type === 'cosmeticShape')

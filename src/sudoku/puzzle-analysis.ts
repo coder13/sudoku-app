@@ -7,7 +7,7 @@ export const TECHNIQUE_FINDER_TITLE = 'Techniques'
 export const ANALYSIS_GROUPS = [
   { title: 'Singles', techniques: ['full-house', 'hidden-single-box', 'naked-single', 'hidden-single'] },
   { title: 'Candidate restrictions', techniques: [
-    'parity', 'digit-restriction', 'row-indexer', 'anti-knight', 'anti-king', 'non-consecutive', 'inequality',
+    'parity', 'digit-restriction', 'row-indexer', 'anti-knight', 'knight-pair-relations', 'anti-king', 'non-consecutive', 'inequality',
     'conditional-neighbor', 'distinct-cells', 'kropki', 'non-consecutive-bivalue',
     'non-consecutive-trivalue', 'global-entropy', 'quadruple',
     'sized-parity', 'sized-diagonal', 'sized-extra-house', 'sized-minimum', 'sized-maximum',

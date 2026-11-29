@@ -851,6 +851,7 @@ const ruleFields = {
     cells: uniqueCells(1, 9), sums: list(integer(1, 45), 2, 2),
   }), 1) }],
   'row-indexer': [{ cells: uniqueCells(1, 81) }],
+  'knight-pair-relations': [{ pairs: list(list(cell, 2, 2), 1, 224) }],
   xv: [{}, { five: marks, ten: marks }],
   'anti-king': [{}],
   'anti-knight': [{}],
@@ -914,6 +915,18 @@ const rule = value => {
     const boxes = Array.from({ length: 9 }, () => 0)
     return new Set(value.markedCells).size === 9 && value.markedCells.every(cell =>
       boxes[Math.floor(cell / 27) * 3 + Math.floor(cell % 9 / 3)]++ === 0)
+  }
+  if (value.type === 'knight-pair-relations') {
+    const seen = new Set()
+    return value.pairs.every(([first, second]) => {
+      const rowDistance = Math.abs(Math.floor(first / 9) - Math.floor(second / 9))
+      const columnDistance = Math.abs(first % 9 - second % 9)
+      const key = [first, second].sort((a, b) => a - b).join(':')
+      if (first === second || !((rowDistance === 1 && columnDistance === 2) ||
+        (rowDistance === 2 && columnDistance === 1)) || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
   }
   if (value.type === 'forbidden-entropic-connection') return new Set(value.cells).size === 4 &&
     value.cells.slice(1).every((cell, index) =>
