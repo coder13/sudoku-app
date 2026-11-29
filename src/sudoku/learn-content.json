@@ -9507,6 +9507,20 @@
                 "In the published puzzle’s row 4, the transformed values are 9, 2, 3, 7, 1, 8, 5, 9, 1. The four 1-and-9 pairs give totals 12, 13, 35, and 0. R4C1’s 9 and R4C9’s 1 enclose 2 + 3 + 7 + 1 + 8 + 5 + 9 = 35, the greatest total and the clue.",
                 "When testing a candidate, keep it only if at least one valid digit arrangement makes the greatest total equal the clue. A zero or negative value between the endpoints still contributes to the sum."
               ]
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "sandwich",
+                  "title": "Sandwich sum refresher"
+                }
+              ],
+              "guide": {
+                "start": "Start with a row or column clue and identify the positions of 1 and 9.",
+                "check": "For this refresher, add only the digits strictly between 1 and 9.",
+                "reason": "The Terrain lesson extends this same endpoint-and-sum idea by transforming cell values before comparing totals."
+              }
             }
           ],
           "references": [
