@@ -142,6 +142,8 @@ catalog! {
     AntiKing: "anti-king", 8, Easy;
     /// Apply the restriction between cells a knight's move apart.
     AntiKnight: "anti-knight", 8, Easy;
+    /// Apply a disjunction of equality, consecutive, sum-to-10, and double relations.
+    KnightPairRelations: "knight-pair-relations", 18, Easy;
     /// Apply the restriction on consecutive digits in orthogonally adjacent cells.
     NonConsecutive: "non-consecutive", 8, Easy;
     /// Apply a marked inequality.
@@ -1481,6 +1483,7 @@ impl VariantPosition {
                     | VariantTechnique::AmbiguousLine
                     | VariantTechnique::AverageArrow
                     | VariantTechnique::ProductArrow
+                    | VariantTechnique::KnightPairRelations
             ) {
                 rating.scoring_version = rating
                     .scoring_version
@@ -2185,7 +2188,9 @@ impl CompiledVariant {
             }
             AntiKing | AntiKnight | Clone | Inequality | Kropki | NonConsecutive | Palindrome
             | Thermometer | SlowThermometer | Whispers | SameParityLine | ParityLine | Xv
-            | AdjacentTotal => self.direct_pair_proofs(position, technique, &mut proofs),
+            | AdjacentTotal | KnightPairRelations => {
+                self.direct_pair_proofs(position, technique, &mut proofs)
+            }
             WhispersHouseSupport => self.whispers_house_proofs(position, &mut proofs),
             RenbanLockedDigit => self.renban_locks(position, &mut proofs),
             RenbanGroupCounts => self.renban_group_counts(position, &mut proofs),

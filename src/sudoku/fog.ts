@@ -234,6 +234,10 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         return rule.cages.every(allVisible) ? [rule] : []
       case 'distant-neighbors':
         return allVisible(rule.markedCells) ? [rule] : []
+      case 'knight-pair-relations': {
+        const pairs = rule.pairs.filter(allVisible)
+        return pairs.length ? [{ type: rule.type, pairs }] : []
+      }
       default:
         return allVisible(rule.cells) ? [rule] : []
     }
@@ -315,6 +319,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         break
       case 'adjacent-total':
         addFragment(rule.cells, 'part of a sum clue')
+        break
+      case 'knight-pair-relations':
+        for (const pair of rule.pairs) addFragment(pair, 'part of a knight-pair relation')
         break
       case 'inequality':
         addFragment([rule.less, rule.greater], 'part of an inequality sign')

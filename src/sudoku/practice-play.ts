@@ -31,6 +31,7 @@ const variantPractice: Readonly<Record<string, 'singles' | 'fallback' | {
   'group-order-elimination': 'fallback',
   inequality: 'singles',
   'inside-grid': { singles: true, seeds: [14, 25] },
+  'knight-pair-relations': { singles: false, seeds: [], techniqueFirst: true },
   kropki: { singles: true, seeds: [1, 13, 15, 43] },
   'kropki-house-support': { singles: true, seeds: [100, 184, 351] },
   'little-killer': 'singles',

@@ -186,6 +186,12 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         })) }
         case 'digit-order': return { ...rule, cells: rule.cells.map(cell) }
         case 'distant-neighbors': return { ...rule, markedCells: rule.markedCells.map(cell) }
+        case 'knight-pair-relations': return {
+          ...rule,
+          pairs: rule.pairs
+            .map(([a, b]) => [cell(a), cell(b)].sort((left, right) => left - right) as [number, number])
+            .sort((left, right) => left[0] - right[0] || left[1] - right[1]),
+        }
         case 'lettered-quadruples': return { ...rule, clues: rule.clues.map(clue => ({
           ...clue, topLeft: Math.min(...quadrupleCells(clue.topLeft).map(cell)),
         })) }

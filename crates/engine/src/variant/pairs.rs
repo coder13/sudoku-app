@@ -309,6 +309,31 @@ impl PairCompiler {
                         .push(pair(&source, cells, |a, b| a.abs_diff(b) != 1));
                 }
             }
+            PuzzleRule::KnightPairRelations { pairs } => {
+                if pairs.is_empty() || pairs.len() > 224 {
+                    return Err(invalid);
+                }
+                let source = source(VariantTechnique::KnightPairRelations);
+                let mut seen = BTreeSet::new();
+                for &[a, b] in pairs {
+                    if a >= CELLS || b >= CELLS || a == b {
+                        return Err(invalid);
+                    }
+                    let row = (a / 9).abs_diff(b / 9);
+                    let column = (a % 9).abs_diff(b % 9);
+                    if !((row == 1 && column == 2) || (row == 2 && column == 1))
+                        || !seen.insert([a.min(b), a.max(b)])
+                    {
+                        return Err(invalid);
+                    }
+                    self.clues.push(pair(&source, [a, b], |left, right| {
+                        left == right
+                            || left.abs_diff(right) == 1
+                            || left + right == 10
+                            || left.max(right) == 2 * left.min(right)
+                    }));
+                }
+            }
             PuzzleRule::DistantNeighbors { marked_cells } => {
                 valid_cells(marked_cells, 9..=9)?;
                 let mut identities = [None; 9];

@@ -290,6 +290,13 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
           labels[cell].push(`Row Indexer blue marker in row ${row}; its digit gives the row containing ${row} in this column`)
         }
         break
+      case 'knight-pair-relations':
+        for (const [a, b] of rule.pairs) {
+          const describe = (cell: number) => `Knight-pair relation with ${reference(cell)}: same digit, consecutive digits, sum 10, or one is double the other`
+          labels[a].push(describe(b))
+          labels[b].push(describe(a))
+        }
+        break
       case 'distant-neighbors':
         for (let box = 0; box < rule.markedCells.length; box++) {
           const cell = rule.markedCells[box]

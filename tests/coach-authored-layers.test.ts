@@ -15,7 +15,7 @@ import { parsePuzzleExport, puzzleDefinitionForSharing, puzzleExportText } from 
 import { readGame } from '../src/sudoku/storage.ts'
 import { syncRequest } from '../src/sudoku/sync-engine.ts'
 import { syncDatabase } from './helpers/sync-database.ts'
-import { isPlayablePuzzle } from '../src/sudoku/variants.ts'
+import { isPlayablePuzzle, variantRuleDescriptions } from '../src/sudoku/variants.ts'
 import { coachCode } from './helpers/coach-code.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
 
@@ -130,10 +130,13 @@ const magicSquareFixture = JSON.parse(readFileSync(new URL('./fixtures/sudoku-co
   issue: number; code: string; solution: string
 }
 const underpromotionFixture = JSON.parse(readFileSync(new URL('./fixtures/coach-underpromotion.json', import.meta.url), 'utf8')) as {
-  title: string; code: string
+  title: string; code: string; solution: string; sourceDescription: string
+}
+const outsideBoxFixture = JSON.parse(readFileSync(new URL('./fixtures/coach-outside-of-the-box-9J9J.json', import.meta.url), 'utf8')) as {
+  issue: number; code: string; puzzleCode: string; title: string; sourceDescription: string; solution: string
 }
 
-test('Coach Underpromotion square marks import as cosmetic artwork', async () => {
+test('Coach Underpromotion square marks import as artwork and playable rules', async () => {
   const imported = await detectPuzzle(underpromotionFixture.code)
   const artwork = imported.authoredArtwork ?? []
   const tiles = artwork.filter(mark => mark.type === 'tile')
@@ -145,12 +148,41 @@ test('Coach Underpromotion square marks import as cosmetic artwork', async () =>
   assert.deepEqual(tiles.flatMap(mark => mark.type === 'tile' && mark.borderColor !== undefined
     ? [(mark.center[1] - .5) * 9 + mark.center[0] - .5] : []).sort((a, b) => a - b),
   Object.keys(imported.givenCellColors ?? {}).map(Number).sort((a, b) => a - b))
-  assert.equal(imported.variant?.puzzle.rules.length ?? 0, 0)
+  const pairRule = imported.variant?.puzzle.rules.find(rule => rule.type === 'knight-pair-relations')
+  assert.ok(pairRule && pairRule.type === 'knight-pair-relations')
+  assert.equal(pairRule.pairs.length, 42)
+  assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  assert.ok(variantRuleDescriptions(imported.variant.puzzle).some(description =>
+    description.includes('knight’s move') && description.includes('sum to 10')))
+  assert.match(underpromotionFixture.sourceDescription, /sum to 10/)
+  assert.equal(underpromotionFixture.solution.length, 81)
+  for (const [a, b] of pairRule.pairs) {
+    const left = Number(underpromotionFixture.solution[a])
+    const right = Number(underpromotionFixture.solution[b])
+    assert.ok(left === right || Math.abs(left - right) === 1 || left + right === 10 || Math.max(left, right) === 2 * Math.min(left, right))
+  }
   assert.ok(validAuthoredArtwork(artwork))
   const { game } = await prepareImportedPuzzle(underpromotionFixture.code, [], { deferRating: true })
   assert.deepEqual(game.authoredArtwork, artwork)
   assert.equal(Object.keys(game.givenCellColors ?? {}).length, 33)
-  assert.deepEqual(parsePuzzleExport(puzzleExportText(game)).authoredArtwork, artwork)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.authoredArtwork, artwork)
+  assert.deepEqual(shared.variant?.puzzle.rules.find(rule => rule.type === 'knight-pair-relations'), pairRule)
+})
+
+test('#666 keeps the cell-defined Sandwich export rejected until its mapping is known', async () => {
+  assert.equal(outsideBoxFixture.code, '9J9J')
+  assert.equal(outsideBoxFixture.solution.length, 81)
+  assert.match(outsideBoxFixture.sourceDescription, /two of the cells of the extra region/)
+  const data = await decodeSudokuCoachPayload(outsideBoxFixture.puzzleCode)
+  const constraints = data.givenConstraints as Record<string, unknown>[]
+  const region = constraints.find(constraint => constraint.type === 'region')
+  const sandwich = constraints.find(constraint => constraint.type === 'sandwich')
+  const questionMarks = constraints.find(constraint => constraint.type === 'cosmeticText')
+  assert.deepEqual((region?.segments as { cells: number[] }[])?.[0]?.cells, [18, 4, 26, 7, 54, 62, 6])
+  assert.deepEqual(sandwich?.segments, [])
+  assert.deepEqual((questionMarks?.segments as { cells: number[][] }[])?.map(segment => segment.cells[0]), [[1.5, -0.5], [-0.5, 6.5]])
+  await assert.rejects(detectPuzzle(outsideBoxFixture.puzzleCode), /no Sandwich clues/)
 })
 
 test('#423 imports the authored Magic Square and unnumbered nine-cell cages', async () => {

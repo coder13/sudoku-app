@@ -273,6 +273,14 @@ impl SquareTransform {
             }
             MagicSquare { cells } => self.unordered(cells),
             DistantNeighbors { marked_cells } => self.unordered(marked_cells),
+            KnightPairRelations { pairs } => {
+                for pair in pairs.iter_mut() {
+                    pair[0] = self.cell(pair[0]);
+                    pair[1] = self.cell(pair[1]);
+                    pair.sort_unstable();
+                }
+                pairs.sort_unstable();
+            }
             ConsecutiveRun {
                 cells,
                 color,

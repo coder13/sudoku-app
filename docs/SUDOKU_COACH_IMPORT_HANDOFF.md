@@ -24,27 +24,28 @@ only when the export omits authored meaning or an identity such as its title.
   storage, share import, the Cloudflare share endpoint, and SVG rendering.
   This allows classic 9×9 artwork to round-trip without pretending the artwork
   is an engine rule.
-- Imports the reviewed Underpromotion square markers as visual overlays only,
-  according to the user's explicit direction. The export's marker pattern and
-  source description do not become a disjunctive engine constraint. Its
-  reviewed source identity is used only to retain the title and distinguish
-  this authored visual meaning from arbitrary colored cells.
+- Imports the reviewed Underpromotion square markers as artwork and as an
+  active rule. Every knight-move pair among the 33 marked cells must match, be
+  consecutive, sum to 10, or have a 2-to-1 ratio. The engine, hints, pair
+  labels, practice examples, transforms, sharing, and rule validation support
+  this disjunction. The reviewed source fingerprint prevents unrelated tile
+  artwork from becoming a rule.
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
-  highlights remain visible. The 5×5 Storybook previews were approved. A new
-  9×9 Coach preview was added to match the published board; the current
-  Storybook session remains stuck on its loading message and that preview has
-  not been visually verified.
+  highlights remain visible. The 5×5 Storybook previews were approved. The
+  9×9 Coach preview now loads and has been visually checked against the
+  published board.
 - Updates the Coach import corpus expectations to 126 preserved source codes.
 
 ## Local verification
 
-- Full Coach import/Preview smoke: 13 tests passed against 126 exports. This
-  covers whole-import rejection controls, supported Preview preparation,
+- The 126-export Coach import/Preview smoke previously passed 13 tests,
+  including whole-import rejection controls, supported Preview preparation,
   public sharing/reopen paths, and unknown-field mutation checks.
-- TypeScript `tsc --noEmit` and `git diff --check` passed after the latest
-  `origin/main` merge and Storybook story addition.
-- The full application suite and focused import/engine/Wasm contracts passed
-  in the preceding verification pass documented in the private local queue.
+- The focused Coach authored-layer tests pass, including Underpromotion rule
+  import/share checks and the exact 9J9J rejection control. The Wasm-backed
+  Knight Pair Relations practice test, Rust engine contract, TypeScript
+  `tsc --noEmit`, Rust formatting check, and `git diff --check` pass.
+- `npm run build:wasm` passed after the engine and scoring-version changes.
 - `npm run check` previously stopped at `build:collections` with an `EPERM`
   unlink error in this managed worktree; the worktree is outside the writable
   project root. TypeScript itself passed. Re-run CI checks on the PR runner.
@@ -59,15 +60,16 @@ only when the export omits authored meaning or an identity such as its title.
   the corpus. The current PR generalizes the rectangular artwork handling.
 - #7 remains open: coverage is a reviewed corpus, not every Coach puzzle or
   every mixed-rule combination.
-- #666 (Outside of the Box / 9J9J) still needs the exact Copy → Puzzle export
-  to establish the mapping between its two extra-region cells and sandwich
-  clues. The public page describes the authored rule, but the export code is
-  not present in the issue or comments as of this handoff. Do not guess the
-  mapping; continue other imports meanwhile.
-- #663 (Underpromotion / 7GQB) describes the custom knight-pair relation as a
-  mathematical rule. The user explicitly requested treating this as a
-  cosmetic overlay only, so this PR preserves markers visually and does not
-  add an engine rule. Resolve the issue scope with that direction in mind.
+- #666 (Outside of the Box / 9J9J) now has the exact public export and solution
+  in `tests/fixtures/coach-outside-of-the-box-9J9J.json`. Its export contains a
+  seven-cell `region`, an empty `sandwich` constraint, and two `?` text markers
+  at the C2 and R7 outside clues. The author description does not say which
+  region cells supply those totals, and the encoded data has no cell links.
+  The source is covered as an explicit rejection until that mapping is
+  established; do not guess it.
+- #663 (Underpromotion / 7GQB) now imports the custom disjunctive knight-pair
+  rule. The official completion satisfies all 42 pair constraints. Rule
+  instructions and practice play are covered.
 - #662 tunnel thermometers, #664 Killer Nonogram, and #665 two-wrong-givens
   are larger semantic/model gaps; no partial import should be accepted.
 - The two user-provided mixed-rule source exports involving cosmetic lines
@@ -83,6 +85,5 @@ Continue in this worktree, never in the user's primary checkout. The private
 it and the untracked `node_modules` directory must not be staged. The
 Underpromotion fixture is intentional and should be committed.
 
-Before merge, run the required CI checks and review the pending 9×9 Storybook
-preview. If that story cannot load, fix or remove that demonstration and verify
-the 20% Jigsaw fill using the approved 5×5 preview before merging the CSS.
+Before merge, run the required CI checks and review the current diff. The 9×9
+Storybook preview has already been checked in the local session.

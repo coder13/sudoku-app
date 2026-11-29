@@ -703,6 +703,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'alternative-cages': ['type', 'cages'],
   'row-indexer': ['type', 'cells'],
   'distant-neighbors': ['type', 'markedCells'],
+  'knight-pair-relations': ['type', 'pairs'],
   'anti-knight': ['type'],
   'anti-king': ['type'],
   'non-consecutive': ['type', 'except'],
@@ -859,6 +860,19 @@ function isPlayableRule(rule: VariantRule): boolean {
         rule.markedCells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81 &&
           (boxes[Math.floor(cell / 27) * 3 + Math.floor(cell % 9 / 3)]++ === 0)) &&
         boxes.every(count => count === 1)
+    }
+    case 'knight-pair-relations': {
+      if (!Array.isArray(rule.pairs) || rule.pairs.length === 0 || rule.pairs.length > 224) return false
+      const keys: string[] = []
+      for (const pair of rule.pairs) {
+        if (!Array.isArray(pair) || pair.length !== 2 || !validCells(pair, 2)) return false
+        const [a, b] = pair
+        const rowDistance = Math.abs(Math.floor(a / 9) - Math.floor(b / 9))
+        const columnDistance = Math.abs(a % 9 - b % 9)
+        if (!((rowDistance === 1 && columnDistance === 2) || (rowDistance === 2 && columnDistance === 1))) return false
+        keys.push([a, b].sort((left, right) => left - right).join(':'))
+      }
+      return new Set(keys).size === keys.length
     }
     case 'anti-knight': case 'anti-king': return true
     case 'non-consecutive': return rule.except === undefined || Array.isArray(rule.except) && rule.except.every(pair =>
@@ -1036,6 +1050,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'alternative-cages': PUZZLE_VARIANTS['alternative-cages'].name,
   'row-indexer': PUZZLE_VARIANTS['row-indexer'].name,
   'distant-neighbors': 'Distant Neighbors',
+  'knight-pair-relations': 'Knight Pair Relations',
   renban: PUZZLE_VARIANTS.renban.name,
   'adjacent-total': PUZZLE_VARIANTS['adjacent-total'].name,
   xv: PUZZLE_VARIANTS.xv.name,
@@ -1112,6 +1127,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
   return rules.map((rule, index) => {
     const descriptions: string[] = []
     switch (rule.type) {
+      case 'knight-pair-relations':
+        descriptions.push('For every marked pair a knight’s move apart, at least one condition holds: the digits match, differ by 1, sum to 10, or one is double the other.')
+        break
       case 'little-killer':
         descriptions.push(VARIANTS['little-killer'].rule, outsideClueLabel(rule))
         break

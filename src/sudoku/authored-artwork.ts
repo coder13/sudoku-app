@@ -120,8 +120,8 @@ const reviewedShapeArtwork = new Map([
 ])
 const reviewedShapeArtworkConstraintCount = 7
 
-// 7GQB's custom relation is described only in prose. Keep its square marks as
-// source-faithful visual annotations; the app does not turn them into a rule.
+// 7GQB's exact square-mark layer is retained as artwork. The Coach importer
+// also turns those reviewed marks into the puzzle's knight-pair rule.
 const reviewedSquareMarkerArtwork = new Map([
   ['1b522faa00bd4721d2454072da44f7dac880b966a4e0584af4d7c221aa7772f1', 'Underpromotion'],
 ])

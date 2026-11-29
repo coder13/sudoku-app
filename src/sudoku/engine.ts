@@ -52,6 +52,7 @@ export type VariantRule =
   | { type: 'unknown-cage-sums'; cages: readonly (readonly number[])[]; consecutivePairs: readonly (readonly [number, number])[] }
   | { type: 'row-indexer'; cells: readonly number[] }
   | { type: 'distant-neighbors'; markedCells: readonly number[] }
+  | { type: 'knight-pair-relations'; pairs: readonly (readonly [number, number])[] }
   | { type: 'quadruple'; topLeft: number; digits: readonly number[] }
   | { type: 'lettered-quadruples'; clues: readonly import('./lettered-quadruples.ts').LetteredQuadruple[] }
   | { type: 'quadruple-sum'; topLeft: number; digits: readonly number[] }

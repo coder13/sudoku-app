@@ -124,6 +124,21 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         : `${at(cells[known])} must be ${onlyCandidate(domains[known])}. Remove that digit from ${at(cells[1 - known])}.`
       return { description: `${pair} are ${step}.`, reason }
     }
+    case 'knight-pair-relations': {
+      const target = focus.length === 1 ? focus[0] : undefined
+      const targetIndex = target ? cells.indexOf(target.cell) : -1
+      const partnerIndex = targetIndex < 0 ? -1 : 1 - targetIndex
+      const partners = target ? DIGITS.filter(digit => digit === target.digit ||
+        Math.abs(digit - target.digit) === 1 || digit + target.digit === 10 ||
+        Math.max(digit, target.digit) === 2 * Math.min(digit, target.digit)) : []
+      const available = partners.filter(digit => domains[partnerIndex] & (1 << (digit - 1)))
+      return {
+        description: `${pair} are a marked pair a knight’s move apart. Their digits must match, differ by 1, sum to 10, or have a 2-to-1 ratio.`,
+        reason: target && partnerIndex >= 0 && available.length === 0
+          ? `If ${at(target.cell)} is ${target.digit}, ${at(cells[partnerIndex])} would need ${alternatives.format(partners.map(String))}. None of those digits remains there.`
+          : 'Each crossed-out candidate has no partner in the other cell that satisfies any of the four relations.',
+      }
+    }
     case 'parity':
       return { description: `${at(a)} must be ${rule.parity}.`, reason: rule.parity === 'odd'
         ? 'Only 1, 3, 5, 7, and 9 fit an odd cell.' : 'Only 2, 4, 6, and 8 fit an even cell.' }

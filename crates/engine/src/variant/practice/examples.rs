@@ -1355,6 +1355,32 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::AntiKnight {}],
             ),
         ],
+        KnightPairRelations => [
+            seed(
+                "534678912672195348198342567859760420426850790713924856961537284287419635345286179",
+                32,
+                3,
+                [PuzzleRule::KnightPairRelations {
+                    pairs: vec![[32, 43]],
+                }],
+            ),
+            seed(
+                "534678912672195348198342567859760420426850790713924856961537284287419635345286179",
+                35,
+                1,
+                [PuzzleRule::KnightPairRelations {
+                    pairs: vec![[35, 42]],
+                }],
+            ),
+            seed(
+                "534678912672195348198342567859761423426853791713924856961037280287019630345286179",
+                66,
+                5,
+                [PuzzleRule::KnightPairRelations {
+                    pairs: vec![[66, 49]],
+                }],
+            ),
+        ],
         NonConsecutive => [
             seed(
                 "038520000502000410940137050690002580004000037007000102719080000000701849480200300",

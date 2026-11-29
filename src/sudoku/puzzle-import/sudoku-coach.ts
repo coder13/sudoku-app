@@ -1150,6 +1150,23 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const artworkData = sunnyEntropyMatch
     ? { ...data, givenConstraints: (data.givenConstraints as unknown[]).slice(0, 6) } : data
   const reviewedArtwork = await readReviewedCoachArtwork(code, constraints, artworkData)
+  const underpromotionRule = reviewedArtwork?.title === 'Underpromotion' ? (() => {
+    const cells = reviewedArtwork.artwork.flatMap(mark => mark.type === 'tile'
+      ? [(mark.center[1] - .5) * 9 + mark.center[0] - .5] : [])
+    if (cells.length !== 33 || cells.some(cell => !Number.isInteger(cell) || cell < 0 || cell >= 81) ||
+      new Set(cells).size !== cells.length) {
+      throw new Error('The Sudoku Coach Underpromotion export has invalid square marks.')
+    }
+    const pairs: [number, number][] = []
+    for (let first = 0; first < cells.length; first++) for (let second = first + 1; second < cells.length; second++) {
+      const a = cells[first], b = cells[second]
+      const rows = Math.abs(Math.floor(a / 9) - Math.floor(b / 9))
+      const columns = Math.abs(a % 9 - b % 9)
+      if (rows === 1 && columns === 2 || rows === 2 && columns === 1) pairs.push([a, b])
+    }
+    if (pairs.length !== 42) throw new Error('The Sudoku Coach Underpromotion export has invalid knight pairs.')
+    return { type: 'knight-pair-relations' as const, pairs }
+  })() : undefined
   const cosmeticLineArtwork = !borderSumMatched && !reviewedArtwork && !reviewed220VLineLegend
     ? readCoachCosmeticLineArtwork(constraints) : undefined
   const artwork = reviewedArtwork ?? cosmeticLineArtwork
@@ -1236,6 +1253,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   if (magicSquare) rules.push(magicSquare)
   if (unknownCageSums) rules.push(unknownCageSums.rule)
   if (distantNeighbors) rules.push(distantNeighbors)
+  if (underpromotionRule) rules.push(underpromotionRule)
   if (rowIndexerRule) rules.push(rowIndexerRule)
   if (borderSumRules.length) rules.push(...borderSumRules)
   if (entropyGroups) rules.push(...entropyGroups.map(group => ({ type: 'entropy-window-group' as const, ...group })))

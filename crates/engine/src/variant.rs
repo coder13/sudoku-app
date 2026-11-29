@@ -487,6 +487,11 @@ rules! {
         /// The identity cells, in box row-major order.
         marked_cells: Vec<usize>,
     }
+    /// Require each listed knight-move pair to satisfy one of four digit relations.
+    KnightPairRelations => "knight-pair-relations" {
+        /// Unordered pairs of cell indices a knight's move apart.
+        pairs: Vec<[usize; 2]>,
+    }
     /// Constrain a Quadruple's largest digit to the sum of the other three.
     QuadrupleSum => "quadruple-sum" {
         /// Top-left cell index of the four-cell area.

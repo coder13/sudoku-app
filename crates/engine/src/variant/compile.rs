@@ -351,6 +351,7 @@ impl VariantPuzzle {
                 | PuzzleRule::AntiKing {}
                 | PuzzleRule::NonConsecutive { .. }
                 | PuzzleRule::DistantNeighbors { .. }
+                | PuzzleRule::KnightPairRelations { .. }
                 | PuzzleRule::Inequality { .. }
                 | PuzzleRule::Minimum { .. }
                 | PuzzleRule::Maximum { .. }
