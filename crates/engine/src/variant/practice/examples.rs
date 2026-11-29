@@ -2800,7 +2800,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 7,
                 2,
                 [PuzzleRule::AmbiguousLines {
-                    lines: vec![ambiguous_practice_line()],
+                    lines: vec![ambiguous_practice_line(vec![7, 2, 4])],
                 }],
             ),
             seed(
@@ -2808,7 +2808,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 7,
                 2,
                 [PuzzleRule::AmbiguousLines {
-                    lines: vec![ambiguous_practice_line()],
+                    lines: vec![ambiguous_practice_line(vec![7, 16, 10])],
                 }],
             ),
             seed(
@@ -2816,7 +2816,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 7,
                 2,
                 [PuzzleRule::AmbiguousLines {
-                    lines: vec![ambiguous_practice_line()],
+                    lines: vec![ambiguous_practice_line(vec![7, 22, 26])],
                 }],
             ),
         ],
@@ -2884,9 +2884,9 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
     }
 }
 
-fn ambiguous_practice_line() -> AmbiguousLine {
+fn ambiguous_practice_line(cells: Vec<usize>) -> AmbiguousLine {
     AmbiguousLine {
-        cells: vec![7, 2, 4],
+        cells,
         interpretations: [
             AmbiguousLineInterpretation::Entropic,
             AmbiguousLineInterpretation::Modular,
