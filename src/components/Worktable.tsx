@@ -2873,7 +2873,7 @@ export function Worktable({
           variant="quiet"
           className="variant-rules-button"
           onClick={() => (openPuzzlePanels.includes('rules') ? showRulesTab() : setVariantRulesOpen(true))}
-          aria-label={grid ? `${sizedName} rules` : variant ? `${variantName(variant)} rules` : 'Classic Sudoku rules'}
+          aria-label={grid ? `${sizedName} rules` : variant ? `${variantName(variant)} Sudoku rules` : 'Classic Sudoku rules'}
           aria-haspopup={openPuzzlePanels.includes('rules') ? undefined : 'dialog'}
         >
           <Info size={16} aria-hidden="true" />
