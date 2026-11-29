@@ -369,9 +369,12 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
           : `For each crossed-out candidate, the current entries and candidates leave no complete line assignment for any required pair: ${pairList}. The line needs one of those pairs to hold across the whole path.`,
       }
     }
-    case 'renban':
-      return { description: `This line needs ${cells.length} different consecutive digits, in any order.`,
-        reason: 'No consecutive set can fill every line cell with a crossed-out digit in its marked position.' }
+    case 'renban': {
+      const ignored = rule.ignoredCells?.length
+        ? ` It ignores ${conjunction.format(rule.ignoredCells.map(at))}.` : ''
+      return { description: `This Renban needs ${cells.length} different consecutive digits, in any order.${ignored}`,
+        reason: 'No consecutive set can fill every active Renban cell with a crossed-out digit in its marked position.' }
+    }
     case 'region-sum':
       return { description: rule.segments ? `These parts have equal totals: ${regionSumParts(rule, puzzle.regions)
         .map(part => part.map(at).join(' + ')).join(' = ')}.`
@@ -826,6 +829,11 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
     }
     case 'cage-sum': {
       cells = evidence.cells
+      const ignored = evidence.cages.flatMap(([ruleIndex, cageIndex]) => {
+        const rule = puzzle.rules?.[ruleIndex]
+        return rule?.type === 'killer-cages' ? rule.cages[cageIndex].ignoredCells ?? [] : []
+      })
+      const ignoredText = ignored.length ? ` The cage clues ignore ${conjunction.format([...new Set(ignored)].map(nameCell))}.` : ''
       if (evidence.house) {
         const name = houseLabel(evidence.house)
         const cageTotal = evidence.cages.reduce((total, [ruleIndex, cageIndex]) => {
@@ -834,9 +842,9 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
         }, 0)
         const inside = variantHouseCells(evidence.house, puzzle).includes(cells[0])
         const sum = inside ? `45 − ${cageTotal}` : `${cageTotal} − 45`
-        description = `The digits in ${name} add to 45. The cages total ${cageTotal}. The highlighted cells must add to ${sum} = ${evidence.sum}.`
+        description = `The digits in ${name} add to 45. The cages total ${cageTotal}. The highlighted cells must add to ${sum} = ${evidence.sum}.${ignoredText}`
       } else {
-        description = `This cage must add to ${evidence.sum} using different digits.`
+        description = `This cage must add to ${evidence.sum} using different digits.${ignoredText}`
       }
       reason = 'No assignment that puts a crossed-out digit in its marked cell reaches the required sum.'
       break

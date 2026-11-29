@@ -212,6 +212,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         // Shading regions and their indicators cross ordinary cell visibility boundaries.
         return rule.regions.every(region => allVisible(region.cells)) ? [rule] : []
       case 'kurodoko':
+      case 'colored-groups':
         return allVisible(rule.clueCells) ? [rule] : []
       case 'neighbor-match':
         return rule.clues.every(({ cell }) => {

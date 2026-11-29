@@ -111,6 +111,7 @@ mod tests {
                 &KillerCage {
                     cells: vec![0, 1],
                     sum,
+                    ignored_cells: None,
                 },
                 &mut [false; MAX_SIZE * MAX_SIZE],
             )

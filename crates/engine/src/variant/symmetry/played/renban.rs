@@ -5,6 +5,19 @@ use super::{CELLS, PuzzleRule, VariantPuzzle, digit_invariant};
 // A Renban is one set, independently of its drawing order or branches. Only
 // private keys use these bridges; public clues and proof sources stay intact.
 pub(super) fn normalize(puzzle: &mut VariantPuzzle) {
+    if puzzle.rules.iter().any(|rule| match rule {
+        PuzzleRule::Renban { ignored_cells, .. } => ignored_cells
+            .as_ref()
+            .is_some_and(|cells| !cells.is_empty()),
+        PuzzleRule::KillerCages { cages, .. } => cages.iter().any(|cage| {
+            cage.ignored_cells
+                .as_ref()
+                .is_some_and(|cells| !cells.is_empty())
+        }),
+        _ => false,
+    }) {
+        return;
+    }
     // Every positive Kropki mark exempts its edge from both negative families.
     // Keep all marks when any negative flag is active, including in another rule.
     let negative_kropki = puzzle.rules.iter().any(|rule| {
@@ -23,6 +36,7 @@ pub(super) fn normalize(puzzle: &mut VariantPuzzle) {
                 rules.push(PuzzleRule::Renban {
                     cells,
                     segments: None,
+                    ignored_cells: None,
                 });
             }
             PuzzleRule::KillerCages {
@@ -57,6 +71,7 @@ pub(super) fn normalize(puzzle: &mut VariantPuzzle) {
                         .map(|cells| PuzzleRule::Renban {
                             cells: cells.to_vec(),
                             segments: None,
+                            ignored_cells: None,
                         }),
                 );
                 if !ratio_two.pairs.is_empty() {
@@ -80,6 +95,10 @@ pub(super) fn minimum_length(rules: &[PuzzleRule]) -> Option<usize> {
     let mut minimum = None;
     for rule in rules {
         match rule {
+            PuzzleRule::Renban {
+                ignored_cells: Some(cells),
+                ..
+            } if !cells.is_empty() => return None,
             PuzzleRule::Renban { cells, .. } => {
                 minimum = Some(minimum.unwrap_or(9).min(cells.len()));
             }

@@ -1,7 +1,7 @@
 import { fogView, playVariantPuzzle } from './fog.ts'
 import { solveFogPath } from './fog-solution.ts'
-import { EngineError, runEngine, type HintChoices, type TechniqueCatalog } from './engine.ts'
-import { completeCandidateMasks, hintEliminations, valuesOf, type Game, type Position } from './game.ts'
+import { EngineError, runEngine, type EngineRunner, type HintChoice, type HintChoices, type TechniqueCatalog, type VariantPosition } from './engine.ts'
+import { candidateCount, completeCandidateMasks, hintEliminations, valuesOf, type Game, type Position } from './game.ts'
 import { miniHints, miniSolutionTrace, visibleMiniHints } from './mini-play.ts'
 import { sizedRuleHintChoices, sizedRuleSolutionTrace } from './sized-rule-play.ts'
 import { algebraicHintChoices, algebraicSolutionTrace } from './algebraic-play.ts'
@@ -58,6 +58,45 @@ export function puzzleTechniqueCatalog(variant: boolean) {
   return request
 }
 
+async function coloredGroupsExactHints(position: VariantPosition, values: string, eliminations: readonly number[] | undefined,
+  run: EngineRunner): Promise<HintChoice[]> {
+  const rules = position.puzzle.rules?.filter(rule => rule.type === 'colored-groups') ?? []
+  if (!rules.length) return []
+
+  const supported = await run({ type: 'variant', operation: 'candidates', position: { ...position, eliminations } })
+  const baseline = variantHouseMasks(position.puzzle, values, eliminations)
+  if (Array.from(values).some((digit, cell) => digit === '0' && supported[cell] === 0)) return []
+  const clueCells = [...new Set(rules.flatMap(rule => rule.clueCells))]
+  const reference = (cell: number) => `R${Math.floor(cell / 9) + 1}C${cell % 9 + 1}`
+  const hints: HintChoice[] = []
+  for (let cell = 0; cell < values.length; cell++) {
+    const removed = Array.from({ length: 9 }, (_, index) => index + 1).filter(digit =>
+      Boolean(baseline[cell] & (1 << (digit - 1))) && !(supported[cell] & (1 << (digit - 1))))
+    if (!removed.length) continue
+
+    const single = candidateCount(supported[cell]) === 1 && candidateCount(baseline[cell]) > 1
+      ? Array.from({ length: 9 }, (_, index) => index + 1).find(digit => supported[cell] === 1 << (digit - 1))
+      : undefined
+    const actions = single ? [{ place: { cell, digit: single } }]
+      : removed.map(digit => ({ eliminate: { cell, digit } }))
+    const patternCandidates = single ? [{ cell, digit: single }] : removed.map(digit => ({ cell, digit }))
+    const location = reference(cell)
+    const description = single
+      ? `Only ${single} in ${location} has support in a complete Colored Groups solution.`
+      : `The Colored Groups rules remove candidates from ${location}.`
+    const explanation = single
+      ? `The same digit must keep one color throughout the grid, and each circled digit must equal its connected color group's size. Place ${single} in ${location}.`
+      : removed.map(digit => `If ${location} is ${digit}, no completion satisfies the full rule set. Remove ${digit} from ${location}.`).join(' ')
+    hints.push({
+      technique: 'colored-groups',
+      actions,
+      evidence: { variant: { description, reason: explanation } },
+      pattern: { houses: [], cells: [...new Set([cell, ...clueCells])], candidates: patternCandidates },
+    })
+  }
+  return hints
+}
+
 /** Use the player's current digits and removals, retaining the full rule set. */
 export async function puzzleHints(game: Game, limit: 10 | 'all' = 10, technique?: string, collection?: number, run = runEngine): Promise<HintChoices & { offset?: number }> {
   if (game.sized && game.grid) {
@@ -95,11 +134,20 @@ export async function puzzleHints(game: Game, limit: 10 | 'all' = 10, technique?
       const found = await run({ ...request, techniqueOrder }, { interactive: Boolean(technique) })
       return { choices: found.map(hint => variantHintChoice(hint, position.puzzle)), available: found.length, candidates }
     }
+    if (technique === 'colored-groups') {
+      const choices = await coloredGroupsExactHints(position, values, eliminations, run)
+      return { choices, available: choices.length, candidates: variantHouseMasks(position.puzzle, values, eliminations) }
+    }
     if (practiceOpening && !technique) {
       const opening = await findVariantHints([practiceOpening])
       if (opening.available) return opening
     }
-    return findVariantHints(technique ? [technique] : await variantHintOrder(position.puzzle))
+    const found = await findVariantHints(technique ? [technique] : await variantHintOrder(position.puzzle))
+    if (technique || collection !== undefined) return found
+    const exact = await coloredGroupsExactHints(position, values, eliminations, run)
+    if (!exact.length) return found
+    const choices = [...exact, ...found.choices]
+    return { ...found, choices: limit === 'all' ? choices : choices.slice(0, limit), available: found.available + exact.length }
   }
   if (!technique) {
     const request = { type: 'hints', values, eliminations, limit, collection, includePatterns: true,

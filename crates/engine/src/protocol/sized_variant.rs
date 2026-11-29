@@ -310,7 +310,20 @@ impl TryFrom<Rule> for SizedConstraint {
                 consecutive,
                 ratio_two,
             },
-            Rule::Variant(PuzzleRule::Renban { cells, segments }) => {
+            Rule::Variant(PuzzleRule::Renban {
+                cells,
+                segments,
+                ignored_cells,
+            }) => {
+                if ignored_cells
+                    .as_ref()
+                    .is_some_and(|cells| !cells.is_empty())
+                {
+                    return Err((
+                        "invalid-rules",
+                        "A sized adapter cannot drop cells ignored by a Renban.",
+                    ));
+                }
                 validate_drawing(
                     &cells,
                     segments,
@@ -321,6 +334,16 @@ impl TryFrom<Rule> for SizedConstraint {
             Rule::Variant(PuzzleRule::Modular { cells }) => Self::Modular { cells },
             Rule::Variant(PuzzleRule::GlobalEntropy { groups }) => Self::GlobalEntropy { groups },
             Rule::Variant(PuzzleRule::KillerCages { cages, cover_grid }) => {
+                if cages.iter().any(|cage| {
+                    cage.ignored_cells
+                        .as_ref()
+                        .is_some_and(|cells| !cells.is_empty())
+                }) {
+                    return Err((
+                        "invalid-rules",
+                        "A sized adapter cannot drop cells ignored by a Killer cage.",
+                    ));
+                }
                 Self::KillerCages { cages, cover_grid }
             }
             Rule::Variant(PuzzleRule::RegionSum {

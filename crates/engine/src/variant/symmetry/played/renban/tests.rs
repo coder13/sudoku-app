@@ -8,6 +8,7 @@ fn line(cells: &[usize]) -> PuzzleRule {
     PuzzleRule::Renban {
         cells: cells.to_vec(),
         segments: None,
+        ignored_cells: None,
     }
 }
 
@@ -89,6 +90,7 @@ fn renban_history_uses_complete_sets_and_preserves_public_drawings() {
     let mut puzzle = definition(vec![PuzzleRule::Renban {
         cells: vec![0, 13, 21, 33, 47],
         segments: Some(vec![vec![0, 13, 21], vec![21, 33, 47]]),
+        ignored_cells: None,
     }]);
     let original = puzzle.clone();
     let expected = generation_key(&puzzle);
@@ -109,10 +111,10 @@ fn renban_history_uses_complete_sets_and_preserves_public_drawings() {
     assert_ne!(generation_key(&separate), expected);
     let public = canonical_variant(&original).unwrap();
     assert!(public.rules.iter().any(|rule| matches!(rule,
-        PuzzleRule::Renban { cells, segments: Some(paths) }
+        PuzzleRule::Renban { cells, segments: Some(paths), .. }
             if cells.len() == 5 && paths.len() == 2)));
     assert!(
-        matches!(&original.rules[0], PuzzleRule::Renban { cells, segments: Some(_) }
+        matches!(&original.rules[0], PuzzleRule::Renban { cells, segments: Some(_), .. }
         if cells == &[0, 13, 21, 33, 47])
     );
 }
@@ -130,6 +132,7 @@ fn renban_history_bridges_nine_digit_houses_and_positive_white_dots() {
             cages: vec![KillerCage {
                 cells: cells.to_vec(),
                 sum: 45,
+                ignored_cells: None,
             }],
             cover_grid: false,
         },
@@ -154,6 +157,7 @@ fn renban_history_bridges_nine_digit_houses_and_positive_white_dots() {
             cages: vec![KillerCage {
                 cells: cells[..8].to_vec(),
                 sum: 36,
+                ignored_cells: None,
             }],
             cover_grid: false,
         },

@@ -139,6 +139,7 @@ fn numeric_companions_keep_their_original_digits_and_parameters() {
             cages: vec![KillerCage {
                 cells: vec![16, 17],
                 sum: 5,
+                ignored_cells: None,
             }],
             cover_grid: false,
         },

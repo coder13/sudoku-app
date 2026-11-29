@@ -290,6 +290,40 @@ function readSameParityLines(lines: unknown): VariantRule[] {
   })
 }
 
+function readColoredGroupCircles(overlays: unknown) {
+  if (!Array.isArray(overlays) || !overlays.length || overlays.length > 128) {
+    return reject('This SudokuPad Colored Groups puzzle is missing its circles.')
+  }
+  const cells = overlays.map(mark => {
+    if (!record(mark) || Object.keys(mark).some(key =>
+      !['center', 'width', 'height', 'thickness', 'rounded', 'backgroundColor', 'borderColor'].includes(key)) ||
+      !Array.isArray(mark.center) || mark.center.length !== 2 ||
+      !mark.center.every(coordinate => typeof coordinate === 'number' && Number.isFinite(coordinate)) ||
+      !mark.center.every(coordinate => Number.isInteger(coordinate - .5)) ||
+      mark.rounded !== true || typeof mark.width !== 'number' || mark.width !== mark.height ||
+      mark.width <= 0 || mark.width > 1 || typeof mark.backgroundColor !== 'string' ||
+      !/^#(?:fff|ffffff|ffffffff)$/i.test(mark.backgroundColor)) {
+      return reject('This SudokuPad Colored Groups puzzle has an unsupported circle.')
+    }
+    return cellIndex([Number(mark.center[0]) - .5, Number(mark.center[1]) - .5])
+  })
+  if (new Set(cells).size !== cells.length) return reject('Two SudokuPad Colored Groups circles share a cell.')
+  return cells
+}
+
+function coloredGroupsRuleClauses(clauses: readonly string[]) {
+  const sameDigitColor = clauses.some(clause => /same digit/i.test(clause) && /same colou?r/i.test(clause))
+  const connectedGroupSize = clauses.some(clause => /orthogonally connected|connected (?:same.colou?r|colou?red) group/i.test(clause) &&
+    /circle|group size|size of (?:the )?group/i.test(clause))
+  return sameDigitColor && connectedGroupSize
+}
+
+function isColoredGroupsRuleClause(clause: string) {
+  return /same digit/i.test(clause) && /same colou?r/i.test(clause) ||
+    /orthogonally connected|connected (?:same.colou?r|colou?red) group/i.test(clause) &&
+      /circle|group size|size of (?:the )?group/i.test(clause)
+}
+
 export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (Object.keys(data).some(key => !FIELDS.has(key)) || data.id !== undefined && typeof data.id !== 'string' || !record(data.metadata) ||
     Object.keys(data.metadata).some(key => !METADATA.has(key)) ||
@@ -306,6 +340,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   const clauses = rulesText.trim().split(/\n+/).map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
   if (!clauses.length || !BASE_RULE.test(clauses[0])) return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   const rules: VariantRule[] = []
+  const hasColoredGroups = coloredGroupsRuleClauses(clauses.slice(1))
   let hasNonconsecutive = false
   let hasQuadruples = false
   let hasKillerCages = false
@@ -364,12 +399,19 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasProductArrow = true
     } else if (PILL_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasPillArrows) {
       hasPillArrows = true
+    } else if (hasColoredGroups && isColoredGroupsRuleClause(clause)) {
+      // The connected components use orthogonal adjacency. The two-color
+      // assignments are player progress and are stored in the shade layer.
     } else return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   }
   if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
   }
   let remainingOverlays = data.overlays
+  if (hasColoredGroups) {
+    rules.push({ type: 'colored-groups', clueCells: readColoredGroupCircles(remainingOverlays) })
+    remainingOverlays = undefined
+  }
   if (hasPillArrows) {
     if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
       return reject('This SudokuPad Pill Arrow is missing its capsule.')

@@ -158,8 +158,9 @@ export function SharePuzzle({ game, close }: { game: Game; close: () => void }) 
   const text = useRef<HTMLTextAreaElement>(null)
   const pending = useRef<AbortController | null>(null)
   const size = game.grid?.size ?? 9
-  const includesKurodokoShades = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko') &&
+  const includesShadeMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups') &&
     /[12]/.test(game.position.shades ?? ''))
+  const includesColoredGroupsColors = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'colored-groups'))
   const value = format === 'link' ? link : exportPuzzle(game.givens, format, size)
   useEffect(() => () => pending.current?.abort(), [])
 
@@ -196,8 +197,8 @@ export function SharePuzzle({ game, close }: { game: Game; close: () => void }) 
   return (
     <Modal title="Share puzzle" onClose={close}>
       <div className="dialog-form">
-        <p>Share {game.title} so someone else can solve it. {includesKurodokoShades
-          ? 'Kurodoko shade marks are included. Sudoku entries and other progress stay private.'
+        <p>Share {game.title} so someone else can solve it. {includesShadeMarks
+          ? `${includesColoredGroupsColors ? 'Colored Groups color marks' : 'Kurodoko shade marks'} are included. Sudoku entries and other progress stay private.`
           : 'Your progress stays private.'}</p>
         {!game.variant && !game.algebraic && !game.sized && <>
           <label htmlFor="share-format">Format</label>
@@ -230,8 +231,9 @@ export function ExportPuzzle({ game, close }: { game: Game; close: () => void })
   const [status, setStatus] = useState('')
   const text = useRef<HTMLTextAreaElement>(null)
   const value = puzzleExportText(game)
-  const includesKurodokoShades = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko') &&
+  const includesShadeMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups') &&
     /[12]/.test(game.position.shades ?? ''))
+  const includesColoredGroupsColors = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'colored-groups'))
 
   async function copy() {
     try {
@@ -247,7 +249,7 @@ export function ExportPuzzle({ game, close }: { game: Game; close: () => void })
     <Modal title="Export puzzle" onClose={close}>
       <div className="dialog-form">
         <p>Copy this encoding to save a copy of the puzzle. You can import it later.</p>
-        {includesKurodokoShades && <p>This export includes Kurodoko shade marks. Sudoku entries and other progress stay private.</p>}
+        {includesShadeMarks && <p>This export includes {includesColoredGroupsColors ? 'Colored Groups color marks' : 'Kurodoko shade marks'}. Sudoku entries and other progress stay private.</p>}
         <label htmlFor="puzzle-export-output">Puzzle encoding</label>
         <textarea id="puzzle-export-output" ref={text} value={value} readOnly rows={10} spellCheck={false}
           onFocus={event => event.currentTarget.select()} />

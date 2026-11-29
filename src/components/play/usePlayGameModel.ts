@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fogView } from '../../sudoku/fog'
 import { CLASSIC_GRID } from '../../sudoku/grid'
-import { completeCandidateMasks, conflictsOf, hasUniquenessProof, kurodokoShadeConflicts, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
+import { coloredGroupsShadeConflicts, completeCandidateMasks, conflictsOf, hasUniquenessProof, kurodokoShadeConflicts, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
 import { variantRuleSections } from '../../sudoku/variants'
 import type { HintPosition } from '../../sudoku/puzzle-help'
 import { runEngine } from '../../sudoku/engine'
@@ -20,27 +20,30 @@ export function usePlayGameModel(game: Game) {
   const { center, corner, eliminations, shades } = game.position
   const cellShades = useMemo(() => variant ? variantPosition(variant, game.position).shades : undefined,
     [variant, game.position.entries, game.position.shades])
+  const coloredGroups = variant?.puzzle.rules?.some(rule => rule.type === 'colored-groups') ?? false
   const shadeCandidateGame = useMemo(() => variant ? {
     ...game,
-    position: { ...game.position, entries: '0'.repeat(game.position.entries.length) },
-  } : null, [game.id, variant, game.givens, game.position.entries.length, game.position.shades])
+    position: { ...game.position, entries: coloredGroups ? game.position.entries : '0'.repeat(game.position.entries.length) },
+  } : null, [game.id, variant, game.givens, game.position.entries, game.position.shades, coloredGroups])
   const [shadeCandidateState, setShadeCandidateState] = useState<{
-    puzzle: NonNullable<Game['variant']>['puzzle']; shades: string; masks: number[]
+    puzzle: NonNullable<Game['variant']>['puzzle']; shades: string; entries: string; masks: number[]
   } | null>(null)
   useEffect(() => {
     let current = true
-    if (!shadeCandidateGame?.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko') || !cellShades) {
+    if (!shadeCandidateGame?.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups') || !cellShades) {
       setShadeCandidateState(null)
       return () => { current = false }
     }
     void kurodokoShadeCandidates(shadeCandidateGame, runEngine).then(masks => {
-      if (current && masks) setShadeCandidateState({ puzzle: shadeCandidateGame.variant!.puzzle, shades: cellShades, masks })
+      if (current && masks) setShadeCandidateState({ puzzle: shadeCandidateGame.variant!.puzzle,
+        shades: cellShades, entries: shadeCandidateGame.position.entries, masks })
     }).catch(() => {
       if (current) setShadeCandidateState(null)
     })
     return () => { current = false }
   }, [shadeCandidateGame, cellShades])
   const shadeCandidates = shadeCandidateState && shadeCandidateState.puzzle === variant?.puzzle && shadeCandidateState.shades === cellShades
+    && shadeCandidateState.entries === shadeCandidateGame?.position.entries
     ? shadeCandidateState.masks : undefined
   const displayedCandidates = useMemo(() => completeCandidateMasks(game), [values, center, corner])
   const candidateDigitColors = useMemo(() => candidateDigitColorSummaries({ values, masks: displayedCandidates,
@@ -53,6 +56,7 @@ export function usePlayGameModel(game: Game) {
   const conflicts = useMemo(() => {
     const result = conflictsOf(values, puzzle, grid, sized?.rules)
     for (const cell of kurodokoShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
+    for (const cell of coloredGroupsShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
     return result
   }, [values, puzzle, grid, sized, game.position.shades])
   const draft = game.source === 'draft'

@@ -200,6 +200,7 @@ mod ambiguous_line_tests {
                 cages: vec![super::super::KillerCage {
                     cells: vec![0, 1],
                     sum: 8,
+                    ignored_cells: None,
                 }],
                 cover_grid: false,
             },
@@ -404,12 +405,36 @@ impl LineConstraint {
                     VariantTechnique::PillArrow,
                 )
             }
-            PuzzleRule::Renban { cells, segments } => {
-                if !(1..=9).contains(&cells.len()) || !super::drawing_paths_cover(cells, segments) {
+            PuzzleRule::Renban {
+                cells,
+                segments,
+                ignored_cells,
+            } => {
+                if cell_mask(cells).is_none() || !super::drawing_paths_cover(cells, segments) {
                     return Err(invalid);
                 }
-                puzzle.add_peers(cell_mask(cells).ok_or(invalid)?);
-                (cells.clone(), LineKind::Renban, VariantTechnique::Renban)
+                let ignored_mask = match ignored_cells.as_deref() {
+                    Some(ignored) => {
+                        let mask = cell_mask(ignored).ok_or(invalid)?;
+                        if mask.count_ones() as usize != ignored.len()
+                            || ignored.iter().any(|cell| !cells.contains(cell))
+                        {
+                            return Err(invalid);
+                        }
+                        mask
+                    }
+                    None => 0,
+                };
+                let visible: Vec<_> = cells
+                    .iter()
+                    .copied()
+                    .filter(|cell| ignored_mask & (1u128 << *cell) == 0)
+                    .collect();
+                if !(1..=9).contains(&visible.len()) {
+                    return Err(invalid);
+                }
+                puzzle.add_peers(cell_mask(&visible).ok_or(invalid)?);
+                (visible, LineKind::Renban, VariantTechnique::Renban)
             }
             PuzzleRule::ConsecutiveRun { cells, color, .. }
             | PuzzleRule::DistinctCells { cells, color } => {

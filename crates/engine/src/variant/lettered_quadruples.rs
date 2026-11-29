@@ -1,4 +1,6 @@
-use super::{LetteredQuadruple, PuzzleRule, VariantDefinitionError, VariantPuzzle, quadruple};
+use super::{
+    LetteredQuadruple, PuzzleRule, VariantDefinitionError, VariantPuzzle, cell_mask, quadruple,
+};
 use crate::{Board, CELLS, DIGITS, hints::digit_bit, variant::lines::digit_set_support};
 
 const SYMBOL_LAYOUTS: u8 = 32;
@@ -90,15 +92,20 @@ impl LetteredQuadruples {
                 }
                 PuzzleRule::KillerCages { cages, .. } => {
                     for cage in cages {
-                        if cage.cells.len() == 9 {
-                            symbolic.rules.push(PuzzleRule::ExtraHouse {
-                                cells: cage.cells.clone(),
-                            });
-                        } else if cage.cells.len() >= 2 {
-                            symbolic.rules.push(PuzzleRule::DistinctCells {
-                                cells: cage.cells.clone(),
-                                color: None,
-                            });
+                        let ignored = cell_mask(cage.ignored_cells.as_deref().unwrap_or(&[]))
+                            .expect("compiled cage visibility");
+                        let cells: Vec<_> = cage
+                            .cells
+                            .iter()
+                            .copied()
+                            .filter(|cell| ignored & (1u128 << *cell) == 0)
+                            .collect();
+                        if cells.len() == 9 {
+                            symbolic.rules.push(PuzzleRule::ExtraHouse { cells });
+                        } else if cells.len() >= 2 {
+                            symbolic
+                                .rules
+                                .push(PuzzleRule::DistinctCells { cells, color: None });
                         }
                     }
                 }

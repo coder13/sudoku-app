@@ -137,6 +137,7 @@ const TECHNIQUE_LABELS: Record<string, string> = {
   'sashimi-x-wing': 'Sashimi X-wing',
   'sue-de-coq': 'Sue de Coq',
   'pattern-overlay': 'Pattern Overlay',
+  'colored-groups': 'Colored Groups',
   'pairwise-pattern-overlay': 'Two-digit Pattern Overlay',
   'triple-pattern-overlay': 'Three-digit Pattern Overlay',
   'quadruple-pattern-overlay': 'Four-digit Pattern Overlay',

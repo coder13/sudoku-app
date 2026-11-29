@@ -32,7 +32,12 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
         : `${name} mark, ${minimum ? 'smaller' : 'larger'} than each orthogonally adjacent cell`
       for (const cell of rule.cells) labels[cell].add(description)
     } else if (rule.type === 'killer-cages') {
-      for (const { cells, sum } of rule.cages) for (const cell of cells) labels[cell].add(`cage total ${sum}`)
+      for (const { cells, sum, ignoredCells = [] } of rule.cages) {
+        const ignored = new Set(ignoredCells)
+        for (const cell of cells) labels[cell].add(ignored.has(cell)
+          ? `Killer cage cell ignored by the cage rule; printed total ${sum}`
+          : `Killer cage cell counted toward total ${sum}`)
+      }
     } else if (rule.type === 'product-cage') {
       for (const cell of rule.cells) labels[cell].add(`product cage with product ${rule.product}`)
     } else if (rule.type === 'digit-count') {
@@ -248,6 +253,9 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'kurodoko':
         for (const cell of rule.clueCells) labels[cell].push('Kurodoko clue, counts visible light cells in its row and column, including itself, stopping at dark cells')
         break
+      case 'colored-groups':
+        for (const cell of rule.clueCells) labels[cell].push('Colored Groups circle, digit equals the size of its orthogonally connected same-color group')
+        break
       case 'inside-grid':
         rule.rows.forEach((row, i) => row.forEach((cell, j) =>
           labels[cell].push(`Inside Grid row ${i + 1}, column ${j + 1}`)))
@@ -261,9 +269,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of rule.cells) labels[cell].push(`${extraRegionName(rules, index)}, digits 1–9 once each`)
         break
       case 'killer-cages':
-        for (const { cells, sum } of rule.cages) {
+        for (const { cells, sum, ignoredCells = [] } of rule.cages) {
           const corner = reference(Math.min(...cells))
-          for (const cell of cells) labels[cell].push(`cage totaling ${sum}, starting at ${corner}`)
+          const ignored = new Set(ignoredCells)
+          for (const cell of cells) labels[cell].push(ignored.has(cell)
+            ? `Killer cage at ${corner}, total ${sum}; this cell is ignored by the cage rule`
+            : `Killer cage at ${corner}, total ${sum}; this cell counts toward the cage rule`)
         }
         break
       case 'distant-neighbors':
@@ -326,9 +337,15 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         })
         break
       }
-      case 'renban':
-        for (const cell of rule.cells) labels[cell].push(`Renban line ${rules.slice(0, index + 1).filter(rule => rule.type === 'renban').length}, ${rule.cells.length === 1 ? 'one-cell set, any digit 1–9' : `${rule.cells.length} different consecutive digits in any order`}`)
+      case 'renban': {
+        const number = rules.slice(0, index + 1).filter(rule => rule.type === 'renban').length
+        const ignored = new Set(rule.ignoredCells ?? [])
+        const length = rule.cells.length - ignored.size
+        for (const cell of rule.cells) labels[cell].push(ignored.has(cell)
+          ? `Renban line ${number}, ignored cell; does not count toward its consecutive set`
+          : `Renban line ${number}, ${length === 1 ? 'one counted cell, any digit 1–9' : `${length} different consecutive digits in any order`}`)
         break
+      }
       case 'palindrome':
         for (const cell of rule.cells) {
           const partner = palindromePartner(rule.cells, cell)

@@ -1,5 +1,5 @@
 import { playVariantPuzzle } from './fog.ts'
-import { puzzleForVariantTools, type VariantToolId } from './variants.ts'
+import { activeRenbanCells, puzzleForVariantTools, type VariantToolId } from './variants.ts'
 import { currentDifficulty, difficultyIndex } from './difficulty.ts'
 import { EngineError, runEngine, type Difficulty, type EngineRunner, type TechniqueCatalog, type VariantClueLayout, type VariantGenerationRequest, type VariantPosition, type VariantPuzzle } from './engine.ts'
 import { EMPTY, type Game, valuesOf } from './game.ts'
@@ -51,7 +51,8 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
       throw error
     })
   const rules = puzzle?.rules ?? []
-  const renbans = rules.filter(rule => rule.type === 'renban').filter(rule => rule.cells.length >= 2)
+  const renbans = rules.filter(rule => rule.type === 'renban')
+    .map(rule => activeRenbanCells(rule)).filter(cells => cells.length >= 2)
   const rays = [...rules.filter(rule => rule.type === 'little-killer'), ...(layouts ?? []).flatMap(
     layout => layout.type === 'outside' && layout.clue === 'little-killer' ? [layout] : [])]
   const regionSumLines = rules.filter(rule => rule.type === 'region-sum')
@@ -68,10 +69,10 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
   if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasSlowThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
 
   const joined = rays.filter(ray =>
-    renbans.some(renban => renban.cells.every(cell => ray.cells.includes(cell))))
-  const hasRenbanGroups = renbans.filter(rule => rule.cells.length === 3 || rule.cells.length === 4).length >= 3
+    renbans.some(renban => renban.every(cell => ray.cells.includes(cell))))
+  const hasRenbanGroups = renbans.filter(cells => cells.length === 3 || cells.length === 4).length >= 3
   const hasCompanion = joined.some(ray => renbans.some(renban =>
-    renban.cells.filter(cell => ray.cells.includes(cell)).length === 1))
+    renban.filter(cell => ray.cells.includes(cell)).length === 1))
   return playProfile.then(({ techniqueOrder: order, catalog, tiers, firstBeyondHard }) => {
     const renbanOrder = renbans.length ? withRenbanTechniques(order) : order
     const rayOrder = rays.length ? withLittleKillerHouses(renbanOrder) : renbanOrder
@@ -171,7 +172,7 @@ export function variantPosition(
   const entries = variant.fog && position
     ? [...position.entries].map((digit, cell) => puzzle.givens[cell] === '0' ? digit : '0').join('')
     : position?.entries
-  const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko')
+  const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko' || rule.type === 'colored-groups')
   const shades = hasShadeLayer ? (() => {
     const initial = Array(puzzle.givens.length).fill('0')
     for (const rule of puzzle.rules ?? []) {
@@ -206,7 +207,7 @@ export async function playCandidates(game: Game, run: EngineRunner = runEngine, 
 
 /** Return shade domains supported by a complete Kurodoko coloring. */
 export async function kurodokoShadeCandidates(game: Game, run: EngineRunner = runEngine) {
-  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko')) return null
+  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups')) return null
   return run({ type: 'variant', operation: 'shade-candidates', position: variantPosition(game.variant, game.position) })
 }
 

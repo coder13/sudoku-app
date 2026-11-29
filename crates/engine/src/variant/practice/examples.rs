@@ -235,6 +235,7 @@ fn renban_group_seed(givens: &'static str, cell: usize, digit: u8) -> ExampleSee
         lines.map(|cells| PuzzleRule::Renban {
             cells: cells.to_vec(),
             segments: None,
+            ignored_cells: None,
         }),
     )
 }
@@ -243,6 +244,7 @@ fn cage(sum: u16, cells: &[usize]) -> KillerCage {
     KillerCage {
         cells: cells.to_vec(),
         sum,
+        ignored_cells: None,
     }
 }
 
@@ -2150,6 +2152,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![23, 22, 12],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
             seed(
@@ -2159,6 +2162,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![57, 56, 64, 72],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
             seed(
@@ -2169,6 +2173,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![23, 31, 21, 13, 3],
                         segments: None,
+                        ignored_cells: None,
                     },
                     PuzzleRule::Parity {
                         cells: vec![3],
@@ -2255,6 +2260,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![14, 4],
                         segments: None,
+                        ignored_cells: None,
                     },
                 ],
             ),
@@ -2271,6 +2277,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![28, 36],
                         segments: None,
+                        ignored_cells: None,
                     },
                 ],
             ),
@@ -2287,6 +2294,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![14, 24],
                         segments: None,
+                        ignored_cells: None,
                     },
                 ],
             ),
@@ -2299,6 +2307,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![48, 49, 50, 51],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
             seed(
@@ -2308,6 +2317,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![27, 36, 37, 38, 47],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
             seed(
@@ -2317,6 +2327,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![32, 40, 48],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
         ],
@@ -2345,6 +2356,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![20, 21, 22],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
             seed(
@@ -2354,6 +2366,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![18, 27, 36, 45],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
             seed(
@@ -2363,6 +2376,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::Renban {
                     cells: vec![40, 49, 58, 67, 76],
                     segments: None,
+                    ignored_cells: None,
                 }],
             ),
         ],
@@ -2375,6 +2389,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![36, 46, 56],
                         segments: None,
+                        ignored_cells: None,
                     },
                     PuzzleRule::LittleKiller {
                         cells: vec![36, 46, 56, 66, 76],
@@ -2391,6 +2406,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![77, 69],
                         segments: None,
+                        ignored_cells: None,
                     },
                     PuzzleRule::LittleKiller {
                         cells: vec![77, 69, 61, 53],
@@ -2407,6 +2423,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![68, 76],
                         segments: None,
+                        ignored_cells: None,
                     },
                     PuzzleRule::LittleKiller {
                         cells: vec![44, 52, 60, 68, 76],
@@ -2425,6 +2442,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![66, 56, 46],
                         segments: None,
+                        ignored_cells: None,
                     },
                     PuzzleRule::LittleKiller {
                         cells: vec![76, 66, 56, 46, 36],
@@ -2434,6 +2452,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![76, 67, 77],
                         segments: None,
+                        ignored_cells: None,
                     },
                 ],
             ),
@@ -2445,6 +2464,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![25, 35],
                         segments: None,
+                        ignored_cells: None,
                     },
                     PuzzleRule::LittleKiller {
                         cells: vec![5, 15, 25, 35],
@@ -2454,6 +2474,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![15, 16, 24],
                         segments: None,
+                        ignored_cells: None,
                     },
                 ],
             ),
@@ -2465,6 +2486,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![60, 52, 44],
                         segments: None,
+                        ignored_cells: None,
                     },
                     PuzzleRule::LittleKiller {
                         cells: vec![76, 68, 60, 52, 44],
@@ -2474,6 +2496,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     PuzzleRule::Renban {
                         cells: vec![52, 43],
                         segments: None,
+                        ignored_cells: None,
                     },
                 ],
             ),

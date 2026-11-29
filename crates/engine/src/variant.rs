@@ -6,6 +6,7 @@ use crate::{Board, CELLS, SizedDotRelation, SizedLabeledDot};
 
 mod aqre;
 mod cages;
+mod colored_groups;
 mod compile;
 #[cfg(any(feature = "generation", test))]
 mod generation;
@@ -27,6 +28,8 @@ mod wire;
 use aqre::AqreConstraint;
 pub use aqre::{AqreCount, AqreGivenShade, AqreKind, AqrePositionError, AqreRegion, AqreShade};
 use cages::{CageHouseSum, CompiledCage};
+use colored_groups::ColoredGroupsConstraint;
+pub use colored_groups::ColoredGroupsPositionError;
 #[cfg(any(feature = "generation", test))]
 pub use generation::{
     GeneratedVariant, MarkerFamily, OutsideClueKind, RuleDependency, VariantClueLayout,
@@ -173,6 +176,8 @@ pub enum VariantShadeError {
     Aqre(AqrePositionError),
     /// Invalid or inconsistent Kurodoko shading.
     Kurodoko(KurodokoPositionError),
+    /// Invalid or inconsistent Colored Groups colors.
+    ColoredGroups(ColoredGroupsPositionError),
     /// Shading was supplied for a puzzle without shade rules.
     UnexpectedShade(usize),
 }
@@ -409,6 +414,11 @@ rules! {
     /// Add Kurodoko visibility clues and two-color shading to Sudoku.
     Kurodoko => "kurodoko" {
         /// Given cells whose digits count visible light cells.
+        clue_cells: Vec<usize>,
+    }
+    /// Require equal digits to share a color and circled groups to match their size.
+    ColoredGroups => "colored-groups" {
+        /// Cells whose same-colored orthogonal group size must match their digit.
         clue_cells: Vec<usize>,
     }
     /// Require all rows and columns of a rotated grid to use the same digit set.
@@ -655,6 +665,9 @@ rules! {
         /// Drawing paths may revisit cells without repeating their digits.
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "Option::is_none"))]
         segments: Option<Vec<Vec<usize>>>,
+        /// Cells that are drawn on the line but ignored by this Renban.
+        #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "Option::is_none"))]
+        ignored_cells: Option<Vec<usize>>,
     }
     /// Require digits to rise or fall by one at every step along the whole path.
     ConsecutiveRun => "consecutive-run" {
@@ -792,6 +805,16 @@ pub struct KillerCage {
     pub cells: Vec<usize>,
     /// Required sum of the digits in the cage.
     pub sum: u16,
+    /// Cage cells that are drawn but ignored by this cage rule.
+    #[cfg_attr(
+        feature = "wasm-api",
+        serde(
+            rename = "ignoredCells",
+            default,
+            skip_serializing_if = "Option::is_none"
+        )
+    )]
+    pub ignored_cells: Option<Vec<usize>>,
 }
 
 /// Versioned givens and rules for a 9 × 9 Sudoku puzzle.
@@ -940,7 +963,7 @@ pub struct VariantPosition {
         serde(default = "wire::empty_masks", with = "wire::masks")
     )]
     pub eliminations: [u16; CELLS],
-    /// Cell shades: 0 unknown, 1 unshaded, and 2 shaded.
+    /// Shade or color marks: 0 unknown, 1 first/light, and 2 second/dark.
     #[cfg_attr(
         feature = "wasm-api",
         serde(default = "wire::empty_grid", with = "wire::shades")
@@ -1055,6 +1078,7 @@ pub struct CompiledVariant {
     entropy_window_groups: Vec<(usize, [usize; 4], EntropyGroup)>,
     aqre_rules: Vec<AqreConstraint>,
     kurodoko: Option<KurodokoConstraint>,
+    colored_groups: Option<ColoredGroupsConstraint>,
     pair_clues: Vec<PairClue>,
     positive_sums: Vec<PositiveSum>,
     pair_clue_memberships: [Vec<usize>; CELLS],

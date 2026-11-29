@@ -5349,6 +5349,8 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .variant-aqre-regions path { fill: none; stroke: var(--aqre-region-line, #56b4e9); stroke-width: .045; stroke-linecap: square; opacity: .9; }
 .variant-kurodoko-clues circle { fill: none; stroke: var(--board-ink); stroke-width: .045; }
 .board-body[data-highlighted-rule="kurodoko"] .variant-kurodoko-clues circle { stroke: var(--rule-accent); stroke-width: .075; }
+.variant-colored-groups-clues circle { fill: var(--board-bg); stroke: var(--board-ink); stroke-width: .045; }
+.board-body[data-highlighted-rule="colored-groups"] .variant-colored-groups-clues circle { stroke: var(--rule-accent); stroke-width: .075; }
 .cell.cell-shaded, .cell.aqre-shaded { --cell-fill: color-mix(in srgb, var(--board-ink) 28%, var(--board-selected-bg)); }
 .cell.cell-kurodoko-dark { --cell-fill: #252329; --candidate-ink: #fff; color: #fff; }
 .cell.cell-kurodoko-dark.conflict { --cell-fill: var(--danger-bg); color: var(--danger-ink); }

@@ -363,22 +363,25 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
         Operation::Normalize => json!(position),
         Operation::Candidates => json!(
             compiled
-                .candidates(entries, eliminations)
+                .candidates_with_shades(entries, eliminations, &position.shades, budget)
                 .map_err(position_error)?
                 .as_slice()
         ),
-        Operation::ShadeCandidates => json!(
-            compiled
-                .kurodoko_shade_candidates(entries, &position.shades, budget)
-                .map_err(position_error)?
-                .as_slice()
-        ),
+        Operation::ShadeCandidates => {
+            let masks = if compiled.has_colored_groups() {
+                compiled.colored_groups_shade_candidates(entries, &position.shades, budget)
+            } else {
+                compiled.kurodoko_shade_candidates(entries, &position.shades, budget)
+            }
+            .map_err(position_error)?;
+            json!(masks.as_slice())
+        }
         Operation::SolveSingles => {
             let allowed = super::play_masks(options.displayed_candidates, None)?;
             let mut values = *entries;
             loop {
                 let mut masks = compiled
-                    .candidates(&values, eliminations)
+                    .candidates_with_shades(&values, eliminations, &position.shades, budget)
                     .map_err(position_error)?;
                 for (mask, allowed) in masks.iter_mut().zip(allowed.iter()) {
                     *mask &= allowed;
@@ -398,7 +401,7 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
         }
         Operation::Analyze => {
             let analysis = compiled
-                .analyze(entries, eliminations, budget)
+                .analyze_with_shades(entries, eliminations, &position.shades, budget)
                 .map_err(position_error)?;
             json!(if analysis == Analysis::Unique {
                 "unique"
@@ -408,18 +411,27 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
         }
         Operation::Solve => {
             let solution = match options.seed {
-                Some(seed) => compiled.solve_seeded(entries, eliminations, budget, seed),
-                None => compiled.solve(entries, eliminations, budget),
+                Some(seed) => compiled.solve_seeded_with_shades(
+                    entries,
+                    eliminations,
+                    &position.shades,
+                    budget,
+                    seed,
+                ),
+                None => compiled.solve_with_shades(entries, eliminations, &position.shades, budget),
             };
             json!(grid_string(solution.map_err(position_error)?))
         }
-        Operation::SolveUnique => match compiled.solve_unique(entries, eliminations, budget) {
-            Ok(solution) => json!({ "status": "unique", "solution": grid_string(solution) }),
-            Err(VariantPositionError::Puzzle(analysis)) => {
-                json!({ "status": puzzle_error(analysis).0 })
+        Operation::SolveUnique => {
+            match compiled.solve_unique_with_shades(entries, eliminations, &position.shades, budget)
+            {
+                Ok(solution) => json!({ "status": "unique", "solution": grid_string(solution) }),
+                Err(VariantPositionError::Puzzle(analysis)) => {
+                    json!({ "status": puzzle_error(analysis).0 })
+                }
+                Err(error) => return Err(position_error(error)),
             }
-            Err(error) => return Err(position_error(error)),
-        },
+        }
         Operation::Hints => {
             let enabled = order()?;
             let limit = options.limit.unwrap_or(DEFAULT_HINT_LIMIT);
@@ -554,6 +566,19 @@ fn shade_position_error(error: VariantShadeError) -> (&'static str, &'static str
             ("invalid-shading", "This puzzle does not use cell shading.")
         }
         VariantShadeError::Aqre(error) => aqre_position_error(error),
+        VariantShadeError::ColoredGroups(error) => match error {
+            crate::ColoredGroupsPositionError::InvalidColor(_) => {
+                ("invalid-shading", "Color cells with 0 (unknown), 1, or 2.")
+            }
+            crate::ColoredGroupsPositionError::ConflictingDigitColor(_) => (
+                "colored-groups-conflict",
+                "Cells with the same digit must use the same color.",
+            ),
+            crate::ColoredGroupsPositionError::GroupSize(_) => (
+                "colored-groups-conflict",
+                "A circled digit must match its connected color group size.",
+            ),
+        },
         VariantShadeError::Kurodoko(error) => match error {
             crate::KurodokoPositionError::InvalidShade(_) => (
                 "invalid-shading",

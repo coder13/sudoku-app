@@ -79,7 +79,7 @@ export type BoardCellAppearance = {
   cellAnnotation?: CellAnnotation
   cellShade?: 'unshaded' | 'shaded'
   shadeCandidateMask?: number
-  shadeLabels?: 'light-dark' | 'shaded-unshaded'
+  shadeLabels?: 'light-dark' | 'shaded-unshaded' | 'color-one-color-two'
   candidateAnnotations?: ReadonlyMap<number, CandidateAnnotation>
   annotationsOnTop: boolean
   selected: boolean
@@ -258,10 +258,10 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
     ...(setMarkers ? new Set(setMarkers.map(marker => marker.label)) : []),
     cellShade && (shadeLabels === 'light-dark'
       ? cellShade === 'shaded' ? 'dark' : 'light'
-      : cellShade),
-    shadeCandidateMask !== undefined && shadeCandidateMask !== 0 && `shade candidates ${[
-      shadeCandidateMask & 1 ? shadeLabels === 'light-dark' ? 'light' : 'unshaded' : '',
-      shadeCandidateMask & 2 ? shadeLabels === 'light-dark' ? 'dark' : 'shaded' : '',
+      : shadeLabels === 'color-one-color-two' ? cellShade === 'shaded' ? 'color two' : 'color one' : cellShade),
+    shadeCandidateMask !== undefined && shadeCandidateMask !== 0 && `${shadeLabels === 'color-one-color-two' ? 'color' : 'shade'} candidates ${[
+      shadeCandidateMask & 1 ? shadeLabels === 'light-dark' ? 'light' : shadeLabels === 'color-one-color-two' ? 'color one' : 'unshaded' : '',
+      shadeCandidateMask & 2 ? shadeLabels === 'light-dark' ? 'dark' : shadeLabels === 'color-one-color-two' ? 'color two' : 'shaded' : '',
     ].filter(Boolean).join(' and ')}`,
     geometry.whispersLinks ? `Whispers neighbors need at least ${geometry.whispersLinks} distinct digit${geometry.whispersLinks === 1 ? '' : 's'}` : '',
     !fogged && geometry.clues,

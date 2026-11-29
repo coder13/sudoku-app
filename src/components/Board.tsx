@@ -303,7 +303,8 @@ export function Board(props: BoardProps) {
   const variantRules = variantPuzzle?.rules
   const hasAqre = variantRules?.some(rule => rule.type === 'aqre') ?? false
   const hasKurodoko = variantRules?.some(rule => rule.type === 'kurodoko') ?? false
-  const hasShadeControls = hasAqre || hasKurodoko
+  const hasColoredGroups = variantRules?.some(rule => rule.type === 'colored-groups') ?? false
+  const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups
   const onShade = onCellShade ?? onAqreShade
   const cellShades = savedCellShades ?? aqreShades
   const clipCells = fog && fog.cells.size < 81 ? fog.cells : undefined
@@ -704,7 +705,7 @@ export function Board(props: BoardProps) {
                   cellAnnotation: annotations?.cells?.get(index),
                   cellShade: cellShades?.[index] === '1' ? 'unshaded' : cellShades?.[index] === '2' ? 'shaded' : undefined,
                   shadeCandidateMask: shadeCandidates?.[index],
-                  shadeLabels: hasKurodoko ? 'light-dark' : 'shaded-unshaded',
+                  shadeLabels: hasKurodoko ? 'light-dark' : hasColoredGroups ? 'color-one-color-two' : 'shaded-unshaded',
                   candidateAnnotations: annotations?.candidates?.get(index),
                   annotationsOnTop,
                   selected: selectedCells.has(index),
@@ -916,7 +917,7 @@ export function Board(props: BoardProps) {
         {!badgeOnFrame && modeBadge}
       </div>
       {badgeOnFrame && modeBadge}
-      {hasShadeControls && (onShade || overlay?.visible) && <div className="cell-shade-controls" role="group" aria-label={`${hasKurodoko ? 'Kurodoko' : 'Aqre'} cell shading`}
+      {hasShadeControls && (onShade || overlay?.visible) && <div className="cell-shade-controls" role="group" aria-label={`${hasColoredGroups ? 'Colored Groups' : hasKurodoko ? 'Kurodoko' : 'Aqre'} cell coloring`}
         inert={overlay?.visible}>
         <span>Mark cells:</span>
         {(['shaded', 'unshaded', 'unknown'] as const).map(shade => <button key={shade} type="button"
@@ -924,6 +925,7 @@ export function Board(props: BoardProps) {
           onClick={() => setShadeMode(current => current === shade ? null : shade)}>
           {shade === 'unknown' ? 'Clear mark' : hasKurodoko
             ? shade === 'shaded' ? 'Dark' : 'Light'
+            : hasColoredGroups ? shade === 'shaded' ? 'Color 2' : 'Color 1'
             : shade === 'shaded' ? 'Shaded' : 'Unshaded'}
         </button>)}
       </div>}

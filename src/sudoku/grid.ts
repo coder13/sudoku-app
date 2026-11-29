@@ -322,9 +322,11 @@ export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | und
       const allowed = partner >= 1 && partner <= size ? 1 << (partner - 1) : 0
       excluded |= ((1 << size) - 1) & ~allowed
     }
-    if (rule.type === 'renban' && cell !== other && rule.cells.includes(cell) && rule.cells.includes(other)) {
+    if (rule.type === 'renban' && cell !== other && rule.cells.includes(cell) && rule.cells.includes(other) &&
+      !rule.ignoredCells?.includes(cell) && !rule.ignoredCells?.includes(other)) {
+      const activeLength = rule.cells.length - (rule.ignoredCells?.length ?? 0)
       for (let candidate = 1; candidate <= size; candidate++) {
-        if (candidate === digit || Math.abs(candidate - digit) >= rule.cells.length) excluded |= 1 << (candidate - 1)
+        if (candidate === digit || Math.abs(candidate - digit) >= activeLength) excluded |= 1 << (candidate - 1)
       }
     }
     if (rule.type === 'difference' && (rule.cells[0] === cell && rule.cells[1] === other ||

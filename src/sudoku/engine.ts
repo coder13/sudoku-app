@@ -46,7 +46,7 @@ export type VariantRule =
   | { type: 'distinct-cells'; cells: readonly number[]; color?: string }
   | { type: 'consecutive-run'; cells: readonly number[]; color?: string; fromBulb?: boolean }
   | { type: 'inside-grid'; rows: readonly (readonly number[])[] }
-  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean }[]; coverGrid?: boolean }
+  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean }
   | { type: 'magic-square'; cells: readonly number[] }
   | { type: 'unknown-cage-sums'; cages: readonly (readonly number[])[]; consecutivePairs: readonly (readonly [number, number])[] }
   | { type: 'distant-neighbors'; markedCells: readonly number[] }
@@ -71,7 +71,7 @@ export type VariantRule =
   | { type: 'between'; cells: readonly number[] }
   | { type: 'lockout'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[]; segments?: readonly (readonly number[])[] }
-  | { type: 'renban'; cells: readonly number[]; segments?: readonly (readonly number[])[] }
+  | { type: 'renban'; cells: readonly number[]; segments?: readonly (readonly number[])[]; ignoredCells?: readonly number[] }
   | { type: 'entropic'; cells: readonly number[] }
   | { type: 'modular'; cells: readonly number[] }
   | { type: 'ambiguous-lines'; lines: readonly {
@@ -89,6 +89,7 @@ export type VariantRule =
       count?: { type: 'fixed'; value: number } | { type: 'digit-cell'; cell: number }
     }[]; givenShades: readonly { cell: number; shade: 'unshaded' | 'shaded' }[] }
   | { type: 'kurodoko'; clueCells: readonly number[] }
+  | { type: 'colored-groups'; clueCells: readonly number[] }
   | { type: 'neighbor-match'; clues: readonly { cell: number; digit: number }[] }
   | { type: 'conditional-neighbor'; triggerDigit: number; alternatives: readonly { rowOffset: number; columnOffset: number; digit: number }[] }
   | { type: 'whispers'; cells: readonly number[]; minDifference: number }

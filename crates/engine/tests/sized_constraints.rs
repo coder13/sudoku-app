@@ -330,6 +330,7 @@ fn the_published_boxless_killer_uses_only_rows_columns_and_the_authored_cages() 
         .map(|(sum, cells)| KillerCage {
             cells: cells.to_vec(),
             sum: *sum,
+            ignored_cells: None,
         })
         .collect();
     let puzzle = SizedConstraintGrid::with_layout(
@@ -378,10 +379,12 @@ fn boxless_cages_and_extra_houses_use_all_sixteen_digits() {
                 KillerCage {
                     cells: vec![0, 17],
                     sum: 31,
+                    ignored_cells: None,
                 },
                 KillerCage {
                     cells: vec![33],
                     sum: 16,
+                    ignored_cells: None,
                 },
             ],
             cover_grid: false,

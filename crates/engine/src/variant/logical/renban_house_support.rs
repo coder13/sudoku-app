@@ -242,6 +242,7 @@ mod tests {
         puzzle.rules = vec![PuzzleRule::Renban {
             cells: line.to_vec(),
             segments: None,
+            ignored_cells: None,
         }];
         let mut eliminations = [0; CELLS];
         eliminations[0] = DIGITS & !(digit_bit(3) | digit_bit(6));
@@ -291,6 +292,7 @@ mod tests {
         puzzle.rules.push(PuzzleRule::Renban {
             cells: line.to_vec(),
             segments: None,
+            ignored_cells: None,
         });
         let mut eliminations = [0; CELLS];
         eliminations[0] = DIGITS & !(digit_bit(3) | digit_bit(6));

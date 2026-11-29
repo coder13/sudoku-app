@@ -169,6 +169,7 @@ fn killer_support_assigns_digits_to_cells_and_excludes_repeats() {
         cages: vec![KillerCage {
             cells: vec![0, 12, 60],
             sum: 6,
+            ignored_cells: None,
         }],
         cover_grid: false,
     });
@@ -232,6 +233,7 @@ fn jigsaw_and_killer_rules_combine_on_the_same_position() {
         cages: vec![KillerCage {
             cells: vec![3, 40],
             sum: 11,
+            ignored_cells: None,
         }],
         cover_grid: false,
     });
@@ -313,7 +315,11 @@ fn invalid_definitions_report_rule_errors_before_search() {
         ))
     ));
 
-    let cage = |cells, sum| KillerCage { cells, sum };
+    let cage = |cells, sum| KillerCage {
+        cells,
+        sum,
+        ignored_cells: None,
+    };
     assert!(matches!(
         VariantPuzzle::killer(EMPTY, vec![cage(vec![0], 1)]).compile(),
         Err(VariantDefinitionError::IncompleteCages)
@@ -650,6 +656,7 @@ fn structured_positions_round_trip_with_rules_entries_and_removals() {
         cages: vec![KillerCage {
             cells: vec![3, 40],
             sum: 11,
+            ignored_cells: None,
         }],
         cover_grid: false,
     });
@@ -700,6 +707,7 @@ fn arrow_renban_and_between_infer_cell_specific_candidates() {
     renban.rules.push(PuzzleRule::Renban {
         cells: vec![0, 40, 80],
         segments: None,
+        ignored_cells: None,
     });
     let renban = renban.compile().unwrap();
     let mut entries = EMPTY;
@@ -992,6 +1000,7 @@ fn line_and_outside_clue_definitions_require_valid_geometry_and_values() {
         PuzzleRule::Renban {
             cells: vec![],
             segments: None,
+            ignored_cells: None,
         },
         PuzzleRule::Between { cells: vec![0, 1] },
         PuzzleRule::RegionSum {

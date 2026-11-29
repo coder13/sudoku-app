@@ -357,7 +357,7 @@ impl super::CompiledVariant {
         entries: &Board,
         shades: &Board,
     ) -> Result<(), super::VariantShadeError> {
-        if self.aqre_rules.is_empty() && self.kurodoko.is_none() {
+        if self.aqre_rules.is_empty() && self.kurodoko.is_none() && self.colored_groups.is_none() {
             return shades
                 .iter()
                 .position(|&shade| shade != 0)
@@ -372,6 +372,10 @@ impl super::CompiledVariant {
         if let Some(rule) = &self.kurodoko {
             rule.check_partial(&self.givens, entries, shades)
                 .map_err(super::VariantShadeError::Kurodoko)?;
+        }
+        if let Some(rule) = &self.colored_groups {
+            rule.check_partial(&self.givens, entries, shades)
+                .map_err(super::VariantShadeError::ColoredGroups)?;
         }
         Ok(())
     }
