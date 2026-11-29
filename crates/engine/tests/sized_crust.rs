@@ -290,7 +290,8 @@ fn published_nine_by_nine_crust_of_void_completion_has_a_valid_region_partition(
         digits("583967241264781395672195438891534672715342986936428517148259763427613859359876124");
     let grid = variant(9, NINE_VOID, &[]);
     assert_eq!(grid.analyze(&solution, 100_000), Analysis::Unique);
-    let regions = grid.inferred_regions(&solution, 10_000_000).unwrap();
+    // The first valid cover should be found without materializing every region option.
+    let regions = grid.inferred_regions(&solution, 1_000_000).unwrap();
     assert_eq!(regions.len(), 9);
     assert!(regions.iter().all(|region| region.len() == 9));
     assert_eq!(

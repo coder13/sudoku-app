@@ -108,6 +108,13 @@ const reviewedShapeArtwork = new Map([
 ])
 const reviewedShapeArtworkConstraintCount = 7
 
+// Windoku V stores its four windows as translucent full-cell rectangles.
+// They communicate the window positions visually; the region rule and
+// jigsaw map remain the only engine constraints.
+const reviewedWindokuWindowArtwork = new Map([
+  ['7050c947c98423d80caa59c3059616d8245ee9f9389aa1ed10e551c8343d7fe2', 'Windoku V'],
+])
+
 const reviewedTextArtwork = new Map([
   ['babed6a85770d81c9be91fd70f6fa688eba31fc5361639579e82d8030f01cd44',
     { title: 'Sunny with a chance of Entropy', constraintCount: 6 }],
@@ -285,6 +292,37 @@ export async function readReviewedCoachArtwork(code: string, constraints: readon
     return validAuthoredArtwork(artwork) ? { layers, artwork, title: textReview.title } : undefined
   }
   const reviewedTitle = hash && reviewedShapeArtwork.get(hash)
+  const windokuTitle = hash && reviewedWindokuWindowArtwork.get(hash)
+  if (windokuTitle) {
+    const layers = constraints.filter(layer => record(layer) && layer.type === 'cosmeticShape')
+    if (layers.length !== 1 || !record(layers[0])) return
+    const layer = layers[0]
+    const settings = layer.settings
+    if (Object.keys(layer).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
+      !record(settings) || settings.opacity !== 30 || settings.colour !== '#000000' ||
+      settings.shapeSize !== 100 || settings.borderThickness !== 0 ||
+      Object.keys(settings).some(key => !['opacity', 'colour', 'shapeSize', 'borderThickness'].includes(key)) ||
+      !Array.isArray(layer.segments) || layer.segments.length !== 36) return
+    const expected = new Set<number>()
+    for (const row of [1, 2, 3, 5, 6, 7]) for (const column of [1, 2, 3, 5, 6, 7]) {
+      expected.add(row * 9 + column)
+    }
+    const artwork: AuthoredMark[] = []
+    const actual = new Set<number>()
+    for (const segment of layer.segments) {
+      if (!record(segment) || Object.keys(segment).some(key => !['cells', 'parameters'].includes(key)) ||
+        !Array.isArray(segment.cells) || segment.cells.length !== 1 || !point(segment.cells[0], false) ||
+        !record(segment.parameters) || segment.parameters.shape !== 'rect' ||
+        Object.keys(segment.parameters).some(key => key !== 'shape')) return
+      const [x, y] = segment.cells[0]
+      const cell = (y - .5) * 9 + x - .5
+      if (!expected.has(cell) || actual.has(cell)) return
+      actual.add(cell)
+      artwork.push({ type: 'tile', center: [x, y], size: 1, rotation: 0, color: '#000000', opacity: 30 })
+    }
+    if (actual.size !== expected.size || !validAuthoredArtwork(artwork)) return
+    return { layers, artwork, title: windokuTitle }
+  }
   if (reviewedTitle) {
     const layers = constraints.filter(layer => record(layer) && layer.type === 'cosmeticShape')
     const expected = [
