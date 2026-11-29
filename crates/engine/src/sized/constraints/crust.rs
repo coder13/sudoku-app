@@ -41,6 +41,93 @@ fn valid_sized_ray(cells: &[usize], direction: ClueDirection, diagonal: bool, si
     !in_grid(row, column)
 }
 
+/// Every possible-connected zone is a union of whole regions, each containing
+/// every digit once. Apply the resulting digit-count bounds to its cells.
+fn restrict_region_digit_counts(
+    size: usize,
+    cells: &[usize],
+    candidates: &mut [u16],
+) -> Option<bool> {
+    if cells.len() % size != 0 {
+        return None;
+    }
+    let count_per_digit = cells.len() / size;
+    let mut changed_any = false;
+    loop {
+        let mut fixed = [0usize; MAX_SIZE];
+        let mut available = [0usize; MAX_SIZE];
+        for &cell in cells {
+            let mask = candidates[cell];
+            if mask == 0 {
+                return None;
+            }
+            if mask.count_ones() == 1 {
+                fixed[mask.trailing_zeros() as usize] += 1;
+            }
+            let mut remaining = mask;
+            while remaining != 0 {
+                let digit = remaining.trailing_zeros() as usize;
+                remaining &= remaining - 1;
+                available[digit] += 1;
+            }
+        }
+        if (0..size)
+            .any(|digit| fixed[digit] > count_per_digit || available[digit] < count_per_digit)
+        {
+            return None;
+        }
+
+        let mut changed = false;
+        for digit in 0..size {
+            let bit = 1 << digit;
+            if fixed[digit] == count_per_digit {
+                for &cell in cells {
+                    if candidates[cell] != bit && candidates[cell] & bit != 0 {
+                        candidates[cell] &= !bit;
+                        changed = true;
+                        break;
+                    }
+                }
+            } else if available[digit] == count_per_digit {
+                for &cell in cells {
+                    if candidates[cell] & bit != 0 && candidates[cell] != bit {
+                        candidates[cell] = bit;
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+            if changed {
+                break;
+            }
+        }
+        if !changed {
+            return Some(changed_any);
+        }
+        changed_any = true;
+    }
+}
+
+fn restrict_possible_zone(size: usize, cells: &[usize], candidates: &mut [u16]) -> Option<bool> {
+    let mut narrowed = false;
+    if cells.len() == size {
+        let mut domains = [0; MAX_SIZE];
+        let mut support = [0; MAX_SIZE];
+        for (index, &cell) in cells.iter().enumerate() {
+            domains[index] = candidates[cell];
+        }
+        if !all_different_support(&domains[..size], &mut support[..size]) {
+            return None;
+        }
+        for (index, &cell) in cells.iter().enumerate() {
+            narrowed |= candidates[cell] != support[index];
+            candidates[cell] = support[index];
+        }
+    }
+    narrowed |= restrict_region_digit_counts(size, cells, candidates)?;
+    Some(narrowed)
+}
+
 /// The total ends at a region boundary. `crossed` counts the earlier
 /// boundaries inside the sum, excluding the boundary that ends it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -280,10 +367,15 @@ impl Crust {
 
         let mut forced_cells = [usize::MAX; MAX_CELLS];
         let mut next_cell = [usize::MAX; MAX_CELLS];
+        let mut possible_cells = [usize::MAX; MAX_CELLS];
+        let mut next_possible_cell = [usize::MAX; MAX_CELLS];
         for cell in 0..count {
             let root = forced.find(cell);
             next_cell[cell] = forced_cells[root];
             forced_cells[root] = cell;
+            let zone = possible.find(cell);
+            next_possible_cell[cell] = possible_cells[zone];
+            possible_cells[zone] = cell;
         }
 
         let mut narrowed = false;
@@ -311,6 +403,21 @@ impl Crust {
                 narrowed |= candidates[cell] != mask;
                 candidates[cell] = mask;
             }
+        }
+
+        let mut zone_cells = [0usize; MAX_CELLS];
+        for zone in 0..count {
+            if possible.find(zone) != zone {
+                continue;
+            }
+            let mut cell_count = 0;
+            let mut cell = possible_cells[zone];
+            while cell != usize::MAX {
+                zone_cells[cell_count] = cell;
+                cell_count += 1;
+                cell = next_possible_cell[cell];
+            }
+            narrowed |= restrict_possible_zone(size, &zone_cells[..cell_count], candidates)?;
         }
 
         for (cell, mask) in candidates[..count].iter_mut().enumerate() {
@@ -388,7 +495,10 @@ impl Components {
 #[cfg(test)]
 mod tests {
     use super::super::{MAX_CELLS, MAX_SIZE};
-    use super::{Crust, GridEdge, line::DigitSets, regions::RegionGeometry};
+    use super::{
+        Crust, GridEdge, line::DigitSets, regions::RegionGeometry, restrict_possible_zone,
+        restrict_region_digit_counts,
+    };
     use crate::sized::constraints::crust::line::Edges;
 
     #[test]
@@ -441,5 +551,99 @@ mod tests {
             Some((false, true))
         );
         assert_eq!(candidates[5], 0b1100);
+    }
+
+    #[test]
+    fn possible_crust_zones_respect_their_region_digit_multiplicity() {
+        let mut candidates = vec![0b0011; 2];
+        candidates.extend([0b1110; 6]);
+        assert_eq!(
+            restrict_region_digit_counts(4, &(0..8).collect::<Vec<_>>(), &mut candidates),
+            Some(true)
+        );
+        assert_eq!(&candidates[..2], &[0b0001; 2]);
+
+        let mut too_many_forced = [
+            0b0001, 0b0001, 0b0001, 0b0010, 0b0010, 0b0100, 0b0100, 0b1000,
+        ];
+        assert_eq!(
+            restrict_region_digit_counts(4, &(0..8).collect::<Vec<_>>(), &mut too_many_forced),
+            None
+        );
+        let mut too_few_possible = [
+            0b0001, 0b0010, 0b0010, 0b0100, 0b0100, 0b1000, 0b1000, 0b1110,
+        ];
+        assert_eq!(
+            restrict_region_digit_counts(4, &(0..8).collect::<Vec<_>>(), &mut too_few_possible),
+            None
+        );
+    }
+
+    #[test]
+    fn single_region_possible_zone_applies_matching_support() {
+        let mut candidates = [0b0011, 0b0011, 0b0111, 0b1111];
+        assert_eq!(
+            restrict_possible_zone(4, &[0, 1, 2, 3], &mut candidates),
+            Some(true)
+        );
+        assert_eq!(&candidates[2..], &[0b0100, 0b1000]);
+    }
+
+    #[test]
+    fn crust_region_propagation_uses_possible_zone_digit_multiplicity() {
+        let size = 4;
+        let mut edges = Vec::new();
+        for row in 0..size {
+            for column in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: row,
+                    bit: 1 << column,
+                    cells: [cell, cell + 1],
+                });
+            }
+        }
+        for column in 0..size {
+            for row in 0..size - 1 {
+                let cell = row * size + column;
+                edges.push(GridEdge {
+                    line: size + column,
+                    bit: 1 << row,
+                    cells: [cell, cell + size],
+                });
+            }
+        }
+        let crust = Crust {
+            size,
+            clues: Vec::new(),
+            shared_region: None,
+            fixed_edges: Vec::new(),
+            fixed_edge_domains: Vec::new(),
+            sets: DigitSets::new(size),
+            lines: Vec::new(),
+            edges,
+            geometry: RegionGeometry::new(size),
+        };
+        let mut boundaries = [Edges::open(size); 2 * MAX_SIZE];
+        for edge in &crust.edges {
+            if edge.cells[0] / size == 1 && edge.cells[1] / size == 2 {
+                boundaries[edge.line].internal &= !edge.bit;
+            }
+        }
+        let mut candidates = [0b1111; MAX_CELLS];
+        candidates[0] = 0b0011;
+        candidates[5] = 0b0011;
+        for cell in 0..8 {
+            if cell != 0 && cell != 5 {
+                candidates[cell] = 0b1110;
+            }
+        }
+
+        assert_eq!(
+            crust.restrict_regions(&mut boundaries, &mut candidates),
+            Some((false, true))
+        );
+        assert_eq!(candidates[0], 0b0001);
+        assert_eq!(candidates[5], 0b0001);
     }
 }
