@@ -27,6 +27,7 @@ const GROUP_ORDER_ELIMINATION_SCORING_VERSION: u32 = 25;
 const CONDITIONAL_NEIGHBOR_SCORING_VERSION: u32 = 26;
 const VARIANT_LINKS_SCORING_VERSION: u32 = 27;
 const CLUE_LINKS_SCORING_VERSION: u32 = 28;
+const NEW_VARIANT_TECHNIQUES_SCORING_VERSION: u32 = 29;
 const UNIQUENESS_PROBE_NODES: u32 = 4096;
 const COMPLETION_PROBE_NODES: u32 = 512;
 const ALTERNATIVE_WITNESS_NODES: u32 = 4096;
@@ -1464,6 +1465,19 @@ impl VariantPosition {
                 rating.scoring_version = rating
                     .scoring_version
                     .max(CONDITIONAL_NEIGHBOR_SCORING_VERSION);
+            } else if matches!(
+                technique,
+                VariantTechnique::SlowThermometer
+                    | VariantTechnique::BulblessThermometer
+                    | VariantTechnique::SameParityLine
+                    | VariantTechnique::ParityLine
+                    | VariantTechnique::AmbiguousLine
+                    | VariantTechnique::AverageArrow
+                    | VariantTechnique::ProductArrow
+            ) {
+                rating.scoring_version = rating
+                    .scoring_version
+                    .max(NEW_VARIANT_TECHNIQUES_SCORING_VERSION);
             } else if matches!(step.evidence, VariantEvidence::PeerLock { .. })
                 || matches!(technique, VariantTechnique::Classic(classic) if compiled.uses_variant_chains(classic))
             {

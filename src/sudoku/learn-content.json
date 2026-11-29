@@ -7574,6 +7574,20 @@
                 "Follow the cells in line order. Check a candidate sequence against the Entropic groups, the repeating Modular classes, and alternating odd and even parity. Exactly two of those patterns must fit the whole line.",
                 "Use this rule when a candidate appears on the line. Check which digits can support it across the full path. Remove the candidate if every completion fits fewer or more than two patterns."
               ]
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "ambiguous-line",
+                  "title": "Ambiguous Line interpretation"
+                }
+              ],
+              "guide": {
+                "start": "Choose an empty cell on the line and follow its candidates in path order.",
+                "check": "Test the candidate sequences against Entropic groups, repeating Modular classes, and alternating odd and even digits.",
+                "reason": "The full line must satisfy exactly two patterns. Remove a candidate if no completion through it can satisfy exactly two."
+              }
             }
           ],
           "references": [],
