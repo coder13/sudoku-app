@@ -99,12 +99,12 @@ only when the export omits authored meaning or an identity such as its title.
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
   published board.
-- Tracks 127 preserved Coach source codes, including three explicit rejection
+- Tracks 128 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
 
 ## Verification
 
-- The Coach import/Preview suite covers 127 source codes, whole-import
+- The Coach import/Preview suite covers 128 source codes, whole-import
   rejection controls, public sharing/reopen paths, and unknown-field mutation
   checks. Its first full run found that 9J9J exhausted Preview's search limit
   and that the share Worker rejected its rule. The importer now provides the
@@ -170,6 +170,7 @@ only when the export omits authored meaning or an identity such as its title.
   collections verification reported 914 passing tests. Rerun CI after this
   follow-up and check the current PR head before merge.
 - On PR head `641e28c`, [Cloudflare Pages run 1287](https://github.com/coder13/sudoku-app/actions/runs/46503033460) and [Sudoku engine run 1355](https://github.com/coder13/sudoku-app/actions/runs/46503033494) passed. The Wasm app suite includes 9J9J Preview validation and public share/reopen.
+- On code head `a594b71`, [Cloudflare Pages run 1291](https://github.com/coder13/sudoku-app/actions/runs/46521551424) and [Sudoku engine run 1359](https://github.com/coder13/sudoku-app/actions/runs/46521551401) passed, including final Wasm verification and native all-features Rust tests.
 - F1aa “Crust of Void [II]” reaches validated Preview with bounded partial
   domain pruning, but Preview success does not prove uniqueness. Its source
   provides no completion. Prior solver experiments are recorded in the local
@@ -225,15 +226,15 @@ only when the export omits authored meaning or an identity such as its title.
 
 ## Takeover notes
 
-The branch already includes the current `origin/main` merge. Keep this
-permanent worktree current with `origin/main` before adding follow-up work.
-Continue in this worktree, never in the user's primary checkout. The current
-local commit and PR head have identical file trees. This host cannot fetch or
-push over SSH, so check the PR head before creating further commits through
-the connected GitHub integration. The private `.coach-import-todo.md` contains
-additional local source and performance notes; it and the untracked
-`node_modules` directory must not be staged. The Underpromotion and 9J9J
-source fixtures are committed.
+The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`
+is dirty, and its `HEAD` does not match this PR head. Do not stage, reset, or
+create follow-up commits from that worktree. Local Git fetch and push are
+unavailable here, so the PR was updated through the connected GitHub
+integration. Before any further edit, read the current PR head and exact file
+contents. Use a clean checkout at the current PR revision or update through the
+GitHub integration with the expected file SHA. Keep the private
+`.coach-import-todo.md` and untracked `node_modules` out of commits.
 
-Before merge, run the required CI checks and review the current diff. The 9×9
-Storybook preview has already been checked in the local session.
+The PR remains a draft. CI passed on code head `a594b71`; rerun relevant
+checks and review the current diff after each code change. The 9×9 Storybook
+preview was visually checked in an earlier local session.
