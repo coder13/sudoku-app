@@ -70,6 +70,11 @@ only when the export omits authored meaning or an identity such as its title.
   values, and mismatched rules text are rejected. Sources:
   [Classic Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=00050K)
   and the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
+- Imports official F-Puzzles 9×9 Quadruple clues as four surrounding cells and
+  their printed digit multiset. The published 12-clue Philip Newman source
+  covers raw JSON, compressed code, F-Puzzles links, and SudokuPad `fpuz`
+  links. Clues with invalid geometry, digits, or rules text are rejected.
+  Source: [GAS Leak 43](https://sudokutheory.com/gas/leaks/GAS_Leak_43_-_August_2024.pdf).
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
@@ -115,13 +120,17 @@ only when the export omits authored meaning or an identity such as its title.
   out-of-range values, inconsistent rules text, and numbered dots combined
   with a complete-dot rule are rejected. The puzzle-import suite passes 48/48,
   and `tsc --noEmit` passes.
+- The published 9×9 F-Puzzles Quadruples export preserves all twelve clues
+  through JSON, compressed code, F-Puzzles links, and SudokuPad `fpuz` links.
+  Invalid clue geometry and digits, missing clue data, and mismatched rules
+  text are rejected. The puzzle-import suite passes 49/49.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.
-- The local Cloudflare build stopped because the sandbox blocked file removal
-  in `public/collections`. Cloudflare Pages and all Sudoku engine CI checks
-  passed on PR head `d4d6393`; rerun CI after further commits and check the
-  current PR head before merge.
+- Before this Quadruple follow-up, Cloudflare Pages and the Sudoku engine
+  workflow passed on PR head `d2355fd`; the final Wasm, action-history, and
+  collections verification reported 914 passing tests. Rerun CI after this
+  follow-up and check the current PR head before merge.
 - F1aa “Crust of Void [II]” reaches validated Preview with bounded partial
   domain pruning, but Preview success does not prove uniqueness. Its source
   provides no completion. Prior solver experiments are recorded in the local
@@ -150,6 +159,8 @@ only when the export omits authored meaning or an identity such as its title.
   sizes. More source-backed exports and mixed-rule combinations still need
   coverage; the cross-size test cases currently verify the decoder schema with
   synthetic payloads.
+- F-Puzzles Quadruple currently has source coverage for 9×9 only. Other grid
+  sizes and mixed-rule combinations still need source coverage.
 - F-Puzzles Palindrome line import currently covers standard 9×9 grids; other
   grid sizes and Palindrome combinations still need source coverage.
 - F-Puzzles Arrow groups with multi-cell circled sums still need source

@@ -37,6 +37,9 @@ const palindromeSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-p
 const kropkiSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-kropki.json', import.meta.url), 'utf8')) as {
   source: string; puzzleSource: string; title: string; author: string; code: string
 }
+const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-quadruples.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; puzzleSource: string; title: string; author: string; code: string
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -902,6 +905,66 @@ test('official F-Puzzles Palindrome lines import with Anti-Knight through all ro
     palindrome: [{ ...source.palindrome[0], lines: [...source.palindrome[0].lines, ...source.palindrome[1].lines] }],
   })), /invalid Palindrome/)
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, palindrome: [] })), /rules that do not match its clues/)
+})
+
+test('published F-Puzzles Quadruples preserve every clue through all import routes', async ({ mock }) => {
+  const source = JSON.parse(lzString.decompressFromBase64(quadrupleSource.code)!)
+  assert.equal(source.title, quadrupleSource.title)
+  assert.equal(source.author, quadrupleSource.author)
+  assert.equal(source.size, 9)
+  assert.equal(source.quadruple.length, 12)
+  assert.match(source.ruleset, /Digits in corner circles must appear in the surrounding four cells, in some order\./)
+  const expected = [
+    { type: 'quadruple', topLeft: 3, digits: [6, 7, 8] },
+    { type: 'quadruple', topLeft: 9, digits: [1, 7, 8, 9] },
+    { type: 'quadruple', topLeft: 13, digits: [2, 3, 4, 5] },
+    { type: 'quadruple', topLeft: 20, digits: [1, 2, 3, 4] },
+    { type: 'quadruple', topLeft: 23, digits: [3, 5, 7, 9] },
+    { type: 'quadruple', topLeft: 33, digits: [3, 4, 5, 6] },
+    { type: 'quadruple', topLeft: 37, digits: [6, 7, 8, 9] },
+    { type: 'quadruple', topLeft: 47, digits: [2, 4, 6, 8] },
+    { type: 'quadruple', topLeft: 50, digits: [4, 5, 6, 7] },
+    { type: 'quadruple', topLeft: 57, digits: [5, 6, 7, 8] },
+    { type: 'quadruple', topLeft: 61, digits: [1, 2, 3, 9] },
+    { type: 'quadruple', topLeft: 67, digits: [1, 2, 3] },
+  ]
+  const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [quadrupleSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(quadrupleSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(quadrupleSource.code)}`, 'SudokuPad'],
+  ]
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.variant?.id, 'quadruple')
+    assert.deepEqual(imported.variant?.puzzle.rules?.filter(rule => rule.type === 'quadruple')
+      .map(rule => ({ type: rule.type, topLeft: rule.topLeft, digits: rule.digits }))
+      .sort((left, right) => left.topLeft - right.topLeft), expected)
+  }
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/philip-newman/20240810-quadruples-sudoku')
+    return Response.json({ code: `fpuz${quadrupleSource.code}` })
+  })
+  const publishedLink = await detectPuzzle(quadrupleSource.source)
+  assert.equal(publishedLink.format, 'SudokuPad')
+  assert.deepEqual(publishedLink.variant?.puzzle.rules?.filter(rule => rule.type === 'quadruple')
+    .map(rule => ({ type: rule.type, topLeft: rule.topLeft, digits: rule.digits }))
+    .sort((left, right) => left.topLeft - right.topLeft), expected)
+
+  const invalidCells = structuredClone(source)
+  invalidCells.quadruple[0].cells = ['R1C1', 'R1C2', 'R2C1', 'R3C1']
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidCells)), /does not touch four surrounding cells/)
+  const invalidDigit = structuredClone(source)
+  invalidDigit.quadruple[0].values[0] = 0
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidDigit)), /invalid Quadruple digit/)
+  const missingRuleText = structuredClone(source)
+  missingRuleText.ruleset = 'Normal sudoku rules apply.'
+  await assert.rejects(detectPuzzle(JSON.stringify(missingRuleText)), /rules that do not match its clues/)
+  const missingClues = structuredClone(source)
+  missingClues.quadruple = []
+  await assert.rejects(detectPuzzle(JSON.stringify(missingClues)), /rules that do not match its clues/)
 })
 
 test('F-Puzzles Odd and Even cell markers import through all routes', async () => {
