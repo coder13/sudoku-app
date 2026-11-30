@@ -39,6 +39,15 @@ test('puzzle borders accept supported widths and keep the default for older or i
   for (const width of [undefined, null, 0, 2.5, 7, '4']) assert.equal(read(width), 2)
 })
 
+test('Jigsaw region colors are visible unless the player turns them off', () => {
+  const read = (showJigsawRegionColors: unknown) => readPreferences({
+    getItem: key => key === APPEARANCE_KEY ? JSON.stringify({ showJigsawRegionColors }) : null,
+  }).appearance.showJigsawRegionColors
+
+  assert.equal(read(false), false)
+  for (const value of [undefined, null, 'false', true]) assert.equal(read(value), true)
+})
+
 test('mobile puzzle gestures restore saved offsets and shrink amounts', () => {
   const read = (space: unknown, shrink?: unknown) => readPreferences({
     getItem: key => key === APPEARANCE_KEY ? JSON.stringify({ mobilePuzzleTopSpace: space, mobilePuzzleShrink: shrink }) : null,

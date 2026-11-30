@@ -223,8 +223,11 @@ export function gridCellsShareEdge(first: number, second: number, size: number) 
 
 export function connectedGridCells(cells: readonly number[], size: number, wrapAround = false) {
   if (cells.length < 2) return cells.length === 1
-  const members = new Set(cells)
-  const reached = new Set([cells[0]])
+  return connectedGridComponent(new Set(cells), cells[0], size, wrapAround).size === cells.length
+}
+
+function connectedGridComponent(members: ReadonlySet<number>, start: number, size: number, wrapAround = false) {
+  const reached = new Set([start])
   for (const cell of reached) {
     const row = Math.floor(cell / size), column = cell % size
     const neighbors = [
@@ -235,7 +238,26 @@ export function connectedGridCells(cells: readonly number[], size: number, wrapA
     ]
     for (const neighbor of neighbors) if (members.has(neighbor)) reached.add(neighbor)
   }
-  return reached.size === cells.length
+  return reached
+}
+
+/** Mark one cell per piece so a disconnected region can be identified without color. */
+export function jigsawRegionPieceLabels(regions: readonly (readonly number[])[], size: number) {
+  const labels = new Map<number, string>()
+  regions.forEach((cells, region) => {
+    const remaining = new Set(cells)
+    const starts: number[] = []
+    for (const start of remaining) {
+      const piece = connectedGridComponent(remaining, start, size)
+      starts.push(Math.min(...piece))
+      for (const cell of piece) remaining.delete(cell)
+    }
+    if (starts.length > 1) {
+      const label = String.fromCharCode(65 + region)
+      for (const start of starts) labels.set(start, label)
+    }
+  })
+  return labels
 }
 
 export function rowColumnSumTotal([first, second]: readonly [number, number], size: number) {
