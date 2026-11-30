@@ -901,6 +901,56 @@ test('official F-Puzzles Palindrome lines import with Anti-Knight through all ro
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, palindrome: [] })), /rules that do not match its clues/)
 })
 
+test('F-Puzzles Odd and Even cell markers import through all routes', async () => {
+  const givens: Array<[number, number, number]> = [
+    [1, 2, 2], [1, 3, 3], [2, 1, 1], [2, 4, 4], [3, 4, 5], [4, 2, 7], [4, 3, 6],
+    [6, 7, 1], [6, 8, 6], [7, 6, 5], [8, 6, 8], [8, 9, 5], [9, 7, 6], [9, 8, 3],
+  ]
+  const grid = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => ({ given: false, value: '' })))
+  for (const [row, column, value] of givens) grid[row - 1][column - 1] = { given: true, value: String(value) }
+  const source = {
+    size: 9, title: 'Odd/Even Sudoku',
+    ruleset: 'In this Odd/Even Sudoku, normal Sudoku rules apply. Additionally, every cell with a grey circle in it must contain an odd digit, and every cell with a grey square in it must contain an even digit.',
+    grid,
+    odd: ['R2C6', 'R2C7', 'R2C8', 'R3C6', 'R3C8', 'R4C6', 'R4C7', 'R4C8'].map(cell => ({ cell })),
+    even: [
+      { cells: ['R6C2', 'R6C3', 'R6C4'] }, { cell: 'R7C2' }, { cell: 'R7C4' },
+      { cell: 'R8C2' }, { cell: 'R8C3' }, { cell: 'R8C4' },
+    ],
+  }
+  const code = lzString.compressToBase64(JSON.stringify(source))
+  const expectedRules = [
+    { type: 'parity', parity: 'odd', cells: [14, 15, 16, 23, 25, 32, 33, 34] },
+    { type: 'parity', parity: 'even', cells: [46, 47, 48, 55, 57, 64, 65, 66] },
+  ]
+  const expectedGivens = '023000000100400000000500000076000000000000000000000160000005000000008005000000630'
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, expectedGivens)
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+    assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  }
+
+  const withoutOptionalRulesText = await detectPuzzle(JSON.stringify({ ...source, ruleset: 'Normal Sudoku rules apply.' }))
+  assert.deepEqual(withoutOptionalRulesText.variant?.puzzle.rules, expectedRules)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, odd: [] })), /rules that do not match its clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, ruleset: source.ruleset.replace(/, and every cell[\s\S]+$/, '') })),
+    /rules that do not match its clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, odd: [{ cells: ['R2C6'] }] })), /invalid odd clue/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, odd: [...source.odd, source.odd[0]] })), /repeats an odd clue cell/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, even: [{ cells: ['R6C2', 'R6C2'] }] })), /repeats an even clue cell/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, even: [{ cell: 'R2C6' }] })), /Odd and Even clues that mark the same cell/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, ruleset: source.ruleset.replace('grey circle', 'colored circle') })),
+    /custom rules text/)
+})
+
 test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Groups, and Non-Consecutive', async () => {
   assert.match(booleanRulesSource.source, /f-puzzles\.com/)
   assert.equal(booleanRulesSource.exporter, 'F-Puzzles 1.11.3')
