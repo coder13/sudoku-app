@@ -392,22 +392,27 @@ function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[
 function fpNineArrows(value: unknown): VariantRule[] {
   if (!hasData(value)) return []
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
-  return value.map(arrow => {
+  const rules: VariantRule[] = []
+  for (const arrow of value) {
     if (!record(arrow) || Object.keys(arrow).some(key => key !== 'lines' && key !== 'cells') ||
-      !Array.isArray(arrow.cells) || arrow.cells.length !== 1 || !Array.isArray(arrow.lines) || arrow.lines.length !== 1 ||
-      !Array.isArray(arrow.lines[0]) || arrow.lines[0].length < 2 || arrow.lines[0].length > 81) {
+      !Array.isArray(arrow.cells) || arrow.cells.length !== 1 || !Array.isArray(arrow.lines) || !arrow.lines.length ||
+      arrow.lines.length > 128 || rules.length + arrow.lines.length > 128 ||
+      arrow.lines.some(line => !Array.isArray(line) || line.length < 2 || line.length > 81)) {
       throw new Error('This f-puzzles export has an invalid Arrow.')
     }
     const circle = fpCellIndex(arrow.cells[0])
-    const path = arrow.lines[0].map(cell => fpCellIndex(cell))
-    const directedPath = path[0] === circle ? path : path[path.length - 1] === circle ? path.slice().reverse() : undefined
-    if (!directedPath || directedPath.slice(1).includes(circle) || new Set(directedPath).size !== directedPath.length ||
-      directedPath.some((cell, index) => index > 0 &&
-        Math.max(Math.abs(Math.floor(cell / 9) - Math.floor(directedPath[index - 1] / 9)), Math.abs(cell % 9 - directedPath[index - 1] % 9)) !== 1)) {
-      throw new Error('This f-puzzles export has an invalid Arrow path.')
+    for (const line of arrow.lines as unknown[][]) {
+      const path = line.map((cell: unknown) => fpCellIndex(cell))
+      const directedPath = path[0] === circle ? path : path[path.length - 1] === circle ? path.slice().reverse() : undefined
+      if (!directedPath || directedPath.slice(1).includes(circle) || new Set(directedPath).size !== directedPath.length ||
+        directedPath.some((cell: number, index: number) => index > 0 &&
+          Math.max(Math.abs(Math.floor(cell / 9) - Math.floor(directedPath[index - 1] / 9)), Math.abs(cell % 9 - directedPath[index - 1] % 9)) !== 1)) {
+        throw new Error('This f-puzzles export has an invalid Arrow path.')
+      }
+      rules.push({ type: 'arrow', circle, cells: directedPath.slice(1) })
     }
-    return { type: 'arrow', circle, cells: directedPath.slice(1) }
-  })
+  }
+  return rules
 }
 
 export function decodeFPuzzlesPayload(input: string, format: 'f-puzzles' | 'SudokuPad' = 'f-puzzles'): unknown {
@@ -537,8 +542,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       hasThermometerData && !nineSourceRules?.thermometersDeclared ||
       nineSourceRules?.minStep !== undefined && !thermometerRules.some(rule => rule.type === 'fast-thermometer') ||
       nineSourceRules?.arrowsDeclared && !hasData(data.arrow) ||
-      hasData(data.arrow) && !nineSourceRules?.arrowsDeclared ||
-      nineSourceRules?.arrowsDeclared !== hasData(data.arrow)) {
+      hasData(data.arrow) && !nineSourceRules?.arrowsDeclared) {
       throw new Error('This f-puzzles export has rules that do not match its clues.')
     }
     rules.push(...thermometerRules, ...arrowRules)

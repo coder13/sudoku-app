@@ -820,6 +820,17 @@ test('official 9×9 F-Puzzles arrows import through JSON, compressed code, and b
     assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
   }
 
+  const multipleShafts = await detectPuzzle(JSON.stringify({
+    ...source,
+    arrow: [
+      { ...source.arrow[0], lines: [...source.arrow[0].lines, ['R1C1', 'R1C2']] },
+      source.arrow[1],
+    ],
+  }))
+  assert.deepEqual(multipleShafts.variant?.puzzle.rules, [
+    ...expectedRules.slice(0, 1), { type: 'arrow', circle: 0, cells: [1] }, ...expectedRules.slice(1),
+  ])
+
   const mixed = await detectPuzzle(JSON.stringify({ ...source,
     ruleset: source.ruleset + '\n\n- Digits on a thermometer must strictly increase from the bulb to the end.',
     thermometer: [{ lines: [['R1C3', 'R2C3', 'R3C3']] }],
@@ -834,6 +845,9 @@ test('official 9×9 F-Puzzles arrows import through JSON, compressed code, and b
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
     arrow: [{ cells: ['R1C1'], lines: [['R1C1', 'R3C3']] }],
   })), /invalid Arrow path/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
+    arrow: [{ cells: ['R1C1', 'R1C2'], lines: [['R1C1', 'R2C2']] }],
+  })), /invalid Arrow/)
 })
 
 test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Groups, and Non-Consecutive', async () => {

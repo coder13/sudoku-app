@@ -40,8 +40,9 @@ only when the export omits authored meaning or an identity such as its title.
   fixture covers raw JSON, compressed codes, F-Puzzles links, and SudokuPad
   F-Puzzles links.
 - Imports official 9×9 F-Puzzles Arrow clues from raw JSON, compressed codes,
-  F-Puzzles links, and SudokuPad links. It validates path geometry and checks
-  that the rules text matches the Arrow clue data.
+  F-Puzzles links, and SudokuPad links. One circled sum can have multiple
+  shaft paths. The importer validates each path and checks that the rules text
+  matches the Arrow clue data. Multi-cell sum heads remain unsupported.
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
@@ -67,8 +68,8 @@ only when the export omits authored meaning or an identity such as its title.
   Disjoint Groups, and Non-Consecutive through those same four routes. The
   focused puzzle-import suite and TypeScript check pass.
 - The official F-Puzzles 1.11.3 Arrow fixture covers forward and reverse paths,
-  all four import routes, mixed Thermometer rules, and invalid paths or rule
-  metadata.
+  all four import routes, multiple shafts from one circle, mixed Thermometer
+  rules, and invalid paths, multi-cell heads, or rule metadata.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.
@@ -101,7 +102,7 @@ only when the export omits authored meaning or an identity such as its title.
 - Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
   import. Other native SudokuPad formats, F-Puzzles rules, grid sizes, and
   mixed-rule combinations still need source coverage.
-- F-Puzzles Arrow groups with multiple circles or shaft paths still need source
+- F-Puzzles Arrow groups with multi-cell circled sums still need source
   coverage.
 - #662 tunnel thermometers, #664 Killer Nonogram, and #665 two-wrong-givens
   are larger semantic/model gaps; no partial import should be accepted.
