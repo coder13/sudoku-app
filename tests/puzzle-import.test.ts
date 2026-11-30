@@ -34,6 +34,9 @@ const arrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-arrows
 const palindromeSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-palindromes.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string
 }
+const kropkiSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-kropki.json', import.meta.url), 'utf8')) as {
+  source: string; puzzleSource: string; title: string; author: string; code: string
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -1056,6 +1059,103 @@ test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Gro
 
   for (const field of ['antiknight', 'antiking', 'disjointgroups', 'nonconsecutive']) {
     await assert.rejects(detectPuzzle(JSON.stringify({ ...source, [field]: 1 })), /invalid .* flag/)
+  }
+})
+
+test('F-Puzzles Kropki dots preserve positive marks and complete-dot rules through all routes', async () => {
+  assert.match(kropkiSource.source, /f-puzzles\.com/)
+  assert.match(kropkiSource.puzzleSource, /logic-masters\.de/)
+  const source = JSON.parse(lzString.decompressFromBase64(kropkiSource.code)!)
+  assert.equal(source.title, kropkiSource.title)
+  assert.equal(source.author, kropkiSource.author)
+  assert.match(source.ruleset, /all possible dots are given/i)
+
+  const givens = Array(81).fill('0')
+  givens[30] = '1'
+  givens[62] = '2'
+  givens[75] = '4'
+  const expectedRules = [{ type: 'kropki',
+    consecutive: { pairs: [[79, 80], [61, 60], [67, 66], [64, 55], [7, 6]], negative: true },
+    ratioTwo: { pairs: [[36, 37], [12, 13], [31, 22], [22, 23], [49, 50], [66, 57], [70, 79]], negative: true },
+  }]
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [kropkiSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(kropkiSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(kropkiSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, givens.join(''))
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+    assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  }
+
+  const wrongMetadata = structuredClone(source)
+  wrongMetadata.ruleset = wrongMetadata.ruleset.replace(/cells with ratio 1:2 are marked with a black dot/i, '')
+  await assert.rejects(detectPuzzle(JSON.stringify(wrongMetadata)), /Kropki dots that do not match its ruleset/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, difference: [{ cells: ['R9C8', 'R8C9'] }] })), /Kropki dot outside neighboring cells/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, difference: [...source.difference, { cells: ['R9C9', 'R9C8'] }] })), /repeats a Kropki dot/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, difference: [{ cells: ['R9C8', 'R9C9'], value: 10 }] })), /invalid Kropki dot value/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, ratio: [{ cells: ['R5C1', 'R5C2'], value: 3 }] })), /numbered dots with an all-dots-given/)
+})
+
+test('F-Puzzles Kropki dots map to Mini, regular, Jigsaw, and 8×8 grids', async () => {
+  const cases = [
+    {
+      size: 4,
+      ruleset: 'Normal 4×4 Sudoku rules apply.',
+      grid: Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ({}))),
+      difference: [{ cells: ['R1C1', 'R1C2'] }],
+      ratio: [{ cells: ['R2C2', 'R3C2'] }],
+      expectedRules: [{ type: 'kropki', consecutive: { pairs: [[0, 1]] }, ratioTwo: { pairs: [[5, 9]] } }],
+    },
+    {
+      size: 6,
+      ruleset: 'Normal 6x6 Sudoku rules apply.',
+      grid: Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => ({}))),
+      difference: [{ cells: ['R1C1', 'R1C2'] }],
+      ratio: [{ cells: ['R2C2', 'R3C2'] }],
+      expectedRules: [{ type: 'kropki', consecutive: { pairs: [[0, 1]] }, ratioTwo: { pairs: [[7, 13]] } }],
+    },
+    {
+      size: 4,
+      ruleset: 'Normal irregular 4x4 Sudoku rules apply.\n\n- Classic Kropki rules apply:\n- Cells with ratio 1:2 are marked with a black dot.\n- Consecutive cells (difference of 1) are marked with a white dot.',
+      grid: Array.from({ length: 4 }, (_, row) => Array.from({ length: 4 }, (_, column) => {
+        const membership = [0, 0, 0, 1, 2, 2, 0, 1, 2, 3, 3, 1, 2, 3, 3, 1]
+        return { region: membership[row * 4 + column] }
+      })),
+      difference: [{ cells: ['R1C1', 'R1C2'] }],
+      ratio: [{ cells: ['R2C2', 'R3C2'] }],
+      expectedRules: [{ type: 'kropki', consecutive: { pairs: [[0, 1]] }, ratioTwo: { pairs: [[5, 9]] } }],
+    },
+    {
+      size: 8,
+      ruleset: 'Standard 8×8 Sudoku rules apply.',
+      grid: Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) => ({ region: Math.floor(row / 2) * 2 + Math.floor(column / 4) }))),
+      difference: [{ cells: ['R1C1', 'R1C2'], value: 2 }],
+      ratio: [{ cells: ['R2C2', 'R3C2'] }],
+      expectedRules: [
+        { type: 'kropki', ratioTwo: { pairs: [[9, 17]] } },
+        { type: 'labeled-dots', relation: 'difference', marks: [{ cells: [0, 1], value: 2 }] },
+      ],
+    },
+  ]
+
+  for (const { expectedRules, ...source } of cases) {
+    const code = lzString.compressToBase64(JSON.stringify(source))
+    const inputs = [
+      [JSON.stringify(source), 'f-puzzles'],
+      [code, 'f-puzzles'],
+      [`https://f-puzzles.com/?load=${encodeURIComponent(code)}`, 'f-puzzles'],
+      [`https://sudokupad.app/fpuz${encodeURIComponent(code)}`, 'SudokuPad'],
+    ] as const
+    for (const [input, format] of inputs) {
+      const imported = await detectPuzzle(input)
+      assert.equal(imported.format, format)
+      assert.deepEqual(imported.variant?.puzzle.rules ?? imported.sizedRules, expectedRules)
+    }
   }
 })
 
