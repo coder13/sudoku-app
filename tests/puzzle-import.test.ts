@@ -1059,6 +1059,46 @@ test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Gro
   }
 })
 
+test('F-Puzzles boolean rules map to Mini, 6×6, and 8×8 grids', async () => {
+  const disjointGroups = (size: number, boxRows: number, boxColumns: number) =>
+    Array.from({ length: size }, (_, position) => ({
+      type: 'extra-house',
+      cells: Array.from({ length: size }, (_, box) => {
+        const boxesAcross = size / boxColumns
+        const row = Math.floor(box / boxesAcross) * boxRows + Math.floor(position / boxColumns)
+        const column = box % boxesAcross * boxColumns + position % boxColumns
+        return row * size + column
+      }),
+    }))
+  const cases = [
+    { size: 4, ruleset: 'Normal 4×4 Sudoku rules apply.', grid: Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ({}))), boxRows: 2, boxColumns: 2 },
+    { size: 6, ruleset: 'Normal 6x6 Sudoku rules apply.', grid: Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => ({}))), boxRows: 2, boxColumns: 3 },
+    { size: 8, ruleset: 'Standard 8×8 Sudoku rules apply.', grid: Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) =>
+      ({ region: Math.floor(row / 2) * 2 + Math.floor(column / 4) }))), boxRows: 2, boxColumns: 4 },
+  ] as const
+  for (const { size, ruleset, grid, boxRows, boxColumns } of cases) {
+    const source = { size, ruleset, grid, antiknight: true, antiking: true, disjointgroups: true, nonconsecutive: true }
+    const expectedRules = [
+      { type: 'anti-knight' }, { type: 'anti-king' }, ...disjointGroups(size, boxRows, boxColumns), { type: 'non-consecutive' },
+    ]
+    const code = lzString.compressToBase64(JSON.stringify(source))
+    const inputs = [
+      [JSON.stringify(source), 'f-puzzles'],
+      [code, 'f-puzzles'],
+      [`https://f-puzzles.com/?load=${encodeURIComponent(code)}`, 'f-puzzles'],
+      [`https://sudokupad.app/fpuz${encodeURIComponent(code)}`, 'SudokuPad'],
+    ] as const
+    for (const [input, format] of inputs) {
+      const imported = await detectPuzzle(input)
+      assert.equal(imported.format, format)
+      assert.deepEqual(imported.sizedRules, expectedRules)
+    }
+    for (const field of ['antiknight', 'antiking', 'disjointgroups', 'nonconsecutive']) {
+      await assert.rejects(detectPuzzle(JSON.stringify({ ...source, [field]: 1 })), /invalid .* flag/)
+    }
+  }
+})
+
 test('f-puzzles preserves all outside clue directions', async () => {
   const source = JSON.parse(lzString.decompressFromBase64(outsideClueSource.code)!)
   const solution = outsideClueSource.solution
