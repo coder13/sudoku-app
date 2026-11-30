@@ -61,6 +61,15 @@ only when the export omits authored meaning or an identity such as its title.
   rules that do not match the marker data. Sources:
   [GAS Leak 5](https://sudokutheory.com/gas/leaks/GAS_Leak_05_-_August_26_2021_-_September_14_2021.pdf)
   and the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
+- Imports F-Puzzles Kropki dots on every supported grid size. Unnumbered white
+  and black dots become consecutive and 2:1 ratio rules; numbered dots keep
+  their values. Recognized “all possible dots are given” text becomes negative
+  Kropki rules. The published 9×9 Classic Kropki Sudoku covers raw JSON,
+  compressed codes, F-Puzzles links, and SudokuPad links. Synthetic cases cover
+  Mini, regular 6×6, Jigsaw, and 8×8 grids. Invalid edges, duplicate dots,
+  values, and mismatched rules text are rejected. Sources:
+  [Classic Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=00050K)
+  and the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
@@ -100,6 +109,12 @@ only when the export omits authored meaning or an identity such as its title.
   reject malformed marker shapes, duplicate or overlapping cells, out-of-range
   references, and recognized rules text that does not match the markers. The
   puzzle-import suite passes 45/45, and `tsc --noEmit` passes.
+- The published Classic Kropki Sudoku imports through raw JSON, compressed
+  code, F-Puzzles links, and SudokuPad links. Cross-size tests cover Mini,
+  regular 6×6, Jigsaw, and 8×8. Invalid marker geometry, duplicate marks,
+  out-of-range values, inconsistent rules text, and numbered dots combined
+  with a complete-dot rule are rejected. The puzzle-import suite passes 48/48,
+  and `tsc --noEmit` passes.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.
