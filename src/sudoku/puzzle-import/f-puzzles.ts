@@ -8,12 +8,12 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 
 export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
-const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
+const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
-  'thermometer', 'arrow', 'palindrome', 'odd', 'even', 'littlekillersum', 'sandwichsum'])
+  'thermometer', 'arrow', 'palindrome', 'littlekillersum', 'sandwichsum'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'arrow'])
-const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
-const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle'])
+const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS])
+const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
 const FP_JIGSAW_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_JIGSAW_ANTI_KNIGHT_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? anti-?knight sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
@@ -30,8 +30,8 @@ const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along ea
 const FP_NINE_ARROW_RULE = /Numbers along (?:an )?arrows? must sum to the number shown in the circled cells\.?/ig
 const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten) )?(?:gray|grey) lines? (?:is|are) palindromes?\b/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)\b/ig
-const FP_NINE_ODD_RULE = /(?:every )?cell with a (?:gray|grey) circle in it must contain an odd digit|cells? in (?:gray|grey) circles? must contain odd digits?|(?:digits?|numbers?) in (?:gray|grey) circles? (?:must be|have to be) odd\b/ig
-const FP_NINE_EVEN_RULE = /(?:every )?cell with a (?:gray|grey) square in it must contain an even digit|cells? in (?:gray|grey) squares? must contain even digits?|(?:digits?|numbers?) in (?:gray|grey) squares? (?:must be|have to be) even\b/ig
+const FP_NINE_ODD_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?circle(?: in it)? must contain an odd digit|cells? in (?:gray|grey) circles? must contain odd digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?circles? must contain odd digits?|(?:digits?|numbers?) in (?:gray|grey) circles? (?:must be|have to be) odd\b|(?:every|each|one|a) (?:gray|grey )?circle cell must (?:contain|be) (?:an? )?odd digits?|(?:every|each|one|a) (?:gray|grey )?circle cell (?:has to be|must be) odd\b/ig
+const FP_NINE_EVEN_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?square(?: in it)? must contain an even digit|cells? in (?:gray|grey) squares? must contain even digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?squares? must contain even digits?|(?:digits?|numbers?) in (?:gray|grey) squares? (?:must be|have to be) even\b|(?:every|each|one|a) (?:gray|grey )?square cell must (?:contain|be) (?:an? )?even digits?|(?:every|each|one|a) (?:gray|grey )?square cell (?:has to be|must be) even\b/ig
 const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules apply[.!]?\s*$/i
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
 
@@ -41,6 +41,49 @@ function fpCellIndex(value: unknown, size = 9) {
     throw new Error('This f-puzzles export contains an invalid cell reference.')
   }
   return (Number(match[1]) - 1) * size + Number(match[2]) - 1
+}
+
+function fpParityDeclarations(text: string) {
+  const oddMatches = text.match(FP_NINE_ODD_RULE) ?? []
+  const evenMatches = text.match(FP_NINE_EVEN_RULE) ?? []
+  if (oddMatches.length > 1 || evenMatches.length > 1) return
+  const remainder = text.replace(FP_NINE_ODD_RULE, '').replace(FP_NINE_EVEN_RULE, '')
+  return { oddDeclared: oddMatches.length === 1, evenDeclared: evenMatches.length === 1, remainder }
+}
+
+function fpStandardRuleset(value: unknown, size: number) {
+  if (value === undefined || value === null || value === '') return { oddDeclared: false, evenDeclared: false }
+  if (typeof value !== 'string') return
+  const base = new RegExp(`^\\s*(?:normal|standard)(?:\\s+${size}\\s*[×x]\\s*${size})? sudoku rules apply[.!]?\\s*`, 'i').exec(value)
+  if (!base) return
+  const declarations = fpParityDeclarations(value.slice(base[0].length))
+  if (!declarations || declarations.remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')) return
+  return declarations
+}
+
+function fpSixRuleset(value: unknown) {
+  if (typeof value !== 'string') return
+  const match = /^(?:normal|standard) 6x6(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
+  if (!match) return
+  return { declarationsText: `${match[1] ?? ''} ${match[2] ?? ''}` }
+}
+
+function fpParityData(data: Record<string, unknown>, size: number) {
+  const oddRules = fpParity(data.odd, 'odd', size)
+  const evenRules = fpParity(data.even, 'even', size)
+  const conflict = oddRules.some(odd => odd.type === 'parity' && evenRules.some(even => even.type === 'parity' &&
+    odd.cells.some(cell => even.cells.includes(cell))))
+  if (conflict) throw new Error('This f-puzzles export has Odd and Even clues that mark the same cell.')
+  return { oddRules, evenRules, rules: [...oddRules, ...evenRules] }
+}
+
+function requireParityMetadata(data: Record<string, unknown>, size: number, declarations: { oddDeclared: boolean; evenDeclared: boolean }) {
+  if (!declarations.oddDeclared && !declarations.evenDeclared) return fpParityData(data, size)
+  const parity = fpParityData(data, size)
+  if (declarations.oddDeclared !== Boolean(parity.oddRules.length) || declarations.evenDeclared !== Boolean(parity.evenRules.length)) {
+    throw new Error('This f-puzzles export has Odd/Even metadata that does not match its clues.')
+  }
+  return parity
 }
 
 function fpOutsidePoint(value: unknown, size: number) {
@@ -208,24 +251,29 @@ function fpRowColumnSum(data: Record<string, unknown>, clauses: readonly string[
 }
 
 function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): ImportResult | undefined {
-  const ruleset = typeof data.ruleset === 'string' ? /^Normal 6x6(?: (.*?))? Sudoku rules apply\.$/i.exec(data.ruleset.trim()) : null
-  if (!ruleset || !Array.isArray(data.grid) || data.grid.flat().some(cell => record(cell) && cell.region !== undefined)) return
+  const sourceRuleset = fpSixRuleset(data.ruleset)
+  if (!sourceRuleset || !Array.isArray(data.grid) || data.grid.flat().some(cell => record(cell) && cell.region !== undefined)) return
 
-  const declarations = (ruleset[1] ?? '')
+  const parsedParity = fpParityDeclarations(sourceRuleset.declarationsText)
+  if (!parsedParity) throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
+  const declarations = parsedParity.remainder
     .replace(/Grey regions are clones, and must contain the same digits in the same relative positions\.?/ig, 'clone')
-    .toLowerCase().split(/ and /).filter(Boolean)
+    .replace(/\b(?:additionally|in addition|and)\b/ig, ' ')
+    .replace(/[,.!:;]/g, ' ').toLowerCase().split(/\s+/).filter(Boolean)
   if (declarations.some((rule, index) => !['arrows', 'anti-knight', 'clone'].includes(rule) || declarations.indexOf(rule) !== index)) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   }
   if (data.antiknight !== undefined && typeof data.antiknight !== 'boolean') throw new Error('This f-puzzles export has an invalid Anti-Knight flag.')
   const hasAntiKnight = data.antiknight === true
   const hasArrows = hasData(data.arrow)
+  const parity = requireParityMetadata(data, 6, parsedParity)
   if (hasAntiKnight !== declarations.includes('anti-knight') || hasArrows !== declarations.includes('arrows') ||
     declarations.includes('clone') && !hasData(data.clone)) {
     throw new Error('This f-puzzles export has rule metadata that does not match its ruleset.')
   }
 
   const rules: SizedConstraintRule[] = fpCloneRules(data, 6)
+  rules.push(...parity.rules)
   if (hasAntiKnight) rules.push({ type: 'anti-knight' })
   if (hasArrows) {
     if (!Array.isArray(data.arrow) || data.arrow.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
@@ -269,6 +317,10 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
   const grid = { size, regions }
   if (!isJigsawGrid(grid)) throw new Error(jigsawLayoutError(size))
   const rules: SizedConstraintRule[] = []
+  const parityDeclarations = fpParityDeclarations(jigsawRuleClauses(data.ruleset).slice(1).join(' '))
+  if (!parityDeclarations) throw new Error('This f-puzzles export has repeated Odd/Even rules text.')
+  const parity = requireParityMetadata(data, size, parityDeclarations)
+  rules.push(...parity.rules)
   const fortressCells = fpFortressCells(data, size)
   if (fortressCells) rules.push({ type: 'maximum', cells: fortressCells, ignoreMarkedNeighbors: true, shaded: true })
   rules.push(...fpCloneRules(data, size))
@@ -337,9 +389,13 @@ function knownJigsawRuleset(text: string, size: number) {
   const [base, ...clauses] = jigsawRuleClauses(text)
   const match = FP_JIGSAW_BASE.exec(base) ?? FP_JIGSAW_ANTI_KNIGHT_BASE.exec(base)
   const sizes = match?.slice(1).filter(value => value !== undefined)
-  return !!sizes?.length && sizes.every(value => Number(value) === size) && clauses.every(clause =>
-    FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_DOTS.test(clause) || FP_ROW_COLUMN_SUM.test(clause) ||
-    FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined)
+  return !!sizes?.length && sizes.every(value => Number(value) === size) && clauses.every(clause => {
+    const parity = fpParityDeclarations(clause)
+    const parityClause = parity && (parity.oddDeclared || parity.evenDeclared) &&
+      !parity.remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
+    return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_DOTS.test(clause) || FP_ROW_COLUMN_SUM.test(clause) ||
+      FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined || parityClause
+  })
 }
 
 function nineRuleset(value: unknown): {
@@ -382,20 +438,21 @@ function nineRuleset(value: unknown): {
   })
   const antiKnightRules = remainder.match(FP_NINE_ANTI_KNIGHT_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
-  const oddRules = remainder.match(FP_NINE_ODD_RULE) ?? []
-  remainder = remainder.replace(FP_NINE_ODD_RULE, '')
-  const evenRules = remainder.match(FP_NINE_EVEN_RULE) ?? []
-  remainder = remainder.replace(FP_NINE_EVEN_RULE, '')
+  const parityDeclarations = fpParityDeclarations(remainder)
+  if (!parityDeclarations) return
+  remainder = parityDeclarations.remainder
+  const oddDeclared = parityDeclarations.oddDeclared
+  const evenDeclared = parityDeclarations.evenDeclared
   remainder = remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '')
   const minStep = steps[0]
   if (steps.some(step => step !== minStep) || minStep !== undefined && minStep !== 2 && minStep !== 3 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
-    antiKnightRules.length > 1 || oddRules.length > 1 || evenRules.length > 1 ||
+    antiKnightRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared,
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
     palindromesDeclared: palindromeDeclarations.length === 1, antiKnightDeclared: antiKnightRules.length === 1,
-    oddDeclared: oddRules.length === 1, evenDeclared: evenRules.length === 1 }
+    oddDeclared, evenDeclared }
 }
 
 function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[] {
@@ -467,9 +524,9 @@ function fpNinePalindromes(value: unknown): VariantRule[] {
   })
 }
 
-function fpNineParity(value: unknown, parity: 'odd' | 'even'): VariantRule[] {
+function fpParity(value: unknown, parity: 'odd' | 'even', size: number): Extract<VariantRule, { type: 'parity' }>[] {
   if (!hasData(value)) return []
-  if (!Array.isArray(value) || value.length > 81) throw new Error(`This f-puzzles export has invalid ${parity} clues.`)
+  if (!Array.isArray(value) || value.length > size ** 2) throw new Error(`This f-puzzles export has invalid ${parity} clues.`)
   const cells: number[] = []
   const seen = new Set<number>()
   for (const clue of value) {
@@ -481,13 +538,14 @@ function fpNineParity(value: unknown, parity: 'odd' | 'even'): VariantRule[] {
       references = [clue.cell]
     } else if (keys.length === 1 && keys[0] === 'cell') {
       references = [clue.cell]
-    } else if (keys.length === 1 && keys[0] === 'cells' && Array.isArray(clue.cells) && clue.cells.length > 0 && clue.cells.length <= 81) {
+    } else if (keys.length === 1 && keys[0] === 'cells' && Array.isArray(clue.cells) && clue.cells.length > 0 && clue.cells.length <= size ** 2) {
       references = clue.cells
     } else {
       throw new Error(`This f-puzzles export has an invalid ${parity} clue.`)
     }
     for (const reference of references) {
-      const cell = fpCellIndex(reference)
+      if (cells.length >= size ** 2) throw new Error(`This f-puzzles export has too many ${parity} clue cells.`)
+      const cell = fpCellIndex(reference, size)
       if (seen.has(cell)) throw new Error(`This f-puzzles export repeats an ${parity} clue cell.`)
       seen.add(cell)
       cells.push(cell)
@@ -518,7 +576,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const miniLabels = mini ? data.grid.flatMap((row, rowIndex) => Array.isArray(row) ? row.map((cell, columnIndex) =>
     record(cell) && cell.region !== undefined ? cell.region : Math.floor(rowIndex / 2) * 2 + Math.floor(columnIndex / 2)) : []) : []
   const regularSix = size === 6 && typeof data.ruleset === 'string' &&
-    /^Normal 6x6(?: [\s\S]+)? Sudoku rules apply\.$/i.test(data.ruleset.trim()) &&
+    fpSixRuleset(data.ruleset) !== undefined &&
     !data.grid.flat().some(cell => record(cell) && cell.region !== undefined)
   const fortressCells = isJigsawSize(size) ? fpFortressCells(data, size) : undefined
   const defaultRowRegions = size === 3 || size === 5 || size === 7
@@ -534,8 +592,10 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   }
   const coloredClone = size === 9 && hasColoredCloneRuleset(data.ruleset)
   const nineSourceRules = size === 9 ? nineRuleset(data.ruleset) : undefined
+  const simpleSourceRules = mini || eight ? fpStandardRuleset(data.ruleset, size) : undefined
   if (!coloredClone && hasData(data.ruleset) && (typeof data.ruleset !== 'string' ||
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
+    !(mini && simpleSourceRules !== undefined) && !(eight && simpleSourceRules !== undefined) &&
     !(eight && PLAIN_EIGHT_RULES.test(data.ruleset)) && !(jigsaw && knownJigsawRuleset(data.ruleset, size)) &&
     !(size === 9 && nineSourceRules !== undefined))) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
@@ -590,12 +650,17 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     if (['killercage', 'diagonal+', 'diagonal-'].some(key => hasData(data[key]))) {
       throw new Error('This 4 × 4 f-puzzles grid has rules that Mini Sudoku cannot import yet.')
     }
-    const clones = fpCloneRules(data, size)
-    if (clones.length && !isSizedRuleList(clones, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid Clone clues.')
-    if (clones.length) return { givens: digits.join(''), grid: MINI_GRID, sizedRules: clones }
+    const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
+    const rules = [...fpCloneRules(data, size), ...parity.rules]
+    if (rules.length && !isSizedRuleList(rules, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid rules.')
+    if (rules.length) return { givens: digits.join(''), grid: MINI_GRID, sizedRules: rules }
     return { givens: digits.join(''), grid: MINI_GRID }
   }
   const rules: VariantRule[] = []
+  if (eight) {
+    const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
+    rules.push(...parity.rules)
+  }
   if (size === 9) {
     for (const [field, name] of [['antiknight', 'Anti-Knight'], ['antiking', 'Anti-King'],
       ['disjointgroups', 'Disjoint Groups'], ['nonconsecutive', 'Non-Consecutive']] as const) {
@@ -620,8 +685,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const thermometerRules = fpNineThermometers(data.thermometer, nineSourceRules?.minStep)
     const arrowRules = fpNineArrows(data.arrow)
     const palindromeRules = fpNinePalindromes(data.palindrome)
-    const oddRules = fpNineParity(data.odd, 'odd')
-    const evenRules = fpNineParity(data.even, 'even')
+    const { oddRules, evenRules } = fpParityData(data, size)
     const parityDeclared = Boolean(nineSourceRules?.oddDeclared || nineSourceRules?.evenDeclared)
     const conflictingParityCells = oddRules.some(odd => odd.type === 'parity' && evenRules.some(even => even.type === 'parity' &&
       odd.cells.some(cell => even.cells.includes(cell))))
