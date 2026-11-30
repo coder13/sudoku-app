@@ -40,6 +40,9 @@ const kropkiSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-kropk
 const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-quadruples.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sixBySixKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-killer.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; code: string; puzzle: Record<string, unknown>
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -762,6 +765,49 @@ test('f-puzzles preserves diagonal directions, Killer cages, and irregular regio
   assert.deepEqual(diagonals.variant?.puzzle.rules, [{ type: 'diagonal', diagonal: 'anti' }, { type: 'diagonal', diagonal: 'main' }])
   const killer = await detectPuzzle(JSON.stringify({ size: 9, grid: plain, killercage: [{ cells: ['r1c1', 'r1c2'], value: 3 }] }))
   assert.deepEqual(killer.variant?.puzzle.rules, [{ type: 'killer-cages', cages: [{ cells: [0, 1], sum: 3 }] }])
+})
+
+test('imports the published 6 × 6 F-Puzzles Killer puzzle through every link form', async () => {
+  assert.match(sixBySixKillerSource.source, /GAS_Leak_32/)
+  assert.match(sixBySixKillerSource.fPuzzlesSource, /f-puzzles\.com/)
+  assert.match(sixBySixKillerSource.sudokuPadSource, /sudokupad\.app\/fpuz/)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(sixBySixKillerSource.code)!), sixBySixKillerSource.puzzle)
+
+  const expectedCages = [
+    { cells: [10, 16], sum: 4 },
+    { cells: [19, 25], sum: 11 },
+    { cells: [21, 27], sum: 10 },
+    { cells: [8, 14], sum: 3 },
+    { cells: [22, 23], sum: 5 },
+    { cells: [12, 13], sum: 9 },
+  ]
+  const expected = {
+    givens: '0'.repeat(36), format: 'SudokuPad',
+    grid: { size: 6, boxRows: 2, boxColumns: 3 },
+    sizedRules: [{ type: 'killer-cages', cages: expectedCages }],
+    title: sixBySixKillerSource.title, sizedAuthor: '???',
+    authoredSolution: '326145541236632514154623263451415362',
+  }
+  for (const input of [
+    JSON.stringify(sixBySixKillerSource.puzzle),
+    sixBySixKillerSource.code,
+    `https://f-puzzles.com/?load=${encodeURIComponent(sixBySixKillerSource.code)}`,
+    `https://sudokupad.app/fpuzzles${encodeURIComponent(sixBySixKillerSource.code)}`,
+    sixBySixKillerSource.sudokuPadSource,
+  ]) {
+    const imported = await detectPuzzle(input)
+    assert.deepEqual({ ...imported, format: 'SudokuPad' }, expected)
+  }
+})
+
+test('rejects 6 × 6 Killer clues that do not match the F-Puzzles ruleset', async () => {
+  const puzzle = sixBySixKillerSource.puzzle
+  const missingCages = { ...puzzle, killercage: undefined }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingCages)), /metadata that does not match/)
+  const missingDeclaration = { ...puzzle, ruleset: 'Normal 6x6 sudoku rules apply.' }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingDeclaration)), /metadata that does not match/)
+  const invalidCage = { ...puzzle, killercage: [{ cells: ['R2C5', 'R3C5'], value: '99' }] }
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidCage)), /invalid sized rules/)
 })
 
 test('official f-puzzles outside-clue exports import through F-puzzles and SudokuPad links', async () => {

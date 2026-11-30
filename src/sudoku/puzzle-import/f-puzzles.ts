@@ -174,7 +174,11 @@ function fpSixRuleset(value: unknown) {
   if (typeof value !== 'string') return
   const match = /^(?:normal|standard) 6x6(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
   if (!match) return
-  return { declarationsText: `${match[1] ?? ''} ${match[2] ?? ''}` }
+  const declarationsText = `${match[1] ?? ''} ${match[2] ?? ''}`.replace(
+    /^\s*\(Place a digit in each cell such that each row, column, and outlined region contains each digit from 1\s*[-–]\s*6 exactly once\.\)\s*/i,
+    '',
+  )
+  return { declarationsText }
 }
 
 function fpParityData(data: Record<string, unknown>, size: number) {
@@ -224,6 +228,21 @@ function fpSizedBooleanRules(data: Record<string, unknown>, size: number, boxRow
   }
   if (data.nonconsecutive === true) rules.push({ type: 'non-consecutive' })
   return rules
+}
+
+function fpSizedKillerCages(data: Record<string, unknown>, size: number): Extract<SizedConstraintRule, { type: 'killer-cages' }>[] {
+  const value = data.killercage
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length > size ** 2) throw new Error('This f-puzzles export has invalid Killer cages.')
+  const cages = value.map((cage: unknown) => {
+    if (!record(cage) || Object.keys(cage).some(key => key !== 'cells' && key !== 'value') || !Array.isArray(cage.cells)) {
+      throw new Error('This f-puzzles export has an invalid Killer cage.')
+    }
+    const cells = cage.cells.map(cell => fpCellIndex(cell, size))
+    if (!/^[0-9]{1,2}$/.test(String(cage.value))) throw new Error('This f-puzzles export has a Killer cage without a valid sum.')
+    return { cells, sum: Number(cage.value) }
+  })
+  return cages.length ? [{ type: 'killer-cages', cages }] : []
 }
 
 function fpOutsidePoint(value: unknown, size: number) {
@@ -394,7 +413,11 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const sourceRuleset = fpSixRuleset(data.ruleset)
   if (!sourceRuleset || !Array.isArray(data.grid) || data.grid.flat().some(cell => record(cell) && cell.region !== undefined)) return
 
-  const kropki = fpKropkiRuleset(sourceRuleset.declarationsText)
+  const killerDeclarations = sourceRuleset.declarationsText.match(/Killer: Digits in cages cannot repeat and must sum to the total given\.?/ig) ?? []
+  if (killerDeclarations.length > 1) throw new Error('This f-puzzles export contains repeated or invalid Killer rules text.')
+  const killerDeclared = killerDeclarations.length === 1
+  const remainder = sourceRuleset.declarationsText.replace(/Killer: Digits in cages cannot repeat and must sum to the total given\.?/ig, ' ')
+  const kropki = fpKropkiRuleset(remainder)
   if (!kropki) throw new Error('This f-puzzles export contains repeated or invalid Kropki rules text.')
   const parsedParity = fpParityDeclarations(kropki.remainder)
   if (!parsedParity) throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
@@ -415,12 +438,14 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const hasDisjointGroups = data.disjointgroups === true
   const hasNonConsecutive = data.nonconsecutive === true
   const hasArrows = hasData(data.arrow)
+  const hasKillerCages = hasData(data.killercage)
   const parity = requireParityMetadata(data, 6, parsedParity)
   if (declarations.includes('anti-knight') && !hasAntiKnight ||
     declarations.includes('anti-king') && !hasAntiKing ||
     declarations.includes('disjoint-groups') && !hasDisjointGroups ||
     declarations.includes('non-consecutive') && !hasNonConsecutive ||
     hasArrows !== declarations.includes('arrows') ||
+    killerDeclared !== hasKillerCages ||
     declarations.includes('clone') && !hasData(data.clone)) {
     throw new Error('This f-puzzles export has rule metadata that does not match its ruleset.')
   }
@@ -429,6 +454,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   rules.push(...booleanRules)
   rules.push(...parity.rules)
   rules.push(...fpDotRules(data, 6, kropki))
+  rules.push(...fpSizedKillerCages(data, 6))
   if (hasArrows) {
     if (!Array.isArray(data.arrow) || data.arrow.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
     for (const arrow of data.arrow) {

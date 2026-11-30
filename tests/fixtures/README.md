@@ -1716,3 +1716,6 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 ## Coach preview verification performance
 
 `node --experimental-strip-types --test scripts/bench-coach-preview.mjs` benchmarks the complete `prepareImportedPuzzle` path for the published zero-given source at `entropic-coach.json:$.examples[6]`, including parsing and uniqueness verification. It asserts the published completion on every timed sample. On Node 26.13.0 / macOS arm64, five sequential samples with no warmups measured 2,884.3 ms median and 2,900.2 ms p95 after the search change. Before the change, the same five-sample method measured 4,215.6 ms median and 4,310.7 ms p95. The change replaces per-pass nested-vector allocations in Digit Order support with fixed stack tables, reducing this source's median by 31.6%. These local measurements cover one 15-rule source only; they do not establish broader import-preview performance.
+
+
+`f-puzzles-six-by-six-killer.json` preserves the encoded SudokuPad F-Puzzles export for the 6×6 Killer published in [GAS Leak 32](https://sudokutheory.com/gas/leaks/GAS_Leak_32_-_September_2023.pdf). Its rules text and six cage clues import through raw JSON, compressed code, F-Puzzles links, the SudokuPad F-Puzzles route, and the published SudokuPad URL.
