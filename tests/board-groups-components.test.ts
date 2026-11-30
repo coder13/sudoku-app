@@ -40,6 +40,8 @@ test('an endpoint-only hint shows its group without revealing any chain links', 
   const html = render([], [{ point: { cells: [30, 31], digit: 7 }, color: 'orange', label: 'Chain start' }])
   assert.equal([...html.matchAll(/class="board-chain-group"/g)].length, 1)
   assert.equal(html.includes('<polyline'), false)
+  assert.match(html, /data-has-board-links=/)
+  assert.doesNotMatch(html, /data-has-board-link-targets=/)
   assert.match(html, /Chain start: 7 in row 4, column 4 or 7 in row 4, column 5/)
   assert.match(html, /The group is true if at least one member is true/)
 })
@@ -54,4 +56,11 @@ test('mixed groups retain every digit and explicit styling while ordinary links 
   const ordinary = render([{ from: { cell: 0, digit: 1 }, to: { cell: 1, digit: 1 }, color: 'blue' }])
   assert.equal(ordinary.includes('class="board-chain-group"'), false)
   assert.match(ordinary, /aria-describedby="hint-instructions"/)
+})
+
+test('the board enables link hit targets only for visible, selectable routes', () => {
+  const link = { from: { cell: 0, digit: 1 }, to: { cell: 5, digit: 1 }, color: 'blue', selectFrom: { cell: 0, digit: 1 } }
+  assert.doesNotMatch(render(), /data-has-board-links=/)
+  assert.doesNotMatch(render([link]), /data-has-board-link-targets=/)
+  assert.match(render([link], [], { onLinkSelect() {} }), /data-has-board-link-targets=/)
 })

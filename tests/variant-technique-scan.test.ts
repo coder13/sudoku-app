@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runEngine, type EngineRequest, type EngineResponse, type VariantPuzzle } from '../src/sudoku/engine.ts'
+import { variantTechniqueCounts } from '../src/sudoku/engine-protocol.ts'
+import type { VariantDeduction } from '../src/sudoku/engine.ts'
 import { cachedTechniqueCounts, watchTechniqueScan, techniqueScanKey } from '../src/sudoku/technique-scan.ts'
 
 test('variant scans count distinct targets, retain rules, and leave foreground and selected hints independent', async (t) => {
@@ -13,7 +15,8 @@ test('variant scans count distinct targets, retain rules, and leave foreground a
     constructor() { workers.push(this) }
     postMessage(message: { id: number; request: EngineRequest }) { this.requests.push(message) }
     reply(value: unknown) {
-      const { id } = this.requests.shift()!
+      const { id, request } = this.requests.shift()!
+      if (request.type === 'variant-technique-counts') value = variantTechniqueCounts(value as VariantDeduction[], request.techniqueOrder)
       this.onmessage?.({ data: { id, value } as EngineResponse })
     }
     fail(error: string) {
@@ -39,8 +42,8 @@ test('variant scans count distinct targets, retain rules, and leave foreground a
   const foreground = runEngine({ type: 'variant', operation: 'hints', position })
   assert.equal(workers.length, 3, 'A blocked scan must not queue foreground help or a selected technique')
   assert.deepEqual(workers[0].requests[0].request, {
-    type: 'variant', operation: 'hints', position: { ...position, eliminations: removals },
-    techniqueOrder: ['locked-candidates'], limit: 0xffff_ffff,
+    type: 'variant-technique-counts', position: { ...position, eliminations: removals },
+    techniqueOrder: ['locked-candidates'],
   })
   workers[1].reply([])
   workers[2].reply([])
@@ -66,21 +69,23 @@ test('variant scans count distinct targets, retain rules, and leave foreground a
   const order = ['locked-candidates', 'xy-wing', 'aic']
   const batchPosition = { puzzle, entries }
   const batchScan = watchTechniqueScan(entries, undefined, batchPosition, undefined, order)
+  const batch = batchScan.countBatch()
   const counts = order.map(technique => batchScan.count(technique))
   assert.equal(workers[0].requests.length, 1)
   assert.deepEqual(workers[0].requests[0].request, {
-    type: 'variant', operation: 'hints', position: { ...batchPosition, eliminations: undefined },
-    techniqueOrder: order, limit: 0xffff_ffff,
+    type: 'variant-technique-counts', position: { ...batchPosition, eliminations: undefined },
+    techniqueOrder: order,
   })
   workers[0].reply([
-    { technique: 'locked-candidates', actions: [{ eliminate: { cell: 3, digit: 2 } }] },
+    { technique: 'aic', actions: [
+      { place: { cell: 4, digit: 2 } }, { place: { cell: 5, digit: 6 } },
+    ] },
     { technique: 'xy-wing', actions: [
       { eliminate: { cell: 3, digit: 2 } }, { eliminate: { cell: 4, digit: 2 } },
     ] },
-    { technique: 'aic', actions: [
-      { eliminate: { cell: 4, digit: 2 } }, { place: { cell: 5, digit: 6 } },
-    ] },
+    { technique: 'locked-candidates', actions: [{ eliminate: { cell: 3, digit: 2 } }] },
   ])
+  assert.deepEqual(await batch, { 'locked-candidates': { count: 1 }, 'xy-wing': { count: 1 }, aic: { count: 1 } })
   assert.deepEqual(await Promise.all(counts), [1, 1, 1])
   assert.equal(workers[0].requests.length, 0)
   batchScan.close()
@@ -117,7 +122,8 @@ test('variant technique counts subtract candidate targets found by earlier techn
     constructor() { workers.push(this) }
     postMessage(message: { id: number; request: EngineRequest }) { this.requests.push(message) }
     reply(value: unknown) {
-      const { id } = this.requests.shift()!
+      const { id, request } = this.requests.shift()!
+      if (request.type === 'variant-technique-counts') value = variantTechniqueCounts(value as VariantDeduction[], request.techniqueOrder)
       this.onmessage?.({ data: { id, value } as EngineResponse })
     }
   }
@@ -133,8 +139,8 @@ test('variant technique counts subtract candidate targets found by earlier techn
   const scan = watchTechniqueScan(entries, undefined, { puzzle, entries }, undefined, order)
   const count = scan.count('xy-wing')
   assert.deepEqual(workers[0].requests[0].request, {
-    type: 'variant', operation: 'hints', position: { puzzle, entries, eliminations: undefined },
-    techniqueOrder: order, limit: 0xffff_ffff,
+    type: 'variant-technique-counts', position: { puzzle, entries, eliminations: undefined },
+    techniqueOrder: order,
   })
   workers[0].reply([
     { technique: 'locked-candidates', actions: [{ eliminate: { cell: 3, digit: 2 } }] },
@@ -145,8 +151,8 @@ test('variant technique counts subtract candidate targets found by earlier techn
   assert.equal(await count, 1)
   const extra = scan.count('aic')
   assert.deepEqual(workers[0].requests[0].request, {
-    type: 'variant', operation: 'hints', position: { puzzle, entries, eliminations: undefined },
-    techniqueOrder: [...order, 'aic'], limit: 0xffff_ffff,
+    type: 'variant-technique-counts', position: { puzzle, entries, eliminations: undefined },
+    techniqueOrder: [...order, 'aic'],
   })
   workers[0].reply([
     { technique: 'locked-candidates', actions: [{ eliminate: { cell: 3, digit: 2 } }] },

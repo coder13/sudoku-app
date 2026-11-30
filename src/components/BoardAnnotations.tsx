@@ -1,7 +1,7 @@
 import { memo, useId, useMemo } from 'react'
 import { boardGroupKey, boardGroupOutline, boardLinkRoutes, boardPointCandidates, type BoardPoint, type CandidateInsets } from '../sudoku/board-link-geometry'
 import type { Candidate } from '../sudoku/engine'
-import { BoardMarks, type BoardMark } from './BoardMarks'
+import { useBoardMarks, type BoardMark } from './BoardMarks'
 import { importedColorLabel, importedColorValue } from '../sudoku/imported-colors'
 import type { ImportedDrawing } from '../sudoku/imported-drawings'
 import type { AuthoredMark } from '../sudoku/authored-artwork'
@@ -120,10 +120,11 @@ export function boardGroupDescription(point: BoardPoint) {
   return boardPointCandidates(point).map(({ cell, digit }) => `${digit} in row ${Math.floor(cell / 9) + 1}, column ${cell % 9 + 1}`).join(' or ')
 }
 
-/** Draw links and outlines around their grouped endpoints. Explicit groups also support endpoint-only hints and group selection. */
-export function BoardLinks({ links = NO_LINKS, groups = NO_GROUPS, region, candidateInsets, onSelect }: {
+type BoardLinkProps = {
   links?: readonly BoardLink[]; groups?: readonly BoardGroup[]; region?: BoardRegion; candidateInsets?: CandidateInsets; onSelect?: (candidate: Candidate) => void
-}) {
+}
+
+export function useBoardLinkOverlay({ links = NO_LINKS, groups = NO_GROUPS, region, candidateInsets, onSelect }: BoardLinkProps) {
   const id = useId()
   const viewBox = region ? `${region.column * CELL} ${region.row * CELL} ${region.columns * CELL} ${region.rows * CELL}` : '0 0 90 90'
   const routes = useMemo(() => boardLinkRoutes(links, candidateInsets), [links, candidateInsets])
@@ -149,7 +150,7 @@ export function BoardLinks({ links = NO_LINKS, groups = NO_GROUPS, region, candi
       const vertices = points.map(({ x, y }) => `${x},${y}`).join(' ')
       const middle = Math.floor(points.length / 2)
       const [before, after] = [points[middle - 1], points[middle]]
-      marks.push(<g key={key} data-chain-hover={emphasized || undefined} opacity={opacity}>
+      marks.push(<g key={key} data-has-link-target={Boolean(onSelect && selectFrom) || undefined} data-chain-hover={emphasized || undefined} opacity={opacity}>
         {arrow && <marker id={marker} markerWidth="2.5" markerHeight="2.5" refX="2.3" refY="1.25"
           markerUnits="userSpaceOnUse" orient="auto">
           <path d="M 0 0 L 2.5 1.25 L 0 2.5 Z" fill={color} />
@@ -165,8 +166,16 @@ export function BoardLinks({ links = NO_LINKS, groups = NO_GROUPS, region, candi
     }
     return marks
   }, [links, routes, grouped, candidateInsets, id, onSelect])
-  const group = useMemo(() => <svg aria-hidden="true" className="board-links" data-board-links viewBox={viewBox} />, [viewBox])
-  return <BoardMarks items={items} group={group} />
+  const marks = useBoardMarks(items)
+  return {
+    element: marks.length ? <svg aria-hidden="true" className="board-links" data-board-links viewBox={viewBox}>{marks}</svg> : null,
+    hasTargets: marks.some(mark => mark.props['data-has-link-target']),
+  }
+}
+
+/** Draw links and outlines around grouped endpoints, including endpoint-only hints. */
+export function BoardLinks(props: BoardLinkProps) {
+  return useBoardLinkOverlay(props).element
 }
 
 function drawingLocation([x, y]: readonly [number, number]): string {

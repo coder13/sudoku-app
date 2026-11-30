@@ -1,17 +1,17 @@
 import { Button, IconButton } from './Button'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
 import { ChevronDown, ChevronRight, LoaderCircle, X } from 'lucide-react'
-import { createEngineSession, type TechniqueCatalog } from '../sudoku/engine'
+import type { TechniqueCatalog } from '../sudoku/engine'
 import { completeCandidateMasks, hintEliminations, isSolved, valuesOf, type Game } from '../sudoku/game'
-import { sizedRuleHintChoices, SIZED_RULE_TECHNIQUES } from '../sudoku/sized-rule-play'
-import { MINI_TECHNIQUES, miniHintChoices } from '../sudoku/mini-play'
-import { ALGEBRAIC_CAGE_TECHNIQUE, algebraicHintChoices } from '../sudoku/algebraic-play'
+import { SIZED_RULE_TECHNIQUES } from '../sudoku/sized-rule-play'
+import { MINI_TECHNIQUES } from '../sudoku/mini-play'
+import { ALGEBRAIC_CAGE_TECHNIQUE } from '../sudoku/algebraic-play'
 import { MINI_NAME, sizedGridName } from '../sudoku/new-puzzle'
 import { HINT_CANDIDATES_ERROR, HINT_ERROR, techniqueLabel } from '../sudoku/hints'
 import { addAnalysisAssistance } from '../sudoku/player-rating'
 import { roomStore } from '../sudoku/storage'
-import { analysisGroupsForCatalog, classicBasicTechniqueCounts, filterAnalysisGroups, TECHNIQUE_FINDER_TITLE, type AnalysisCount, type AnalysisGroup } from '../sudoku/puzzle-analysis'
-import { cachedTechniqueCounts, watchTechniqueScan, techniqueScanKey } from '../sudoku/technique-scan'
+import { analysisGroupsForCatalog, filterAnalysisGroups, TECHNIQUE_FINDER_TITLE, type AnalysisCount, type AnalysisGroup } from '../sudoku/puzzle-analysis'
+import { readTechniqueReport, retryTechniqueReport, startSizedTechniqueReport, startTechniqueReport, subscribeTechniqueReport, techniqueScanKey } from '../sudoku/technique-scan'
 import { puzzleTechniqueCatalog, variantHintProblem } from '../sudoku/puzzle-help'
 import { variantPosition } from '../sudoku/variant-play'
 import { Modal } from './Modal'
@@ -20,7 +20,7 @@ import { notifySettingsEdit } from '../sudoku/settings-events'
 import { usePanelActivity } from './PanelActivity'
 import { usePlayPreference } from './usePlayPreference'
 
-const SCAN_DEBOUNCE_MS = 1000
+const skipScan = () => () => {}
 
 function useHideZeroTechniques() {
   const [hideZero, setHideZero] = useState(true)
@@ -44,7 +44,10 @@ function useHideZeroTechniques() {
 }
 
 type ScanResults = Readonly<Record<string, AnalysisCount>>
-type ScanProgress = { key: string; results: ScanResults }
+function useTechniqueReport(key: string, active: boolean, start: () => () => void) {
+  const subscribe = useCallback((notify: () => void) => subscribeTechniqueReport(key, notify, start), [key, start])
+  return useSyncExternalStore(active ? subscribe : skipScan, () => readTechniqueReport(key), () => readTechniqueReport(key))
+}
 
 function AnalysisTable({
   groups, results, solved, onSelectTechnique, unit = 'Candidates', label = techniqueLabel,
@@ -123,59 +126,29 @@ export function PuzzleAnalysisContents(props: ContentsProps) {
   const activity = usePanelActivity()
   const active = props.active ?? activity === 'active'
   return props.game.grid
-    ? <SizedAnalysis game={props.game} onSelectTechnique={props.onSelectTechnique} />
+    ? <SizedAnalysis {...props} active={active} />
     : <StandardAnalysis {...props} active={active} />
 }
 
-function SizedAnalysis({ game, onSelectTechnique }: ContentsProps) {
+function SizedAnalysis({ game, active = true, onSelectTechnique }: ContentsProps) {
   const values = valuesOf(game)
   const { algebraic, grid, sized } = game
   const techniques = sized ? SIZED_RULE_TECHNIQUES : algebraic ? algebraicTechniques : MINI_TECHNIQUES
   const size = grid!.size
   const eliminations = useMemo(() => hintEliminations(values, completeCandidateMasks(game), game.position.eliminations, size),
-    [values, game.position, size])
+    [values, game.position.center, game.position.corner, game.position.eliminations, size])
   const solved = isSolved(game)
-  const key = `${game.id}:${values}:${eliminations?.join(',') ?? ''}`
-  const [scan, setScan] = useState<ScanProgress | null>(null)
+  const definition = useMemo(() => JSON.stringify([grid, sized, algebraic]), [grid, sized, algebraic])
+  const key = `sized:${definition}:${values}:${eliminations?.join(',') ?? ''}`
+  const start = useCallback(() => startSizedTechniqueReport(key, { sized, algebraic, grid: grid!, values, eliminations, techniques }),
+    [key, sized, algebraic, grid, values, eliminations, techniques])
+  const { results, failed } = useTechniqueReport(key, active && !solved, start)
   const [hideZero, setHideZero] = useHideZeroTechniques()
-  const [failedKey, setFailedKey] = useState<string>()
-  useEffect(() => {
-    if (solved) return
-    let current = true
-    let engine: ReturnType<typeof createEngineSession> | null = null
-    const timer = window.setTimeout(() => {
-      // Keep finder work off the shared play worker so candidate input stays
-      // responsive while this position is being analyzed.
-      const session = createEngineSession()
-      engine = session
-      const request = sized && grid ? sizedRuleHintChoices(sized, grid, values, eliminations, session.run)
-        : algebraic ? algebraicHintChoices(algebraic, values, eliminations, session.run)
-          : miniHintChoices(values, eliminations, session.run)
-      void request.then(found => {
-        if (!current) return
-        if (!found) { setFailedKey(key); return }
-        const counts = new Map<string, Set<string>>()
-        for (const choice of found.choices) {
-          const targets = counts.get(choice.technique) ?? new Set<string>()
-          for (const action of choice.actions) {
-            const { cell, digit } = 'place' in action ? action.place : action.eliminate
-            targets.add(`${cell}:${digit}`)
-          }
-          counts.set(choice.technique, targets)
-        }
-        setFailedKey(undefined)
-        setScan({ key, results: Object.fromEntries(techniques.map(id => [id, { count: counts.get(id)?.size ?? 0 }])) })
-      }, () => { if (current) setFailedKey(key) })
-    }, SCAN_DEBOUNCE_MS)
-    return () => { current = false; window.clearTimeout(timer); engine?.close() }
-  }, [algebraic, grid, sized, solved, values, eliminations, key, techniques])
-
-  const results = scan?.key === key ? scan.results : {}
   const categories = sized || algebraic ? analysisGroupsForCatalog(techniques)
     : [{ title: grid ? sizedGridName(grid) : MINI_NAME, techniques: [...techniques] }]
   const groups = filterAnalysisGroups(categories, results, hideZero, solved)
   return <div className="puzzle-analysis-content">
-    {failedKey === key ? <p role="alert" className="analysis-error">Check the placed digits and candidates, then try again.</p> : <>
+    {failed ? <p role="alert" className="analysis-error">Check the placed digits and candidates, then try again.</p> : <>
       <label className="analysis-zero-filter">
         <input type="checkbox" checked={hideZero} onChange={event => setHideZero(event.target.checked)} />
         Hide techniques with 0 candidates
@@ -186,26 +159,20 @@ function SizedAnalysis({ game, onSelectTechnique }: ContentsProps) {
   </div>
 }
 
-/** Scan one technique at a time on the dedicated technique worker. Each
- * result appears immediately, and obsolete positions never queue 72 jobs.
- * The game worker stays free for input, hints, and candidate updates.
- */
 function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsProps) {
   const values = valuesOf(game)
   const solved = isSolved(game)
   const eliminationMasks = useMemo(() => hintEliminations(values, completeCandidateMasks(game), game.position.eliminations),
     [values, game.position.center, game.position.corner, game.position.eliminations])
   const variant = Boolean(game.variant)
-  const position = game.variant && variantPosition(game.variant, game.position)
+  const position = useMemo(() => game.variant && variantPosition(game.variant, game.position),
+    [game.variant, game.position.entries, game.position.eliminations, game.position.shades])
   const [catalog, setCatalog] = useState<TechniqueCatalog | null>(null)
-  const techniqueOrder = catalog?.difficultyOrder ?? []
-  const snapshotKey = techniqueScanKey(values, eliminationMasks, position?.puzzle, undefined, techniqueOrder)
+  const techniqueOrder = catalog?.difficultyOrder
+  const snapshotKey = useMemo(() => techniqueScanKey(values, eliminationMasks, position?.puzzle, undefined, techniqueOrder, position?.shades),
+    [values, eliminationMasks, position, techniqueOrder])
   const positionProblem = variantHintProblem(game, values, eliminationMasks)
-  // Singles are quick to count on the main thread. Other techniques use the worker.
-  const immediateCounts = useMemo(() => variant ? {} : classicBasicTechniqueCounts(values, eliminationMasks),
-    [eliminationMasks, values, variant])
   const [catalogError, setCatalogError] = useState<string | null>(null)
-  const [scan, setScan] = useState<ScanProgress | null>(null)
   const [retry, setRetry] = useState(0)
   const [hideZero, changeHideZero] = useHideZeroTechniques()
 
@@ -222,47 +189,10 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
   }, [variant, retry])
 
   const groups = useMemo(() => analysisGroupsForCatalog(catalog?.techniques.map(({ id }) => id) ?? []), [catalog])
-  const techniques = techniqueOrder
 
-  useEffect(() => {
-    if (solved || !catalog) return
-    const cached = { ...cachedTechniqueCounts(snapshotKey), ...immediateCounts }
-    const missing = techniques.filter((technique) => !cached[technique])
-    setScan({ key: snapshotKey, results: cached })
-    let current = true
-    // Variant errors block variant-aware scans, but not the classic results above.
-    if (positionProblem || missing.length === 0) return
-
-    let scan: ReturnType<typeof watchTechniqueScan> | null = null
-
-    function showResult(technique: string, result: AnalysisCount) {
-      setScan((previous) => previous?.key === snapshotKey
-        ? { key: snapshotKey, results: { ...previous.results, [technique]: result } }
-        : previous)
-    }
-
-    const timer = window.setTimeout(() => {
-      scan = watchTechniqueScan(values, eliminationMasks, position, undefined, techniqueOrder)
-      void (async () => {
-        for (const technique of missing) {
-          if (!current) return
-          try {
-            const count = await scan!.count(technique)
-            if (!current) return
-            showResult(technique, { count })
-          } catch (reason) {
-            if (!current) return
-            const error = reason instanceof Error ? reason.message : 'This technique could not be scanned.'
-            showResult(technique, { error })
-          }
-        }
-      })()
-    }, SCAN_DEBOUNCE_MS)
-    return () => { current = false; window.clearTimeout(timer); scan?.close() }
-  }, [solved, catalog, techniques, techniqueOrder, snapshotKey, values, retry, positionProblem, immediateCounts])
-
-  const workerResults = scan?.key === snapshotKey ? scan.results : cachedTechniqueCounts(snapshotKey)
-  const results = { ...workerResults, ...immediateCounts }
+  const start = useCallback(() => startTechniqueReport(snapshotKey, values, eliminationMasks, position, techniqueOrder!),
+    [snapshotKey, values, eliminationMasks, position, techniqueOrder])
+  const { results } = useTechniqueReport(snapshotKey, active && !solved && Boolean(techniqueOrder) && !positionProblem, start)
   const completed = Object.keys(results).length
   const total = groups.reduce((count, group) => count + group.techniques.length, 0)
   const visibleGroups = filterAnalysisGroups(groups, results, hideZero, solved)
@@ -275,8 +205,8 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
       const latestValues = valuesOf(latest)
       if (latestValues !== values) return latest
       const masks = hintEliminations(latestValues, completeCandidateMasks(latest), latest.position.eliminations)
-      if (techniqueScanKey(latestValues, masks,
-        latest.variant && variantPosition(latest.variant, latest.position).puzzle, undefined, techniqueOrder) !== snapshotKey) return latest
+      const latestPosition = latest.variant && variantPosition(latest.variant, latest.position)
+      if (techniqueScanKey(latestValues, masks, latestPosition?.puzzle, undefined, techniqueOrder, latestPosition?.shades) !== snapshotKey) return latest
       const attempt = latest.ratingAttempt
       const ratingAttempt = attempt && addAnalysisAssistance(attempt)
       return latest.analysisUsed && ratingAttempt === attempt ? latest
@@ -302,7 +232,7 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
           ? <AnalysisTable groups={visibleGroups} results={results} solved={solved} onSelectTechnique={onSelectTechnique} />
           : <p className="analysis-empty" role="status">No techniques with candidates.</p>}
         {!solved && completed === total && Object.values(results).some((result) => 'error' in result) &&
-          <Button onClick={() => setRetry((value) => value + 1)}>Retry failed scans</Button>}
+          <Button onClick={() => retryTechniqueReport(snapshotKey)}>Retry failed scans</Button>}
       </>}
     </div>
   )

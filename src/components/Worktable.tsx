@@ -2486,8 +2486,9 @@ export function Worktable({
   function openBoardContext(target: EventTarget, point?: { x: number; y: number }) {
     if (!boardContextAvailable || !(target instanceof Element)) return false
     const cell = target.closest<HTMLElement>('[role="gridcell"][data-cell]')
-    if (!cell || !boardRef.current?.contains(cell) || cell.dataset.fogged === 'true') return false
+    if (!cell || !boardRef.current?.contains(cell)) return false
     const index = Number(cell.dataset.cell)
+    if (fog && !fog.cells.has(index)) return false
     const cells = selected.includes(index) ? selected : [index]
     const bounds = cell.getBoundingClientRect()
     setBoardContext({ anchor: { ...(point ?? { x: bounds.left, y: bounds.bottom }), focusTarget: cell }, cells })

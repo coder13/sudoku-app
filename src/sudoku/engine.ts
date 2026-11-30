@@ -361,7 +361,11 @@ type CompositeRequest = { type: 'composite'; position: CompositePosition } & (
   | { operation: 'hints' | 'trace'; eliminations?: readonly number[]; limit?: number }
 )
 
+export type TechniqueCounts = Record<string, { count: number }>
+
 export type EngineRequest =
+  | { type: 'classic-single-counts'; values: string; eliminations?: readonly number[] }
+  | { type: 'variant-technique-counts'; position: VariantPosition; visibility?: VariantVisibility; techniqueOrder: readonly string[] }
   | CompositeRequest
   | SizedClassicRequest
   | SizedVariantRequest
@@ -837,6 +841,7 @@ type SizedUniqueSolution = { status: 'unique'; solution: SizedCompletion } | { s
 
 export type EngineResult<T extends EngineRequest> =
   T extends { type: 'capabilities' } ? EngineCapabilities :
+  T extends { type: 'classic-single-counts' | 'variant-technique-counts' } ? TechniqueCounts :
   T extends VariantRequest ? VariantResult<T> :
   T extends CompositeRequest ? (
     T['operation'] extends 'layout' ? CompositeLayout :
@@ -1119,67 +1124,39 @@ export function createCountWorker(values: string, eliminations: readonly number[
   position?: VariantPosition, visibility?: VariantVisibility, techniqueOrder?: readonly string[],
 ) {
   let connection: EngineConnection | undefined
-  let variantCounts: Promise<Map<string, number>> | undefined
+  let batch: Promise<TechniqueCounts> | undefined
+
+  function acquire() {
+    if (!connection) {
+      connection = idleCountConnection ?? { pending: new Map() }
+      idleCountConnection = undefined
+    }
+    return connection
+  }
+
+  function countVariant(position: VariantPosition, order: readonly string[]) {
+    return sendRequest(acquire(), { type: 'variant-technique-counts', position: { ...position, eliminations },
+      ...(visibility && { visibility }), techniqueOrder: order })
+  }
+
+  function countBatch() {
+    batch ??= (position ? countVariant(position, techniqueOrder ?? [])
+      : sendRequest(acquire(), { type: 'classic-single-counts', values, eliminations })).catch(error => {
+      batch = undefined
+      throw error
+    })
+    return batch
+  }
+
   return {
+    countBatch,
     count(technique: string) {
-      if (!connection) {
-        connection = idleCountConnection ?? { pending: new Map() }
-        idleCountConnection = undefined
-      }
-      if (!position) return sendRequest(connection, {
+      if (!position) return sendRequest(acquire(), {
         type: 'technique-count', values, eliminations, technique,
         ...(techniqueOrder && { techniqueOrder }),
       })
-      const order = [...(techniqueOrder ?? [])]
-      if (!order.includes(technique)) order.push(technique)
-      if (techniqueOrder?.length && techniqueOrder.includes(technique)) {
-        if (!variantCounts) variantCounts = sendRequest(connection, { type: 'variant', operation: 'hints',
-          position: { ...position, eliminations }, ...(visibility && { visibility }),
-          techniqueOrder: order, limit: 0xffff_ffff,
-        }).then((hints) => {
-          const counts = new Map<string, number>()
-          const covered = new Set<string>()
-          for (const id of order) {
-            const targets = new Set<string>()
-            for (const hint of hints) {
-              if (hint.technique !== id) continue
-              for (const action of hint.actions) {
-                const { cell, digit } = 'place' in action ? action.place : action.eliminate
-                const target = `${cell}:${digit}`
-                if (!covered.has(target)) targets.add(target)
-                covered.add(target)
-              }
-            }
-            counts.set(id, targets.size)
-          }
-          return counts
-        }).catch((reason: unknown) => {
-          variantCounts = undefined
-          throw reason
-        })
-        return variantCounts.then(counts => counts.get(technique) ?? 0)
-      }
-      const end = order.indexOf(technique)
-      const prefix = order.slice(0, end + 1)
-      return sendRequest(connection, { type: 'variant', operation: 'hints',
-        position: { ...position, eliminations }, ...(visibility && { visibility }),
-        techniqueOrder: prefix, limit: 0xffff_ffff,
-      }).then((hints) => {
-        const covered = new Set<string>()
-        const targets = new Set<string>()
-        for (const id of prefix) {
-          for (const hint of hints) {
-            if (hint.technique !== id) continue
-            for (const action of hint.actions) {
-              const { cell, digit } = 'place' in action ? action.place : action.eliminate
-              const target = `${cell}:${digit}`
-              if (id === technique && !covered.has(target)) targets.add(target)
-              covered.add(target)
-            }
-          }
-        }
-        return targets.size
-      })
+      const counts = techniqueOrder?.includes(technique) ? countBatch() : countVariant(position, [...(techniqueOrder ?? []), technique])
+      return counts.then(results => results[technique]?.count ?? 0)
     },
     close() {
       if (!connection) return

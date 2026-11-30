@@ -31,7 +31,7 @@ import { OutsideClues } from './OutsideClues'
 import { cloneLayout } from '../sudoku/clone'
 import { AlgebraicCages, LinkedDoubleArrowClues, SizedRuleClues, VariantClues, XSumDotClues, cageLabelInset } from './VariantClues'
 import { sizedRuleClueLabels, variantCellLabels } from './VariantClueLabels'
-import { boardGroupDescription, boardGroups, BoardArtwork, BoardLinks, BoardQuickDraw, mergeBoardAnnotations, type BoardAnnotations, type BoardRegion } from './BoardAnnotations'
+import { boardGroupDescription, boardGroups, BoardArtwork, useBoardLinkOverlay, BoardQuickDraw, mergeBoardAnnotations, type BoardAnnotations, type BoardRegion } from './BoardAnnotations'
 import type { AuthoredMark } from '../sudoku/authored-artwork'
 import { BoardMarks, type BoardMark } from './BoardMarks'
 import { useTouchHold } from './useTouchHold'
@@ -811,6 +811,11 @@ export function Board(props: BoardProps) {
     ]
   )
 
+  const linkOverlay = useBoardLinkOverlay({
+    links: annotations?.links, groups: annotations?.groups, region: visibleRegion, candidateInsets,
+    onSelect: onLinkSelect ? boardEvents.onLinkSelect : undefined,
+  })
+
   return (
     <div
       className={`board-frame ${showGuides ? '' : 'guides-hidden'}${hasOutside ? ' has-outside-clues' : ''}${hasOutsideArtwork ? ' has-outside-artwork' : ''}`}
@@ -834,6 +839,8 @@ export function Board(props: BoardProps) {
       <div
         className={`board-body${variantPuzzle || algebraicCages?.length || sizedRules?.length ? ' variant-board' : ''}${regionsAt ? ' jigsaw-board' : ''}${houseFills.size ? ' shaded-houses-board' : ''}`}
         data-board-body
+        data-has-board-links={linkOverlay.element ? true : undefined}
+        data-has-board-link-targets={linkOverlay.hasTargets || undefined}
         data-chain-eraser={eraseChainNodes || undefined}
         data-highlighted-rule={highlightedRule ?? undefined}
         data-input-mode={modeBorder}
@@ -901,13 +908,7 @@ export function Board(props: BoardProps) {
         {linkedDoubleArrows.length > 0 && <MemoLinkedDoubleArrowClues rules={linkedDoubleArrows} size={gridSize} hidden={overlay?.visible} />}
         {xSumDots.length > 0 && <MemoXSumDotClues rules={xSumDots} size={gridSize} hidden={overlay?.visible} />}
         {showImportedAnnotations && position?.importedDrawings && <BoardQuickDraw drawings={position.importedDrawings} region={visibleRegion} hidden={overlay?.visible} />}
-        <BoardLinks
-          links={annotations?.links}
-          groups={annotations?.groups}
-          region={visibleRegion}
-          candidateInsets={candidateInsets}
-          onSelect={onLinkSelect ? boardEvents.onLinkSelect : undefined}
-        />
+        {linkOverlay.element}
         {overlay && (
           <div className="board-overlay" aria-hidden={!overlay.visible || undefined} inert={!overlay.visible || undefined} data-no-panel-hold>
             {overlay.content}
