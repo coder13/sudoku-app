@@ -4,7 +4,7 @@ import { afterBoardFade, finishBoardFade } from './board-mark-cleanup'
 const EXIT_CLEANUP_FALLBACK_MS = 250
 
 type FadeProps = {
-  'data-has-link-target'?: boolean
+  'data-board-has-link-target'?: boolean
   'data-board-fade'?: 'enter' | 'exit'
   'aria-hidden'?: boolean
   inert?: boolean

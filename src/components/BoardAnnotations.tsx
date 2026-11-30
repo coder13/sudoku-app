@@ -150,7 +150,7 @@ export function useBoardLinkOverlay({ links = NO_LINKS, groups = NO_GROUPS, regi
       const vertices = points.map(({ x, y }) => `${x},${y}`).join(' ')
       const middle = Math.floor(points.length / 2)
       const [before, after] = [points[middle - 1], points[middle]]
-      marks.push(<g key={key} data-has-link-target={Boolean(onSelect && selectFrom) || undefined} data-chain-hover={emphasized || undefined} opacity={opacity}>
+      marks.push(<g key={key} data-board-has-link-target={Boolean(onSelect && selectFrom) || undefined} data-chain-hover={emphasized || undefined} opacity={opacity}>
         {arrow && <marker id={marker} markerWidth="2.5" markerHeight="2.5" refX="2.3" refY="1.25"
           markerUnits="userSpaceOnUse" orient="auto">
           <path d="M 0 0 L 2.5 1.25 L 0 2.5 Z" fill={color} />
@@ -169,7 +169,7 @@ export function useBoardLinkOverlay({ links = NO_LINKS, groups = NO_GROUPS, regi
   const marks = useBoardMarks(items)
   return {
     element: marks.length ? <svg aria-hidden="true" className="board-links" data-board-links viewBox={viewBox}>{marks}</svg> : null,
-    hasTargets: marks.some(mark => mark.props['data-has-link-target']),
+    hasTargets: marks.some(mark => mark.props['data-board-has-link-target']),
   }
 }
 
