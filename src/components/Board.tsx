@@ -844,8 +844,8 @@ export function Board(props: BoardProps) {
       <div
         className={`board-body${variantPuzzle || algebraicCages?.length || sizedRules?.length ? ' variant-board' : ''}${regionsAt ? ' jigsaw-board' : ''}${houseFills.size ? ' shaded-houses-board' : ''}`}
         data-board-body
-        data-has-board-links={linkOverlay.element ? true : undefined}
-        data-has-board-link-targets={linkOverlay.hasTargets || undefined}
+        data-board-has-links={linkOverlay.element ? true : undefined}
+        data-board-has-link-targets={linkOverlay.hasTargets || undefined}
         data-partial-regions={regions?.type === 'partial' && !jigsawRegions ? true : undefined}
         data-chain-eraser={eraseChainNodes || undefined}
         data-highlighted-rule={highlightedRule ?? undefined}
