@@ -178,13 +178,14 @@ only when the export omits authored meaning or an identity such as its title.
   the corpus. The current PR generalizes the rectangular artwork handling.
 - #7 remains open: coverage is a reviewed corpus, not every Coach puzzle or
   every mixed-rule combination.
-- #666 (Outside of the Box / 9J9J) now has the exact public export and solution
-  in `tests/fixtures/coach-outside-of-the-box-9J9J.json`. Its export contains a
-  seven-cell `region`, an empty `sandwich` constraint, and two `?` text markers
-  at the C2 and R7 outside clues. The author description does not say which
-  region cells supply those totals, and the encoded data has no cell links.
-  The source is covered as an explicit rejection until that mapping is
-  established; do not guess it.
+- #666 (Outside of the Box / 9J9J) has the exact public export and solution
+  in `tests/fixtures/coach-outside-of-the-box-9J9J.json`. Its seven marked
+  region cells and the question-mark clues at C2 and R7 form one rule: the
+  two Sandwich totals fill the two missing digits in the 1–9 set. The published
+  solution confirms C2 totals 6 and R7 totals 5. This identifies the intended
+  mapping, but the app cannot yet link two unknown Sandwich totals to those
+  seven cells. Keep the source rejected until that combined rule is supported.
+  [Source puzzle](https://sudoku.coach/en/s/9J9J).
 - #663 (Underpromotion / 7GQB) now imports the custom disjunctive knight-pair
   rule. The official completion satisfies all 42 pair constraints. Rule
   instructions and practice play are covered.
