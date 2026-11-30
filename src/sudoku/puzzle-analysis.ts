@@ -225,6 +225,11 @@ export function filterAnalysisGroups(
   })
 }
 
+/** Include opt-in detectors after the ranked techniques so every visible row gets a count. */
+export function finderTechniqueOrder(catalog: { difficultyOrder: readonly string[]; techniques: readonly { id: string }[] }) {
+  return [...new Set([...catalog.difficultyOrder, ...catalog.techniques.map(({ id }) => id)])]
+}
+
 /** Use the engine catalog, not the display list, as the source of truth.
  * Any future detector without a hand-picked family is still included.
  */

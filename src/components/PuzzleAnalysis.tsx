@@ -10,7 +10,7 @@ import { MINI_NAME, sizedGridName } from '../sudoku/new-puzzle'
 import { HINT_CANDIDATES_ERROR, HINT_ERROR, techniqueLabel } from '../sudoku/hints'
 import { addAnalysisAssistance } from '../sudoku/player-rating'
 import { roomStore } from '../sudoku/storage'
-import { analysisGroupsForCatalog, filterAnalysisGroups, TECHNIQUE_FINDER_TITLE, type AnalysisCount, type AnalysisGroup } from '../sudoku/puzzle-analysis'
+import { analysisGroupsForCatalog, finderTechniqueOrder, filterAnalysisGroups, TECHNIQUE_FINDER_TITLE, type AnalysisCount, type AnalysisGroup } from '../sudoku/puzzle-analysis'
 import { readTechniqueReport, retryTechniqueReport, startSizedTechniqueReport, startTechniqueReport, subscribeTechniqueReport, techniqueScanKey } from '../sudoku/technique-scan'
 import { puzzleTechniqueCatalog, variantHintProblem } from '../sudoku/puzzle-help'
 import { variantPosition } from '../sudoku/variant-play'
@@ -168,7 +168,7 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
   const position = useMemo(() => game.variant && variantPosition(game.variant, game.position),
     [game.variant, game.position.entries, game.position.eliminations, game.position.shades])
   const [catalog, setCatalog] = useState<TechniqueCatalog | null>(null)
-  const techniqueOrder = catalog?.difficultyOrder
+  const techniqueOrder = useMemo(() => catalog ? finderTechniqueOrder(catalog) : undefined, [catalog])
   const snapshotKey = useMemo(() => techniqueScanKey(values, eliminationMasks, position?.puzzle, undefined, techniqueOrder, position?.shades),
     [values, eliminationMasks, position, techniqueOrder])
   const positionProblem = variantHintProblem(game, values, eliminationMasks)
