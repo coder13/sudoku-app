@@ -904,11 +904,17 @@ function isPlayableRule(rule: VariantRule): boolean {
     case 'entropic': case 'modular': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && Array.isArray(rule.cells) && rule.cells.length > 0 &&
       rule.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81)
     case 'ambiguous-lines': return Object.keys(rule).every(key => key === 'type' || key === 'lines') &&
-      Array.isArray(rule.lines) && rule.lines.length > 0 && rule.lines.length <= 81 && rule.lines.every(line =>
-        line && typeof line === 'object' && Object.keys(line).every(key => ['cells', 'interpretations', 'exactly'].includes(key)) &&
-        validCells(line.cells, 3) && line.exactly === 2 && Array.isArray(line.interpretations) &&
-        line.interpretations.length === 3 && new Set(line.interpretations).size === 3 &&
-        ['entropic', 'modular', 'parity-line'].every(type => line.interpretations.includes(type)))
+      Array.isArray(rule.lines) && rule.lines.length > 0 && rule.lines.length <= 81 && rule.lines.every(line => {
+        if (!line || typeof line !== 'object' || Object.keys(line).some(key =>
+          !['cells', 'interpretations', 'exactly', 'closed'].includes(key)) || !validCells(line.cells, 3) ||
+          !Array.isArray(line.interpretations) || line.interpretations.length !== 3 ||
+          new Set(line.interpretations).size !== 3 || line.closed !== undefined && typeof line.closed !== 'boolean') return false
+        const legacy = line.exactly === 2 && line.closed !== true &&
+          ['entropic', 'modular', 'parity-line'].every(type => line.interpretations.includes(type))
+        const reconstruction = line.exactly === 1 &&
+          ['renban', 'whispers', 'region-sum'].every(type => line.interpretations.includes(type))
+        return legacy || reconstruction
+      })
     case 'whispers': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
       rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1])) &&
       Number.isInteger(rule.minDifference) && rule.minDifference >= 1 && rule.minDifference <= 8
@@ -1202,13 +1208,16 @@ function describedVariantRules(puzzle: VariantPuzzle) {
           entropic: 'Entropic',
           modular: 'Modular',
           'parity-line': 'Alternating-Parity',
+          renban: 'Renban',
+          whispers: 'German Whispers',
+          'region-sum': 'Equal-Sum',
         }
         const format = new Intl.ListFormat('en', { type: 'conjunction' })
         const lineOffset = rules.slice(0, index).reduce((count, prior) =>
           count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
         rule.lines.forEach((line, lineIndex) => {
           const interpretations = format.format(line.interpretations.map(type => name[type]))
-          descriptions.push(`Ambiguous line ${lineOffset + lineIndex + 1}: exactly ${line.exactly} of ${interpretations} apply to the whole line.`)
+          descriptions.push(`Ambiguous line ${lineOffset + lineIndex + 1}: exactly ${line.exactly} of ${interpretations} apply to the whole line${line.closed ? ', including the closing link' : ''}.`)
         })
         break
       }

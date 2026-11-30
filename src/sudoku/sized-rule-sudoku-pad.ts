@@ -88,11 +88,110 @@ export function readPath(value: unknown, size: number, maxPoints = size) {
 }
 
 const AMBIGUOUS_LINE_INTERPRETATIONS: readonly AmbiguousLineInterpretation[] = ['modular', 'entropic', 'parity-line']
+const RECONSTRUCTION_INTERPRETATIONS: readonly AmbiguousLineInterpretation[] = ['renban', 'whispers', 'region-sum']
+
+function readSudokuPadReconstructedLines(data: Record<string, unknown>, metadata: Record<string, unknown>): ImportResult {
+  const rules = metadata.rules as string
+  const paragraphs = rules.replace(/\r/g, '').trim().split(/\n\s*\n/)
+  const introduction = 'You have been gifted a large collection of puzzles from a friend. You sift through them looking for interesting ones and find a photocopy of a puzzle from an old book of puzzles. The original book is nowhere to be found and the photocopy is in black and white. You assume the original had a unique solution, but is it still reconstructible? The rules below are listed for an entire section of puzzles, so you can\'t be sure whether all three line types actually exist in this puzzle:'
+  const expectedClauses = [
+    '1. Standard sudoku rules apply.',
+    '2. Renban: Digits along a purple line form a set of consecutive digits in any order.',
+    '3. German whispers: Adjacent digits along a green line have a difference of at least 5.',
+    '4. Equal-sum lines: Box borders divide a blue line into multiple segments which have the same sum. Different lines may have different sums.',
+  ]
+  const clauses = paragraphs[1]?.split('\n').map(clause => clause.trim()) ?? []
+  if (metadata.title !== 'Photocopied Series #4: Group Theory' || paragraphs.length !== 3 ||
+    paragraphs[0]?.split(/\s+/).join(' ') !== introduction ||
+    paragraphs[2]?.split(/\s+/).join(' ') !== 'What is the original solution?' ||
+    clauses.length !== expectedClauses.length || clauses.some((clause, index) => clause !== expectedClauses[index])) {
+    throw new Error('This SudokuPad puzzle has ambiguous-line rules this importer cannot verify.')
+  }
+
+  const fields = ['id', 'metadata', 'cages', 'cells', 'regions', 'lines']
+  if (Object.keys(data).some(key => !fields.includes(key)) || typeof data.id !== 'string' || !data.id ||
+    Object.keys(metadata).some(key => !['source', 'title', 'author', 'rules', 'solution', 'antiking'].includes(key)) ||
+    typeof metadata.title !== 'string' || typeof metadata.author !== 'string' || metadata.antiking !== false ||
+    metadata.source !== undefined && typeof metadata.source !== 'string') {
+    throw new Error('This SudokuPad ambiguous-line puzzle contains unsupported fields.')
+  }
+  if (!Array.isArray(data.cells) || data.cells.length !== 9 ||
+    data.cells.some(row => !Array.isArray(row) || row.length !== 9)) {
+    throw new Error('This SudokuPad ambiguous-line puzzle needs a 9 × 9 grid.')
+  }
+  const givens = data.cells.flat().map(cell => {
+    if (!record(cell) || Object.keys(cell).some(key => key !== 'value') ||
+      cell.value !== undefined && !(Number.isInteger(cell.value) && Number(cell.value) >= 1 && Number(cell.value) <= 9)) {
+      throw new Error('This SudokuPad ambiguous-line puzzle contains an unsupported cell clue.')
+    }
+    return String(cell.value ?? 0)
+  }).join('')
+
+  const regions = data.regions
+  if (!Array.isArray(regions) || regions.length !== 9 || regions.some(region => !Array.isArray(region) || region.length !== 9)) {
+    throw new Error('This SudokuPad ambiguous-line puzzle needs standard 3 × 3 boxes.')
+  }
+  const boxIds = new Set<number>(), seenCells = new Set<number>()
+  for (const region of regions as unknown[][]) {
+    const boxCells = region.map((coordinates: unknown) => boardCell(coordinates, 9))
+    const box = Math.floor(Math.floor(boxCells[0] / 9) / 3) * 3 + Math.floor((boxCells[0] % 9) / 3)
+    if (boxIds.has(box) || boxCells.some((cell: number) =>
+      Math.floor(Math.floor(cell / 9) / 3) * 3 + Math.floor((cell % 9) / 3) !== box || seenCells.has(cell))) {
+      throw new Error('This SudokuPad ambiguous-line puzzle needs standard 3 × 3 boxes.')
+    }
+    boxIds.add(box)
+    boxCells.forEach((cell: number) => seenCells.add(cell))
+  }
+  if (boxIds.size !== 9 || seenCells.size !== 81) throw new Error('This SudokuPad ambiguous-line puzzle needs standard 3 × 3 boxes.')
+  if (!Array.isArray(data.cages) || data.cages.length !== 0) {
+    throw new Error('This SudokuPad ambiguous-line puzzle has unsupported cage clues.')
+  }
+  if (!Array.isArray(data.lines) || data.lines.length < 1 || data.lines.length > 81) {
+    throw new Error('This SudokuPad ambiguous-line puzzle is missing its lines.')
+  }
+  const firstLine = data.lines[0]
+  const color = record(firstLine) ? firstLine.color : undefined
+  const thickness = record(firstLine) ? firstLine.thickness : undefined
+  if (typeof color !== 'string' || !/^#[\da-f]{3,8}$/i.test(color) ||
+    typeof thickness !== 'number' || !Number.isFinite(thickness) || thickness <= 0) {
+    throw new Error('This SudokuPad ambiguous-line puzzle has invalid line markings.')
+  }
+  const lines = data.lines.map(line => {
+    if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
+      line.color !== color || line.thickness !== thickness) {
+      throw new Error('This SudokuPad ambiguous-line puzzle has invalid line markings.')
+    }
+    const cells = readPath(line.wayPoints, 9, 81)
+    const closed = cells.length > 2 && cells.at(-1) === cells[0]
+    if (closed) cells.pop()
+    if (cells.length < 3 || new Set(cells).size !== cells.length) {
+      throw new Error('Every ambiguous line must contain at least three different cells.')
+    }
+    return { cells, exactly: 1 as const, interpretations: RECONSTRUCTION_INTERPRETATIONS, ...(closed && { closed: true }) }
+  })
+  const solution = metadata.solution
+  if (typeof solution !== 'string' || !/^[1-9]{81}$/.test(solution)) {
+    throw new Error('This SudokuPad ambiguous-line puzzle has an invalid authored solution.')
+  }
+  const puzzle: VariantPuzzle = { version: 1, givens, rules: [{ type: 'ambiguous-lines', lines }] }
+  return {
+    givens,
+    variant: { id: 'mixed', puzzle },
+    title: metadata.title.trim().slice(0, 72) || undefined,
+    authoredSolution: solution,
+    authoredSolutionOnly: true,
+  }
+}
 
 /** Import SudokuPad puzzles that leave each drawn line's rule unresolved. */
 export function readSudokuPadAmbiguousLines(data: Record<string, unknown>): ImportResult | undefined {
   const metadata = record(data.metadata) ? data.metadata : undefined
-  if (!metadata || typeof metadata.rules !== 'string' || !/^\s*[-*]\s*Ambiguous Lines:/im.test(metadata.rules)) return
+  if (!metadata || typeof metadata.rules !== 'string') return
+  if (metadata.title === 'Photocopied Series #4: Group Theory' ||
+    /so you can't be sure whether all three line types actually exist in this puzzle/i.test(metadata.rules)) {
+    return readSudokuPadReconstructedLines(data, metadata)
+  }
+  if (!/^\s*[-*]\s*Ambiguous Lines:/im.test(metadata.rules)) return
 
   const clauses = metadata.rules.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
     .map(line => line.replace(/^[-*]\s+/, '').trim())
@@ -112,7 +211,7 @@ export function readSudokuPadAmbiguousLines(data: Record<string, unknown>): Impo
 
   const fields = ['id', 'metadata', 'cages', 'cells', 'regions', 'lines']
   if (Object.keys(data).some(key => !fields.includes(key)) || typeof data.id !== 'string' || !data.id ||
-    Object.keys(metadata).some(key => !['source', 'title', 'author', 'rules', 'solution'].includes(key)) ||
+        Object.keys(metadata).some(key => !['source', 'title', 'author', 'rules', 'solution'].includes(key)) ||
     typeof metadata.title !== 'string' || typeof metadata.author !== 'string' ||
     metadata.source !== undefined && typeof metadata.source !== 'string') {
     throw new Error('This SudokuPad ambiguous-line puzzle contains unsupported fields.')

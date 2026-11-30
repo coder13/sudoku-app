@@ -457,7 +457,12 @@ export function conflictsOf(values: string, puzzle?: VariantPuzzle, grid: PlayGr
   for (const rule of puzzle?.rules ?? []) if (rule.type === 'ambiguous-lines') {
     for (const line of rule.lines) {
       const domains = line.cells.map(cell => values[cell] === '0' ? 511 : 1 << (positionDigit(values[cell]) - 1))
-      if (ambiguousLineSupport(domains, line.exactly).some(mask => mask === 0)) {
+      const reconstructed = line.interpretations.includes('renban') ? {
+        interpretations: line.interpretations as readonly ('renban' | 'whispers' | 'region-sum')[],
+        cells: line.cells,
+        closed: line.closed,
+      } : undefined
+      if (ambiguousLineSupport(domains, line.exactly, reconstructed).some(mask => mask === 0)) {
         for (const cell of line.cells) if (values[cell] !== '0') conflicts.add(cell)
       }
     }

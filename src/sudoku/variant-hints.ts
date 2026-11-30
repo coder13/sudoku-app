@@ -365,8 +365,18 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         entropic: 'Entropic',
         modular: 'Modular',
         'parity-line': 'Alternating-Parity',
+        renban: 'Renban',
+        whispers: 'German Whispers',
+        'region-sum': 'Equal-Sum',
       }
       const interpretations = line?.interpretations ?? ['entropic', 'modular', 'parity-line']
+      if (interpretations.includes('renban')) {
+        const required = conjunction.format(interpretations.map(type => names[type]))
+        return {
+          description: `This line must satisfy exactly one of ${required}.`,
+          reason: `Check each rule across the whole path, including its closing link when it forms a loop. A valid assignment must satisfy one rule only; if two or more apply, the line breaks the clue.`,
+        }
+      }
       const pairs = AMBIGUOUS_LINE_INTERPRETATION_PAIRS.map(([left, right]) => `${names[left]} + ${names[right]}`)
       const pairList = conjunction.format(pairs)
       const removedCandidates = focus.filter(({ cell }) => cells.includes(cell))

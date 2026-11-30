@@ -346,14 +346,17 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         break
       }
       case 'ambiguous-lines': {
-        const names = { entropic: 'Entropic', modular: 'Modular', 'parity-line': 'Alternating-Parity' }
+        const names = {
+          entropic: 'Entropic', modular: 'Modular', 'parity-line': 'Alternating-Parity',
+          renban: 'Renban', whispers: 'German Whispers', 'region-sum': 'Equal-Sum',
+        }
         const format = new Intl.ListFormat('en', { type: 'conjunction' })
         const offset = rules.slice(0, index).reduce((count, prior) =>
           count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
         rule.lines.forEach((line, lineIndex) => {
           const interpretations = format.format(line.interpretations.map(type => names[type]))
           for (const cell of new Set(line.cells)) labels[cell].push(
-            `Ambiguous line ${offset + lineIndex + 1}, exactly ${line.exactly} of ${interpretations} apply across the whole path`)
+            `Ambiguous line ${offset + lineIndex + 1}, exactly ${line.exactly} of ${interpretations} apply across the whole path${line.closed ? ', including its closing link' : ''}`)
         })
         break
       }

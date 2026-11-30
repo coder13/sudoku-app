@@ -3008,6 +3008,7 @@ fn ambiguous_practice_line(cells: Vec<usize>) -> AmbiguousLine {
         ]
         .into(),
         exactly: 2,
+        closed: None,
     }
 }
 

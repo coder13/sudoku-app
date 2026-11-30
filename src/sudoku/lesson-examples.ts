@@ -72,8 +72,14 @@ export function variantLessonClues(puzzle: VariantPuzzle) {
       case 'parity-line': return [`Alternating-Parity Line · ${path(rule.cells)}. Neighboring digits alternate odd and even.`]
       case 'entropic': return [`Entropic line · ${path(rule.cells)}. Every three positions use low, medium and high digits.`]
       case 'modular': return [`Modular line · ${path(rule.cells)}. Every three positions use one digit from each group {1, 4, 7}, {2, 5, 8} and {3, 6, 9}.`]
-      case 'ambiguous-lines': return rule.lines.map((line, index) =>
-        `Ambiguous line ${index + 1} · ${path(line.cells)}. Exactly ${line.exactly} of ${line.interpretations.join(', ')} apply.`)
+      case 'ambiguous-lines': return rule.lines.map((line, index) => {
+        const names: Record<string, string> = {
+          entropic: 'Entropic', modular: 'Modular', 'parity-line': 'Alternating-Parity',
+          renban: 'Renban', whispers: 'German Whispers', 'region-sum': 'Equal-Sum',
+        }
+        const cells = line.closed ? [...line.cells, line.cells[0]] : line.cells
+        return `Ambiguous line ${index + 1} · ${path(cells)}. Exactly ${line.exactly} of ${line.interpretations.map(type => names[type]).join(', ')} apply.`
+      })
       case 'renban': return [`Renban line · ${path(rule.cells)}`]
       case 'region-sum': return [`Region Sum line · ${path(rule.cells)}${rule.groupByRegion ? '. Combine visits to the same region.' : ''}`]
       case 'little-killer': return [`Little Killer ${rule.sum} · ${path(rule.cells)}`]

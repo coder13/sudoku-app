@@ -228,9 +228,9 @@ impl VariantPuzzle {
                         return Err(VariantDefinitionError::InvalidRule(index));
                     }
                     for line in lines {
-                        compiled
-                            .lines
-                            .push(LineConstraint::compile_ambiguous(index, line)?);
+                        let compiled_line =
+                            LineConstraint::compile_ambiguous(&compiled, index, line)?;
+                        compiled.lines.push(compiled_line);
                     }
                 }
                 PuzzleRule::Aqre {

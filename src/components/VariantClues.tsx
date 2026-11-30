@@ -82,7 +82,7 @@ function AmbiguousLinesClue({ lines }: {
 }) {
   return <g className="variant-ambiguous-lines">
     {lines.map((line, lineIndex) => <g key={lineIndex} data-ambiguous-line={lineIndex + 1}>
-      <polyline points={points(line.cells)} />
+      <polyline points={points(line.closed ? [...line.cells, line.cells[0]] : line.cells)} />
       {lineSkipsCells(line.cells) && line.cells.slice(1, -1).map(cell => {
         const [cx, cy] = center(cell)
         return <circle key={cell} cx={cx} cy={cy} r=".075" />

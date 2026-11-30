@@ -33,3 +33,22 @@ test('an unsupported candidate and an impossible line have no exact interpretati
   assert.deepEqual(ambiguousLineSupport(contradiction), [0, 0, 0])
   assert.equal(ambiguousLineInterpretationPairSupport(contradiction).every(pair => pair.every(mask => mask === 0)), true)
 })
+
+test('reconstructed ambiguous lines count Renban, German Whispers, and Region Sum interpretations', () => {
+  const interpretations = ['renban', 'whispers', 'region-sum'] as const
+  const cases = [
+    { digits: [1, 2, 3, 4], cells: [2, 12, 22, 32] },
+    { digits: [1, 7, 2, 8], cells: [0, 3, 30, 33], closed: true },
+    { digits: [1, 8, 4, 5], cells: [0, 1, 3, 4] },
+  ]
+  for (const { digits: values, cells, closed } of cases) {
+    const domains = values.map(digit => digits(digit))
+    assert.deepEqual(ambiguousLineSupport(domains, 1, { interpretations, cells, closed }), domains)
+  }
+
+  const twoRules = [1, 4, 2, 3].map(digit => digits(digit))
+  assert.deepEqual(ambiguousLineSupport(twoRules, 1, {
+    interpretations,
+    cells: [0, 1, 3, 4],
+  }), [0, 0, 0, 0])
+})

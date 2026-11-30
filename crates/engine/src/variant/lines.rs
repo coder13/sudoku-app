@@ -55,6 +55,9 @@ enum LineKind {
     ThreeGroups(groups::GroupLine),
     AmbiguousLine {
         exactly: u8,
+        interpretations: Vec<AmbiguousLineInterpretation>,
+        closed: bool,
+        region_parts: Vec<Vec<usize>>,
     },
     DigitOrder {
         digits: Vec<u8>,
@@ -157,6 +160,223 @@ fn ambiguous_line_support(domains: &[u16], exactly: u8, support: &mut [u16]) {
     }
 }
 
+fn whisper_support(domains: &[u16], closed: bool, support: &mut [u16]) {
+    if domains.is_empty() || domains.contains(&0) {
+        return;
+    }
+    for first in digits(domains[0]) {
+        let mut forward = vec![[false; 10]; domains.len()];
+        forward[0][usize::from(first)] = true;
+        for index in 1..domains.len() {
+            for digit in digits(domains[index]) {
+                forward[index][usize::from(digit)] = digits(domains[index - 1]).any(|prior| {
+                    forward[index - 1][usize::from(prior)] && prior.abs_diff(digit) >= 5
+                });
+            }
+        }
+
+        let last = domains.len() - 1;
+        let mut backward = vec![[false; 10]; domains.len()];
+        for digit in digits(domains[last]) {
+            backward[last][usize::from(digit)] = !closed || first.abs_diff(digit) >= 5;
+        }
+        for index in (0..last).rev() {
+            for digit in digits(domains[index]) {
+                backward[index][usize::from(digit)] = digits(domains[index + 1]).any(|next| {
+                    digit.abs_diff(next) >= 5 && backward[index + 1][usize::from(next)]
+                });
+            }
+        }
+        for index in 0..domains.len() {
+            for digit in digits(domains[index]) {
+                if forward[index][usize::from(digit)] && backward[index][usize::from(digit)] {
+                    support[index] |= digit_bit(digit);
+                }
+            }
+        }
+    }
+}
+
+fn region_part_sums(domains: &[u16], positions: &[usize]) -> Vec<bool> {
+    let mut sums = vec![false; positions.len() * 9 + 1];
+    sums[0] = true;
+    let mut maximum = 0;
+    for &position in positions {
+        let mut next = vec![false; sums.len()];
+        for sum in 0..=maximum {
+            if !sums[sum] {
+                continue;
+            }
+            for digit in digits(domains[position]) {
+                let total = sum + usize::from(digit);
+                next[total] = true;
+            }
+        }
+        maximum += 9;
+        sums = next;
+    }
+    sums
+}
+
+fn region_sum_support(domains: &[u16], parts: &[Vec<usize>], support: &mut [u16]) {
+    if parts.len() < 2 || domains.contains(&0) {
+        return;
+    }
+    let possible: Vec<_> = parts
+        .iter()
+        .map(|part| region_part_sums(domains, part))
+        .collect();
+    let maximum = possible.iter().map(Vec::len).max().unwrap_or(0);
+    let common: Vec<_> = (0..maximum)
+        .filter(|&sum| {
+            possible
+                .iter()
+                .all(|sums| sums.get(sum).copied().unwrap_or(false))
+        })
+        .collect();
+    if common.is_empty() {
+        return;
+    }
+
+    for (part_index, positions) in parts.iter().enumerate() {
+        let length = positions.len();
+        let max_sum = length * 9;
+        let mut prefix = vec![vec![false; max_sum + 1]; length + 1];
+        let mut suffix = vec![vec![false; max_sum + 1]; length + 1];
+        prefix[0][0] = true;
+        for offset in 0..length {
+            for sum in 0..=offset * 9 {
+                if prefix[offset][sum] {
+                    for digit in digits(domains[positions[offset]]) {
+                        prefix[offset + 1][sum + usize::from(digit)] = true;
+                    }
+                }
+            }
+        }
+        suffix[length][0] = true;
+        for offset in (0..length).rev() {
+            for sum in 0..=(length - offset - 1) * 9 {
+                if suffix[offset + 1][sum] {
+                    for digit in digits(domains[positions[offset]]) {
+                        suffix[offset][sum + usize::from(digit)] = true;
+                    }
+                }
+            }
+        }
+        for (offset, &position) in positions.iter().enumerate() {
+            for digit in digits(domains[position]) {
+                let supported = common.iter().any(|&total| {
+                    total >= usize::from(digit)
+                        && (0..=offset * 9).any(|before| {
+                            prefix[offset][before]
+                                && (total - usize::from(digit))
+                                    .checked_sub(before)
+                                    .is_some_and(|after| {
+                                        suffix[offset + 1].get(after).copied().unwrap_or(false)
+                                    })
+                        })
+                });
+                if supported {
+                    support[position] |= digit_bit(digit);
+                }
+            }
+        }
+        let _ = part_index;
+    }
+}
+
+fn ambiguous_line_rule_count(
+    domains: &[u16],
+    interpretations: &[AmbiguousLineInterpretation],
+    closed: bool,
+    region_parts: &[Vec<usize>],
+) -> u8 {
+    if domains.iter().any(|domain| !domain.is_power_of_two()) {
+        return 0;
+    }
+    let values: Vec<_> = domains
+        .iter()
+        .map(|domain| domain.trailing_zeros() as u8 + 1)
+        .collect();
+    interpretations
+        .iter()
+        .filter(|interpretation| match interpretation {
+            AmbiguousLineInterpretation::Renban => {
+                let mut seen = 0u16;
+                let mut low = u8::MAX;
+                let mut high = 0;
+                for &digit in &values {
+                    let bit = digit_bit(digit);
+                    if seen & bit != 0 {
+                        return false;
+                    }
+                    seen |= bit;
+                    low = low.min(digit);
+                    high = high.max(digit);
+                }
+                usize::from(high - low + 1) == values.len()
+            }
+            AmbiguousLineInterpretation::Whispers => {
+                values.windows(2).all(|pair| pair[0].abs_diff(pair[1]) >= 5)
+                    && (!closed || values[0].abs_diff(*values.last().unwrap()) >= 5)
+            }
+            AmbiguousLineInterpretation::RegionSum => {
+                if region_parts.len() < 2 {
+                    return false;
+                }
+                let mut totals = region_parts.iter().map(|part| {
+                    part.iter()
+                        .map(|&position| usize::from(values[position]))
+                        .sum::<usize>()
+                });
+                totals
+                    .next()
+                    .is_some_and(|first| totals.all(|total| total == first))
+            }
+            _ => false,
+        })
+        .count() as u8
+}
+
+fn ambiguous_line_variant_support(
+    domains: &[u16],
+    exactly: u8,
+    interpretations: &[AmbiguousLineInterpretation],
+    closed: bool,
+    region_parts: &[Vec<usize>],
+    support: &mut [u16],
+) {
+    if domains.contains(&0) {
+        return;
+    }
+    if domains.iter().all(|domain| domain.is_power_of_two()) {
+        if ambiguous_line_rule_count(domains, interpretations, closed, region_parts) == exactly {
+            support.copy_from_slice(domains);
+        }
+        return;
+    }
+
+    let mut one_rule_support = vec![0; domains.len()];
+    for interpretation in interpretations {
+        one_rule_support.fill(0);
+        match interpretation {
+            AmbiguousLineInterpretation::Renban => {
+                renban_support::<9, 512>(domains, &mut one_rule_support);
+            }
+            AmbiguousLineInterpretation::Whispers => {
+                whisper_support(domains, closed, &mut one_rule_support);
+            }
+            AmbiguousLineInterpretation::RegionSum => {
+                region_sum_support(domains, region_parts, &mut one_rule_support);
+            }
+            _ => {}
+        }
+        for (supported, &rule_support) in support.iter_mut().zip(&one_rule_support) {
+            *supported |= rule_support;
+        }
+    }
+}
+
 #[cfg(test)]
 mod ambiguous_line_tests {
     use super::*;
@@ -177,6 +397,7 @@ mod ambiguous_line_tests {
             ]
             .into(),
             exactly: 2,
+            closed: None,
         }
     }
 
@@ -189,6 +410,61 @@ mod ambiguous_line_tests {
         support = [0; 3];
         ambiguous_line_support(&[1 << 1, 1 << 3, 1 << 6], 2, &mut support);
         assert_eq!(support, [0; 3]);
+    }
+
+    #[test]
+    fn reconstructed_ambiguous_lines_require_exactly_one_interpretation() {
+        let interpretations = [
+            AmbiguousLineInterpretation::Renban,
+            AmbiguousLineInterpretation::Whispers,
+            AmbiguousLineInterpretation::RegionSum,
+        ];
+        let digit_domains = |values: &[u8]| {
+            values
+                .iter()
+                .map(|digit| digit_bit(*digit))
+                .collect::<Vec<_>>()
+        };
+
+        let renban = digit_domains(&[1, 2, 3, 4]);
+        let singleton_parts = vec![vec![0], vec![1], vec![2], vec![3]];
+        assert_eq!(
+            ambiguous_line_rule_count(&renban, &interpretations, false, &singleton_parts),
+            1
+        );
+
+        let whispers = digit_domains(&[1, 7, 2, 8]);
+        assert_eq!(
+            ambiguous_line_rule_count(&whispers, &interpretations, false, &singleton_parts),
+            1
+        );
+        assert_eq!(
+            ambiguous_line_rule_count(&whispers, &interpretations, true, &singleton_parts),
+            1
+        );
+
+        let region_sum = digit_domains(&[1, 8, 4, 5]);
+        let two_equal_parts = vec![vec![0, 1], vec![2, 3]];
+        assert_eq!(
+            ambiguous_line_rule_count(&region_sum, &interpretations, false, &two_equal_parts),
+            1
+        );
+
+        let multiple = digit_domains(&[1, 4, 2, 3]);
+        assert_eq!(
+            ambiguous_line_rule_count(&multiple, &interpretations, false, &two_equal_parts),
+            2
+        );
+        let mut support = [0; 4];
+        ambiguous_line_variant_support(
+            &multiple,
+            1,
+            &interpretations,
+            false,
+            &two_equal_parts,
+            &mut support,
+        );
+        assert_eq!(support, [0; 4]);
     }
 
     #[test]
@@ -748,28 +1024,61 @@ impl LineConstraint {
     }
 
     pub(super) fn compile_ambiguous(
+        puzzle: &CompiledVariant,
         index: usize,
         line: &AmbiguousLine,
     ) -> Result<Self, VariantDefinitionError> {
         let invalid = VariantDefinitionError::InvalidRule(index);
-        let expected = [
+        let legacy = [
             AmbiguousLineInterpretation::Entropic,
             AmbiguousLineInterpretation::Modular,
             AmbiguousLineInterpretation::ParityLine,
         ];
+        let reconstructed = [
+            AmbiguousLineInterpretation::Renban,
+            AmbiguousLineInterpretation::Whispers,
+            AmbiguousLineInterpretation::RegionSum,
+        ];
         let mut interpretations = line.interpretations.clone();
         interpretations.sort_unstable();
+        let is_legacy =
+            line.exactly == 2 && line.closed != Some(true) && interpretations.as_slice() == legacy;
+        let is_reconstructed = line.exactly == 1 && interpretations.as_slice() == reconstructed;
         if !(3..=CELLS).contains(&line.cells.len())
             || cell_mask(&line.cells).is_none()
-            || interpretations.as_slice() != expected
-            || line.exactly != 2
+            || (!is_legacy && !is_reconstructed)
         {
             return Err(invalid);
+        }
+        let closed = line.closed.unwrap_or(false);
+        let mut region_parts: Vec<Vec<usize>> = Vec::new();
+        if is_reconstructed {
+            let regions: Vec<_> = line
+                .cells
+                .iter()
+                .map(|&cell| puzzle.primary_region(cell).ok_or(invalid))
+                .collect::<Result<_, _>>()?;
+            for (position, region) in regions.iter().copied().enumerate() {
+                if region_parts.is_empty()
+                    || regions[*region_parts.last().unwrap().last().unwrap()] != region
+                {
+                    region_parts.push(vec![position]);
+                } else {
+                    region_parts.last_mut().unwrap().push(position);
+                }
+            }
+            if closed && region_parts.len() > 1 && regions[0] == *regions.last().unwrap() {
+                let last = region_parts.pop().unwrap();
+                region_parts[0].extend(last);
+            }
         }
         Ok(Self {
             cells: line.cells.clone(),
             kind: LineKind::AmbiguousLine {
                 exactly: line.exactly,
+                interpretations,
+                closed,
+                region_parts,
             },
             technique: VariantTechnique::AmbiguousLine,
             rule_index: index,
@@ -952,8 +1261,24 @@ impl LineConstraint {
                 }
             }
             LineKind::ThreeGroups(line) => line.support(domains, support),
-            LineKind::AmbiguousLine { exactly } => {
-                ambiguous_line_support(domains, *exactly, support)
+            LineKind::AmbiguousLine {
+                exactly,
+                interpretations,
+                closed,
+                region_parts,
+            } => {
+                if interpretations[0] == AmbiguousLineInterpretation::Entropic {
+                    ambiguous_line_support(domains, *exactly, support)
+                } else {
+                    ambiguous_line_variant_support(
+                        domains,
+                        *exactly,
+                        interpretations,
+                        *closed,
+                        region_parts,
+                        support,
+                    )
+                }
             }
             LineKind::DigitOrder { digits } => digit_order_support(digits, domains, support),
             LineKind::ForbiddenEntropicConnection => {

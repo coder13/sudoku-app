@@ -340,6 +340,12 @@ pub enum AmbiguousLineInterpretation {
     Modular,
     /// Neighboring cells alternate odd and even digits.
     ParityLine,
+    /// The path contains a set of consecutive digits in any order.
+    Renban,
+    /// Neighboring cells differ by at least five.
+    Whispers,
+    /// Consecutive visits to boxes have equal sums.
+    RegionSum,
 }
 
 /// One ordered ambiguous path and its permitted line interpretations.
@@ -356,6 +362,12 @@ pub struct AmbiguousLine {
     pub interpretations: Vec<AmbiguousLineInterpretation>,
     /// The exact number of interpretations that apply to this path.
     pub exactly: u8,
+    /// Whether the drawn path closes from its last cell to its first.
+    #[cfg_attr(
+        feature = "wasm-api",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub closed: Option<bool>,
 }
 
 /// One outside Sandwich clue that shares its total with a marked region.
