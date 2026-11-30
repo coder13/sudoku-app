@@ -951,6 +951,68 @@ test('F-Puzzles Odd and Even cell markers import through all routes', async () =
     /custom rules text/)
 })
 
+test('F-Puzzles Odd and Even markers import on Mini, 6×6, Jigsaw, and 8×8 grids', async () => {
+  const mini = {
+    size: 4,
+    ruleset: 'Normal 4×4 Sudoku rules apply. Additionally, each grey circle cell must contain an odd digit and each square cell must contain an even digit.',
+    grid: Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ({}))),
+    odd: [{ cell: 'R1C1' }], even: [{ cell: 'R4C4' }],
+  }
+  const miniImport = await detectPuzzle(JSON.stringify(mini))
+  assert.equal(miniImport.grid?.size, 4)
+  assert.deepEqual(miniImport.sizedRules, [
+    { type: 'parity', parity: 'odd', cells: [0] }, { type: 'parity', parity: 'even', cells: [15] },
+  ])
+
+  const sixBySix = {
+    size: 6,
+    ruleset: 'Normal 6x6 Arrows and each square cell must contain an even digit Sudoku rules apply.',
+    grid: Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => ({}))),
+    even: [{ cell: 'R6C6' }],
+    arrow: [{ cells: ['R1C3'], lines: [['R1C1', 'R1C2', 'R1C3']] }],
+  }
+  const sixCode = lzString.compressToBase64(JSON.stringify(sixBySix))
+  const sixImports = await Promise.all([
+    detectPuzzle(JSON.stringify(sixBySix)),
+    detectPuzzle(`https://f-puzzles.com/?load=${encodeURIComponent(sixCode)}`),
+  ])
+  for (const imported of sixImports) {
+    assert.equal(imported.grid?.size, 6)
+    assert.deepEqual(imported.sizedRules, [
+      { type: 'parity', parity: 'even', cells: [35] }, { type: 'arrow', circle: 2, cells: [1, 0] },
+    ])
+  }
+
+  const membership = [0, 0, 0, 1, 2, 2, 0, 1, 2, 3, 3, 1, 2, 3, 3, 1]
+  const jigsaw = {
+    size: 4,
+    ruleset: 'Normal irregular 4x4 Sudoku rules apply.\n\n- Each circle cell must contain an odd digit.\n- Each square cell must contain an even digit.',
+    grid: Array.from({ length: 4 }, (_, row) => Array.from({ length: 4 }, (_, column) => {
+      const region = membership[row * 4 + column]
+      return region === row ? {} : { region }
+    })),
+    odd: [{ cell: 'R1C2' }], even: [{ cells: ['R4C3', 'R4C4'] }],
+  }
+  const jigsawImport = await detectPuzzle(JSON.stringify(jigsaw))
+  assert.equal(jigsawImport.grid?.size, 4)
+  assert.deepEqual(jigsawImport.sizedRules, [
+    { type: 'parity', parity: 'odd', cells: [1] }, { type: 'parity', parity: 'even', cells: [14, 15] },
+  ])
+
+  const eightByEight = {
+    size: 8,
+    ruleset: 'Standard 8×8 Sudoku rules apply. Every circle cell must contain an odd digit.',
+    grid: Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) => ({ region: Math.floor(row / 2) * 2 + Math.floor(column / 4) }))),
+    odd: [{ cell: 'R1C1' }, { cell: 'R2C2' }],
+  }
+  const eightImport = await detectPuzzle(JSON.stringify(eightByEight))
+  assert.equal(eightImport.grid?.size, 8)
+  assert.deepEqual(eightImport.sizedRules, [{ type: 'parity', parity: 'odd', cells: [0, 9] }])
+
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...mini, even: [] })), /Odd\/Even metadata that does not match/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...eightByEight, odd: [{ cell: 'R9C1' }] })), /invalid cell reference/)
+})
+
 test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Groups, and Non-Consecutive', async () => {
   assert.match(booleanRulesSource.source, /f-puzzles\.com/)
   assert.equal(booleanRulesSource.exporter, 'F-Puzzles 1.11.3')
