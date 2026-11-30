@@ -8,10 +8,11 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 
 export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
-const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even'])
+const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even',
+  'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'littlekillersum', 'sandwichsum'])
-const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'arrow'])
+const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
@@ -84,6 +85,37 @@ function requireParityMetadata(data: Record<string, unknown>, size: number, decl
     throw new Error('This f-puzzles export has Odd/Even metadata that does not match its clues.')
   }
   return parity
+}
+
+type FPBooleanRule = Extract<VariantRule, { type: 'anti-knight' | 'anti-king' | 'extra-house' | 'non-consecutive' }>
+
+function fpSizedBooleanRules(data: Record<string, unknown>, size: number, boxRows: number, boxColumns: number): FPBooleanRule[] {
+  const fields = [
+    ['antiknight', 'Anti-Knight'], ['antiking', 'Anti-King'],
+    ['disjointgroups', 'Disjoint Groups'], ['nonconsecutive', 'Non-Consecutive'],
+  ] as const
+  for (const [field, name] of fields) {
+    if (data[field] !== undefined && typeof data[field] !== 'boolean') {
+      throw new Error(`This f-puzzles export has an invalid ${name} flag.`)
+    }
+  }
+
+  const rules: FPBooleanRule[] = []
+  if (data.antiknight === true) rules.push({ type: 'anti-knight' })
+  if (data.antiking === true) rules.push({ type: 'anti-king' })
+  if (data.disjointgroups === true) {
+    const boxesAcross = size / boxColumns
+    for (let position = 0; position < size; position++) {
+      const cells = Array.from({ length: size }, (_, box) => {
+        const row = Math.floor(box / boxesAcross) * boxRows + Math.floor(position / boxColumns)
+        const column = box % boxesAcross * boxColumns + position % boxColumns
+        return row * size + column
+      })
+      rules.push({ type: 'extra-house', cells })
+    }
+  }
+  if (data.nonconsecutive === true) rules.push({ type: 'non-consecutive' })
+  return rules
 }
 
 function fpOutsidePoint(value: unknown, size: number) {
@@ -257,24 +289,35 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const parsedParity = fpParityDeclarations(sourceRuleset.declarationsText)
   if (!parsedParity) throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   const declarations = parsedParity.remainder
+    .replace(/anti[\s-]+knight/ig, 'anti-knight')
+    .replace(/anti[\s-]+king/ig, 'anti-king')
+    .replace(/disjoint[\s-]+groups/ig, 'disjoint-groups')
+    .replace(/non[\s-]*consecutive/ig, 'non-consecutive')
     .replace(/Grey regions are clones, and must contain the same digits in the same relative positions\.?/ig, 'clone')
     .replace(/\b(?:additionally|in addition|and)\b/ig, ' ')
     .replace(/[,.!:;]/g, ' ').toLowerCase().split(/\s+/).filter(Boolean)
-  if (declarations.some((rule, index) => !['arrows', 'anti-knight', 'clone'].includes(rule) || declarations.indexOf(rule) !== index)) {
+  if (declarations.some((rule, index) => !['arrows', 'anti-knight', 'anti-king', 'disjoint-groups', 'non-consecutive', 'clone'].includes(rule) || declarations.indexOf(rule) !== index)) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   }
-  if (data.antiknight !== undefined && typeof data.antiknight !== 'boolean') throw new Error('This f-puzzles export has an invalid Anti-Knight flag.')
+  const booleanRules = fpSizedBooleanRules(data, 6, 2, 3)
   const hasAntiKnight = data.antiknight === true
+  const hasAntiKing = data.antiking === true
+  const hasDisjointGroups = data.disjointgroups === true
+  const hasNonConsecutive = data.nonconsecutive === true
   const hasArrows = hasData(data.arrow)
   const parity = requireParityMetadata(data, 6, parsedParity)
-  if (hasAntiKnight !== declarations.includes('anti-knight') || hasArrows !== declarations.includes('arrows') ||
+  if (declarations.includes('anti-knight') && !hasAntiKnight ||
+    declarations.includes('anti-king') && !hasAntiKing ||
+    declarations.includes('disjoint-groups') && !hasDisjointGroups ||
+    declarations.includes('non-consecutive') && !hasNonConsecutive ||
+    hasArrows !== declarations.includes('arrows') ||
     declarations.includes('clone') && !hasData(data.clone)) {
     throw new Error('This f-puzzles export has rule metadata that does not match its ruleset.')
   }
 
   const rules: SizedConstraintRule[] = fpCloneRules(data, 6)
+  rules.push(...booleanRules)
   rules.push(...parity.rules)
-  if (hasAntiKnight) rules.push({ type: 'anti-knight' })
   if (hasArrows) {
     if (!Array.isArray(data.arrow) || data.arrow.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
     for (const arrow of data.arrow) {
@@ -651,7 +694,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       throw new Error('This 4 × 4 f-puzzles grid has rules that Mini Sudoku cannot import yet.')
     }
     const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
-    const rules = [...fpCloneRules(data, size), ...parity.rules]
+    const rules = [...fpCloneRules(data, size), ...fpSizedBooleanRules(data, size, 2, 2), ...parity.rules]
     if (rules.length && !isSizedRuleList(rules, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid rules.')
     if (rules.length) return { givens: digits.join(''), grid: MINI_GRID, sizedRules: rules }
     return { givens: digits.join(''), grid: MINI_GRID }
@@ -734,6 +777,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const grid = labels.every((label): label is number => typeof label === 'number' && Number.isInteger(label) && label >= 0)
       ? rectangularGridFromRegions(8, labels) : undefined
     if (!grid) throw new Error('This 8 × 8 puzzle needs explicit 2 × 4 or 4 × 2 boxes.')
+    rules.push(...fpSizedBooleanRules(data, 8, grid.boxRows, grid.boxColumns))
     if (!isSizedRuleList(rules, grid)) throw new Error('This 8 × 8 f-puzzles puzzle contains invalid rules.')
     const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''
     const author = typeof data.author === 'string' ? data.author.trim().slice(0, 72) : ''
