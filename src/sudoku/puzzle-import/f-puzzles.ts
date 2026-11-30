@@ -10,7 +10,7 @@ export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
-  'thermometer', 'arrow', 'palindrome', 'littlekillersum', 'sandwichsum'])
+  'thermometer', 'arrow', 'palindrome', 'odd', 'even', 'littlekillersum', 'sandwichsum'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle'])
@@ -30,6 +30,8 @@ const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along ea
 const FP_NINE_ARROW_RULE = /Numbers along (?:an )?arrows? must sum to the number shown in the circled cells\.?/ig
 const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten) )?(?:gray|grey) lines? (?:is|are) palindromes?\b/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)\b/ig
+const FP_NINE_ODD_RULE = /(?:every )?cell with a (?:gray|grey) circle in it must contain an odd digit|cells? in (?:gray|grey) circles? must contain odd digits?|(?:digits?|numbers?) in (?:gray|grey) circles? (?:must be|have to be) odd\b/ig
+const FP_NINE_EVEN_RULE = /(?:every )?cell with a (?:gray|grey) square in it must contain an even digit|cells? in (?:gray|grey) squares? must contain even digits?|(?:digits?|numbers?) in (?:gray|grey) squares? (?:must be|have to be) even\b/ig
 const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules apply[.!]?\s*$/i
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
 
@@ -343,14 +345,17 @@ function knownJigsawRuleset(text: string, size: number) {
 function nineRuleset(value: unknown): {
   thermometersDeclared: boolean; minStep?: 2 | 3; arrowsDeclared: boolean
   palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
+  oddDeclared: boolean; evenDeclared: boolean
 } | undefined {
   if (value === undefined || value === null || value === '') {
-    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false }
+    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
+      oddDeclared: false, evenDeclared: false }
   }
   if (typeof value !== 'string') return
-  const text = value.replace(/\s+/g, ' ').trim()
+  const text = value.replace(/\s+/g, ' ').trim().replace(/^In this Odd\/Even Sudoku,\s*/i, '')
   if (!text || PLAIN_RULES.test(text)) {
-    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false }
+    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
+      oddDeclared: false, evenDeclared: false }
   }
   const base = FP_NINE_BASE.exec(text)
   if (!base) return
@@ -377,14 +382,20 @@ function nineRuleset(value: unknown): {
   })
   const antiKnightRules = remainder.match(FP_NINE_ANTI_KNIGHT_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
+  const oddRules = remainder.match(FP_NINE_ODD_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_ODD_RULE, '')
+  const evenRules = remainder.match(FP_NINE_EVEN_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_EVEN_RULE, '')
+  remainder = remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '')
   const minStep = steps[0]
   if (steps.some(step => step !== minStep) || minStep !== undefined && minStep !== 2 && minStep !== 3 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
-    antiKnightRules.length > 1 ||
+    antiKnightRules.length > 1 || oddRules.length > 1 || evenRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared,
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
-    palindromesDeclared: palindromeDeclarations.length === 1, antiKnightDeclared: antiKnightRules.length === 1 }
+    palindromesDeclared: palindromeDeclarations.length === 1, antiKnightDeclared: antiKnightRules.length === 1,
+    oddDeclared: oddRules.length === 1, evenDeclared: evenRules.length === 1 }
 }
 
 function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[] {
@@ -454,6 +465,35 @@ function fpNinePalindromes(value: unknown): VariantRule[] {
     }
     return { type: 'palindrome', cells }
   })
+}
+
+function fpNineParity(value: unknown, parity: 'odd' | 'even'): VariantRule[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > 81) throw new Error(`This f-puzzles export has invalid ${parity} clues.`)
+  const cells: number[] = []
+  const seen = new Set<number>()
+  for (const clue of value) {
+    if (!record(clue)) throw new Error(`This f-puzzles export has an invalid ${parity} clue.`)
+    const keys = Object.keys(clue)
+    let references: unknown[]
+    if (parity === 'odd') {
+      if (keys.length !== 1 || keys[0] !== 'cell') throw new Error(`This f-puzzles export has an invalid ${parity} clue.`)
+      references = [clue.cell]
+    } else if (keys.length === 1 && keys[0] === 'cell') {
+      references = [clue.cell]
+    } else if (keys.length === 1 && keys[0] === 'cells' && Array.isArray(clue.cells) && clue.cells.length > 0 && clue.cells.length <= 81) {
+      references = clue.cells
+    } else {
+      throw new Error(`This f-puzzles export has an invalid ${parity} clue.`)
+    }
+    for (const reference of references) {
+      const cell = fpCellIndex(reference)
+      if (seen.has(cell)) throw new Error(`This f-puzzles export repeats an ${parity} clue cell.`)
+      seen.add(cell)
+      cells.push(cell)
+    }
+  }
+  return cells.length ? [{ type: 'parity', cells, parity }] : []
 }
 
 export function decodeFPuzzlesPayload(input: string, format: 'f-puzzles' | 'SudokuPad' = 'f-puzzles'): unknown {
@@ -580,6 +620,12 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const thermometerRules = fpNineThermometers(data.thermometer, nineSourceRules?.minStep)
     const arrowRules = fpNineArrows(data.arrow)
     const palindromeRules = fpNinePalindromes(data.palindrome)
+    const oddRules = fpNineParity(data.odd, 'odd')
+    const evenRules = fpNineParity(data.even, 'even')
+    const parityDeclared = Boolean(nineSourceRules?.oddDeclared || nineSourceRules?.evenDeclared)
+    const conflictingParityCells = oddRules.some(odd => odd.type === 'parity' && evenRules.some(even => even.type === 'parity' &&
+      odd.cells.some(cell => even.cells.includes(cell))))
+    if (conflictingParityCells) throw new Error('This f-puzzles export has Odd and Even clues that mark the same cell.')
     if (nineSourceRules?.thermometersDeclared && !hasThermometerData ||
       hasThermometerData && !nineSourceRules?.thermometersDeclared ||
       nineSourceRules?.minStep !== undefined && !thermometerRules.some(rule => rule.type === 'fast-thermometer') ||
@@ -587,10 +633,13 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       hasData(data.arrow) && !nineSourceRules?.arrowsDeclared ||
       nineSourceRules?.palindromesDeclared && !palindromeRules.length ||
       nineSourceRules?.palindromeCount !== undefined && nineSourceRules.palindromeCount !== palindromeRules.length ||
-      nineSourceRules?.antiKnightDeclared && data.antiknight !== true) {
+      nineSourceRules?.antiKnightDeclared && data.antiknight !== true ||
+      nineSourceRules?.oddDeclared && !oddRules.length ||
+      nineSourceRules?.evenDeclared && !evenRules.length ||
+      parityDeclared && (nineSourceRules?.oddDeclared !== Boolean(oddRules.length) || nineSourceRules?.evenDeclared !== Boolean(evenRules.length))) {
       throw new Error('This f-puzzles export has rules that do not match its clues.')
     }
-    rules.push(...thermometerRules, ...arrowRules, ...palindromeRules)
+    rules.push(...thermometerRules, ...arrowRules, ...palindromeRules, ...oddRules, ...evenRules)
   }
   rules.push(...fpCloneRules(data, size))
   rules.push(...fpLittleKillerClues(data.littlekillersum, size))
