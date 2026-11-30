@@ -142,7 +142,7 @@ import { useGridClickAway } from './useGridClickAway'
 import { Modal } from './Modal'
 import { MotionSurface, usePresence } from './Presence'
 import { PuzzleCheckResult, type DialogResult } from './PuzzleCheckResult'
-import { usePuzzleAnalysisContents } from './PuzzleAnalysis'
+import { PuzzleAnalysisContents, usePuzzleTechniqueReport } from './PuzzleAnalysis'
 import { PuzzleDetails } from './PuzzleDetails'
 import { PuzzleSessionDialogs } from './PuzzleSessionDialogs'
 import { PlayStageLayers } from './PlayStageLayers'
@@ -3266,14 +3266,13 @@ export function Worktable({
   )
   // An empty fragment keeps the dock slot mounted while the puzzle is paused.
   const pausedPanel = <></>
-  const techniqueReport = usePuzzleAnalysisContents({ game, onSelectTechnique: showTechniqueHints },
-    openPuzzlePanels.includes('techniques') && !game.paused, solved)
+  const techniqueReport = usePuzzleTechniqueReport(game, openPuzzlePanels.includes('techniques') && !game.paused, solved)
   const techniquesPanel = game.paused ? (
     pausedPanel
   ) : draft ? (
     <p className="analysis-empty">Available after starting the puzzle.</p>
   ) : (
-    techniqueReport
+    <PuzzleAnalysisContents game={game} model={techniqueReport} onSelectTechnique={showTechniqueHints} />
   )
   const solutionPathPanel = game.paused ? (
     pausedPanel

@@ -126,8 +126,8 @@ function AnalysisTable({
 type ContentsProps = { game: Game; active?: boolean; onSelectTechnique?: (technique: string) => void }
 const algebraicTechniques = [...MINI_TECHNIQUES, ALGEBRAIC_CAGE_TECHNIQUE]
 
-/** Mount the scan with the tool toggle. Hosts can mount the returned view in any panel. */
-export function usePuzzleAnalysisContents({ game, active, onSelectTechnique }: ContentsProps, enabled: boolean, solved = enabled && isSolved(game)) {
+/** The play surface owns this report for as long as the Techniques tool is enabled. */
+export function usePuzzleTechniqueReport(game: Game, enabled: boolean, solved = enabled && isSolved(game)) {
   const { grid, sized, algebraic } = game
   const variant = Boolean(game.variant)
   const needsCatalog = enabled && !grid
@@ -165,14 +165,22 @@ export function usePuzzleAnalysisContents({ game, active, onSelectTechnique }: C
     if (techniqueOrder) return retainTechniqueReport(key, () => startTechniqueReport(key, values, eliminations, position, techniqueOrder))
   }, [enabled, solved, positionProblem, grid, sized, algebraic, key, values, eliminations, techniques, position, techniqueOrder])
 
-  if (!enabled) return null
-  return grid ? <SizedAnalysis game={game} snapshotKey={key} solved={solved} techniques={techniques} active={active} onSelectTechnique={onSelectTechnique} />
-    : <StandardAnalysis game={game} snapshotKey={key} solved={solved} values={values} techniqueOrder={techniqueOrder} positionProblem={positionProblem}
-        catalog={catalog} catalogError={catalogError} retryCatalog={() => setRetry(value => value + 1)} active={active} onSelectTechnique={onSelectTechnique} />
+  return { snapshotKey: key, solved, values, techniques, techniqueOrder, positionProblem, catalog, catalogError,
+    retryCatalog: () => setRetry(value => value + 1) }
 }
 
-export function PuzzleAnalysisContents(props: ContentsProps) {
-  return usePuzzleAnalysisContents(props, true)
+type TechniqueReportModel = ReturnType<typeof usePuzzleTechniqueReport>
+
+function renderTechniqueReport(props: ContentsProps, model: TechniqueReportModel) {
+  return props.game.grid ? <SizedAnalysis {...props} {...model} /> : <StandardAnalysis {...props} {...model} />
+}
+
+function StandaloneAnalysis(props: ContentsProps) {
+  return renderTechniqueReport(props, usePuzzleTechniqueReport(props.game, true))
+}
+
+export function PuzzleAnalysisContents(props: ContentsProps & { model?: TechniqueReportModel }) {
+  return props.model ? renderTechniqueReport(props, props.model) : <StandaloneAnalysis {...props} />
 }
 
 type ReportViewProps = ContentsProps & { snapshotKey: string; solved: boolean }
