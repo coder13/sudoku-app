@@ -102,14 +102,16 @@ only when the export omits authored meaning or an identity such as its title.
 - Tracks 127 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
 
-## Local verification
+## Verification
 
 - The Coach import/Preview suite covers 127 source codes, whole-import
   rejection controls, public sharing/reopen paths, and unknown-field mutation
-  checks. The full run exposed one missing Cloudflare share validator rule; the
-  focused share/reopen regression now passes with the worker fix.
-- The focused Coach authored-layer tests pass, including Underpromotion rule
-  import/share checks and the exact 9J9J rejection control. The Wasm-backed
+  checks. Its first full run found that 9J9J exhausted Preview's search limit
+  and that the share Worker rejected its rule. The importer now provides the
+  published completion for validation, and the Worker validates the outside
+  clues.
+- Coach authored-layer tests cover Underpromotion rule import/share and the
+  9J9J rule, outside-clue labels, and published completion. The Wasm-backed
   Knight Pair Relations practice test, Rust engine contract, TypeScript
   `tsc --noEmit`, Rust formatting check, and `git diff --check` pass. The
   new technique also has a Learn article and verified practice puzzle.
@@ -167,6 +169,7 @@ only when the export omits authored meaning or an identity such as its title.
   workflow passed on PR head `d2355fd`; the final Wasm, action-history, and
   collections verification reported 914 passing tests. Rerun CI after this
   follow-up and check the current PR head before merge.
+- On PR head `641e28c`, [Cloudflare Pages run 1287](https://github.com/coder13/sudoku-app/actions/runs/46503033460) and [Sudoku engine run 1355](https://github.com/coder13/sudoku-app/actions/runs/46503033494) passed. The Wasm app suite includes 9J9J Preview validation and public share/reopen.
 - F1aa “Crust of Void [II]” reaches validated Preview with bounded partial
   domain pruning, but Preview success does not prove uniqueness. Its source
   provides no completion. Prior solver experiments are recorded in the local
@@ -183,7 +186,9 @@ only when the export omits authored meaning or an identity such as its title.
   region cells and the question-mark clues at C2 and R7 form one rule. The
   seven marked digits and the two Sandwich totals use 1–9 once each. The import
   validates the published layer structure, and the engine links the totals to
-  the marked cells during candidate search and completion checks. The published
+  the marked cells during candidate search and completion checks. Preview
+  validates the published solution against the rule without exhaustive
+  uniqueness search. The share Worker validates the outside clues. The published
   solution confirms C2 totals 6 and R7 totals 5.
   [Source puzzle](https://sudoku.coach/en/s/9J9J).
 - #663 (Underpromotion / 7GQB) now imports the custom disjunctive knight-pair
