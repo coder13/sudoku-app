@@ -1647,7 +1647,17 @@ svg { flex-shrink: 0; }
 [data-region-color="8"] { --region-cell-bg: color-mix(in srgb, light-dark(#f4dddb, #4b3030) 40%, var(--board-bg)); }
 [data-region-color="9"] { --region-cell-bg: color-mix(in srgb, light-dark(#dbe6f6, #2d3a50) 40%, var(--board-bg)); }
 :root[data-theme="ocean"][data-color-mode="light"] [data-region-color="1"] { --region-cell-bg: color-mix(in srgb, var(--extra-house-bg) 40%, var(--board-bg)); }
-.cell[data-region-color] { --variant-cell-bg: var(--region-cell-bg); }
+.cell[data-region-color]:where(:not([data-hide-jigsaw-region-colors] *), [data-partial-regions] *) { --variant-cell-bg: var(--region-cell-bg); }
+.jigsaw-region-label { display: none; }
+[data-hide-jigsaw-region-colors] .cell > .jigsaw-region-label {
+  display: block;
+  position: absolute;
+  inset-block-start: 2%;
+  inset-inline-end: 4%;
+  font-size: .32em;
+  color: var(--board-ink);
+  pointer-events: none;
+}
 .cell[data-house-fill] { --variant-cell-bg: var(--extra-house-bg); }
 .cell:last-child { border-right: 0; }
 .grid-row:last-child .cell { border-bottom: 0; }
@@ -4953,6 +4963,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
   pointer-events: none;
 }
 .variant-preview rect[data-region-color] { fill: var(--region-cell-bg); }
+[data-hide-jigsaw-region-colors] .variant-preview rect[data-region-color] { fill: none; }
 .variant-house-fill { fill: var(--extra-house-bg); }
 .variant-inequality-preview-digits text { fill: var(--board-ink); font-size: .62px; text-anchor: middle; dominant-baseline: central; }
 .variant-preview-regions { fill: none; stroke: var(--grid-strong); stroke-width: .23; }

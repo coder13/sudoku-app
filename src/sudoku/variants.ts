@@ -1099,7 +1099,7 @@ function baseRuleSection(puzzle: VariantPuzzle): VariantRuleSection {
   if (puzzle.regions?.type === 'jigsaw') {
     const descriptions: string[] = [VARIANTS.jigsaw.rule]
     if (puzzle.regions.regions.some(region => !connectedGridCells(region, 9))) {
-      descriptions.push('Pieces with the same region color belong to one region.')
+      descriptions.push('Pieces with matching colors or letters belong to one region.')
     }
     return { id: 'jigsaw', title: 'Jigsaw Sudoku', descriptions }
   }
