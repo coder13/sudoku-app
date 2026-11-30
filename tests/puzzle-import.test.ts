@@ -37,6 +37,9 @@ const palindromeSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-p
 const kropkiSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-kropki.json', import.meta.url), 'utf8')) as {
   source: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sudokuPadSixBySixKropkiSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-kropki.json', import.meta.url), 'utf8')) as {
+  sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
+}
 const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-quadruples.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -1298,6 +1301,32 @@ test('F-Puzzles Kropki dots preserve positive marks and complete-dot rules throu
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, difference: [...source.difference, { cells: ['R9C9', 'R9C8'] }] })), /repeats a Kropki dot/)
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, difference: [{ cells: ['R9C8', 'R9C9'], value: 10 }] })), /invalid Kropki dot value/)
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, ratio: [{ cells: ['R5C1', 'R5C2'], value: 3 }] })), /numbered dots with an all-dots-given/)
+})
+
+test('published 6×6 SudokuPad Kropki preserves its native dots and published link', async ({ mock }) => {
+  assert.match(sudokuPadSixBySixKropkiSource.sudokuPadSource, /sudokupad\.app\/izy7jz9hzh/)
+  assert.match(sudokuPadSixBySixKropkiSource.puzzleSource, /logic-masters\.de/)
+  const source = sudokuPadSixBySixKropkiSource
+  const expectedRules = [{ type: 'kropki',
+    consecutive: { pairs: [[12, 18], [14, 20], [21, 27], [16, 17]] },
+    ratioTwo: { pairs: [[0, 6], [0, 1], [26, 32], [29, 35], [22, 23], [27, 33]] },
+  }]
+  const direct = await detectPuzzle(source.code)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, source.title)
+  assert.equal(direct.sizedAuthor, source.author)
+  assert.equal(direct.givens, '0'.repeat(36))
+  assert.deepEqual(direct.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(direct.sizedRules, expectedRules)
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/izy7jz9hzh')
+    return Response.json({ code: source.code })
+  })
+  const linked = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules },
+    { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules })
 })
 
 test('F-Puzzles Kropki dots map to Mini, regular, Jigsaw, and 8×8 grids', async () => {
