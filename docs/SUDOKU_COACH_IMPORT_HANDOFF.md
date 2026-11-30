@@ -38,7 +38,8 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports the official 9×9 F-Puzzles Anti-Knight, Anti-King, Disjoint Groups,
   and Non-Consecutive flags into their existing app rules. The exporter-format
   fixture covers raw JSON, compressed codes, F-Puzzles links, and SudokuPad
-  F-Puzzles links.
+  F-Puzzles links. The same fields now map to 4×4 Mini, regular 6×6, and 8×8
+  box layouts; synthetic cases cover those sizes through all four routes.
 - Imports official 9×9 F-Puzzles Arrow clues from raw JSON, compressed codes,
   F-Puzzles links, and SudokuPad links. One circled sum can have multiple
   shaft paths. The importer validates each path and checks that the rules text
@@ -83,7 +84,8 @@ only when the export omits authored meaning or an identity such as its title.
   orthogonal and diagonal direction and reject incomplete rays.
 - The F-Puzzles 1.11.3 boolean-rule fixture imports Anti-Knight, Anti-King,
   Disjoint Groups, and Non-Consecutive through those same four routes. The
-  focused puzzle-import suite and TypeScript check pass.
+  synthetic 4×4 Mini, 6×6, and 8×8 cases cover those routes as well. The
+  puzzle-import suite passes 46/46 and `tsc --noEmit` passes.
 - The official F-Puzzles 1.11.3 Arrow fixture covers forward and reverse paths,
   all four import routes, multiple shafts from one circle, mixed Thermometer
   rules, and invalid paths, multi-cell heads, or rule metadata.
