@@ -844,6 +844,7 @@ const ruleFields = {
   'parity-line': [{ cells: list(cell, 2, 82) }],
   'x-sum': [{ direction, cells: house, sum: integer(1, 45) }],
   'border-sum': [{ direction, cells: house, sum: integer(6, 24) }],
+  'sandwich-region': [{ cells: uniqueCells(7, 7), clues: list(clue => fields(clue, { direction, cells: house }), 2, 2) }],
   'terrain-sandwich': [{ direction, cells: house, maximum: integer(-14, 126), transforms: list(terrainTransform, 9, 9) }],
   'unknown-cage-sums': [{ cages: list(cage => list(cell, 1, 9)(cage), 15, 15),
     consecutivePairs: list(pair => list(integer(0, 14), 2, 2)(pair), 0, 105) }],
@@ -889,6 +890,13 @@ const rule = value => {
   if (value.type === 'bulbless-thermometer' && new Set(value.cells).size !== value.cells.length) return false
   if (value.type === 'terrain-sandwich') return outsideNineRay(value.cells, value.direction)
   if (value.type === 'border-sum') return outsideNineRay(value.cells, value.direction)
+  if (value.type === 'sandwich-region') {
+    const [first, second] = value.clues
+    const firstVertical = first.direction === 'north' || first.direction === 'south'
+    const secondVertical = second.direction === 'north' || second.direction === 'south'
+    return outsideNineRay(first.cells, first.direction) && outsideNineRay(second.cells, second.direction) &&
+      firstVertical !== secondVertical && first.cells.filter(cell => second.cells.includes(cell)).length === 1
+  }
   if (value.type === 'alternative-cages') {
     const occupied = new Set()
     return value.cages.every(cage => {

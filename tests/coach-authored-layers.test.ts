@@ -192,6 +192,8 @@ test('#666 imports unknown Sandwich totals as part of the marked digit set', asy
     { direction: 'east', cells: [54, 55, 56, 57, 58, 59, 60, 61, 62] },
   ])
   assert.equal(imported.title, outsideBoxFixture.title)
+  assert.equal(imported.authoredSolution, outsideBoxFixture.solution)
+  assert.equal(imported.authoredSolutionOnly, true)
   assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
   assert.ok(variantRuleDescriptions(imported.variant.puzzle).some(description =>
     description.includes('seven marked cells') && description.includes('two Sandwich totals')))

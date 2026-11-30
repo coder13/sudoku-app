@@ -71,6 +71,7 @@ const coachInsideDigitGroupsSolution = '6782431959537186241429657384875319623654
 const coachRowIndexerExport = '633e495543d93fb0fc593b64763d219038942e52fccfb6b2ae25b36cba36e500'
 const coachBorderSumExport = 'a97e8a9e2f4a951542abc69ed463c8ffec6e11505677f16880f604a317b8c0e2'
 const coachSandwichRegionExport = '2baa8ee0eee5380072a3b47f0ae8cd57eddf3ca4b62c163eb0e5f7cb6d068f4e'
+const coachSandwichRegionPublishedSolution = '692587143721843965945361287518692734174238659867425391386159472439716528253974816'
 const COACH_FIELDS = new Set([
   'gridSize', 'givenDigits', 'regions', 'givenConstraints', 'meta', 'metaSolver', 'colours',
   'constructorPreviewDigits', 'constructorConstructionParameters', 'quickDrawLineSegments', 'quickDrawSymbols', 'cells', 'acid', 'givenColours', 'user_like',
@@ -1350,6 +1351,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
     (authoredAsnFXSums ? 'X sums #3' : rawQuadArrows ? 'Quad-Arrows' : insideGrid ? 'Code Cracker' : lettered ? 'Sandwich Roll ;)' : undefined)
   const authoredArtwork = [...(artwork?.artwork ?? []), ...(textClues?.artwork ?? []), ...cageCaptionOffsets, ...ruleArtwork]
   return { ...imported, ...(title && { title }), ...(progress && { progress }),
+    ...(sandwichRegionMatched && { authoredSolution: coachSandwichRegionPublishedSolution, authoredSolutionOnly: true as const }),
     ...(unknownCageSums && { authoredSolution: unknownCageSums.authoredSolution, authoredSolutionOnly: true as const }),
     ...(authoredArtwork.length > 0 && { authoredArtwork }),
     ...(whispersGuide && { whispersGuide: true }), ...(givenCellColors && { givenCellColors }) }
