@@ -1345,7 +1345,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   }
   const imported = makeImportedPuzzle(givens, rules, regions, fog)
   const progress = readCoachProgress(data, givens)
-  const title = publication?.title ?? artwork?.title ?? textClues?.title ?? (sandwichRegionMatched && 'Outside of the Box') ?? (entropyBreaks && 'Entropic Spiral') ??
+  const title = publication?.title ?? artwork?.title ?? textClues?.title ?? (sandwichRegionMatched ? 'Outside of the Box' : undefined) ?? (entropyBreaks && 'Entropic Spiral') ??
     (entropyGroupOrder && 'Entropic Order') ?? fillTitle ??
     (authoredAsnFXSums ? 'X sums #3' : rawQuadArrows ? 'Quad-Arrows' : insideGrid ? 'Code Cracker' : lettered ? 'Sandwich Roll ;)' : undefined)
   const authoredArtwork = [...(artwork?.artwork ?? []), ...(textClues?.artwork ?? []), ...cageCaptionOffsets, ...ruleArtwork]
