@@ -2,10 +2,12 @@ import type { Candidate, DeductionAction, DeductionMatch, HintChoice, ProofPatte
 
 export const TECHNIQUE_FINDER_TITLE = 'Techniques'
 
+export const CLASSIC_SINGLES = ['full-house', 'hidden-single-box', 'naked-single', 'hidden-single'] as const
+
 // Keep each technique in one family. New engine techniques automatically appear
 // in "Other techniques" until a more specific category is added.
 export const ANALYSIS_GROUPS = [
-  { title: 'Singles', techniques: ['full-house', 'hidden-single-box', 'naked-single', 'hidden-single'] },
+  { title: 'Singles', techniques: CLASSIC_SINGLES },
   { title: 'Candidate restrictions', techniques: [
     'parity', 'digit-restriction', 'row-indexer', 'anti-knight', 'knight-pair-relations', 'anti-king', 'non-consecutive', 'inequality',
     'conditional-neighbor', 'distinct-cells', 'kropki', 'non-consecutive-bivalue',
@@ -157,7 +159,7 @@ export function classicBasicTechniqueCounts(values: string, eliminations?: reado
 
   const covered = new Set<number>()
   const counts: Record<string, { count: number }> = {}
-  for (const technique of ['full-house', 'hidden-single-box', 'naked-single', 'hidden-single']) {
+  for (const technique of CLASSIC_SINGLES) {
     let count = 0
     for (const target of targets.get(technique) ?? []) {
       if (covered.has(target)) continue
@@ -221,6 +223,11 @@ export function filterAnalysisGroups(
     })
     return visible.length ? [{ title, techniques: visible }] : []
   })
+}
+
+/** Include opt-in detectors after the ranked techniques so every visible row gets a count. */
+export function finderTechniqueOrder(catalog: { difficultyOrder: readonly string[]; techniques: readonly { id: string }[] }) {
+  return [...new Set([...catalog.difficultyOrder, ...catalog.techniques.map(({ id }) => id)])]
 }
 
 /** Use the engine catalog, not the display list, as the source of truth.

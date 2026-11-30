@@ -836,6 +836,25 @@ export const FiveJigsaw: Story = {
     ),
   ],
 }
+export const JigsawWithoutRegionColors: Story = {
+  args: {
+    content: {
+      grid: { size: 3, regions: [[0, 1, 7], [2, 4, 5], [3, 6, 8]] },
+      givens: '0'.repeat(9),
+      values: '0'.repeat(9),
+    },
+  },
+  decorators: [(Story) => <div data-hide-jigsaw-region-colors=""><Width width={220}><Story /></Width></div>],
+  play: async ({ canvas }) => {
+    const cells = canvas.getAllByRole('gridcell')
+    const background = getComputedStyle(cells[0]).backgroundColor
+    for (const cell of cells) await expect(cell).toHaveStyle({ backgroundColor: background })
+    await expect(cells[1]).toHaveStyle({ borderRightWidth: '3px' })
+    const labels = canvas.getAllByText('A', { exact: true })
+    await expect(labels).toHaveLength(2)
+    for (const label of labels) await expect(label).toBeVisible()
+  },
+}
 export const FiveJigsawHighlights: Story = {
   args: {
     content: {

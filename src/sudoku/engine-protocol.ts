@@ -1,4 +1,5 @@
-import type { Analysis, EnginePayload, EngineRequest, EngineResponse } from './engine.ts'
+import { classicBasicTechniqueCounts } from './puzzle-analysis.ts'
+import type { Analysis, EnginePayload, EngineRequest, EngineResponse, EngineResult, TechniqueCounts, VariantDeduction } from './engine.ts'
 
 export type EngineExports = {
   memory: WebAssembly.Memory
@@ -22,13 +23,33 @@ function validGrid(value: unknown): value is string {
   return typeof value === 'string' && value.length === CELL_COUNT && !/[^0-9.]/.test(value)
 }
 
-function runStructuredRequest(wasm: EngineExports, request: EngineRequest): EnginePayload {
+type ResponsePayload<T extends EngineRequest> = { value: EngineResult<T> } | Extract<EnginePayload, { error: string }>
+
+export function runStructuredRequest<T extends EngineRequest>(wasm: EngineExports, request: T): ResponsePayload<T> {
   const bytes = encoder.encode(JSON.stringify(request))
   const address = wasm.request_buffer(bytes.length)
   new Uint8Array(wasm.memory.buffer, address, bytes.length).set(bytes)
   const length = wasm.run_request()
   const response = new Uint8Array(wasm.memory.buffer, wasm.response_buffer(), length)
-  return JSON.parse(decoder.decode(response)) as EnginePayload
+  return JSON.parse(decoder.decode(response)) as ResponsePayload<T>
+}
+
+/** Assign each candidate to the earliest technique that proves it, regardless of proof order. */
+export function variantTechniqueCounts(hints: VariantDeduction[], order: readonly string[]): TechniqueCounts {
+  const ranks = new Map(order.map((technique, rank) => [technique, rank]))
+  const earliest = new Map<number, number>()
+  for (const { technique, actions } of hints) {
+    const rank = ranks.get(technique)
+    if (rank === undefined) continue
+    for (const action of actions) {
+      const { cell, digit } = 'place' in action ? action.place : action.eliminate
+      const target = cell * 9 + digit
+      if (rank < (earliest.get(target) ?? Infinity)) earliest.set(target, rank)
+    }
+  }
+  const counts = Object.fromEntries(order.map(technique => [technique, { count: 0 }]))
+  for (const rank of earliest.values()) counts[order[rank]].count++
+  return counts
 }
 
 export function createEngineHandler(load: () => Promise<EngineExports>) {
@@ -43,7 +64,16 @@ export function createEngineHandler(load: () => Promise<EngineExports>) {
     }
 
     try {
+      if (request.type === 'classic-single-counts') {
+        return { id, value: classicBasicTechniqueCounts(request.values.replaceAll('.', '0'), request.eliminations) }
+      }
+
       const wasm = await (engine ??= load())
+      if (request.type === 'variant-technique-counts') {
+        const result = runStructuredRequest(wasm, { type: 'variant', operation: 'hints', position: request.position,
+          visibility: request.visibility, techniqueOrder: request.techniqueOrder, limit: 0xffff_ffff } as const)
+        return 'error' in result ? { id, ...result } : { id, value: variantTechniqueCounts(result.value, request.techniqueOrder) }
+      }
       const boardView = () => new Uint8Array(wasm.memory.buffer, wasm.board_buffer(), CELL_COUNT)
       if (request.type === 'generate') {
         if (!wasm.generate_board) return { id, code: 'unsupported-capability', error: 'This engine build does not include puzzle generation.' }

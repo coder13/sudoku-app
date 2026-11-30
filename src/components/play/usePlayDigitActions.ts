@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { candidateCount, digitsFromMask, hasCandidate, onlyCandidate, paintCandidateGroup, type Game } from '../../sudoku/game'
 import { defaultDigitHighlight, type DigitHighlight } from '../../sudoku/play-session'
-import { previewPinnedDigit, togglePinnedDigit, type DigitHighlightMatch } from '../../sudoku/highlighting'
+import { togglePinnedDigit, type DigitHighlightMatch } from '../../sudoku/highlighting'
 
 type Options = {
   puzzle: { gridSize: number }
@@ -67,7 +67,7 @@ export function usePlayDigitActions({ puzzle: { gridSize }, selection, capabilit
 
   function toggleDigitHighlight(digit: number, match: DigitHighlightMatch) {
     if (cellDrivenHighlight) setSelected([])
-    if (showPinnedDigitPreview(digit)) return
+    if (toggleDigitIfPinned(digit, match)) return
     const previous = selectedDigit ? 1 << (selectedDigit - 1) : 0
     if (brush !== null) {
       const currentMask = highlightedDigitMask || previous
@@ -90,9 +90,9 @@ export function usePlayDigitActions({ puzzle: { gridSize }, selection, capabilit
     setEraseMode(false)
   }
 
-  function showPinnedDigitPreview(digit: number) {
+  function toggleDigitIfPinned(digit: number, match?: DigitHighlightMatch) {
     if (!pinnedDigitMask || digit < 1 || digit > gridSize) return false
-    setDigitHighlight(current => previewPinnedDigit(current, digit))
+    setDigitHighlight(current => togglePinnedDigit(current, digit, null, match))
     setSelectedDigit(null)
     setHighlightCandidatePairs(false)
     return true
@@ -111,7 +111,7 @@ export function usePlayDigitActions({ puzzle: { gridSize }, selection, capabilit
     showDigitHighlights,
     toggleDigitHighlight,
     pinDigit,
-    showPinnedDigitPreview,
+    toggleDigitIfPinned,
     changeDigitHighlightMatch,
   }
 }

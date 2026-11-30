@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties, type MouseEvent } from 'react'
 import { Pin } from 'lucide-react'
-import { candidateCount, COLORS, DIGITS, hasCandidate, placedDigitCounts } from '../sudoku/game'
+import { COLORS, DIGITS, hasCandidate, placedDigitCounts } from '../sudoku/game'
 import { colorCursor } from './color-cursor'
 import { colorTone, colorToneStyle } from './color-tone'
 import { PuzzleKeypad } from './PuzzleKeypad'
@@ -18,6 +18,7 @@ export function DigitSelector(props: DigitSelectorProps) {
   const highlightEnabled = !props.layout.disabled && !props.tools.chainDrawing
   const togglePin = highlightEnabled ? props.digits.onTogglePinnedDigit : undefined
   const toggleDigitHighlight = togglePin ?? (highlightEnabled ? props.digits.onToggleDigitHighlight : undefined)
+  const tapToPin = togglePin && Boolean(props.digits.pinnedDigitMask) && props.digits.digitPaintColor === undefined
   const canHighlightDigits = Boolean(toggleDigitHighlight)
   const highlightedDigitMask = props.digits.highlightedDigitMask ?? 0
   const digitHold = useTouchHold(canHighlightDigits, Boolean(togglePin))
@@ -30,6 +31,8 @@ export function DigitSelector(props: DigitSelectorProps) {
     if (toggleDigitHighlight && (event.shiftKey || event.ctrlKey || event.metaKey)) {
       digitHold.rememberClick(event.currentTarget)
       toggleDigitHighlight(digit, event.shiftKey ? 'any' : 'all')
+    } else if (tapToPin) {
+      togglePin(digit)
     } else if (!props.tools.chainDrawing && props.digits.digitPaintColor !== undefined) {
       props.digits.onPaintDigit?.(digit)
     } else if (!props.tools.chainDrawing && props.digits.mode === 'color') {
@@ -84,7 +87,7 @@ export function DigitSelector(props: DigitSelectorProps) {
           const candidateColorLabel = mixedCandidateColors?.length
             ? `, candidates colored ${mixedCandidateColors.map(({ color, count }) => `${count} ${COLORS[color - 1].toLowerCase()}`).join(' and ')}${unpaintedCandidateCount ? `; ${unpaintedCandidateCount} uncolored` : ''} of ${candidateColorSummary!.candidateCount}`
             : ''
-          const digitLabel = props.tools.chainDrawing
+          const digitLabel = tapToPin ? `${pinned ? 'Unpin' : 'Pin'} ${digit}` : props.tools.chainDrawing
             ? `${armed ? 'Clear highlight for' : 'Highlight'} ${digit}`
             : props.digits.digitPaintColor === 0
               ? `Erase candidate colors for ${digit}`
@@ -107,7 +110,7 @@ export function DigitSelector(props: DigitSelectorProps) {
               disabled={props.layout.disabled}
               data-no-panel-hold={canHighlightDigits || undefined}
               data-pinned-digit={pinned || undefined}
-              title={togglePin ? `Hold to ${pinned ? 'unpin' : 'pin'} ${digit}` : undefined}
+              title={togglePin ? `${tapToPin ? 'Tap' : 'Hold'} to ${pinned ? 'unpin' : 'pin'} ${digit}` : undefined}
               onPointerDown={(event) => digitHold.start(event, toggleDigitHighlight && (() => {
                 if (togglePin) togglePin(digit)
                 else toggleDigitHighlight(digit, props.layout.compact ? props.digits.digitHighlightMatch ?? 'all' : 'all')

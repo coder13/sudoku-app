@@ -104,6 +104,14 @@ export function SizeSettings({ appearance, setAppearance, inputSize, setInputSiz
         </span>
       </label>
       <label className="settings-select settings-select-inline">
+        <strong>Jigsaw region colors</strong>
+        <SelectControl value={appearance.showJigsawRegionColors ? 'colored' : 'none'}
+          onChange={event => setAppearance({ ...appearance, showJigsawRegionColors: event.currentTarget.value === 'colored' })}>
+          <option value="colored">Colored</option>
+          <option value="none">No color</option>
+        </SelectControl>
+      </label>
+      <label className="settings-select settings-select-inline">
         <span><strong>Puzzle controls position</strong><small>Place the difficulty, timer, pause button, and puzzle menu above or below the grid.</small></span>
         <SelectControl aria-label="Puzzle controls position" value={appearance.puzzleControlsPosition}
           onChange={(event) => setAppearance({ ...appearance, puzzleControlsPosition: event.target.value === 'bottom' ? 'bottom' : 'top' })}>

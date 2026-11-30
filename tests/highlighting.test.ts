@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { activeHighlightDigit, defaultDigitHighlight, functionKeyDigit, givenDigitAt, nextIncompleteDigit, onlyGivensSelected,
-  previewPinnedDigit, readDigitHighlight, togglePinnedDigit } from '../src/sudoku/highlighting.ts'
+  readDigitHighlight, togglePinnedDigit } from '../src/sudoku/highlighting.ts'
 import { HIGHLIGHT_KEY, readPreferences } from '../src/sudoku/preferences.ts'
 
 test('a selected placed digit drives matching candidate highlights', () => {
@@ -58,24 +58,21 @@ test('older highlight preferences keep the automatic toggles and discard the can
   })
 })
 
-test('pinned digits stay highlighted while each tap replaces the preview digit', () => {
-  const pinTwo = togglePinnedDigit(defaultDigitHighlight, 2)
-  const previewFive = previewPinnedDigit(pinTwo, 5)
-  assert.deepEqual(previewFive, { mask: 18, pinnedMask: 2, previewDigit: 5, match: 'all' })
-  assert.equal(previewPinnedDigit(previewFive, 5), previewFive)
-  const previewSeven = previewPinnedDigit(previewFive, 7)
-  assert.deepEqual(previewSeven, { mask: 66, pinnedMask: 2, previewDigit: 7, match: 'all' })
-  const pinSeven = togglePinnedDigit(previewSeven, 7)
-  assert.deepEqual(pinSeven, { mask: 66, pinnedMask: 66, match: 'all' })
-  assert.deepEqual(previewPinnedDigit(previewPinnedDigit(pinSeven, 4), 2), pinSeven)
-  assert.deepEqual(togglePinnedDigit(pinSeven, 7), pinTwo)
-  assert.deepEqual(togglePinnedDigit(pinTwo, 2), defaultDigitHighlight)
+test('the first pin includes the current selection and each tap toggles a pin until none remain', () => {
+  const pins = togglePinnedDigit(defaultDigitHighlight, 4, 2)
+  assert.deepEqual(pins, { mask: 10, pinnedMask: 10, match: 'all' })
+  assert.deepEqual(togglePinnedDigit({ mask: 3, match: 'any' }, 2), { mask: 3, pinnedMask: 3, match: 'any' })
+  const addSeven = togglePinnedDigit(pins, 7)
+  assert.deepEqual(addSeven, { mask: 74, pinnedMask: 74, match: 'all' })
+  const onlyTwo = togglePinnedDigit(togglePinnedDigit(addSeven, 7), 4)
+  assert.deepEqual(onlyTwo, { mask: 2, pinnedMask: 2, match: 'all' })
+  assert.deepEqual(togglePinnedDigit(onlyTwo, 4), pins)
+  assert.deepEqual(togglePinnedDigit(onlyTwo, 2), defaultDigitHighlight)
 })
 
-test('saving pins retains the preview and keeps older digit highlights readable', () => {
-  const pinThree = togglePinnedDigit(defaultDigitHighlight, 3, 1, 'any')
-  assert.deepEqual(pinThree, { mask: 5, pinnedMask: 4, previewDigit: 1, match: 'any' })
-  assert.deepEqual(readDigitHighlight({ ...pinThree, mask: 0 }), pinThree)
-  assert.deepEqual(togglePinnedDigit(pinThree, 3), { mask: 1, match: 'any' })
+test('existing saved pins and their preview become one pinned selection', () => {
+  const pins = { mask: 5, pinnedMask: 5, match: 'any' } as const
+  assert.deepEqual(readDigitHighlight({ mask: 5, pinnedMask: 4, previewDigit: 1, match: 'any' }), pins)
+  assert.deepEqual(readDigitHighlight(pins), pins)
   assert.deepEqual(readDigitHighlight({ mask: 80, match: 'all' }), { mask: 80, match: 'all' })
 })

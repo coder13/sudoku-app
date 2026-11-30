@@ -142,7 +142,7 @@ import { useGridClickAway } from './useGridClickAway'
 import { Modal } from './Modal'
 import { MotionSurface, usePresence } from './Presence'
 import { PuzzleCheckResult, type DialogResult } from './PuzzleCheckResult'
-import { PuzzleAnalysisContents } from './PuzzleAnalysis'
+import { PuzzleAnalysisContents, usePuzzleTechniqueReport } from './PuzzleAnalysis'
 import { PuzzleDetails } from './PuzzleDetails'
 import { PuzzleSessionDialogs } from './PuzzleSessionDialogs'
 import { PlayStageLayers } from './PlayStageLayers'
@@ -851,7 +851,7 @@ export function Worktable({
     showDigitHighlights,
     toggleDigitHighlight,
     pinDigit,
-    showPinnedDigitPreview,
+    toggleDigitIfPinned,
     changeDigitHighlightMatch,
   } = usePlayDigitActions({
     puzzle: { gridSize },
@@ -1193,7 +1193,7 @@ export function Worktable({
     actions: {
       edit,
       clearHighlightedDigits,
-      showPinnedDigitPreview,
+      toggleDigitIfPinned,
       paintCandidateDigits,
       changeHintVisuals,
       leaveChainInput,
@@ -1882,7 +1882,7 @@ export function Worktable({
       } else if (!draft && !shortcut && highlightedDigit) {
         event.preventDefault()
         if (cellDrivenHighlight) setSelected([])
-        if (showPinnedDigitPreview(highlightedDigit)) return
+        if (toggleDigitIfPinned(highlightedDigit)) return
         clearHighlightedDigits()
         setHighlightCandidatePairs(false)
         setSelectedDigit(highlightedDigit)
@@ -2486,8 +2486,9 @@ export function Worktable({
   function openBoardContext(target: EventTarget, point?: { x: number; y: number }) {
     if (!boardContextAvailable || !(target instanceof Element)) return false
     const cell = target.closest<HTMLElement>('[role="gridcell"][data-cell]')
-    if (!cell || !boardRef.current?.contains(cell) || cell.dataset.fogged === 'true') return false
+    if (!cell || !boardRef.current?.contains(cell)) return false
     const index = Number(cell.dataset.cell)
+    if (fog && !fog.cells.has(index)) return false
     const cells = selected.includes(index) ? selected : [index]
     const bounds = cell.getBoundingClientRect()
     setBoardContext({ anchor: { ...(point ?? { x: bounds.left, y: bounds.bottom }), focusTarget: cell }, cells })
@@ -3265,12 +3266,13 @@ export function Worktable({
   )
   // An empty fragment keeps the dock slot mounted while the puzzle is paused.
   const pausedPanel = <></>
+  const techniqueReport = usePuzzleTechniqueReport(game, openPuzzlePanels.includes('techniques') && !game.paused, solved)
   const techniquesPanel = game.paused ? (
     pausedPanel
   ) : draft ? (
     <p className="analysis-empty">Available after starting the puzzle.</p>
   ) : (
-    <PuzzleAnalysisContents game={game} onSelectTechnique={showTechniqueHints} />
+    <PuzzleAnalysisContents game={game} model={techniqueReport} onSelectTechnique={showTechniqueHints} />
   )
   const solutionPathPanel = game.paused ? (
     pausedPanel

@@ -533,7 +533,7 @@ test('linked devices sync saved play preferences and puzzle button order', async
   } finally { sqlite.close() }
 })
 
-test('solving options, candidate size, and puzzle border sync through their existing settings groups', async () => {
+test('solving and puzzle appearance settings sync between linked devices', async () => {
   const { sqlite, creator, phone, second, computer } = await library()
   try {
     const a = client(creator, phone), b = client(second, computer)
@@ -546,7 +546,7 @@ test('solving options, candidate size, and puzzle border sync through their exis
 
     a.storage.setItem(ADVANCED_MODE_KEY, JSON.stringify({ ...defaults.advancedModes,
       autoRemoveCandidates: false, autoPlaceNakedSingles: true, keypadProgress: 'count' }))
-    a.storage.setItem(APPEARANCE_KEY, JSON.stringify({ candidateTextSize: 115, puzzleBorderWidth: 5 }))
+    a.storage.setItem(APPEARANCE_KEY, JSON.stringify({ candidateTextSize: 115, puzzleBorderWidth: 5, showJigsawRegionColors: false }))
     a.storage.setItem(ERROR_MODE_KEY, 'all')
     await a.run(); await b.run()
     const received = readPreferences(b.storage)
@@ -555,6 +555,7 @@ test('solving options, candidate size, and puzzle border sync through their exis
     assert.equal(received.advancedModes.keypadProgress, 'count')
     assert.equal(received.appearance.candidateTextSize, 115)
     assert.equal(received.appearance.puzzleBorderWidth, 5)
+    assert.equal(received.appearance.showJigsawRegionColors, false)
     assert.equal(received.errorMode, 'all')
   } finally { sqlite.close() }
 })

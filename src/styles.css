@@ -1647,7 +1647,17 @@ svg { flex-shrink: 0; }
 [data-region-color="8"] { --region-cell-bg: color-mix(in srgb, light-dark(#f4dddb, #4b3030) 20%, var(--board-bg)); }
 [data-region-color="9"] { --region-cell-bg: color-mix(in srgb, light-dark(#dbe6f6, #2d3a50) 20%, var(--board-bg)); }
 :root[data-theme="ocean"][data-color-mode="light"] [data-region-color="1"] { --region-cell-bg: color-mix(in srgb, var(--extra-house-bg) 20%, var(--board-bg)); }
-.cell[data-region-color] { --variant-cell-bg: var(--region-cell-bg); --related-cell-variant-tint: 20%; }
+.cell[data-region-color]:where(:not([data-hide-jigsaw-region-colors] *), [data-partial-regions] *) { --variant-cell-bg: var(--region-cell-bg); --related-cell-variant-tint: 20%; }
+.jigsaw-region-label { display: none; }
+[data-hide-jigsaw-region-colors] .cell > .jigsaw-region-label {
+  display: block;
+  position: absolute;
+  inset-block-start: 2%;
+  inset-inline-end: 4%;
+  font-size: .32em;
+  color: var(--board-ink);
+  pointer-events: none;
+}
 .cell[data-house-fill] { --variant-cell-bg: var(--extra-house-bg); }
 .cell:last-child { border-right: 0; }
 .grid-row:last-child .cell { border-bottom: 0; }
@@ -1995,27 +2005,27 @@ svg { flex-shrink: 0; }
   opacity: 1;
 }
 
-.board-body:has(> .board-links) .cell:focus-visible:has([data-mark]),
-.board-body:has(> .board-links) :is(.candidate-marks, .center-marks):has(> [data-mark]) {
+.board-body[data-has-board-links] .cell:focus-visible:has([data-mark]),
+.board-body[data-has-board-links] :is(.candidate-marks, .center-marks):has(> [data-mark]) {
   z-index: auto;
 }
-.board-body:has(> .board-links) :is(.candidate-marks, .center-marks) > [data-mark] {
+.board-body[data-has-board-links] :is(.candidate-marks, .center-marks) > [data-mark] {
   z-index: 4;
 }
 /* Clear a gap around marked candidates that a link crosses. */
-.board-body:has(> .board-links) .candidate-marks > [data-mark="ring"] {
+.board-body[data-has-board-links] .candidate-marks > [data-mark="ring"] {
   -webkit-text-stroke: .24em var(--candidate-ring-fill, var(--cell-fill));
   paint-order: stroke fill;
 }
-.board-body:has(> .board-links) .center-marks > [data-mark="ring"] {
+.board-body[data-has-board-links] .center-marks > [data-mark="ring"] {
   -webkit-text-stroke: .24em var(--candidate-ring-fill, var(--center-note-bg));
   paint-order: stroke fill;
 }
-.board-body:has(> .board-links) .board-candidate[data-mark="strike"] {
+.board-body[data-has-board-links] .board-candidate[data-mark="strike"] {
   -webkit-text-stroke: .24em var(--cell-fill);
   paint-order: stroke fill;
 }
-.board-body:has(> .board-links) .center-marks > [data-mark="strike"] { -webkit-text-stroke-color: var(--center-note-bg); }
+.board-body[data-has-board-links] .center-marks > [data-mark="strike"] { -webkit-text-stroke-color: var(--center-note-bg); }
 .chain-sketch .chain-candidate[data-mark="strike"] { background: transparent; box-shadow: none; }
 .board-authored-artwork, .board-quick-draw, .board-links, .board-outside-clues {
   position: absolute;
@@ -2031,7 +2041,7 @@ svg { flex-shrink: 0; }
 .board-quick-draw[data-cropped] { overflow: hidden; clip-path: none; }
 .board-link-target { pointer-events: stroke; cursor: pointer; }
 .board-links [data-board-fade="exit"] .board-link-target { pointer-events: none; }
-.board-body:has(.board-link-target) .candidate-glyph { position: relative; z-index: 3; }
+.board-body[data-has-board-link-targets] .candidate-glyph { position: relative; z-index: 3; }
 .board-links :is(line, polyline, polygon, marker path) { transition: none; }
 .draft-tip { display: flex; align-items: center; justify-content: center; gap: var(--space-8); width: calc(var(--board-frame-width) - var(--board-guide-width)); margin: var(--space-18) auto 0; translate: var(--board-guide-offset) 0; color: var(--muted); font-size: 0.8125rem; }
 
@@ -4953,6 +4963,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
   pointer-events: none;
 }
 .variant-preview rect[data-region-color] { fill: var(--region-cell-bg); }
+[data-hide-jigsaw-region-colors] .variant-preview rect[data-region-color] { fill: none; }
 .variant-house-fill { fill: var(--extra-house-bg); }
 .variant-inequality-preview-digits text { fill: var(--board-ink); font-size: .62px; text-anchor: middle; dominant-baseline: central; }
 .variant-preview-regions { fill: none; stroke: var(--grid-strong); stroke-width: .23; }

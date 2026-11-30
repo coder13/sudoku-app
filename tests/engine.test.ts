@@ -100,3 +100,13 @@ test('a solver-only worker rejects generation and keeps validation available', a
   assert.deepEqual(await handle({ id: 2, request: { type: 'analyze', values: STARTER } }), { id: 2, value: 'unique' })
   assert.equal(loads, 1)
 })
+
+test('the worker counts classic singles without loading Wasm', async () => {
+  let loads = 0
+  const handle = createEngineHandler(async () => { loads++; throw new Error('Unexpected Wasm request') })
+  const values = '.34678912672195348198342567859761423426853791713924856961537284287419635345286179'
+  assert.deepEqual(await handle({ id: 1, request: { type: 'classic-single-counts', values } }), {
+    id: 1, value: { 'full-house': { count: 1 }, 'hidden-single-box': { count: 0 }, 'naked-single': { count: 0 }, 'hidden-single': { count: 0 } },
+  })
+  assert.equal(loads, 0)
+})

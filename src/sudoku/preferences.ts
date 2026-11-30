@@ -41,6 +41,7 @@ export type AppearancePreferences = {
   darkTheme: ThemeId
   flatAppearance: boolean
   showGuides: boolean
+  showJigsawRegionColors: boolean
   puzzleBorderWidth: typeof PUZZLE_BORDER_WIDTHS[number]
   mobilePuzzleTopSpace: number
   mobilePuzzleShrink: number
@@ -78,6 +79,7 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
   darkTheme: DEFAULT_DARK_THEME,
   flatAppearance: false,
   showGuides: false,
+  showJigsawRegionColors: true,
   puzzleBorderWidth: 2,
   mobilePuzzleTopSpace: 0,
   mobilePuzzleShrink: 0,
@@ -172,6 +174,7 @@ export function readPreferences(storage?: Pick<Storage, 'getItem'>) {
         darkTheme: darkTheme && THEME_IDS_SET.has(darkTheme) ? darkTheme : DEFAULT_APPEARANCE.darkTheme,
         flatAppearance: savedAppearance.flatAppearance === true,
         showGuides: savedAppearance.showGuides === true,
+        showJigsawRegionColors: savedAppearance.showJigsawRegionColors !== false,
         puzzleBorderWidth: PUZZLE_BORDER_WIDTHS.find(width => width === savedAppearance.puzzleBorderWidth) ?? DEFAULT_APPEARANCE.puzzleBorderWidth,
         mobilePuzzleTopSpace: typeof savedAppearance.mobilePuzzleTopSpace === 'number' && Number.isFinite(savedAppearance.mobilePuzzleTopSpace)
           ? Math.max(-256, savedAppearance.mobilePuzzleTopSpace) : DEFAULT_APPEARANCE.mobilePuzzleTopSpace,

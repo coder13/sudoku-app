@@ -1,9 +1,10 @@
-import { cloneElement, memo, useCallback, useEffect, useRef, useState, type ReactElement, type TransitionEvent } from 'react'
+import { cloneElement, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type TransitionEvent } from 'react'
 import { afterBoardFade, finishBoardFade } from './board-mark-cleanup'
 
 const EXIT_CLEANUP_FALLBACK_MS = 250
 
 type FadeProps = {
+  'data-has-link-target'?: boolean
   'data-board-fade'?: 'enter' | 'exit'
   'aria-hidden'?: boolean
   inert?: boolean
@@ -13,8 +14,8 @@ type FadeProps = {
 export type BoardMark = ReactElement<FadeProps>
 type ExitingMark = { item: BoardMark }
 
-// Stable items and group props skip unrelated board updates; fade state still updates normally.
-export const BoardMarks = memo(function BoardMarks({ items, group }: { items: BoardMark[]; group?: ReactElement }) {
+/** Include exiting marks until their fade ends, even if the last live mark disappears. */
+export function useBoardMarks(items: BoardMark[]) {
   const [previous, setPrevious] = useState(items)
   const [entering, setEntering] = useState<Set<BoardMark['key']>>(() => new Set())
   const [exiting, setExiting] = useState<ExitingMark[]>([])
@@ -65,7 +66,7 @@ export const BoardMarks = memo(function BoardMarks({ items, group }: { items: Bo
 
   useEffect(() => () => { cancelCompletion.current?.() }, [])
 
-  const marks = [
+  return useMemo(() => [
     ...exiting.map((mark) => cloneElement(mark.item, {
       'data-board-fade': 'exit',
       'aria-hidden': true,
@@ -77,6 +78,10 @@ export const BoardMarks = memo(function BoardMarks({ items, group }: { items: Bo
       },
     })),
     ...items.map((item) => entering.has(item.key) ? cloneElement(item, { 'data-board-fade': 'enter' }) : item),
-  ]
+  ], [items, entering, exiting, removeFinished])
+}
+
+export const BoardMarks = memo(function BoardMarks({ items, group }: { items: BoardMark[]; group?: ReactElement }) {
+  const marks = useBoardMarks(items)
   return group && marks.length ? cloneElement(group, undefined, marks) : marks
 })

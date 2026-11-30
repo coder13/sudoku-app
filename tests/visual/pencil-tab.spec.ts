@@ -109,7 +109,7 @@ test('selecting several digits keeps the current input mode', async ({ page }) =
   await expect(grid).toHaveAccessibleDescription('Pencil mode')
 })
 
-test('touch holds pin digits and taps replace the candidate combination on the grid', async ({ page }) => {
+test('after the first hold, keypad taps add and remove pins until the final pin is cleared', async ({ page }) => {
   await page.goto('/iframe.html?id=large-play-worktable--starter&viewMode=story')
   const pad = page.getByRole('group', { name: 'Digit pad' })
   const key = (digit: number) => pad.locator('.key').filter({ hasText: new RegExp(`^${digit}$`) })
@@ -134,16 +134,17 @@ test('touch holds pin digits and taps replace the candidate combination on the g
 
   await hold(2, true)
   await key(4).tap()
+  await expect(pad.locator('[data-pinned-digit]')).toHaveText(['2', '4'])
   await expect(cell).toHaveAccessibleName(/highlighted for candidates 2, 4/)
   await key(7).tap()
-  await expect(cell).not.toHaveAccessibleName(/highlighted for candidates/)
-  await expect(pad.locator('.key[aria-pressed="true"]')).toHaveText(['2', '7'])
-  await hold(7, true)
+  await expect(pad.locator('[data-pinned-digit]')).toHaveText(['2', '4', '7'])
+  await key(7).tap()
   await key(4).tap()
-  await expect(pad.locator('.key[aria-pressed="true"]')).toHaveText(['2', '4', '7'])
-  await hold(7, false)
-  await expect(cell).toHaveAccessibleName(/highlighted for candidates 2, 4/)
-  await page.getByRole('button', { name: 'Clear digit highlights' }).tap()
+  await expect(pad.locator('[data-pinned-digit]')).toHaveText(['2'])
+  await key(7).tap()
+  await expect(pad.locator('[data-pinned-digit]')).toHaveText(['2', '7'])
+  await key(2).tap()
+  await key(7).tap()
   await expect(pad.locator('.key[data-pinned-digit], .key[aria-pressed="true"]')).toHaveCount(0)
   await expect(cell.locator('.board-candidate')).toHaveText(['2', '4'])
 })

@@ -19,7 +19,7 @@ import {
 import { sizedXSumSide } from '../sudoku/sized-linked-double-arrow'
 import type { Candidate, SizedConstraintRule, SizedVariantPosition, VariantPuzzle, VariantRule } from '../sudoku/engine'
 import { candidateCount, cellColorShades, COLORS, DIGITS, hasCandidate, marksOf, peer, type CandidateLayout, type ColorTarget, type Position } from '../sudoku/game'
-import { jigsawMembership, jigsawRegionColors, CLASSIC_GRID, type SizedGrid } from '../sudoku/grid'
+import { jigsawMembership, jigsawRegionColors, jigsawRegionPieceLabels, CLASSIC_GRID, type SizedGrid } from '../sudoku/grid'
 import { activeHighlightDigit, type DigitHighlightMatch } from '../sudoku/highlighting'
 import { DEFAULT_HIGHLIGHT_PREFERENCES, type HighlightPreferences } from '../sudoku/preferences'
 import type { PuzzleInputMode } from '../sudoku/puzzle-input-mode'
@@ -31,7 +31,7 @@ import { OutsideClues } from './OutsideClues'
 import { cloneLayout } from '../sudoku/clone'
 import { AlgebraicCages, LinkedDoubleArrowClues, SizedRuleClues, VariantClues, XSumDotClues, cageLabelInset } from './VariantClues'
 import { sizedRuleClueLabels, variantCellLabels } from './VariantClueLabels'
-import { boardGroupDescription, boardGroups, BoardArtwork, BoardLinks, BoardQuickDraw, mergeBoardAnnotations, type BoardAnnotations, type BoardRegion } from './BoardAnnotations'
+import { boardGroupDescription, boardGroups, BoardArtwork, useBoardLinkOverlay, BoardQuickDraw, mergeBoardAnnotations, type BoardAnnotations, type BoardRegion } from './BoardAnnotations'
 import type { AuthoredMark } from '../sudoku/authored-artwork'
 import { BoardMarks, type BoardMark } from './BoardMarks'
 import { useTouchHold } from './useTouchHold'
@@ -384,6 +384,9 @@ export function Board(props: BoardProps) {
   )
   const wrapAround = 'regions' in grid && grid.wrapAround === true
   const regionColors = useMemo(() => regionsAt && jigsawRegionColors(regionsAt, gridSize, wrapAround), [regionsAt, gridSize, wrapAround])
+  const jigsawRegions = 'regions' in grid ? grid.regions : regions?.type === 'jigsaw' ? regions.regions : undefined
+  const regionPieceLabels = useMemo(() => jigsawRegions && !wrapAround ? jigsawRegionPieceLabels(jigsawRegions, gridSize) : undefined,
+    [jigsawRegions, gridSize, wrapAround])
   const rectangularBoxes = !regionsAt && 'boxRows' in grid
   const cellClues = useMemo(() => (variantRules ? variantCellLabels(variantRules, variantPuzzle?.regions) : undefined), [variantRules, variantPuzzle?.regions])
   const fragments = useMemo(() => (clipCells && drawingRules ? fogFragmentLabels(drawingRules, clipCells) : undefined), [clipCells, drawingRules])
@@ -574,6 +577,7 @@ export function Board(props: BoardProps) {
           cageTotal,
           regionAtCell,
           regionColor: regionAtCell === undefined ? undefined : regionColors?.[regionAtCell],
+          regionPieceLabel: regionPieceLabels?.get(index),
           wrapTop: Boolean(wrapAround && regionsAt && row === 1 && regionAtCell === regionsAt[(gridSize - 1) * gridSize + column - 1]),
           wrapRight: Boolean(wrapAround && regionsAt && column === gridSize && regionAtCell === regionsAt[index - gridSize + 1]),
           wrapBottom: Boolean(wrapAround && regionsAt && row === gridSize && regionAtCell === regionsAt[column - 1]),
@@ -598,6 +602,7 @@ export function Board(props: BoardProps) {
       boxColumns,
       regionsAt,
       regionColors,
+      regionPieceLabels,
       wrapAround,
       houseFills,
       linkCounts,
@@ -811,6 +816,11 @@ export function Board(props: BoardProps) {
     ]
   )
 
+  const linkOverlay = useBoardLinkOverlay({
+    links: annotations?.links, groups: annotations?.groups, region: visibleRegion, candidateInsets,
+    onSelect: onLinkSelect ? boardEvents.onLinkSelect : undefined,
+  })
+
   return (
     <div
       className={`board-frame ${showGuides ? '' : 'guides-hidden'}${hasOutside ? ' has-outside-clues' : ''}${hasOutsideArtwork ? ' has-outside-artwork' : ''}`}
@@ -834,6 +844,9 @@ export function Board(props: BoardProps) {
       <div
         className={`board-body${variantPuzzle || algebraicCages?.length || sizedRules?.length ? ' variant-board' : ''}${regionsAt ? ' jigsaw-board' : ''}${houseFills.size ? ' shaded-houses-board' : ''}`}
         data-board-body
+        data-has-board-links={linkOverlay.element ? true : undefined}
+        data-has-board-link-targets={linkOverlay.hasTargets || undefined}
+        data-partial-regions={regions?.type === 'partial' && !jigsawRegions ? true : undefined}
         data-chain-eraser={eraseChainNodes || undefined}
         data-highlighted-rule={highlightedRule ?? undefined}
         data-input-mode={modeBorder}
@@ -901,13 +914,7 @@ export function Board(props: BoardProps) {
         {linkedDoubleArrows.length > 0 && <MemoLinkedDoubleArrowClues rules={linkedDoubleArrows} size={gridSize} hidden={overlay?.visible} />}
         {xSumDots.length > 0 && <MemoXSumDotClues rules={xSumDots} size={gridSize} hidden={overlay?.visible} />}
         {showImportedAnnotations && position?.importedDrawings && <BoardQuickDraw drawings={position.importedDrawings} region={visibleRegion} hidden={overlay?.visible} />}
-        <BoardLinks
-          links={annotations?.links}
-          groups={annotations?.groups}
-          region={visibleRegion}
-          candidateInsets={candidateInsets}
-          onSelect={onLinkSelect ? boardEvents.onLinkSelect : undefined}
-        />
+        {linkOverlay.element}
         {overlay && (
           <div className="board-overlay" aria-hidden={!overlay.visible || undefined} inert={!overlay.visible || undefined} data-no-panel-hold>
             {overlay.content}
