@@ -19,7 +19,7 @@ import {
 import { sizedXSumSide } from '../sudoku/sized-linked-double-arrow'
 import type { Candidate, SizedConstraintRule, SizedVariantPosition, VariantPuzzle, VariantRule } from '../sudoku/engine'
 import { candidateCount, cellColorShades, COLORS, DIGITS, hasCandidate, marksOf, peer, type CandidateLayout, type ColorTarget, type Position } from '../sudoku/game'
-import { jigsawMembership, jigsawRegionColors, CLASSIC_GRID, type SizedGrid } from '../sudoku/grid'
+import { jigsawMembership, jigsawRegionColors, jigsawRegionPieceLabels, CLASSIC_GRID, type SizedGrid } from '../sudoku/grid'
 import { activeHighlightDigit, type DigitHighlightMatch } from '../sudoku/highlighting'
 import { DEFAULT_HIGHLIGHT_PREFERENCES, type HighlightPreferences } from '../sudoku/preferences'
 import type { PuzzleInputMode } from '../sudoku/puzzle-input-mode'
@@ -384,6 +384,9 @@ export function Board(props: BoardProps) {
   )
   const wrapAround = 'regions' in grid && grid.wrapAround === true
   const regionColors = useMemo(() => regionsAt && jigsawRegionColors(regionsAt, gridSize, wrapAround), [regionsAt, gridSize, wrapAround])
+  const jigsawRegions = 'regions' in grid ? grid.regions : regions?.type === 'jigsaw' ? regions.regions : undefined
+  const regionPieceLabels = useMemo(() => jigsawRegions && !wrapAround ? jigsawRegionPieceLabels(jigsawRegions, gridSize) : undefined,
+    [jigsawRegions, gridSize, wrapAround])
   const rectangularBoxes = !regionsAt && 'boxRows' in grid
   const cellClues = useMemo(() => (variantRules ? variantCellLabels(variantRules, variantPuzzle?.regions) : undefined), [variantRules, variantPuzzle?.regions])
   const fragments = useMemo(() => (clipCells && drawingRules ? fogFragmentLabels(drawingRules, clipCells) : undefined), [clipCells, drawingRules])
@@ -574,6 +577,7 @@ export function Board(props: BoardProps) {
           cageTotal,
           regionAtCell,
           regionColor: regionAtCell === undefined ? undefined : regionColors?.[regionAtCell],
+          regionPieceLabel: regionPieceLabels?.get(index),
           wrapTop: Boolean(wrapAround && regionsAt && row === 1 && regionAtCell === regionsAt[(gridSize - 1) * gridSize + column - 1]),
           wrapRight: Boolean(wrapAround && regionsAt && column === gridSize && regionAtCell === regionsAt[index - gridSize + 1]),
           wrapBottom: Boolean(wrapAround && regionsAt && row === gridSize && regionAtCell === regionsAt[column - 1]),
@@ -598,6 +602,7 @@ export function Board(props: BoardProps) {
       boxColumns,
       regionsAt,
       regionColors,
+      regionPieceLabels,
       wrapAround,
       houseFills,
       linkCounts,
@@ -834,6 +839,7 @@ export function Board(props: BoardProps) {
       <div
         className={`board-body${variantPuzzle || algebraicCages?.length || sizedRules?.length ? ' variant-board' : ''}${regionsAt ? ' jigsaw-board' : ''}${houseFills.size ? ' shaded-houses-board' : ''}`}
         data-board-body
+        data-partial-regions={regions?.type === 'partial' && !jigsawRegions ? true : undefined}
         data-chain-eraser={eraseChainNodes || undefined}
         data-highlighted-rule={highlightedRule ?? undefined}
         data-input-mode={modeBorder}

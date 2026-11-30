@@ -36,6 +36,7 @@ export type CellGeometry = {
   cageStyle?: CSSProperties
   regionAtCell?: number
   regionColor?: number
+  regionPieceLabel?: string
   houseFill: boolean
   whispersLinks?: number
   boxEdge: boolean
@@ -404,6 +405,7 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
     {shadeCandidateMask !== undefined && shadeCandidateMask !== 0 && <span className={`shade-candidate-marker shade-candidate-${shadeCandidateMask}`} aria-hidden="true" />}
     {setStyle && <span className="cell-set-tint" aria-hidden="true" style={setStyle} />}
     {cellAnnotation?.referenceHighlight && !setStyle && <span className="cell-reference-wash" aria-hidden="true" />}
+    {!fogged && geometry.regionPieceLabel && <span className="jigsaw-region-label" aria-hidden="true">{geometry.regionPieceLabel}</span>}
     <BoardMarks items={gridItems} group={candidateAction ? INTERACTIVE_CANDIDATE_GROUP : HIDDEN_CANDIDATE_GROUP} />
     <BoardMarks items={labeledItems} />
   </Cell>

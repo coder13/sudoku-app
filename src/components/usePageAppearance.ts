@@ -20,7 +20,8 @@ export function usePageAppearance(appearance: AppearancePreferences, preferences
     root.style.setProperty('--app-text-scale', String(appearance.appTextZoom / 100))
     root.style.setProperty('--puzzle-border-width', appearance.puzzleBorderWidth + 'px')
     root.toggleAttribute('data-flat-appearance', appearance.flatAppearance)
-  }, [appearance.appTextZoom, appearance.flatAppearance, appearance.puzzleBorderWidth, preferencesReady])
+    root.toggleAttribute('data-hide-jigsaw-region-colors', !appearance.showJigsawRegionColors)
+  }, [appearance.appTextZoom, appearance.flatAppearance, appearance.puzzleBorderWidth, appearance.showJigsawRegionColors, preferencesReady])
   useEffect(() => {
     const root = document.documentElement
     root.dataset.colorMode = colorMode
