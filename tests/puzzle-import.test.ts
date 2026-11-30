@@ -31,6 +31,9 @@ const booleanRulesSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles
 const arrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-arrows.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string
 }
+const palindromeSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-palindromes.json', import.meta.url), 'utf8')) as {
+  source: string; title: string; code: string
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -848,6 +851,54 @@ test('official 9×9 F-Puzzles arrows import through JSON, compressed code, and b
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
     arrow: [{ cells: ['R1C1', 'R1C2'], lines: [['R1C1', 'R2C2']] }],
   })), /invalid Arrow/)
+})
+
+test('official F-Puzzles Palindrome lines import with Anti-Knight through all routes', async () => {
+  assert.match(palindromeSource.source, /f-puzzles\.com.*1\.11\.3/)
+  const source = JSON.parse(lzString.decompressFromBase64(palindromeSource.code)!)
+  assert.equal(source.title, '1-2-`21')
+  assert.match(source.ruleset, /The four grey lines are Palindromes\./)
+  assert.match(source.ruleset, /Anti-Knight constraint\./)
+  assert.equal(source.palindrome.length, 4)
+
+  const expectedRules = [
+    { type: 'anti-knight' },
+    { type: 'palindrome', cells: [23, 15, 7] },
+    { type: 'palindrome', cells: [4, 14, 24, 34] },
+    { type: 'palindrome', cells: [72, 64, 56, 48, 40] },
+    { type: 'palindrome', cells: [55, 47] },
+  ]
+  const expectedGivens = '000000000018700000020600000034500000000000000000009200000080030000070040000006500'
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [palindromeSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(palindromeSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(palindromeSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, expectedGivens)
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+    assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  }
+
+  const withoutOptionalRulesText = await detectPuzzle(JSON.stringify({
+    ...source, ruleset: 'Normal Sudoku rules apply.', antiknight: false,
+  }))
+  assert.deepEqual(withoutOptionalRulesText.variant?.puzzle.rules, expectedRules.slice(1))
+
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
+    ruleset: source.ruleset.replace('four grey lines', 'five grey lines'),
+  })), /rules that do not match its clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, antiknight: false })), /rules that do not match its clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
+    palindrome: [{ lines: [['R3C6', 'R2C7', 'R3C6']] }],
+  })), /invalid Palindrome path/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
+    palindrome: [{ ...source.palindrome[0], lines: [...source.palindrome[0].lines, ...source.palindrome[1].lines] }],
+  })), /invalid Palindrome/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, palindrome: [] })), /rules that do not match its clues/)
 })
 
 test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Groups, and Non-Consecutive', async () => {

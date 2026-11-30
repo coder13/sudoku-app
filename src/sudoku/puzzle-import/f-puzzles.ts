@@ -9,7 +9,8 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
-const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'thermometer', 'arrow', 'littlekillersum', 'sandwichsum'])
+const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
+  'thermometer', 'arrow', 'palindrome', 'littlekillersum', 'sandwichsum'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle'])
@@ -27,6 +28,8 @@ const FP_NINE_THERMOMETER = /(?:Digits along thermometers? must increase, starti
 const FP_NINE_FAST_THERMOMETER = /(?:Also,?\s*)?Digits along thermometers? must increase by at least (\d+) at each step(?:\s+\([^)]*\))?\.?/ig
 const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along each thermometer)? must increase by at least (\d+) at each step\.?/ig
 const FP_NINE_ARROW_RULE = /Numbers along (?:an )?arrows? must sum to the number shown in the circled cells\.?/ig
+const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten) )?(?:gray|grey) lines? (?:is|are) palindromes?\b/ig
+const FP_NINE_ANTI_KNIGHT_RULE = /Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)\b/ig
 const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules apply[.!]?\s*$/i
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
 
@@ -337,11 +340,18 @@ function knownJigsawRuleset(text: string, size: number) {
     FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined)
 }
 
-function nineRuleset(value: unknown): { thermometersDeclared: boolean; minStep?: 2 | 3; arrowsDeclared: boolean } | undefined {
-  if (value === undefined || value === null || value === '') return { thermometersDeclared: false, arrowsDeclared: false }
+function nineRuleset(value: unknown): {
+  thermometersDeclared: boolean; minStep?: 2 | 3; arrowsDeclared: boolean
+  palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
+} | undefined {
+  if (value === undefined || value === null || value === '') {
+    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false }
+  }
   if (typeof value !== 'string') return
   const text = value.replace(/\s+/g, ' ').trim()
-  if (!text || PLAIN_RULES.test(text)) return { thermometersDeclared: false, arrowsDeclared: false }
+  if (!text || PLAIN_RULES.test(text)) {
+    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false }
+  }
   const base = FP_NINE_BASE.exec(text)
   if (!base) return
   let remainder = text.slice(base[0].length).trim()
@@ -356,10 +366,25 @@ function nineRuleset(value: unknown): { thermometersDeclared: boolean; minStep?:
   })
   let arrowsDeclared = false
   remainder = remainder.replace(FP_NINE_ARROW_RULE, () => { arrowsDeclared = true; return '' })
+  const palindromeDeclarations: Array<number | undefined> = []
+  remainder = remainder.replace(FP_NINE_PALINDROME_RULE, (_rule, count: string | undefined) => {
+    const words: Record<string, number> = {
+      one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    }
+    const parsed = count === undefined ? undefined : /^\d+$/.test(count) ? Number(count) : words[count.toLowerCase()]
+    palindromeDeclarations.push(parsed)
+    return ''
+  })
+  const antiKnightRules = remainder.match(FP_NINE_ANTI_KNIGHT_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
   const minStep = steps[0]
   if (steps.some(step => step !== minStep) || minStep !== undefined && minStep !== 2 && minStep !== 3 ||
+    palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
+    antiKnightRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
-  return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared }
+  return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared,
+    ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
+    palindromesDeclared: palindromeDeclarations.length === 1, antiKnightDeclared: antiKnightRules.length === 1 }
 }
 
 function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[] {
@@ -413,6 +438,22 @@ function fpNineArrows(value: unknown): VariantRule[] {
     }
   }
   return rules
+}
+
+function fpNinePalindromes(value: unknown): VariantRule[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid Palindromes.')
+  return value.map(clue => {
+    if (!record(clue) || Object.keys(clue).some(key => key !== 'lines') ||
+      !Array.isArray(clue.lines) || clue.lines.length !== 1 || !Array.isArray(clue.lines[0])) {
+      throw new Error('This f-puzzles export has an invalid Palindrome.')
+    }
+    const cells = clue.lines[0].map(cell => fpCellIndex(cell))
+    if (cells.length < 2 || cells.length > 81 || new Set(cells).size !== cells.length) {
+      throw new Error('This f-puzzles export has an invalid Palindrome path.')
+    }
+    return { type: 'palindrome', cells }
+  })
 }
 
 export function decodeFPuzzlesPayload(input: string, format: 'f-puzzles' | 'SudokuPad' = 'f-puzzles'): unknown {
@@ -538,14 +579,18 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const hasThermometerData = hasData(data.thermometer)
     const thermometerRules = fpNineThermometers(data.thermometer, nineSourceRules?.minStep)
     const arrowRules = fpNineArrows(data.arrow)
+    const palindromeRules = fpNinePalindromes(data.palindrome)
     if (nineSourceRules?.thermometersDeclared && !hasThermometerData ||
       hasThermometerData && !nineSourceRules?.thermometersDeclared ||
       nineSourceRules?.minStep !== undefined && !thermometerRules.some(rule => rule.type === 'fast-thermometer') ||
       nineSourceRules?.arrowsDeclared && !hasData(data.arrow) ||
-      hasData(data.arrow) && !nineSourceRules?.arrowsDeclared) {
+      hasData(data.arrow) && !nineSourceRules?.arrowsDeclared ||
+      nineSourceRules?.palindromesDeclared && !palindromeRules.length ||
+      nineSourceRules?.palindromeCount !== undefined && nineSourceRules.palindromeCount !== palindromeRules.length ||
+      nineSourceRules?.antiKnightDeclared && data.antiknight !== true) {
       throw new Error('This f-puzzles export has rules that do not match its clues.')
     }
-    rules.push(...thermometerRules, ...arrowRules)
+    rules.push(...thermometerRules, ...arrowRules, ...palindromeRules)
   }
   rules.push(...fpCloneRules(data, size))
   rules.push(...fpLittleKillerClues(data.littlekillersum, size))

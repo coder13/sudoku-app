@@ -43,6 +43,10 @@ only when the export omits authored meaning or an identity such as its title.
   F-Puzzles links, and SudokuPad links. One circled sum can have multiple
   shaft paths. The importer validates each path and checks that the rules text
   matches the Arrow clue data. Multi-cell sum heads remain unsupported.
+- Imports official 9×9 F-Puzzles Palindrome lines from raw JSON, compressed
+  codes, F-Puzzles links, and SudokuPad links. The source-backed fixture keeps
+  its four ordered paths and Anti-Knight rule; line counts in recognized rules
+  text are checked against the clue data.
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
@@ -70,14 +74,17 @@ only when the export omits authored meaning or an identity such as its title.
 - The official F-Puzzles 1.11.3 Arrow fixture covers forward and reverse paths,
   all four import routes, multiple shafts from one circle, mixed Thermometer
   rules, and invalid paths, multi-cell heads, or rule metadata.
+- The official F-Puzzles 1.11.3 Palindrome fixture comes from the published
+  “1-2-'21 Palindrome” puzzle. Tests cover all four import routes, all four
+  ordered lines, Anti-Knight metadata, a mismatched line count, malformed
+  paths, and line-only imports when optional rules text is absent. The
+  puzzle-import suite passes 43/43 and `tsc --noEmit` passes.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.
 - The local Cloudflare build stopped because the sandbox blocked file removal
-  in `public/collections`. The Cloudflare Pages CI run passed on `163293ba`.
-  The Sudoku engine CI run on that head failed 11 assertions. This follow-up
-  updates source counts, historical rating filters, and board identity checks.
-  CI must run again on the updated head.
+  in `public/collections`. Cloudflare Pages and all Sudoku engine CI checks
+  passed on prior PR head `4ff4083`; check the current PR head before merge.
 - F1aa “Crust of Void [II]” reaches validated Preview with bounded partial
   domain pruning, but Preview success does not prove uniqueness. Its source
   provides no completion. Prior solver experiments are recorded in the local
@@ -102,6 +109,8 @@ only when the export omits authored meaning or an identity such as its title.
 - Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
   import. Other native SudokuPad formats, F-Puzzles rules, grid sizes, and
   mixed-rule combinations still need source coverage.
+- F-Puzzles Palindrome line import currently covers standard 9×9 grids; other
+  grid sizes and Palindrome combinations still need source coverage.
 - F-Puzzles Arrow groups with multi-cell circled sums still need source
   coverage.
 - #662 tunnel thermometers, #664 Killer Nonogram, and #665 two-wrong-givens
