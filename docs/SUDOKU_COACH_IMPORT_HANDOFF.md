@@ -80,6 +80,12 @@ only when the export omits authored meaning or an identity such as its title.
   Killer](https://sudokupad.app/3g63968c7c) source preserves all five cages
   through raw JSON, compressed code, F-Puzzles links, and SudokuPad links.
   Imports reject missing cage clues or mismatched rules text.
+- Imports the published March 17, 2025 9×9 Killer puzzle from [GAS Leak
+  50](https://sudokutheory.com/gas/leaks/GAS_Leak_50_-_March_2025.pdf). Its
+  twenty cages import through raw JSON, compressed code, F-Puzzles links, and
+  the published [SudokuPad puzzle](https://sudokupad.app/0qbt11p1jt). The
+  source's “Digits in cages sum to the indicated totals” declaration is
+  recognized and checked against the cage data.
 - Imports official F-Puzzles 9×9 Quadruple clues as four surrounding cells and
   their printed digit multiset. The published 12-clue Philip Newman source
   covers raw JSON, compressed code, F-Puzzles links, and SudokuPad `fpuz`
@@ -141,7 +147,12 @@ only when the export omits authored meaning or an identity such as its title.
 - The published 4×4 Super Killer preserves all five cages through raw JSON,
   compressed code, F-Puzzles links, and its published SudokuPad URL. Tests
   reject missing cages, missing rules text, and cage sums outside the 4×4
-  range. The puzzle-import suite passes 52/52; `tsc --noEmit` and
+  range. The puzzle-import suite passes 53/53; `tsc --noEmit` and
+  `git diff --check` pass.
+- The published 9×9 GAS Leak 50 Killer preserves all twenty cages through raw
+  JSON, compressed code, F-Puzzles links, the SudokuPad F-Puzzles route, and
+  its published SudokuPad URL. Tests reject cage-sum rules text with missing
+  cage data. The puzzle-import suite passes 53/53; `tsc --noEmit` and
   `git diff --check` pass.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
@@ -180,8 +191,9 @@ only when the export omits authored meaning or an identity such as its title.
   synthetic payloads.
 - F-Puzzles Quadruple currently has source coverage for 9×9 only. Other grid
   sizes and mixed-rule combinations still need source coverage.
-- F-Puzzles Killer cages have source coverage on Mini 4×4 and regular 6×6.
-  Other sizes and mixed-rule combinations still need source coverage.
+- F-Puzzles Killer cages have source coverage on Mini 4×4, regular 6×6, and
+  standard 9×9. Other sizes and mixed-rule combinations still need source
+  coverage.
 - F-Puzzles Palindrome line import currently covers standard 9×9 grids; other
   grid sizes and Palindrome combinations still need source coverage.
 - F-Puzzles Arrow groups with multi-cell circled sums still need source
