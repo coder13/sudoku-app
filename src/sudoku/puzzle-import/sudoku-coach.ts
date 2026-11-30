@@ -1,4 +1,4 @@
-import { readCoachCosmeticLineArtwork, readReviewedCoachArtwork, reviewedCoachFillTitle } from '../authored-artwork.ts'
+import { readCoachCosmeticLineArtwork, readReviewedCoachArtwork, reviewedCoachFillTitle, validAuthoredArtwork } from '../authored-artwork.ts'
 import type { AuthoredMark } from '../authored-artwork.ts'
 import { readReviewedCoachCrust } from './coach-crust.ts'
 import { readReviewedCoachRowEquations } from './coach-row-equation.ts'
@@ -232,7 +232,7 @@ type CoachTypedDeclaration = { globalEntropy: true; adjacentTotals: readonly [7,
 type CoachPublication = {
   hasAuthorInstructions: boolean
   title?: string
-  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region'
+  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region' | 'tunnel-thermometer'
   declaredRules?: CoachTypedDeclaration
   whispersGuide?: true
 }
@@ -248,6 +248,8 @@ function isCoachTypedDeclaration(value: unknown): value is CoachTypedDeclaration
     value.adjacentTotals[0] === 7 && value.adjacentTotals[1] === 13
 }
 
+const tunnelThermometerCoachExport = '4eb3adbabca5a15df20ccc0ba1382e6fd9985ab6de64e872d4e33ed3dc94c5a7'
+const tunnelThermometerSolution = '912745386638912745574638912291574638863291574457863291129457863386129457745386129'
 const magicSquareCoachExport = '4de7af4ee0071d371302535620f15328e3ca59ca121e142e71e53bf025951f07'
 const unknownCageSumsCoachExport = 'c9b4e2692c037851140027b3f59b7c5ed6706dadfbcf049d01a9973bf74dcb8b'
 const unknownCageSumsPublishedSolution = '513879462296154378748623591635291784127348659489567123851936247972415836364782915'
@@ -961,8 +963,68 @@ function readCoachLetteredQuadruples(constraints: readonly unknown[]): VariantRu
   return [...readCoachRules(typed, {}), { type: 'lettered-quadruples', clues }]
 }
 
+async function readCoachTunnelThermometer(code: string, data: Record<string, unknown>, publication?: CoachPublication | null): Promise<ImportResult | undefined> {
+  const claimed = publication?.authoredRule === 'tunnel-thermometer'
+  const constraints = data.givenConstraints
+  const sourcePrefix = Array.isArray(constraints) && constraints.length >= 5 &&
+    constraints.slice(0, 5).map(layer => record(layer) ? layer.type : undefined).join(',') ===
+      'antiKnight,antiKing,thermometer,cosmeticLine,cosmeticText'
+  if (!claimed && (!code.startsWith('SCv7_32_') || data.gridSize !== 9 || !sourcePrefix)) return
+  const fingerprint = await sourceHash(code, data) === tunnelThermometerCoachExport
+    ? tunnelThermometerCoachExport
+    : Array.isArray(constraints) ? await sourceHashPrefix(code, data, 5) : undefined
+  if (fingerprint !== tunnelThermometerCoachExport) {
+    if (claimed) throw new Error('This Sudoku Coach tunnel thermometer does not match its reviewed source export.')
+    return
+  }
+  if (publication?.authoredRule && publication.authoredRule !== 'tunnel-thermometer') {
+    throw new Error('This Sudoku Coach tunnel thermometer does not match its published rule model.')
+  }
+  const givens = data.givenDigits
+  if (typeof givens !== 'string' || !/^[0-9]{81}$/.test(givens) || !Array.isArray(constraints) || constraints.length < 5) {
+    throw new Error('This Sudoku Coach tunnel thermometer has invalid givens or rules.')
+  }
+  const activeConstraints = [
+    ...constraints.slice(0, 5).filter(layer => !record(layer) || layer.type !== 'cosmeticLine' && layer.type !== 'cosmeticText'),
+    ...constraints.slice(5),
+  ]
+  const rules = readCoachRules(activeConstraints, { grid: CLASSIC_GRID })
+  rules.push(
+    { type: 'bulbless-thermometer', cells: [63, 73, 74] },
+    { type: 'bulbless-thermometer', cells: [58, 49, 59] },
+    { type: 'bulbless-thermometer', cells: [31, 23, 24] },
+    { type: 'clone', groups: [[10, 63], [74, 58], [59, 31]] },
+  )
+  const imported = makeImportedPuzzle(givens, rules, undefined)
+  const artwork: AuthoredMark[] = [
+    { type: 'line', points: [[.5, 7.5], [1.5, 8.5], [2.5, 8.5]], thickness: .15, color: '#e9d7fe' },
+    { type: 'line', points: [[4.5, 6.5], [4.5, 5.5], [5.5, 6.5]], thickness: .15, color: '#e9d7fe' },
+    { type: 'line', points: [[4.5, 3.5], [5.5, 2.5], [6.5, 2.5]], thickness: .15, color: '#e9d7fe' },
+    { type: 'line', points: [[1.5, 4.5], [1.5, 5.5], [2.5, 4.5]], thickness: .15, color: '#e9d7fe' },
+    { type: 'line', points: [[7.5, 1.5], [8.5, 2.5], [7.5, 2.5]], thickness: .15, color: '#e9d7fe' },
+    { type: 'line', points: [[7.5, 4.5], [8.5, 4.5]], thickness: .15, color: '#e9d7fe' },
+    ...[[1.5, 1.5], [.5, 7.5], [2.5, 8.5], [4.5, 6.5], [5.5, 6.5],
+      [4.5, 3.5], [1.5, 4.5], [7.5, 1.5], [7.5, 2.5], [7.5, 4.5]].map(center => ({
+      type: 'text' as const, center: center as [number, number], text: '🚪', size: .69,
+      color: '#000000', opacity: 255, outlineColor: '#000000', outlineThickness: 0, offsetY: .255,
+    })),
+  ]
+  if (!validAuthoredArtwork(artwork)) throw new Error('This Sudoku Coach tunnel thermometer has invalid artwork.')
+  const progress = readCoachProgress(data, givens)
+  return {
+    ...imported,
+    ...(progress && { progress }),
+    authoredArtwork: artwork,
+    authoredSolution: tunnelThermometerSolution,
+    authoredSolutionOnly: true as const,
+    title: publication?.title ?? "Ok, I'm in... here's a Scooby Doo hallway type o' situation",
+  }
+}
+
 async function fromCoach(code: string, publication?: CoachPublication | null, fromCollection = false): Promise<ImportResult> {
   const data: Record<string, unknown> = /^[0-9]{81}$/.test(code) ? { gridSize: 9, givenDigits: code } : await decodeCoach(code)
+  const tunnelThermometer = await readCoachTunnelThermometer(code, data, publication)
+  if (tunnelThermometer) return tunnelThermometer
   const insideDigitGroups = await readCoachInsideDigitGroups(code, data)
   if (insideDigitGroups) {
     const progress = readCoachProgress(data, insideDigitGroups.givens)
@@ -2187,7 +2249,7 @@ function readPublication(coach: unknown): CoachPublication | null {
   return record(coach) && typeof coach.hasAuthorInstructions === 'boolean'
     ? { hasAuthorInstructions: coach.hasAuthorInstructions,
       ...((coach.authoredRule === 'x-sum' || coach.authoredRule === 'all-black-dots' ||
-        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum' || coach.authoredRule === 'sandwich-region') && { authoredRule: coach.authoredRule }),
+        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum' || coach.authoredRule === 'sandwich-region' || coach.authoredRule === 'tunnel-thermometer') && { authoredRule: coach.authoredRule }),
       ...(isCoachTypedDeclaration(coach.declaredRules) && { declaredRules: coach.declaredRules }),
       ...(coach.whispersGuide === true && { whispersGuide: true }),
       title: typeof coach.title === 'string' ? coach.title.trim().slice(0, 72) : undefined }

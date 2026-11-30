@@ -6,6 +6,7 @@ type ArtworkColor = string | 'board-ink'
 
 export type AuthoredMark = { type: 'outline'; points: readonly Point[]; thickness: number }
   | { type: 'divider'; points: readonly Point[]; thickness: number }
+  | { type: 'line'; points: readonly Point[]; thickness: number; color: ArtworkColor }
   | { type: 'arrow'; points: readonly Point[]; thickness: number; color: ArtworkColor }
   | { type: 'cage-caption-offset'; cell: number; offset: number }
   | { type: 'disc'; center: Point; radius: number; color: string }
@@ -39,6 +40,9 @@ function artworkColor(value: unknown): value is ArtworkColor {
 export function validAuthoredArtwork(value: unknown): value is readonly AuthoredMark[] {
   return Array.isArray(value) && value.length > 0 && value.length <= 512 && value.every(mark => {
     if (!record(mark)) return false
+    if (mark.type === 'line') return Object.keys(mark).length === 4 && size(mark.thickness) &&
+      Array.isArray(mark.points) && mark.points.length >= 2 && mark.points.length <= 128 && mark.points.every(artworkPoint) &&
+      artworkColor(mark.color)
     if (mark.type === 'outline' || mark.type === 'divider' || mark.type === 'arrow') {
       const { points } = mark
       return Object.keys(mark).length === (mark.type === 'arrow' ? 4 : 3) && size(mark.thickness) &&
@@ -85,6 +89,8 @@ export function sameAuthoredArtwork(a?: readonly AuthoredMark[], b?: readonly Au
     if (mark.type === 'outline' || mark.type === 'divider') return other.type === mark.type &&
       mark.thickness === other.thickness && JSON.stringify(mark.points) === JSON.stringify(other.points)
     if (mark.type === 'arrow') return other.type === 'arrow' && mark.thickness === other.thickness &&
+      mark.color === other.color && JSON.stringify(mark.points) === JSON.stringify(other.points)
+    if (mark.type === 'line') return other.type === 'line' && mark.thickness === other.thickness &&
       mark.color === other.color && JSON.stringify(mark.points) === JSON.stringify(other.points)
     if (mark.type === 'cage-caption-offset') return other.type === mark.type &&
       mark.cell === other.cell && mark.offset === other.offset

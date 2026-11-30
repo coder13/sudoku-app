@@ -136,6 +136,9 @@ const underpromotionFixture = JSON.parse(readFileSync(new URL('./fixtures/coach-
 const outsideBoxFixture = JSON.parse(readFileSync(new URL('./fixtures/coach-outside-of-the-box-9J9J.json', import.meta.url), 'utf8')) as {
   issue: number; code: string; puzzleCode: string; title: string; sourceDescription: string; solution: string
 }
+const tunnelThermometerFixture = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-tunnel-thermometer-7TN4.json', import.meta.url), 'utf8')) as {
+  issue: number; code: string; title: string; sourceDescription: string; solution: string; url: string
+}
 
 test('Coach Underpromotion square marks import as artwork and playable rules', async () => {
   const imported = await detectPuzzle(underpromotionFixture.code)
@@ -201,6 +204,64 @@ test('#666 imports unknown Sandwich totals as part of the marked digit set', asy
   assert.equal(outsideClueLayout([rule]).clues.length, 2)
   assert.match(outsideBoxFixture.sourceDescription, /sandwich sums of unknown numbers/)
   assert.equal(outsideBoxFixture.solution.length, 81)
+})
+
+test('#662 imports the complete tunnel thermometer and source artwork', async () => {
+  const imported = await detectPuzzle(tunnelThermometerFixture.code)
+  const rules = imported.variant?.puzzle.rules ?? []
+  const thermometers = rules.filter(rule => rule.type === 'thermometer' || rule.type === 'bulbless-thermometer')
+  const clone = rules.find(rule => rule.type === 'clone')
+  const artwork = imported.authoredArtwork ?? []
+
+  assert.equal(imported.title, tunnelThermometerFixture.title)
+  assert.deepEqual(rules.map(rule => rule.type), [
+    'anti-knight', 'anti-king', 'thermometer', 'bulbless-thermometer', 'bulbless-thermometer',
+    'bulbless-thermometer', 'clone',
+  ])
+  assert.deepEqual(thermometers.map(rule => rule.type), [
+    'thermometer', 'bulbless-thermometer', 'bulbless-thermometer', 'bulbless-thermometer',
+  ])
+  assert.deepEqual(thermometers.map(rule => rule.type === 'thermometer' || rule.type === 'bulbless-thermometer' ? rule.cells : []), [
+    [1, 2, 10], [63, 73, 74], [58, 49, 59], [31, 23, 24],
+  ])
+  assert.deepEqual(clone, { type: 'clone', groups: [[10, 63], [74, 58], [59, 31]] })
+  const lines = artwork.filter(mark => mark.type === 'line')
+  assert.equal(lines.length, 6)
+  assert.deepEqual(lines.map(mark => mark.type === 'line' ? mark.points : []), [
+    [[.5, 7.5], [1.5, 8.5], [2.5, 8.5]], [[4.5, 6.5], [4.5, 5.5], [5.5, 6.5]],
+    [[4.5, 3.5], [5.5, 2.5], [6.5, 2.5]], [[1.5, 4.5], [1.5, 5.5], [2.5, 4.5]],
+    [[7.5, 1.5], [8.5, 2.5], [7.5, 2.5]], [[7.5, 4.5], [8.5, 4.5]],
+  ])
+  const doors = artwork.filter(mark => mark.type === 'text')
+  assert.equal(doors.length, 10)
+  assert.deepEqual(doors.map(mark => mark.center), [
+    [1.5, 1.5], [.5, 7.5], [2.5, 8.5], [4.5, 6.5], [5.5, 6.5],
+    [4.5, 3.5], [1.5, 4.5], [7.5, 1.5], [7.5, 2.5], [7.5, 4.5],
+  ])
+  assert.ok(validAuthoredArtwork(artwork))
+  assert.equal(sameAuthoredArtwork(artwork, [...artwork]), true)
+  assert.equal(imported.authoredSolution, tunnelThermometerFixture.solution)
+  assert.equal(imported.authoredSolutionOnly, true)
+  assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  assert.match(tunnelThermometerFixture.sourceDescription, /same digit value it entered with/)
+
+  const { game } = await prepareImportedPuzzle(tunnelThermometerFixture.code, [], { deferRating: true })
+  assert.deepEqual(game.authoredArtwork, artwork)
+  assert.deepEqual(game.variant?.puzzle.rules, rules)
+  const sharedExport = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(sharedExport.authoredArtwork, artwork)
+  assert.deepEqual(sharedExport.variant?.puzzle.rules, rules)
+
+  const { sqlite, fetcher } = syncDatabase()
+  try {
+    const api = syncRequest(undefined, fetcher)
+    const { id } = await api<{ id: string }>('shares', 'POST', puzzleDefinitionForSharing(game))
+    const shared = await api<{ authoredArtwork: typeof artwork; variant: typeof game.variant }>(`shares/${id}`)
+    assert.deepEqual(shared.authoredArtwork, artwork)
+    assert.deepEqual(shared.variant?.puzzle.rules, rules)
+  } finally {
+    sqlite.close()
+  }
 })
 
 test('#423 imports the authored Magic Square and unnumbered nine-cell cages', async () => {

@@ -199,6 +199,10 @@ export const BoardArtwork = memo(function BoardArtwork({ artwork, region }: {
     {artwork.map((mark, index) => mark.type === 'cage-caption-offset' ? null : mark.type === 'outline' || mark.type === 'divider'
       ? <polyline key={index} data-authored-divider={mark.type === 'divider' || undefined} points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')}
         fill="none" stroke="var(--board-ink)" strokeWidth={mark.thickness} strokeLinejoin="round" />
+      : mark.type === 'line'
+        ? <polyline key={index} data-authored-line points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
+          stroke={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} strokeWidth={mark.thickness}
+          strokeLinecap="round" strokeLinejoin="round" />
       : mark.type === 'arrow'
         ? <polyline key={index} data-authored-arrow points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
           stroke={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} strokeWidth={mark.thickness}

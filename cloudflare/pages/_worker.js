@@ -235,7 +235,9 @@ async function coachPublication(puzzle, id, code) {
   const sizedEntropicRunaround = id === 'Cmki' &&
     await digest(code) === 'eaa3711145076e992c920d15677b5f02651e829cbec2b1ba95a0d37c7f93162f' &&
     await digest(normalizedDescription) === '5a81c40e9790e9877d160f43b0bf70947717ea2cea43b9cd36a804abf53ec3a1'
-  const authoredRule = coachAuthoredRule(lines) ?? (rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
+  const tunnelThermometer = id === '7TN4' &&
+    await digest(code) === 'e167c68aabc2b67cd4b7734b2f3554aae39696f5b21bc7fc138ce5906ef7260e'
+  const authoredRule = coachAuthoredRule(lines) ?? (tunnelThermometer ? 'tunnel-thermometer' : rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
     : mirroredRenbans ? 'mirrored-renban' : neighborMatch ? 'neighbor-match'
       : sunnyEntropy ? 'entropy-window-groups' : aqreSnake ? 'aqre-snake' : xvEntropy ? 'xv-empty-cosmetic-cage'
         : aqrePlus ? 'aqre-plus' : reviewedArtwork ? 'reviewed-artwork'
@@ -749,6 +751,7 @@ const artworkCageCaptionOffset = mark => fields(mark, {
 })
 const authoredArtwork = list(mark => fields(mark, { type: oneOf('outline'), points: closedArtworkOutline, thickness: artworkSize }) ||
   fields(mark, { type: oneOf('divider'), points: artworkDivider, thickness: artworkSize }) ||
+  fields(mark, { type: oneOf('line'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
   fields(mark, { type: oneOf('arrow'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
   fields(mark, { type: oneOf('disc'), center: artworkCenter, radius: artworkSize,
     color: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) }) ||

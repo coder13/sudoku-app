@@ -214,8 +214,11 @@ only when the export omits authored meaning or an identity such as its title.
   grid sizes and Palindrome combinations still need source coverage.
 - F-Puzzles Arrow groups with multi-cell circled sums still need source
   coverage.
-- #662 tunnel thermometers, #664 Killer Nonogram, and #665 two-wrong-givens
-  are larger semantic/model gaps; no partial import should be accepted.
+- #662's 7TN4 tunnel thermometer now imports as four rising segments joined
+  by three equal-digit pairs. The three descending decoys and ten door labels
+  stay visible as source artwork, and Preview checks the published solution.
+- #664 Killer Nonogram and #665 two-wrong-givens remain larger semantic/model
+  gaps; do not accept partial imports.
 - The two user-provided mixed-rule source exports involving cosmetic lines
   remain verified in the local regression suite; raw private task data stays
   out of this handoff and out of public issue comments.

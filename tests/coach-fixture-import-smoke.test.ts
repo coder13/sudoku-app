@@ -123,7 +123,7 @@ const expectedRejections = new Map([
 ])
 
 test('every preserved raw Coach fixture imports or matches its explicit unsupported control', async () => {
-  assert.equal(codes.size, 127)
+  assert.equal(codes.size, 128)
   const rejected = new Set<string>()
 
   for (const [code, source] of [...codes].sort(([, left], [, right]) => left.localeCompare(right))) {
@@ -365,13 +365,14 @@ test('K95q keeps its authored complete-black-dot rule with an appended Ratio com
 })
 
 test('all preserved published Coach links import the same rules as their raw exports', async ({ mock }) => {
-  assert.equal(publicCoachLinks.size, 83)
+  assert.equal(publicCoachLinks.size, 84)
   const authoredRules: Record<string, string> = {
     K95q: 'all-black-dots',
     '7rs9': 'line-colours',
     '7FCB': 'inside-grid',
     'ALYC': 'lettered-quadruples',
     '7Vva': 'quad-arrows',
+    '7TN4': 'tunnel-thermometer',
   }
   const linksById = new Map([...publicCoachLinks].map(([url, value]) => [new URL(url).pathname.match(/\/s\/([^/]+)/i)![1], value]))
   mock.method(globalThis, 'fetch', async (path: string) => {
