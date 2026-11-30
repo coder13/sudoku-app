@@ -47,11 +47,17 @@ only when the export omits authored meaning or an identity such as its title.
   codes, F-Puzzles links, and SudokuPad links. The source-backed fixture keeps
   its four ordered paths and Anti-Knight rule; line counts in recognized rules
   text are checked against the clue data.
-- Imports official 9×9 F-Puzzles Odd and Even cell markers into parity rules.
-  The public SudokuPad decoder confirms the source shapes (`odd[].cell` and
-  `even[].cell` or `even[].cells`). Tests use the published GAS Leak 5 marker
-  layout across raw JSON, compressed codes, and both link routes, and reject
-  malformed, repeated, conflicting, or text-mismatched markers. Sources:
+- Imports F-Puzzles Odd and Even cell markers on every grid size already
+  supported by the importer: 4×4 Mini, 3×3 through 7×7 Jigsaw, regular 6×6,
+  8×8, and 9×9. The public SudokuPad decoder confirms the source shapes
+  (`odd[].cell` and `even[].cell` or `even[].cells`). The source-backed 9×9
+  GAS Leak 5 fixture covers raw JSON, compressed codes, and both link routes.
+  Schema-based cases cover Mini, regular 6×6 with an Arrow, Jigsaw, and 8×8.
+  The 6×6 Arrow scenario follows the published
+  [6x6 Even arrow sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000E5I)
+  rules, but its payload is synthetic rather than the original export.
+  Tests reject malformed, repeated, conflicting, out-of-range, or declared
+  rules that do not match the marker data. Sources:
   [GAS Leak 5](https://sudokutheory.com/gas/leaks/GAS_Leak_05_-_August_26_2021_-_September_14_2021.pdf)
   and the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
@@ -86,11 +92,12 @@ only when the export omits authored meaning or an identity such as its title.
   ordered lines, Anti-Knight metadata, a mismatched line count, malformed
   paths, and line-only imports when optional rules text is absent. The
   puzzle-import suite passes 43/43 and `tsc --noEmit` passes.
-- F-Puzzles 9×9 Odd and Even marker tests cover the published Odd/Even example
-  through raw JSON, compressed code, F-Puzzles links, and SudokuPad links.
-  Tests reject malformed marker shapes, duplicate cells, conflicts, and
-  recognized rules text that does not match the markers. The puzzle-import
-  suite passes 44/44 and `tsc --noEmit` passes.
+- F-Puzzles Odd and Even tests cover the published 9×9 example through raw
+  JSON, compressed code, F-Puzzles links, and SudokuPad links. Schema-based
+  tests cover 4×4 Mini, regular 6×6 with an Arrow, 4×4 Jigsaw, and 8×8. Tests
+  reject malformed marker shapes, duplicate or overlapping cells, out-of-range
+  references, and recognized rules text that does not match the markers. The
+  puzzle-import suite passes 45/45, and `tsc --noEmit` passes.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.
@@ -122,8 +129,10 @@ only when the export omits authored meaning or an identity such as its title.
 - Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
   import. Other native SudokuPad formats, F-Puzzles rules, grid sizes, and
   mixed-rule combinations still need source coverage.
-- F-Puzzles Odd and Even marker fields currently support standard 9×9 grids;
-  other grid sizes and mixed-rule combinations still need source coverage.
+- F-Puzzles Odd and Even markers now support the importer's existing grid
+  sizes. More source-backed exports and mixed-rule combinations still need
+  coverage; the cross-size test cases currently verify the decoder schema with
+  synthetic payloads.
 - F-Puzzles Palindrome line import currently covers standard 9×9 grids; other
   grid sizes and Palindrome combinations still need source coverage.
 - F-Puzzles Arrow groups with multi-cell circled sums still need source
