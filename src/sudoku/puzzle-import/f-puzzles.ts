@@ -9,7 +9,7 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
-const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'littlekillersum', 'sandwichsum'])
+const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'thermometer', 'littlekillersum', 'sandwichsum'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle'])
@@ -487,6 +487,25 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   }
   const rules: VariantRule[] = []
   if (size === 9) {
+    for (const [field, name] of [['antiknight', 'Anti-Knight'], ['antiking', 'Anti-King'],
+      ['disjointgroups', 'Disjoint Groups'], ['nonconsecutive', 'Non-Consecutive']] as const) {
+      if (data[field] !== undefined && typeof data[field] !== 'boolean') {
+        throw new Error(`This f-puzzles export has an invalid ${name} flag.`)
+      }
+    }
+    if (data.antiknight === true) rules.push({ type: 'anti-knight' })
+    if (data.antiking === true) rules.push({ type: 'anti-king' })
+    if (data.disjointgroups === true) {
+      for (let position = 0; position < 9; position++) {
+        const cells = Array.from({ length: 9 }, (_, box) => {
+          const row = Math.floor(box / 3) * 3 + Math.floor(position / 3)
+          const column = box % 3 * 3 + position % 3
+          return row * 9 + column
+        })
+        rules.push({ type: 'extra-house', cells })
+      }
+    }
+    if (data.nonconsecutive === true) rules.push({ type: 'non-consecutive' })
     const hasThermometerData = hasData(data.thermometer)
     const thermometerRules = fpNineThermometers(data.thermometer, nineThermometerRules?.minStep)
     if (nineThermometerRules?.declared && !hasThermometerData || hasThermometerData && !nineThermometerRules ||

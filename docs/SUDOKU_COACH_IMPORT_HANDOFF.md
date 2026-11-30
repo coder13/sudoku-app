@@ -35,6 +35,10 @@ only when the export omits authored meaning or an identity such as its title.
   from both F-Puzzles and SudokuPad F-Puzzles links. Outside coordinates,
   directions, sums, and complete Little Killer rays are validated; malformed
   clues reject the source.
+- Imports the official 9×9 F-Puzzles Anti-Knight, Anti-King, Disjoint Groups,
+  and Non-Consecutive flags into their existing app rules. The exporter-format
+  fixture covers raw JSON, compressed codes, F-Puzzles links, and SudokuPad
+  F-Puzzles links.
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
@@ -56,6 +60,9 @@ only when the export omits authored meaning or an identity such as its title.
 - The official F-Puzzles 1.11.3 outside-clue fixture imports through raw JSON,
   compressed code, F-Puzzles links, and SudokuPad links. Tests cover each
   orthogonal and diagonal direction and reject incomplete rays.
+- The F-Puzzles 1.11.3 boolean-rule fixture imports Anti-Knight, Anti-King,
+  Disjoint Groups, and Non-Consecutive through those same four routes. The
+  focused puzzle-import suite and TypeScript check pass.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.

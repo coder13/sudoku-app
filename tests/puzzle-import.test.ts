@@ -25,6 +25,9 @@ const wrappedJigsawSource = JSON.parse(readFileSync(new URL('./fixtures/coach-mi
 const outsideClueSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-outside-clues.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string; solution: string; sandwichSum: number; littleKillerSum: number
 }
+const booleanRulesSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-boolean-rules.json', import.meta.url), 'utf8')) as {
+  source: string; exporter: string; title: string; code: string; rules: string[]
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -784,6 +787,39 @@ test('official f-puzzles outside-clue exports import through F-puzzles and Sudok
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
     littlekillersum: [{ ...source.littlekillersum[0], cells: source.littlekillersum[0].cells.slice(1) }],
   })), /incomplete or invalid Little Killer ray/)
+})
+
+test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Groups, and Non-Consecutive', async () => {
+  assert.match(booleanRulesSource.source, /f-puzzles\.com/)
+  assert.equal(booleanRulesSource.exporter, 'F-Puzzles 1.11.3')
+  const source = JSON.parse(lzString.decompressFromBase64(booleanRulesSource.code)!)
+  assert.deepEqual(booleanRulesSource.rules.map(rule => source[rule.replaceAll('-', '')]), [true, true, true, true])
+
+  const disjointGroups = Array.from({ length: 9 }, (_, position) => ({
+    type: 'extra-house',
+    cells: Array.from({ length: 9 }, (_, box) =>
+      (Math.floor(box / 3) * 3 + Math.floor(position / 3)) * 9 + box % 3 * 3 + position % 3),
+  }))
+  const expectedRules = [
+    { type: 'anti-knight' }, { type: 'anti-king' }, ...disjointGroups, { type: 'non-consecutive' },
+  ]
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [booleanRulesSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(booleanRulesSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(booleanRulesSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, '0'.repeat(81))
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+    assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  }
+
+  for (const field of ['antiknight', 'antiking', 'disjointgroups', 'nonconsecutive']) {
+    await assert.rejects(detectPuzzle(JSON.stringify({ ...source, [field]: 1 })), /invalid .* flag/)
+  }
 })
 
 test('f-puzzles preserves all outside clue directions', async () => {
