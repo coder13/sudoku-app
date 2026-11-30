@@ -47,6 +47,13 @@ only when the export omits authored meaning or an identity such as its title.
   codes, F-Puzzles links, and SudokuPad links. The source-backed fixture keeps
   its four ordered paths and Anti-Knight rule; line counts in recognized rules
   text are checked against the clue data.
+- Imports official 9×9 F-Puzzles Odd and Even cell markers into parity rules.
+  The public SudokuPad decoder confirms the source shapes (`odd[].cell` and
+  `even[].cell` or `even[].cells`). Tests use the published GAS Leak 5 marker
+  layout across raw JSON, compressed codes, and both link routes, and reject
+  malformed, repeated, conflicting, or text-mismatched markers. Sources:
+  [GAS Leak 5](https://sudokutheory.com/gas/leaks/GAS_Leak_05_-_August_26_2021_-_September_14_2021.pdf)
+  and the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
 - Reduces Jigsaw region and related-cell tint opacity to 20% so ordinary digit
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
@@ -79,12 +86,18 @@ only when the export omits authored meaning or an identity such as its title.
   ordered lines, Anti-Knight metadata, a mismatched line count, malformed
   paths, and line-only imports when optional rules text is absent. The
   puzzle-import suite passes 43/43 and `tsc --noEmit` passes.
+- F-Puzzles 9×9 Odd and Even marker tests cover the published Odd/Even example
+  through raw JSON, compressed code, F-Puzzles links, and SudokuPad links.
+  Tests reject malformed marker shapes, duplicate cells, conflicts, and
+  recognized rules text that does not match the markers. The puzzle-import
+  suite passes 44/44 and `tsc --noEmit` passes.
 - `cargo check --locked -p sudoku-app-engine --no-default-features --features
   variants --all-targets` passes; the practice-example assertion is gated on
   the teaching feature.
 - The local Cloudflare build stopped because the sandbox blocked file removal
   in `public/collections`. Cloudflare Pages and all Sudoku engine CI checks
-  passed on prior PR head `4ff4083`; check the current PR head before merge.
+  passed on PR head `d4d6393`; rerun CI after further commits and check the
+  current PR head before merge.
 - F1aa “Crust of Void [II]” reaches validated Preview with bounded partial
   domain pruning, but Preview success does not prove uniqueness. Its source
   provides no completion. Prior solver experiments are recorded in the local
@@ -109,6 +122,8 @@ only when the export omits authored meaning or an identity such as its title.
 - Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
   import. Other native SudokuPad formats, F-Puzzles rules, grid sizes, and
   mixed-rule combinations still need source coverage.
+- F-Puzzles Odd and Even marker fields currently support standard 9×9 grids;
+  other grid sizes and mixed-rule combinations still need source coverage.
 - F-Puzzles Palindrome line import currently covers standard 9×9 grids; other
   grid sizes and Palindrome combinations still need source coverage.
 - F-Puzzles Arrow groups with multi-cell circled sums still need source
