@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { ALGEBRAIC_CAGE_TECHNIQUE } from '../src/sudoku/algebraic-play.ts'
 import type { DeductionAction, DeductionMatch, EngineRequest, EngineResponse, HintChoice } from '../src/sudoku/engine.ts'
 import { STARTER } from '../src/sudoku/formats.ts'
-import { ANALYSIS_GROUPS, ANALYSIS_TECHNIQUES, analysisGroupsForCatalog, classicBasicTechniqueCounts, filterAnalysisGroups, summarizeDeductions, summarizeGroup, techniqueHintsFromMatches } from '../src/sudoku/puzzle-analysis.ts'
+import { ANALYSIS_GROUPS, ANALYSIS_TECHNIQUES, analysisGroupsForCatalog, classicBasicTechniqueCounts, finderTechniqueOrder, filterAnalysisGroups, summarizeDeductions, summarizeGroup, techniqueHintsFromMatches } from '../src/sudoku/puzzle-analysis.ts'
 import { SIZED_RULE_TECHNIQUES } from '../src/sudoku/sized-rule-play.ts'
 import { cachedTechniqueCounts, watchTechniqueScan, techniqueScanKey } from '../src/sudoku/technique-scan.ts'
 
@@ -224,4 +224,11 @@ test('technique hint navigation groups all eliminations from one pointing patter
   assert.deepEqual(techniqueHintsFromMatches(alsMatches, 'als-xz').map(({ actions }) => actions), [[
     { eliminate: { cell: 30, digit: 5 } }, { eliminate: { cell: 38, digit: 5 } },
   ]])
+})
+
+test('the Finder scans opt-in techniques after ranked techniques', () => {
+  const ids = ['multi-coloring', 'naked-single', 'full-house']
+  const techniques = ids.map(id => ({ id }))
+  assert.deepEqual(finderTechniqueOrder({ difficultyOrder: ['full-house', 'naked-single'], techniques }),
+    ['full-house', 'naked-single', 'multi-coloring'])
 })

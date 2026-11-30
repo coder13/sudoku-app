@@ -32,7 +32,7 @@ import {
   type ColorTarget,
   type Mode,
 } from '../sudoku/game'
-import { defaultDigitHighlight, functionKeyDigit, givenDigitAt, onlyGivensSelected, previewPinnedDigit, togglePinnedDigit,
+import { defaultDigitHighlight, functionKeyDigit, givenDigitAt, onlyGivensSelected, togglePinnedDigit,
   type DigitHighlight, type DigitHighlightMatch } from '../sudoku/highlighting'
 import { latestLessonActions, makeLessonGame, revealLessonAction, sameLessonDigits } from '../sudoku/lesson-workbench'
 import { variantLessonClues } from '../sudoku/lesson-examples'
@@ -249,7 +249,7 @@ export function LessonWorkbench({
   function toggleDigitHighlight(digit: number, match: DigitHighlightMatch) {
     setSelectedDigit(null)
     setSelected([])
-    setDigitHighlights(current => current.pinnedMask ? previewPinnedDigit(current, digit) : { mask: highlightMask ^ (1 << (digit - 1)), match })
+    setDigitHighlights(current => current.pinnedMask ? togglePinnedDigit(current, digit, null, match) : { mask: highlightMask ^ (1 << (digit - 1)), match })
   }
 
   function pinDigit(digit: number, match?: DigitHighlightMatch) {
@@ -328,7 +328,7 @@ export function LessonWorkbench({
     if ((highlightMode && inputMode === 'value' && onlyGivensSelected(game.givens, cells)) || !cells.length) {
       setSelected([])
       if (digit && digitHighlights.pinnedMask) {
-        setDigitHighlights(current => previewPinnedDigit(current, digit))
+        setDigitHighlights(current => togglePinnedDigit(current, digit))
         setSelectedDigit(null)
         return
       }

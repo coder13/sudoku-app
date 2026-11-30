@@ -74,3 +74,30 @@ test('touch swipes page between Digits and a tool without activating the startin
   await expect(digits).toHaveAttribute('aria-selected', 'true')
   await expect(key).toHaveAttribute('aria-pressed', pressed!)
 })
+
+test('an enabled Techniques tab warms its counts while its view is unmounted', async ({ page }) => {
+  let singlesScans = 0
+  await page.exposeFunction('countSingleScan', () => { singlesScans++ })
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (message, options?: Transferable[] | StructuredSerializeOptions) {
+      if (message?.request?.type === 'classic-single-counts') {
+        void (window as Window & { countSingleScan(): Promise<void> }).countSingleScan()
+      }
+      return Reflect.apply(post, this, [message, options])
+    }
+  })
+  await page.goto('/iframe.html?id=large-play-worktable--starter&viewMode=story')
+  await page.getByRole('button', { name: 'Input tools', exact: true }).tap()
+  const tools = page.getByRole('group', { name: 'Input tools' })
+  for (const name of ['Techniques', 'Colors', 'Chains']) await tools.getByRole('button', { name, exact: true }).tap()
+  await page.keyboard.press('Escape')
+
+  const tabs = page.getByRole('tablist', { name: 'Sudoku input' })
+  await tabs.getByRole('tab', { name: 'Chains' }).tap()
+  await expect(page.locator('.puzzle-analysis-content')).toHaveCount(0)
+  await expect.poll(() => singlesScans).toBe(1)
+  await tabs.getByRole('tab', { name: 'Techniques' }).tap()
+  await expect(page.getByRole('table', { name: 'Available candidates by technique' })).toBeVisible()
+  expect(singlesScans).toBe(1)
+})
