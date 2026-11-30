@@ -473,6 +473,14 @@ impl SquareTransform {
                 }
             }
             ForbiddenEntropicConnection { cells } => self.path(cells),
+            SandwichRegion { cells, clues } => {
+                self.unordered(cells);
+                for clue in clues.iter_mut() {
+                    self.path(&mut clue.cells);
+                    clue.direction = self.direction(clue.direction);
+                }
+                clues.sort_unstable();
+            }
             Sandwich {
                 cells, direction, ..
             }

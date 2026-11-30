@@ -180,11 +180,11 @@ only when the export omits authored meaning or an identity such as its title.
   every mixed-rule combination.
 - #666 (Outside of the Box / 9J9J) has the exact public export and solution
   in `tests/fixtures/coach-outside-of-the-box-9J9J.json`. Its seven marked
-  region cells and the question-mark clues at C2 and R7 form one rule: the
-  two Sandwich totals fill the two missing digits in the 1–9 set. The published
-  solution confirms C2 totals 6 and R7 totals 5. This identifies the intended
-  mapping, but the app cannot yet link two unknown Sandwich totals to those
-  seven cells. Keep the source rejected until that combined rule is supported.
+  region cells and the question-mark clues at C2 and R7 form one rule. The
+  seven marked digits and the two Sandwich totals use 1–9 once each. The import
+  validates the published layer structure, and the engine links the totals to
+  the marked cells during candidate search and completion checks. The published
+  solution confirms C2 totals 6 and R7 totals 5.
   [Source puzzle](https://sudoku.coach/en/s/9J9J).
 - #663 (Underpromotion / 7GQB) now imports the custom disjunctive knight-pair
   rule. The official completion satisfies all 42 pair constraints. Rule

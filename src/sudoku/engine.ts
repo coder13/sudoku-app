@@ -102,6 +102,7 @@ export type VariantRule =
   | { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number]; cells: readonly number[]; fromTens?: boolean; fromHundreds?: boolean }
   | { type: 'region-sum'; cells: readonly number[]; groupByRegion?: boolean; segments?: readonly (readonly number[])[] }
   | { type: 'sandwich'; direction: ClueDirection; cells: readonly number[]; sum: number }
+  | { type: 'sandwich-region'; cells: readonly number[]; clues: readonly { direction: ClueDirection; cells: readonly number[] }[] }
   | { type: 'border-sum'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'terrain-sandwich'; direction: ClueDirection; cells: readonly number[]; maximum: number; transforms: readonly { multiplier: number; offset: number }[] }
   | { type: 'x-sum'; direction: ClueDirection; cells: readonly number[]; sum: number }

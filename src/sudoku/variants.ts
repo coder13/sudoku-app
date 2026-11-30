@@ -285,7 +285,7 @@ function toolForRule(rule: VariantRule): VariantToolId | null {
   if (rule.type === 'inside-grid') return 'inside-grid'
   if (rule.type === 'minimum' || rule.type === 'maximum') return 'minimum-maximum'
   if (rule.type === 'labeled-dots') return 'numbered-dots'
-  if (rule.type === 'terrain-sandwich') return 'sandwich'
+  if (rule.type === 'terrain-sandwich' || rule.type === 'sandwich-region') return 'sandwich'
   return variantToolIds.has(rule.type) ? rule.type as VariantToolId : null
 }
 
@@ -676,6 +676,7 @@ function validAuthoredRegions(regions: unknown, partial: boolean): boolean {
 const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'little-killer': ['type', 'cells', 'direction', 'sum'],
   sandwich: ['type', 'cells', 'direction', 'sum'],
+  'sandwich-region': ['type', 'cells', 'clues'],
   'border-sum': ['type', 'cells', 'direction', 'sum'],
   'terrain-sandwich': ['type', 'cells', 'direction', 'maximum', 'transforms'],
   'x-sum': ['type', 'cells', 'direction', 'sum'],
@@ -747,6 +748,19 @@ function isPlayableRule(rule: VariantRule): boolean {
       Number.isInteger(rule.sum) && validOutsideRay(rule.cells, rule.direction, true) && rule.sum >= rule.cells.length && rule.sum <= rule.cells.length * 9
     case 'sandwich': return Object.keys(rule).every(key => ['type', 'cells', 'direction', 'sum'].includes(key)) &&
       Number.isInteger(rule.sum) && rule.sum >= 0 && rule.sum <= 35 && validOutsideRay(rule.cells, rule.direction)
+    case 'sandwich-region': {
+      if (!validCells(rule.cells, 7) || rule.cells.length !== 7 ||
+        !Array.isArray(rule.clues) || rule.clues.length !== 2 ||
+        !rule.clues.every((clue: { direction: string; cells: readonly number[] }) => clue && typeof clue === 'object' &&
+          Object.keys(clue).every(key => key === 'direction' || key === 'cells') &&
+          validOutsideRay(clue.cells, clue.direction) &&
+          ['north', 'east', 'south', 'west'].includes(clue.direction))) return false
+      const [first, second] = rule.clues as readonly { direction: string; cells: readonly number[] }[]
+      const firstVertical = first.direction === 'north' || first.direction === 'south'
+      const secondVertical = second.direction === 'north' || second.direction === 'south'
+      return firstVertical !== secondVertical &&
+        first.cells.filter(cell => second.cells.includes(cell)).length === 1
+    }
     case 'border-sum': return Number.isInteger(rule.sum) && rule.sum >= 6 && rule.sum <= 24 &&
       validOutsideRay(rule.cells, rule.direction)
     case 'terrain-sandwich': return Object.keys(rule).every(key => ['type', 'cells', 'direction', 'maximum', 'transforms'].includes(key)) &&
@@ -1032,6 +1046,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'ambiguous-lines': 'Ambiguous Lines',
   'little-killer': VARIANTS['little-killer'].name,
   sandwich: VARIANTS.sandwich.name,
+  'sandwich-region': 'Sandwich Region',
   'border-sum': PUZZLE_VARIANTS['border-sum'].name,
   'terrain-sandwich': 'Terrain Sandwich',
   'x-sum': VARIANTS['x-sum'].name,
@@ -1135,6 +1150,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'sandwich':
         descriptions.push(VARIANTS.sandwich.rule, outsideClueLabel(rule))
+        break
+      case 'sandwich-region':
+        descriptions.push('The seven marked cells and the two Sandwich totals contain digits 1–9 once each. Each question mark is the sum of the digits between 1 and 9 in its row or column.')
         break
       case 'border-sum':
         descriptions.push(PUZZLE_VARIANTS['border-sum'].rule, outsideClueLabel(rule))

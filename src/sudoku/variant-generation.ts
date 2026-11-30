@@ -215,6 +215,13 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
           const cells = rule.cells.map(cell), step = cells[1] - cells[0]
           return { ...rule, cells, direction: step === 1 ? 'east' : step === -1 ? 'west' : step === 9 ? 'south' : 'north' }
         }
+        case 'sandwich-region': return { ...rule,
+          cells: rule.cells.map(cell).sort((a, b) => a - b),
+          clues: rule.clues.map(clue => {
+            const cells = clue.cells.map(cell), step = cells[1] - cells[0]
+            const direction: typeof clue.direction = step === 1 ? 'east' : step === -1 ? 'west' : step === 9 ? 'south' : 'north'
+            return { cells, direction }
+          }) }
         case 'clone': return { ...rule, groups: rule.groups.map(group => group.map(cell)) }
         case 'inequality': return { ...rule, less: cell(rule.less), greater: cell(rule.greater) }
         case 'minimum': case 'maximum': return { ...rule, cells: rule.cells.map(cell) }

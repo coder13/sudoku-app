@@ -16,6 +16,7 @@ import { readGame } from '../src/sudoku/storage.ts'
 import { syncRequest } from '../src/sudoku/sync-engine.ts'
 import { syncDatabase } from './helpers/sync-database.ts'
 import { isPlayablePuzzle, variantRuleDescriptions } from '../src/sudoku/variants.ts'
+import { outsideClueLayout } from '../src/sudoku/outside-clues.ts'
 import { coachCode } from './helpers/coach-code.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
 
@@ -170,7 +171,7 @@ test('Coach Underpromotion square marks import as artwork and playable rules', a
   assert.deepEqual(shared.variant?.puzzle.rules.find(rule => rule.type === 'knight-pair-relations'), pairRule)
 })
 
-test('#666 keeps the cell-defined Sandwich export rejected until its mapping is known', async () => {
+test('#666 imports unknown Sandwich totals as part of the marked digit set', async () => {
   assert.equal(outsideBoxFixture.code, '9J9J')
   assert.equal(outsideBoxFixture.solution.length, 81)
   assert.match(outsideBoxFixture.sourceDescription, /two of the cells of the extra region/)
@@ -182,7 +183,22 @@ test('#666 keeps the cell-defined Sandwich export rejected until its mapping is 
   assert.deepEqual((region?.segments as { cells: number[] }[])?.[0]?.cells, [18, 4, 26, 7, 54, 62, 6])
   assert.deepEqual(sandwich?.segments, [])
   assert.deepEqual((questionMarks?.segments as { cells: number[][] }[])?.map(segment => segment.cells[0]), [[1.5, -0.5], [-0.5, 6.5]])
-  await assert.rejects(detectPuzzle(outsideBoxFixture.puzzleCode), /no Sandwich clues/)
+  const imported = await detectPuzzle(outsideBoxFixture.puzzleCode)
+  const rule = imported.variant?.puzzle.rules?.find(rule => rule.type === 'sandwich-region')
+  assert.ok(rule && rule.type === 'sandwich-region')
+  assert.deepEqual(rule.cells, [18, 4, 26, 7, 54, 62, 6])
+  assert.deepEqual(rule.clues, [
+    { direction: 'south', cells: [1, 10, 19, 28, 37, 46, 55, 64, 73] },
+    { direction: 'east', cells: [54, 55, 56, 57, 58, 59, 60, 61, 62] },
+  ])
+  assert.equal(imported.title, outsideBoxFixture.title)
+  assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  assert.ok(variantRuleDescriptions(imported.variant.puzzle).some(description =>
+    description.includes('seven marked cells') && description.includes('two Sandwich totals')))
+  assert.deepEqual(outsideClueLayout([rule]).clues.map(clue => clue.label), ['?', '?'])
+  assert.equal(outsideClueLayout([rule]).clues.length, 2)
+  assert.match(outsideBoxFixture.sourceDescription, /sandwich sums of unknown numbers/)
+  assert.equal(outsideBoxFixture.solution.length, 81)
 })
 
 test('#423 imports the authored Magic Square and unnumbered nine-cell cages', async () => {

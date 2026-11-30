@@ -242,6 +242,26 @@ export const DoubleTheCluesUnfinished: Story = {
 }
 export const DoubleTheCluesFinished: Story = { render: () => <DoubledCluesBoard finished /> }
 
+const outsideBoxCells = [18, 4, 26, 7, 54, 62, 6]
+const outsideBoxPuzzle: VariantPuzzle = {
+  version: 1,
+  givens: '0'.repeat(81),
+  rules: [
+    { type: 'distinct-cells', cells: outsideBoxCells },
+    { type: 'sandwich-region', cells: outsideBoxCells, clues: [
+      { direction: 'south', cells: Array.from({ length: 9 }, (_, row) => row * 9 + 1) },
+      { direction: 'east', cells: Array.from({ length: 9 }, (_, column) => 54 + column) },
+    ] },
+  ],
+}
+
+export const SandwichRegionQuestionMarks: Story = {
+  render: () => <BoardExample givens={outsideBoxPuzzle.givens} values={outsideBoxPuzzle.givens} variantPuzzle={outsideBoxPuzzle} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('img', { name: /Unknown Sandwich total/ })).toBeInTheDocument()
+  },
+}
+
 function CoachInsideDigitGroupsBoard({ finished = false }: { finished?: boolean }) {
   const [puzzle, setPuzzle] = useState<{ givens: string; solution: string; grid: SizedGrid; rules: readonly SizedConstraintRule[] }>()
   useEffect(() => {

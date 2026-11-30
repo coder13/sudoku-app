@@ -4,10 +4,10 @@ use std::sync::OnceLock;
 
 use super::{
     AqreConstraint, ColoredGroupsConstraint, CompiledConditionalNeighbor, CompiledMagicSquare,
-    CompiledNeighborMatch, CompiledRowIndexer, CompiledUnknownCageSums, CompiledVariant,
-    KurodokoConstraint, LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple, RegionLayout,
-    VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse, VariantHouseKind, VariantPuzzle,
-    cell_mask, cells_in,
+    CompiledNeighborMatch, CompiledRowIndexer, CompiledSandwichRegion, CompiledUnknownCageSums,
+    CompiledVariant, KurodokoConstraint, LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple,
+    RegionLayout, VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse, VariantHouseKind,
+    VariantPuzzle, cell_mask, cells_in,
     lines::{TerrainSandwichCache, compile_line_sums},
     pairs::{PairCompiler, positive_sums},
 };
@@ -65,6 +65,7 @@ impl VariantPuzzle {
             allowed_digits: [DIGITS; CELLS],
             pairs: Vec::new(),
             lines: Vec::new(),
+            sandwich_regions: Vec::new(),
             modular_sums: Vec::new(),
             group_sum_houses: Vec::new(),
             group_sum_phases: Vec::new(),
@@ -215,6 +216,12 @@ impl VariantPuzzle {
                         &mut terrain_sandwich_cache,
                     )?;
                     compiled.lines.push(line);
+                }
+                PuzzleRule::SandwichRegion { cells, clues } => {
+                    compiled.sandwich_regions.push(
+                        CompiledSandwichRegion::compile(cells, clues)
+                            .map_err(|_| VariantDefinitionError::InvalidRule(index))?,
+                    );
                 }
                 PuzzleRule::AmbiguousLines { lines } => {
                     if lines.is_empty() {
@@ -402,6 +409,11 @@ impl VariantPuzzle {
                 }
             }
         }
+        for rule in &compiled.sandwich_regions {
+            for cell in cells_in(rule.mask()) {
+                compiled.search_degree[cell] += 1;
+            }
+        }
         compiled.extra_rule_cells = compiled.house_masks[primary_house_count..]
             .iter()
             .copied()
@@ -412,6 +424,7 @@ impl VariantPuzzle {
                     .iter()
                     .map(|line| cell_mask(&line.cells).unwrap()),
             )
+            .chain(compiled.sandwich_regions.iter().map(|rule| rule.mask()))
             .chain(
                 compiled
                     .pair_clues

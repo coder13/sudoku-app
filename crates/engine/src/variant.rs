@@ -18,6 +18,8 @@ mod pairs;
 pub(crate) use pairs::PairConstraint;
 mod row_indexer;
 use row_indexer::CompiledRowIndexer;
+mod sandwich_region;
+use sandwich_region::CompiledSandwichRegion;
 #[cfg(any(feature = "teaching", test))]
 mod practice;
 mod quadruple;
@@ -354,6 +356,20 @@ pub struct AmbiguousLine {
     pub interpretations: Vec<AmbiguousLineInterpretation>,
     /// The exact number of interpretations that apply to this path.
     pub exactly: u8,
+}
+
+/// One outside Sandwich clue that shares its total with a marked region.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase", deny_unknown_fields)
+)]
+pub struct SandwichRegionClue {
+    /// The complete row or column, ordered from the clue into the grid.
+    pub cells: Vec<usize>,
+    /// Direction from the clue.
+    pub direction: ClueDirection,
 }
 
 // One list supplies the wire identifiers and the protocol's supported-rule check.
@@ -770,6 +786,13 @@ rules! {
         /// Sum of digits strictly between 1 and 9.
         sum: u16,
     }
+    /// Require seven marked digits and two unknown Sandwich totals to use 1–9 once each.
+    SandwichRegion => "sandwich-region" {
+        /// The seven marked cells.
+        cells: Vec<usize>,
+        /// The two outside Sandwich clues whose totals complete the marked set.
+        clues: Vec<SandwichRegionClue>,
+    }
     /// Require the first three cells from an outside clue to add to its total.
     BorderSum => "border-sum" {
         /// The row or column, ordered from the clue into the grid.
@@ -1102,6 +1125,7 @@ pub struct CompiledVariant {
     allowed_digits: [u16; CELLS],
     pairs: Vec<PairConstraint>,
     lines: Vec<LineConstraint>,
+    sandwich_regions: Vec<CompiledSandwichRegion>,
     modular_sums: Vec<ModularSum>,
     group_sum_houses: Vec<GroupSumHouse>,
     group_sum_phases: Vec<GroupSumPhase>,

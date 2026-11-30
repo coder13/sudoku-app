@@ -536,6 +536,11 @@ impl CompiledVariant {
             shades: [0; CELLS],
         };
         self.restrict_domains(&mut position, SearchMode::PreserveTraversal);
+        if self.sandwich_regions.iter().any(|rule| {
+            cells_in(rule.mask()).all(|cell| board[cell] != 0) && !rule.permits_complete(&board)
+        }) {
+            return Err(VariantPositionError::Puzzle(Analysis::Conflict));
+        }
         Ok(position)
     }
 
@@ -549,6 +554,12 @@ impl CompiledVariant {
         order: &mut impl FnMut(u16) -> D,
     ) -> Option<u8> {
         *nodes = nodes.checked_sub(1)?;
+        if self.sandwich_regions.iter().any(|rule| {
+            cells_in(rule.mask()).all(|cell| position.board[cell] != 0)
+                && !rule.permits_complete(&position.board)
+        }) {
+            return Some(0);
+        }
         // MRV already selects a forced cell next. Place it before repeating
         // the complete house scan, which is useful at genuine branch points.
         if !matches!(mode, SearchMode::PreserveTraversal)
@@ -611,6 +622,13 @@ impl CompiledVariant {
                 .unknown_cage_sums
                 .iter()
                 .any(|rule| !rule.permits(&position.board))
+            {
+                return Some(0);
+            }
+            if self
+                .sandwich_regions
+                .iter()
+                .any(|rule| !rule.permits_complete(&position.board))
             {
                 return Some(0);
             }
@@ -755,6 +773,20 @@ impl CompiledVariant {
                 for (&cell, &mask) in line.cells.iter().zip(&support) {
                     if position.board[cell] == 0 && position.masks[cell] != mask {
                         position.masks[cell] = mask;
+                        changed = true;
+                    }
+                }
+            }
+            for rule in &self.sandwich_regions {
+                let domains = std::array::from_fn(|cell| match position.board[cell] {
+                    0 => position.masks[cell],
+                    digit => digit_bit(digit),
+                });
+                let mut support = [0; CELLS];
+                rule.support(&domains, &mut support);
+                for cell in cells_in(rule.mask()) {
+                    if position.board[cell] == 0 && position.masks[cell] != support[cell] {
+                        position.masks[cell] = support[cell];
                         changed = true;
                     }
                 }

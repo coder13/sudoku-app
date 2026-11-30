@@ -5131,6 +5131,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .board-body[data-highlighted-rule="extra-house"] .variant-extra-region rect { fill: var(--rule-accent); opacity: .25; }
 .board-body[data-highlighted-rule="extra-house"] .variant-extra-region path { stroke: var(--rule-accent); stroke-opacity: 1; }
 .board-body[data-highlighted-rule="sandwich"] [data-outside-clue="sandwich"],
+.board-body[data-highlighted-rule="sandwich-region"] [data-outside-clue="unknown-sandwich"],
 .board-body[data-highlighted-rule="x-sum"] [data-outside-clue="x-sum"],
 .board-body[data-highlighted-rule="little-killer"] [data-outside-clue="little-killer"],
 .board-body[data-highlighted-rule="skyscrapers"] [data-outside-clue="skyscrapers"] { color: var(--rule-accent); }

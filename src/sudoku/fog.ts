@@ -211,6 +211,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
       case 'anti-king':
       case 'global-entropy':
       case 'sandwich':
+      case 'sandwich-region':
       case 'border-sum':
       case 'little-killer':
       case 'x-sum':

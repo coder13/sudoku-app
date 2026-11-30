@@ -2,14 +2,17 @@ import type { VariantRule } from './engine.ts'
 import type { SizedConstraintRule, SizedOutsideTextRule } from './engine.ts'
 
 type CrustOutsideClue = { type: 'crust-clue'; direction: Direction; cells: readonly number[]; sum: number; crossed?: number }
+type UnknownSandwichClue = { type: 'unknown-sandwich'; direction: Direction; cells: readonly number[] }
 export type OutsideRule = Extract<VariantRule, { type: 'sandwich' | 'border-sum' | 'little-killer' | 'x-sum' | 'skyscrapers' | 'terrain-sandwich' }>
   | Extract<VariantRule, { type: 'digit-order' }>
+  | UnknownSandwichClue
   | Extract<SizedConstraintRule, { type: 'nonogram' }>
   | SizedOutsideTextRule
   | CrustOutsideClue
 export type OutsideRuleSource = VariantRule | Extract<SizedConstraintRule, { type: 'sandwich' | 'nonogram' | 'x-sum' | 'outside-text' }> | CrustOutsideClue
 const ORTHOGONAL_CLUES = {
   sandwich: { prefix: 'S', name: 'Sandwich' },
+  'sandwich-region': { prefix: 'S', name: 'Sandwich' },
   'border-sum': { prefix: 'B', name: 'Border Sum' },
   'terrain-sandwich': { prefix: 'T', name: 'Terrain Sandwich' },
   'x-sum': { prefix: 'X', name: 'X-Sums' },
@@ -81,6 +84,12 @@ export function outsideClueLabel(rule: OutsideRule, size = 9) {
     return rule.firstThreeDigits
       ? `Outside clue ${rule.label}: each listed digit (${rule.firstThreeDigits.join(', ')}) must appear in the first three cells of the diagonal from ${cellName(rule.cells[0], size)}.`
       : `Outside clue text “${rule.label}” marks the diagonal from ${cellName(rule.cells[0], size)} to ${cellName(rule.cells[rule.cells.length - 1], size)}.`
+  if (rule.type === 'unknown-sandwich') {
+    const side = rule.direction === 'south' ? 'top' : rule.direction === 'north' ? 'bottom'
+      : rule.direction === 'east' ? 'left' : 'right'
+    const location = `${side} of ${side === 'top' || side === 'bottom' ? 'column ' + (rule.cells[0] % size + 1) : 'row ' + (Math.floor(rule.cells[0] / size) + 1)}`
+    return `Unknown Sandwich total outside ${location}: the digits strictly between 1 and ${size} give the clue.`
+  }
   const side =
     rule.direction === 'south'
       ? 'top'
@@ -123,8 +132,16 @@ export function outsideClueLayout(rules?: readonly OutsideRuleSource[], size = 9
   }[] = []
   const depths = { top: 0, right: 0, bottom: 0, left: 0 }
   const legend = outsideClueLegend(rules)
-  const anchors = new Map<string, { lane: number; extent: number }>()
+  const expandedRules: (OutsideRuleSource | UnknownSandwichClue)[] = []
   for (const rule of rules ?? []) {
+    if (rule.type === 'sandwich-region') {
+      expandedRules.push(...rule.clues.map(clue => ({ type: 'unknown-sandwich' as const, ...clue })))
+    } else {
+      expandedRules.push(rule)
+    }
+  }
+  const anchors = new Map<string, { lane: number; extent: number }>()
+  for (const rule of expandedRules) {
     if (rule.type === 'digit-order') {
       const first = rule.cells[0]
       const step = rule.cells[1] - first
@@ -162,7 +179,7 @@ export function outsideClueLayout(rules?: readonly OutsideRuleSource[], size = 9
       anchors.set(key, { lane: prior.lane + 1, extent })
       continue
     }
-    if (rule.type !== 'sandwich' && rule.type !== 'border-sum' && rule.type !== 'little-killer' && rule.type !== 'outside-text' && rule.type !== 'x-sum' &&
+    if (rule.type !== 'sandwich' && rule.type !== 'unknown-sandwich' && rule.type !== 'border-sum' && rule.type !== 'little-killer' && rule.type !== 'outside-text' && rule.type !== 'x-sum' &&
       rule.type !== 'terrain-sandwich' && rule.type !== 'skyscrapers' && rule.type !== 'crust-clue') continue
     const [dr, dc] = clueDelta(rule.direction),
       first = rule.cells[0]
@@ -173,8 +190,9 @@ export function outsideClueLayout(rules?: readonly OutsideRuleSource[], size = 9
     if (rule.type !== 'little-killer' && rule.type !== 'outside-text') {
       const x = (first % size) + 0.5 - dc * (0.85 + prior.extent),
         y = Math.floor(first / size) + 0.5 - dr * (0.85 + prior.extent)
-      const family = rule.type === 'crust-clue' ? 'crust-clue' : rule.type
-      const label = (legend.length ? ORTHOGONAL_CLUES[family].prefix : '') + (rule.type === 'skyscrapers' ? rule.count : rule.type === 'crust-clue' ? rule.sum : rule.type === 'terrain-sandwich' ? rule.maximum : rule.sum)
+      const family = rule.type === 'unknown-sandwich' ? 'sandwich-region' : rule.type === 'crust-clue' ? 'crust-clue' : rule.type
+      const label = (legend.length ? ORTHOGONAL_CLUES[family].prefix : '') +
+        (rule.type === 'unknown-sandwich' ? '?' : rule.type === 'skyscrapers' ? rule.count : rule.type === 'crust-clue' ? rule.sum : rule.type === 'terrain-sandwich' ? rule.maximum : rule.sum)
       const secondaryLabel = rule.type === 'crust-clue' && rule.crossed !== undefined ? String(rule.crossed) : undefined
       clues.push({ rule, lane: prior.lane, x, y, dr, dc, label, ...(secondaryLabel !== undefined && { secondaryLabel }) })
       const extent = prior.extent + (legend.length ? 0.9 : secondaryLabel !== undefined ? 1.3 : 0.7)

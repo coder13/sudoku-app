@@ -70,6 +70,7 @@ const coachInsideDigitGroupsSolution = '6782431959537186241429657384875319623654
 // Exact published exports whose cosmetic shapes and labels encode gameplay rules.
 const coachRowIndexerExport = '633e495543d93fb0fc593b64763d219038942e52fccfb6b2ae25b36cba36e500'
 const coachBorderSumExport = 'a97e8a9e2f4a951542abc69ed463c8ffec6e11505677f16880f604a317b8c0e2'
+const coachSandwichRegionExport = '2baa8ee0eee5380072a3b47f0ae8cd57eddf3ca4b62c163eb0e5f7cb6d068f4e'
 const COACH_FIELDS = new Set([
   'gridSize', 'givenDigits', 'regions', 'givenConstraints', 'meta', 'metaSolver', 'colours',
   'constructorPreviewDigits', 'constructorConstructionParameters', 'quickDrawLineSegments', 'quickDrawSymbols', 'cells', 'acid', 'givenColours', 'user_like',
@@ -230,7 +231,7 @@ type CoachTypedDeclaration = { globalEntropy: true; adjacentTotals: readonly [7,
 type CoachPublication = {
   hasAuthorInstructions: boolean
   title?: string
-  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum'
+  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region'
   declaredRules?: CoachTypedDeclaration
   whispersGuide?: true
 }
@@ -1059,12 +1060,17 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const coachSourceDigest = await sourceHash(code, data)
   const rowIndexerMatched = coachSourceDigest === coachRowIndexerExport
   const borderSumMatched = coachSourceDigest === coachBorderSumExport
+  const sandwichRegionMatched = coachSourceDigest === coachSandwichRegionExport
   if (publication?.authoredRule === 'row-indexer' && !rowIndexerMatched) {
     throw new Error('The Sudoku Coach export does not match its published Row Indexer markers.')
   }
   if (publication?.authoredRule === 'border-sum' && !borderSumMatched) {
     throw new Error('The Sudoku Coach export does not match its published Border Sum clues.')
   }
+  if (publication?.authoredRule === 'sandwich-region' && !sandwichRegionMatched) {
+    throw new Error('The Sudoku Coach export does not match its published Sandwich Region.')
+  }
+  const sandwichRegion = sandwichRegionMatched ? readCoachSandwichRegion(constraints) : undefined
   const rowIndexerRule = rowIndexerMatched ? readCoachRowIndexer(constraints) : undefined
   const borderSumRules = borderSumMatched ? readCoachBorderSumLayers(constraints) : []
   const boxlessNine = await readReviewedCoachBoxlessNine(code, data)
@@ -1181,7 +1187,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const hasQuadruples = constraints.some(layer => record(layer) && layer.type === 'quadruple')
   const declaredLettered = publication?.authoredRule === 'lettered-quadruples'
   const lettered = await coachConstraintPrefixHash(code, data, 12) === sandwichRollExport && (!publication || declaredLettered)
-  const guideLayers = !lettered && constraints.some(layer => record(layer) && layer.type === 'whisper') &&
+  const guideLayers = !lettered && !sandwichRegionMatched && constraints.some(layer => record(layer) && layer.type === 'whisper') &&
     constraints.some(layer => record(layer) && layer.type === 'cosmeticShape')
     ? constraints.filter(layer => record(layer) && (layer.type === 'cosmeticShape' || layer.type === 'cosmeticText')) : []
   const artworkLayers = artwork && Array.isArray(artwork.layers) ? artwork.layers : artwork ? [artwork.layer] : []
@@ -1226,11 +1232,13 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const authoredRule = rawQuadArrows ? 'quad-arrows' : magicSquare ? 'magic-square' : unknownCageSums ? 'unknown-cage-sums' :
     distantNeighbors ? 'distant-neighbors' : authoredAsnFXSums ? 'x-sum' :
       reviewed220VLineLegend ? 'line-colours' : authoredAllBlackDots ? 'all-black-dots' :
-        rowIndexerMatched ? 'row-indexer' : borderSumMatched ? 'border-sum' : publication?.authoredRule
+        rowIndexerMatched ? 'row-indexer' : borderSumMatched ? 'border-sum' : sandwichRegionMatched ? 'sandwich-region' : publication?.authoredRule
   const sourceRules = rowIndexerMatched
     ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticShape')
     : borderSumMatched
       ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticText' && layer.type !== 'cosmeticLine')
+      : sandwichRegionMatched
+        ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticShape' && layer.type !== 'cosmeticText' && layer.type !== 'sandwich')
       : distantNeighbors ? encodedRules.filter(layer => !record(layer) || layer.type !== 'cosmeticLine') : encodedRules
   // Lettered Quadruples use decorative text and shapes alongside unrelated
   // guide artwork. Keep their captions and circles while filtering guide art.
@@ -1245,6 +1253,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const ruleArtwork: AuthoredMark[] = []
   let rules = lettered ? readCoachLetteredQuadruples(letteredLayers)
     : insideGrid ? readCoachInsideGrid(encodedRules) : readCoachRules(sourceRules, { regions, authoredRule, artwork: ruleArtwork })
+  if (sandwichRegion) rules.push(sandwichRegion)
   if (textClues) rules.push(textClues.rule)
   if (entropyGroupOrder) rules.push(...entropyGroupOrder.source.orders.map(({ cells, digits }) => ({
     type: 'digit-order' as const, cells: [...cells], digits: [...digits],
@@ -1336,7 +1345,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   }
   const imported = makeImportedPuzzle(givens, rules, regions, fog)
   const progress = readCoachProgress(data, givens)
-  const title = publication?.title ?? artwork?.title ?? textClues?.title ?? (entropyBreaks && 'Entropic Spiral') ??
+  const title = publication?.title ?? artwork?.title ?? textClues?.title ?? (sandwichRegionMatched && 'Outside of the Box') ?? (entropyBreaks && 'Entropic Spiral') ??
     (entropyGroupOrder && 'Entropic Order') ?? fillTitle ??
     (authoredAsnFXSums ? 'X sums #3' : rawQuadArrows ? 'Quad-Arrows' : insideGrid ? 'Code Cracker' : lettered ? 'Sandwich Roll ;)' : undefined)
   const authoredArtwork = [...(artwork?.artwork ?? []), ...(textClues?.artwork ?? []), ...cageCaptionOffsets, ...ruleArtwork]
@@ -1374,6 +1383,66 @@ function coachOutsideRay(side: OutsideSide, index: number, size = 9) {
   const cells = Array.from({ length: size }, (_, i) => side === 'top' ? i * size + index : side === 'bottom' ? (size - 1 - i) * size + index
     : side === 'left' ? index * size + i : index * size + size - 1 - i)
   return { direction, cells } as const
+}
+
+function readCoachSandwichRegion(constraints: readonly unknown[]): Extract<VariantRule, { type: 'sandwich-region' }> {
+  const invalid = new Error('The Sudoku Coach export does not match the reviewed Sandwich Region clues.')
+  const emptyObject = (value: unknown) => record(value) && Object.keys(value).length === 0
+  const layers = constraints.filter(record)
+  const types = ['region', 'whisper', 'sandwich', 'cosmeticShape', 'cosmeticText']
+  if (layers.length !== constraints.length || layers.length !== types.length ||
+    types.some(type => layers.filter(layer => layer.type === type).length !== 1)) throw invalid
+  const [region] = layers.filter(layer => layer.type === 'region')
+  const [sandwich] = layers.filter(layer => layer.type === 'sandwich')
+  const [shape] = layers.filter(layer => layer.type === 'cosmeticShape')
+  const [text] = layers.filter(layer => layer.type === 'cosmeticText')
+  const regionSegment = Array.isArray(region.segments) ? region.segments[0] : undefined
+  if (Object.keys(region).sort().join(',') !== 'id,segments,settings,type' ||
+    !record(region.settings) || Object.keys(region.settings).sort().join(',') !== 'colour,opacity' ||
+    region.settings.colour !== '#ff0000' || region.settings.opacity !== 64 ||
+    !Array.isArray(region.segments) || region.segments.length !== 1 || !record(regionSegment) ||
+    Object.keys(regionSegment).sort().join(',') !== 'cells,parameters' || !Array.isArray(regionSegment.cells) ||
+    regionSegment.cells.length !== 7 || !regionSegment.cells.every(cell => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < 81) ||
+    new Set(regionSegment.cells).size !== 7 || !emptyObject(regionSegment.parameters) ||
+    Object.keys(sandwich).sort().join(',') !== 'id,segments,settings,type' ||
+    !Array.isArray(sandwich.segments) || sandwich.segments.length !== 0 || !emptyObject(sandwich.settings)) throw invalid
+
+  const markerPositions = (layer: Record<string, unknown>, marker: 'shape' | 'text') => {
+    const settings = layer.settings
+    const expectedSettings = marker === 'shape'
+      ? { colour: '#ff0000', gridZoomOut: 1, opacity: 64, shapeSize: 100 }
+      : { opacity: 82, positionVerticalOffset: 10 }
+    if (Object.keys(layer).sort().join(',') !== 'id,segments,settings,type' ||
+      !record(settings) || Object.keys(settings).sort().join(',') !== Object.keys(expectedSettings).sort().join(',') ||
+      Object.entries(expectedSettings).some(([key, value]) => settings[key] !== value) ||
+      !Array.isArray(layer.segments) || layer.segments.length !== 2) throw invalid
+    return layer.segments.map(segment => {
+      if (!record(segment) || Object.keys(segment).sort().join(',') !== 'cells,parameters' ||
+        !Array.isArray(segment.cells) || segment.cells.length !== 1 || !Array.isArray(segment.cells[0]) ||
+        segment.cells[0].length !== 2 || !segment.cells[0].every(Number.isFinite) || !record(segment.parameters)) throw invalid
+      const [x, y] = segment.cells[0] as [number, number]
+      if (marker === 'shape' && (Object.keys(segment.parameters).length !== 1 || segment.parameters.shape !== 'rect') ||
+        marker === 'text' && (Object.keys(segment.parameters).length !== 1 || segment.parameters.text !== '?')) throw invalid
+      const side: OutsideSide | undefined = x >= .5 && x <= 8.5 && Number.isInteger(x - .5) && y === -.5 ? 'top'
+        : x >= .5 && x <= 8.5 && Number.isInteger(x - .5) && y === 9.5 ? 'bottom'
+          : y >= .5 && y <= 8.5 && Number.isInteger(y - .5) && x === -.5 ? 'left'
+            : y >= .5 && y <= 8.5 && Number.isInteger(y - .5) && x === 9.5 ? 'right' : undefined
+      if (!side) throw invalid
+      const index = side === 'top' || side === 'bottom' ? x - .5 : y - .5
+      return { side, index }
+    })
+  }
+  const positions = markerPositions(shape, 'shape')
+  const textPositions = markerPositions(text, 'text')
+  if (positions.length !== textPositions.length || positions.some((position, index) =>
+    position.side !== textPositions[index].side || position.index !== textPositions[index].index) ||
+    positions.some(position => position.side !== 'top' && position.side !== 'left') ||
+    new Set(positions.map(({ side, index }) => `${side}:${index}`)).size !== 2) throw invalid
+  const clues = positions.map(({ side, index }) => coachOutsideRay(side, index))
+  const [top, left] = clues
+  if (top.direction !== 'south' || top.cells[0] % 9 !== 1 ||
+    left.direction !== 'east' || Math.floor(left.cells[0] / 9) !== 6) throw invalid
+  return { type: 'sandwich-region', cells: regionSegment.cells as number[], clues }
 }
 
 function readCoachRowIndexer(constraints: readonly unknown[]): Extract<VariantRule, { type: 'row-indexer' }> {
@@ -2116,7 +2185,7 @@ function readPublication(coach: unknown): CoachPublication | null {
   return record(coach) && typeof coach.hasAuthorInstructions === 'boolean'
     ? { hasAuthorInstructions: coach.hasAuthorInstructions,
       ...((coach.authoredRule === 'x-sum' || coach.authoredRule === 'all-black-dots' ||
-        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum') && { authoredRule: coach.authoredRule }),
+        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum' || coach.authoredRule === 'sandwich-region') && { authoredRule: coach.authoredRule }),
       ...(isCoachTypedDeclaration(coach.declaredRules) && { declaredRules: coach.declaredRules }),
       ...(coach.whispersGuide === true && { whispersGuide: true }),
       title: typeof coach.title === 'string' ? coach.title.trim().slice(0, 72) : undefined }
