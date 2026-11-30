@@ -170,6 +170,25 @@ function fpStandardRuleset(value: unknown, size: number) {
   return { ...parity, ...kropki }
 }
 
+function fpMiniRuleset(value: unknown) {
+  if (value === undefined || value === null || value === '') {
+    const standard = fpStandardRuleset(value, MINI_GRID.size)
+    return standard && { ...standard, killerDeclared: false }
+  }
+  if (typeof value !== 'string') return
+  const text = value.trim()
+  const base = /^(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
+    /^(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?(?:\s+|$)/i.exec(text)
+  if (!base) return
+  let remainder = text.slice(base[0].length)
+  const killerDeclarations = remainder.match(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig) ?? []
+  if (killerDeclarations.length > 1) return
+  const killerDeclared = killerDeclarations.length === 1
+  remainder = remainder.replace(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig, ' ')
+  const standard = fpStandardRuleset(`Standard 4x4 sudoku rules apply. ${remainder}`, MINI_GRID.size)
+  return standard && { ...standard, killerDeclared }
+}
+
 function fpSixRuleset(value: unknown) {
   if (typeof value !== 'string') return
   const match = /^(?:normal|standard) 6x6(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
@@ -797,7 +816,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   }
   const coloredClone = size === 9 && hasColoredCloneRuleset(data.ruleset)
   const nineSourceRules = size === 9 ? nineRuleset(data.ruleset) : undefined
-  const simpleSourceRules = mini || eight ? fpStandardRuleset(data.ruleset, size) : undefined
+  const simpleSourceRules = mini ? fpMiniRuleset(data.ruleset) : eight ? fpStandardRuleset(data.ruleset, size) : undefined
   if (!coloredClone && hasData(data.ruleset) && (typeof data.ruleset !== 'string' ||
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
     !(mini && simpleSourceRules !== undefined) && !(eight && simpleSourceRules !== undefined) &&
@@ -852,12 +871,16 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   if (jigsaw && isJigsawSize(size)) return fromFPuzzlesJigsaw(data, size, labels, digits.join(''))
   if (mini) {
     if (!hasMiniBoxes(labels)) throw new Error('Mini Sudoku import requires four 2 × 2 boxes.')
-    if (['killercage', 'diagonal+', 'diagonal-'].some(key => hasData(data[key]))) {
+    if (['diagonal+', 'diagonal-'].some(key => hasData(data[key]))) {
       throw new Error('This 4 × 4 f-puzzles grid has rules that Mini Sudoku cannot import yet.')
+    }
+    const killerDeclared = simpleSourceRules && 'killerDeclared' in simpleSourceRules ? simpleSourceRules.killerDeclared : false
+    if (killerDeclared !== hasData(data.killercage)) {
+      throw new Error('This f-puzzles export has rule metadata that does not match its clues.')
     }
     const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
     const rules = [...fpCloneRules(data, size), ...fpSizedBooleanRules(data, size, 2, 2), ...parity.rules,
-      ...fpDotRules(data, size, simpleSourceRules)]
+      ...fpDotRules(data, size, simpleSourceRules), ...fpSizedKillerCages(data, size)]
     if (rules.length && !isSizedRuleList(rules, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid rules.')
     if (rules.length) return { givens: digits.join(''), grid: MINI_GRID, sizedRules: rules }
     return { givens: digits.join(''), grid: MINI_GRID }

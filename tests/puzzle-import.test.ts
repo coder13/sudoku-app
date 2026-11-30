@@ -43,6 +43,9 @@ const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-qu
 const sixBySixKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-killer.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; code: string; puzzle: Record<string, unknown>
 }
+const miniKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-mini-killer.json', import.meta.url), 'utf8')) as {
+  source: string; sudokuPadSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -808,6 +811,48 @@ test('rejects 6 × 6 Killer clues that do not match the F-Puzzles ruleset', asyn
   await assert.rejects(detectPuzzle(JSON.stringify(missingDeclaration)), /metadata that does not match/)
   const invalidCage = { ...puzzle, killercage: [{ cells: ['R2C5', 'R3C5'], value: '99' }] }
   await assert.rejects(detectPuzzle(JSON.stringify(invalidCage)), /invalid sized rules/)
+})
+
+test('imports the published Mini Killer puzzle through every F-Puzzles and SudokuPad route', async ({ mock }) => {
+  assert.match(miniKillerSource.source, /Cygnet_Sudoku_Volume_3/)
+  assert.match(miniKillerSource.sudokuPadSource, /sudokupad\.app\/3g63968c7c/)
+  assert.equal(miniKillerSource.puzzle.title, miniKillerSource.title)
+  assert.equal(miniKillerSource.puzzle.author, miniKillerSource.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(miniKillerSource.code)!), miniKillerSource.puzzle)
+
+  const cages = [
+    { cells: [12, 13, 14], sum: 9 },
+    { cells: [7, 11, 15], sum: 8 },
+    { cells: [1, 2, 3], sum: 9 },
+    { cells: [4, 8], sum: 6 },
+    { cells: [6, 10], sum: 4 },
+  ]
+  const expectedRules = [{ type: 'killer-cages', cages }]
+  const routes = [
+    [JSON.stringify(miniKillerSource.puzzle), 'f-puzzles'],
+    [miniKillerSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(miniKillerSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(miniKillerSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.grid?.size, 4)
+    assert.deepEqual(imported.sizedRules, expectedRules)
+  }
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/3g63968c7c')
+    return Response.json({ code: `fpuz${miniKillerSource.code}` })
+  })
+  const published = await detectPuzzle(miniKillerSource.sudokuPadSource)
+  assert.equal(published.format, 'SudokuPad')
+  assert.deepEqual(published.sizedRules, expectedRules)
+
+  const puzzle = miniKillerSource.puzzle
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...puzzle, killercage: undefined })), /metadata that does not match/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...puzzle, ruleset: 'Normal 4x4 Sudoku rules apply.' })), /metadata that does not match/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...puzzle, killercage: [{ cells: ['R4C1', 'R4C2'], value: '99' }] })), /invalid rules/)
 })
 
 test('official f-puzzles outside-clue exports import through F-puzzles and SudokuPad links', async () => {
