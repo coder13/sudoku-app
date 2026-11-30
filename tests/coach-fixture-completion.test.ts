@@ -62,7 +62,7 @@ test('published completions satisfy every preserved Sudoku Coach fixture combina
 
   assert.deepEqual([...standaloneSeen].sort(), [...standaloneCoachSolutionSources].sort())
   assert.equal(ruleInventories.size, 54, 'the Coach corpus retains 54 distinct rule-family combinations')
-  assert.equal(ruleFamilies.size, 36, 'the Coach corpus covers 36 imported rule families')
+  assert.equal(ruleFamilies.size, 37, 'the Coach corpus covers 37 imported rule families')
 })
 
 test('published Sudoku Coach variant sources pass full import preview verification', async () => {
