@@ -998,6 +998,19 @@ test('F-Puzzles Odd and Even markers import on Mini, 6×6, Jigsaw, and 8×8 grid
   assert.deepEqual(jigsawImport.sizedRules, [
     { type: 'parity', parity: 'odd', cells: [1] }, { type: 'parity', parity: 'even', cells: [14, 15] },
   ])
+  for (const size of [3, 5, 6, 7]) {
+    const irregular = {
+      size,
+      ruleset: `Normal irregular ${size}x${size} Sudoku rules apply.\n\n- Each circle cell must contain an odd digit.\n- Each square cell must contain an even digit.`,
+      grid: Array.from({ length: size }, () => Array.from({ length: size }, () => ({}))),
+      odd: [{ cell: 'R1C1' }], even: [{ cell: `R${size}C${size}` }],
+    }
+    const imported = await detectPuzzle(JSON.stringify(irregular))
+    assert.equal(imported.grid?.size, size)
+    assert.deepEqual(imported.sizedRules, [
+      { type: 'parity', parity: 'odd', cells: [0] }, { type: 'parity', parity: 'even', cells: [size ** 2 - 1] },
+    ])
+  }
 
   const eightByEight = {
     size: 8,
