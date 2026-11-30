@@ -28,6 +28,9 @@ const outsideClueSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-
 const booleanRulesSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-boolean-rules.json', import.meta.url), 'utf8')) as {
   source: string; exporter: string; title: string; code: string; rules: string[]
 }
+const arrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-arrows.json', import.meta.url), 'utf8')) as {
+  source: string; title: string; code: string
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -787,6 +790,50 @@ test('official f-puzzles outside-clue exports import through F-puzzles and Sudok
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
     littlekillersum: [{ ...source.littlekillersum[0], cells: source.littlekillersum[0].cells.slice(1) }],
   })), /incomplete or invalid Little Killer ray/)
+})
+
+test('official 9×9 F-Puzzles arrows import through JSON, compressed code, and both link paths', async () => {
+  assert.match(arrowSource.source, /f-puzzles\.com.*1\.11\.3/)
+  const source = JSON.parse(lzString.decompressFromBase64(arrowSource.code)!)
+  assert.equal(source.title, arrowSource.title)
+  assert.match(source.ruleset, /Numbers along an arrow must sum to the number shown in the circled cells\./)
+  assert.deepEqual(source.arrow, [
+    { cells: ['R1C1'], lines: [['R1C1', 'R2C2', 'R3C3']] },
+    { cells: ['R9C9'], lines: [['R7C7', 'R8C8', 'R9C9']] },
+  ])
+
+  const expectedRules = [
+    { type: 'arrow', circle: 0, cells: [10, 20] },
+    { type: 'arrow', circle: 80, cells: [70, 60] },
+  ]
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [arrowSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(arrowSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(arrowSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, '0'.repeat(81))
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+    assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  }
+
+  const mixed = await detectPuzzle(JSON.stringify({ ...source,
+    ruleset: source.ruleset + '\n\n- Digits on a thermometer must strictly increase from the bulb to the end.',
+    thermometer: [{ lines: [['R1C3', 'R2C3', 'R3C3']] }],
+  }))
+  assert.deepEqual(mixed.variant?.puzzle.rules, [
+    { type: 'thermometer', cells: [2, 11, 20] }, ...expectedRules,
+  ])
+
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, arrow: [] })), /rules that do not match its clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, ruleset: 'Normal 9x9 Sudoku rules apply.' })),
+    /rules that do not match its clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
+    arrow: [{ cells: ['R1C1'], lines: [['R1C1', 'R3C3']] }],
+  })), /invalid Arrow path/)
 })
 
 test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Groups, and Non-Consecutive', async () => {

@@ -18,6 +18,7 @@ const techniquesAddedSinceRecording = new Set([
   'entropy-quadruple', 'consecutive-run', 'distinct-cells', 'digit-restriction', 'pill-arrow', 'lockout', 'inside-grid', 'lettered-quadruples', 'conditional-neighbor',
   'alternative-cage', 'border-sum', 'row-indexer',
   'slow-thermometer', 'bulbless-thermometer', 'same-parity-line', 'parity-line', 'ambiguous-line', 'average-arrow', 'product-arrow',
+  'knight-pair-relations',
 ])
 
 test('deferred import ratings preserve uniqueness, complete proofs, and versioned scores', async (context) => {
