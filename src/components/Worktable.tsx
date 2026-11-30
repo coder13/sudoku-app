@@ -142,7 +142,7 @@ import { useGridClickAway } from './useGridClickAway'
 import { Modal } from './Modal'
 import { MotionSurface, usePresence } from './Presence'
 import { PuzzleCheckResult, type DialogResult } from './PuzzleCheckResult'
-import { PuzzleAnalysisContents } from './PuzzleAnalysis'
+import { usePuzzleAnalysisContents } from './PuzzleAnalysis'
 import { PuzzleDetails } from './PuzzleDetails'
 import { PuzzleSessionDialogs } from './PuzzleSessionDialogs'
 import { PlayStageLayers } from './PlayStageLayers'
@@ -851,7 +851,7 @@ export function Worktable({
     showDigitHighlights,
     toggleDigitHighlight,
     pinDigit,
-    showPinnedDigitPreview,
+    toggleDigitIfPinned,
     changeDigitHighlightMatch,
   } = usePlayDigitActions({
     puzzle: { gridSize },
@@ -1193,7 +1193,7 @@ export function Worktable({
     actions: {
       edit,
       clearHighlightedDigits,
-      showPinnedDigitPreview,
+      toggleDigitIfPinned,
       paintCandidateDigits,
       changeHintVisuals,
       leaveChainInput,
@@ -1882,7 +1882,7 @@ export function Worktable({
       } else if (!draft && !shortcut && highlightedDigit) {
         event.preventDefault()
         if (cellDrivenHighlight) setSelected([])
-        if (showPinnedDigitPreview(highlightedDigit)) return
+        if (toggleDigitIfPinned(highlightedDigit)) return
         clearHighlightedDigits()
         setHighlightCandidatePairs(false)
         setSelectedDigit(highlightedDigit)
@@ -3266,12 +3266,14 @@ export function Worktable({
   )
   // An empty fragment keeps the dock slot mounted while the puzzle is paused.
   const pausedPanel = <></>
+  const techniqueReport = usePuzzleAnalysisContents({ game, onSelectTechnique: showTechniqueHints },
+    openPuzzlePanels.includes('techniques') && !game.paused, solved)
   const techniquesPanel = game.paused ? (
     pausedPanel
   ) : draft ? (
     <p className="analysis-empty">Available after starting the puzzle.</p>
   ) : (
-    <PuzzleAnalysisContents game={game} onSelectTechnique={showTechniqueHints} />
+    techniqueReport
   )
   const solutionPathPanel = game.paused ? (
     pausedPanel

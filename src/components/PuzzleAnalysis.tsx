@@ -11,7 +11,7 @@ import { HINT_CANDIDATES_ERROR, HINT_ERROR, techniqueLabel } from '../sudoku/hin
 import { addAnalysisAssistance } from '../sudoku/player-rating'
 import { roomStore } from '../sudoku/storage'
 import { analysisGroupsForCatalog, finderTechniqueOrder, filterAnalysisGroups, TECHNIQUE_FINDER_TITLE, type AnalysisCount, type AnalysisGroup } from '../sudoku/puzzle-analysis'
-import { readTechniqueReport, retryTechniqueReport, startSizedTechniqueReport, startTechniqueReport, subscribeTechniqueReport, techniqueScanKey } from '../sudoku/technique-scan'
+import { readTechniqueReport, retainTechniqueReport, retryTechniqueReport, startSizedTechniqueReport, startTechniqueReport, subscribeTechniqueReport, techniqueScanKey } from '../sudoku/technique-scan'
 import { puzzleTechniqueCatalog, variantHintProblem } from '../sudoku/puzzle-help'
 import { variantPosition } from '../sudoku/variant-play'
 import { Modal } from './Modal'
@@ -44,9 +44,13 @@ function useHideZeroTechniques() {
 }
 
 type ScanResults = Readonly<Record<string, AnalysisCount>>
-function useTechniqueReport(key: string, active: boolean, start: () => () => void) {
-  const subscribe = useCallback((notify: () => void) => subscribeTechniqueReport(key, notify, start), [key, start])
-  return useSyncExternalStore(active ? subscribe : skipScan, () => readTechniqueReport(key), () => readTechniqueReport(key))
+function useVisibleTechniqueReport(key: string, activeOverride?: boolean) {
+  const activity = usePanelActivity()
+  const active = activeOverride ?? activity === 'active'
+  const subscribe = useCallback((notify: () => void) => subscribeTechniqueReport(key, notify), [key])
+  const snapshot = () => readTechniqueReport(key)
+  const report = useSyncExternalStore(active ? subscribe : skipScan, snapshot, snapshot)
+  return { active, report }
 }
 
 function AnalysisTable({
@@ -122,27 +126,60 @@ function AnalysisTable({
 type ContentsProps = { game: Game; active?: boolean; onSelectTechnique?: (technique: string) => void }
 const algebraicTechniques = [...MINI_TECHNIQUES, ALGEBRAIC_CAGE_TECHNIQUE]
 
-export function PuzzleAnalysisContents(props: ContentsProps) {
-  const activity = usePanelActivity()
-  const active = props.active ?? activity === 'active'
-  return props.game.grid
-    ? <SizedAnalysis {...props} active={active} />
-    : <StandardAnalysis {...props} active={active} />
+/** Mount the scan with the tool toggle. Hosts can mount the returned view in any panel. */
+export function usePuzzleAnalysisContents({ game, active, onSelectTechnique }: ContentsProps, enabled: boolean, solved = enabled && isSolved(game)) {
+  const { grid, sized, algebraic } = game
+  const variant = Boolean(game.variant)
+  const needsCatalog = enabled && !grid
+  const values = useMemo(() => enabled ? valuesOf(game) : '', [enabled, game.givens, game.variant, game.position.entries])
+  const eliminations = useMemo(() => enabled
+    ? hintEliminations(values, completeCandidateMasks(game), game.position.eliminations, grid?.size) : undefined,
+    [enabled, values, grid?.size, game.position.center, game.position.corner, game.position.eliminations])
+  const position = useMemo(() => enabled && game.variant ? variantPosition(game.variant, game.position) : undefined,
+    [enabled, game.variant, game.position.entries, game.position.eliminations, game.position.shades])
+  const positionProblem = useMemo(() => position && variantHintProblem(game, values, eliminations),
+    [position, values, eliminations])
+  const [metadata, setMetadata] = useState<{ variant: boolean; catalog?: TechniqueCatalog; error?: string }>()
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!needsCatalog) return
+    let current = true
+    void puzzleTechniqueCatalog(variant).then(catalog => {
+      if (current) setMetadata({ variant, catalog })
+    }, (reason: unknown) => {
+      if (current) setMetadata({ variant, error: reason instanceof Error ? reason.message : 'Could not load techniques.' })
+    })
+    return () => { current = false }
+  }, [needsCatalog, variant, retry])
+  const catalog = metadata?.variant === variant ? metadata.catalog : undefined
+  const catalogError = metadata?.variant === variant ? metadata.error : undefined
+  const techniqueOrder = useMemo(() => catalog ? finderTechniqueOrder(catalog) : undefined, [catalog])
+  const techniques = sized ? SIZED_RULE_TECHNIQUES : algebraic ? algebraicTechniques : MINI_TECHNIQUES
+  const definition = useMemo(() => enabled && grid ? JSON.stringify([grid, sized, algebraic]) : undefined, [enabled, grid, sized, algebraic])
+  const key = useMemo(() => definition ? `sized:${definition}:${values}:${eliminations?.join(',') ?? ''}`
+    : techniqueScanKey(values, eliminations, position?.puzzle, undefined, techniqueOrder, position?.shades),
+    [definition, values, eliminations, position, techniqueOrder])
+  useEffect(() => {
+    if (!enabled || solved || positionProblem) return
+    if (grid) return retainTechniqueReport(key, () => startSizedTechniqueReport(key, { grid, sized, algebraic, values, eliminations, techniques }))
+    if (techniqueOrder) return retainTechniqueReport(key, () => startTechniqueReport(key, values, eliminations, position, techniqueOrder))
+  }, [enabled, solved, positionProblem, grid, sized, algebraic, key, values, eliminations, techniques, position, techniqueOrder])
+
+  if (!enabled) return null
+  return grid ? <SizedAnalysis game={game} snapshotKey={key} solved={solved} techniques={techniques} active={active} onSelectTechnique={onSelectTechnique} />
+    : <StandardAnalysis game={game} snapshotKey={key} solved={solved} values={values} techniqueOrder={techniqueOrder} positionProblem={positionProblem}
+        catalog={catalog} catalogError={catalogError} retryCatalog={() => setRetry(value => value + 1)} active={active} onSelectTechnique={onSelectTechnique} />
 }
 
-function SizedAnalysis({ game, active = true, onSelectTechnique }: ContentsProps) {
-  const values = valuesOf(game)
-  const { algebraic, grid, sized } = game
-  const techniques = sized ? SIZED_RULE_TECHNIQUES : algebraic ? algebraicTechniques : MINI_TECHNIQUES
-  const size = grid!.size
-  const eliminations = useMemo(() => hintEliminations(values, completeCandidateMasks(game), game.position.eliminations, size),
-    [values, game.position.center, game.position.corner, game.position.eliminations, size])
-  const solved = isSolved(game)
-  const definition = useMemo(() => JSON.stringify([grid, sized, algebraic]), [grid, sized, algebraic])
-  const key = `sized:${definition}:${values}:${eliminations?.join(',') ?? ''}`
-  const start = useCallback(() => startSizedTechniqueReport(key, { sized, algebraic, grid: grid!, values, eliminations, techniques }),
-    [key, sized, algebraic, grid, values, eliminations, techniques])
-  const { results, failed } = useTechniqueReport(key, active && !solved, start)
+export function PuzzleAnalysisContents(props: ContentsProps) {
+  return usePuzzleAnalysisContents(props, true)
+}
+
+type ReportViewProps = ContentsProps & { snapshotKey: string; solved: boolean }
+
+function SizedAnalysis({ game, active, snapshotKey, solved, techniques, onSelectTechnique }: ReportViewProps & { techniques: readonly string[] }) {
+  const { sized, algebraic, grid } = game
+  const { report: { results, failed } } = useVisibleTechniqueReport(snapshotKey, active)
   const [hideZero, setHideZero] = useHideZeroTechniques()
   const categories = sized || algebraic ? analysisGroupsForCatalog(techniques)
     : [{ title: grid ? sizedGridName(grid) : MINI_NAME, techniques: [...techniques] }]
@@ -159,40 +196,14 @@ function SizedAnalysis({ game, active = true, onSelectTechnique }: ContentsProps
   </div>
 }
 
-function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsProps) {
-  const values = valuesOf(game)
-  const solved = isSolved(game)
-  const eliminationMasks = useMemo(() => hintEliminations(values, completeCandidateMasks(game), game.position.eliminations),
-    [values, game.position.center, game.position.corner, game.position.eliminations])
-  const variant = Boolean(game.variant)
-  const position = useMemo(() => game.variant && variantPosition(game.variant, game.position),
-    [game.variant, game.position.entries, game.position.eliminations, game.position.shades])
-  const [catalog, setCatalog] = useState<TechniqueCatalog | null>(null)
-  const techniqueOrder = useMemo(() => catalog ? finderTechniqueOrder(catalog) : undefined, [catalog])
-  const snapshotKey = useMemo(() => techniqueScanKey(values, eliminationMasks, position?.puzzle, undefined, techniqueOrder, position?.shades),
-    [values, eliminationMasks, position, techniqueOrder])
-  const positionProblem = variantHintProblem(game, values, eliminationMasks)
-  const [catalogError, setCatalogError] = useState<string | null>(null)
-  const [retry, setRetry] = useState(0)
+function StandardAnalysis({ game, active: activeOverride, onSelectTechnique, snapshotKey, solved, values, techniqueOrder,
+  positionProblem, catalog, catalogError, retryCatalog }: ReportViewProps & {
+  values: string; techniqueOrder?: readonly string[]; positionProblem?: ReturnType<typeof variantHintProblem>
+  catalog?: TechniqueCatalog; catalogError?: string; retryCatalog: () => void
+}) {
+  const { active, report: { results } } = useVisibleTechniqueReport(snapshotKey, activeOverride)
   const [hideZero, changeHideZero] = useHideZeroTechniques()
-
-  useEffect(() => {
-    let current = true
-    setCatalogError(null)
-    setCatalog(null)
-    void puzzleTechniqueCatalog(variant).then((found) => {
-      if (current) setCatalog(found)
-    }).catch((reason: unknown) => {
-      if (current) setCatalogError(reason instanceof Error ? reason.message : 'Could not load techniques.')
-    })
-    return () => { current = false }
-  }, [variant, retry])
-
   const groups = useMemo(() => analysisGroupsForCatalog(catalog?.techniques.map(({ id }) => id) ?? []), [catalog])
-
-  const start = useCallback(() => startTechniqueReport(snapshotKey, values, eliminationMasks, position, techniqueOrder!),
-    [snapshotKey, values, eliminationMasks, position, techniqueOrder])
-  const { results } = useTechniqueReport(snapshotKey, active && !solved && Boolean(techniqueOrder) && !positionProblem, start)
   const completed = Object.keys(results).length
   const total = groups.reduce((count, group) => count + group.techniques.length, 0)
   const visibleGroups = filterAnalysisGroups(groups, results, hideZero, solved)
@@ -221,7 +232,7 @@ function StandardAnalysis({ game, active = true, onSelectTechnique }: ContentsPr
       </div>}
       {catalogError && <div role="alert" className="analysis-error">
         <p>{catalogError}</p>
-        <Button onClick={() => setRetry((value) => value + 1)}>Try again</Button>
+        <Button onClick={retryCatalog}>Try again</Button>
       </div>}
       {catalog && !positionProblem && <>
         <label className="analysis-zero-filter">
