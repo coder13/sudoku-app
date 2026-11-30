@@ -519,7 +519,7 @@ test('preserved Coach exports reject unknown root, layer, setting, segment and p
       }
     }
   }
-  assert.equal(mutations, 7063)
+  assert.equal(mutations, 7108)
 })
 
 test('every preserved Coach Sudoku export survives public sharing and reopen', async () => {

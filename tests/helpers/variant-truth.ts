@@ -163,7 +163,7 @@ export function assertVariantCompletion(puzzle: VariantPuzzle, completion: strin
         assert.equal(new Set(totals.values()).size, 1)
         break
       }
-      case 'thermometer':
+      case 'thermometer': case 'bulbless-thermometer':
         rule.cells.slice(1).forEach((cell, i) => assert.ok(digits[rule.cells[i]] < digits[cell]))
         break
       case 'arrow': assert.equal(rule.cells.reduce((sum, cell) => sum + digits[cell], 0), digits[rule.circle]); break
