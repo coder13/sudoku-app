@@ -49,6 +49,9 @@ const sudokuPadSixBySixKropkiSource = JSON.parse(readFileSync(new URL('./fixture
 const sudokuPadIrregularKillerSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-killer.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sudokuPadCascadeSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-cascade.json', import.meta.url), 'utf8')) as {
+  sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
+}
 const sudokuPadIrregularKropkiQuadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-kropki.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -1564,6 +1567,55 @@ test('published 6×6 SudokuPad irregular Killer preserves every region and cage'
 
   mock.method(globalThis, 'fetch', async (path: string) => {
     assert.equal(path, '/api/v1/import/sudokupad/flaxt1c8jt')
+    return Response.json({ code: source.code })
+  })
+  const linked = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
+    { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
+})
+
+test('published 6×6 SudokuPad Cascade preserves its diagonal, cages, Kropki dot, and odd cell', async ({ mock }) => {
+  const source = sudokuPadCascadeSource
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/a11h5icrc1/)
+  assert.match(source.puzzleSource, /logic-masters\.de.*000OAM/)
+  const puzzle = JSON.parse(lzString.decompressFromBase64(source.code.slice(3))!)
+  assert.equal(puzzle.metadata.title, source.title)
+  assert.equal(puzzle.metadata.author, source.author)
+  assert.equal(puzzle.regions.length, 6)
+  assert.equal(puzzle.cages.length, 5)
+
+  const direct = await detectPuzzle(source.code)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, source.title)
+  assert.equal(direct.sizedAuthor, source.author)
+  assert.equal(direct.givens, '0'.repeat(36))
+  assert.deepEqual(direct.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(direct.sizedRules, [
+    { type: 'diagonal', diagonal: 'main' },
+    { type: 'parity', parity: 'odd', cells: [26] },
+    { type: 'killer-cages', cages: [
+      { cells: [6, 7, 12], sum: 6 },
+      { cells: [14, 15, 21], sum: 6 },
+      { cells: [17, 23], sum: 9 },
+      { cells: [18, 19, 20], sum: 11 },
+    ] },
+    { type: 'kropki', consecutive: { pairs: [[33, 34]] } },
+  ])
+  assert.equal(direct.authoredSolution, puzzle.metadata.solution)
+  assert.equal(direct.authoredSolutionOnly, true)
+
+  const repack = (data: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(data))
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, cages: puzzle.cages.filter((cage: Record<string, unknown>) => !cage.hidden),
+  })), /marked diagonal/)
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, underlays: [] })), /odd-cell marker/)
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace('• Cells separated by a white dot are consecutive.\n', '') },
+  })))
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/a11h5icrc1')
     return Response.json({ code: source.code })
   })
   const linked = await detectPuzzle(source.sudokuPadSource)

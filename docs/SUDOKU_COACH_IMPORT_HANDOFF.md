@@ -250,6 +250,12 @@ The published [6x6 Irregular Killer](https://logic-masters.de/Raetselportal/Raet
 
 The importer accepts the source's “Normal irregular sudoku rules apply” declaration only when the encoded regions form a complete valid 6×6 Jigsaw. It requires both separate cage statements for no-repeat and cage sums, then checks all seven totals. Tests cover the source code and published link, and reject incomplete regions or either missing cage statement.
 
+## 6×6 SudokuPad Cascade
+
+The published [Cascade](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OAM) by Wisteria Fall combines a main diagonal, four Killer cages, one white Kropki pair, and a marked odd cell. SudokuPad publishes it at [a11h5icrc1](https://sudokupad.app/a11h5icrc1).
+
+The importer reads the bullet-form rules, checks the diagonal line against SudokuPad's hidden no-repeat cage, and keeps the four sum cages, dot, odd-cell marker, regular 2×3 boxes, and authored solution. The source code and published link are covered. Removing a clue declaration or its corresponding marker rejects the import.
+
 ## 6×6 F-Puzzles Rainbow source
 
 The published [6x6 Rainbow Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006WZ) adds a mixed 6×6 source with white Kropki dots, no-repeat cages, a thermometer, and four Palindrome paths. Each no-repeat cage contains all six cells of a full house, so it maps exactly to an extra house. The two cosmetic line overlays are accepted only when they duplicate a Palindrome path with the published style.
