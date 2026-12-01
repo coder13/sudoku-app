@@ -441,7 +441,7 @@ export function ImportPuzzle({
       }
     >
       {puzzle.twoWrongGivens && <p className="import-preview-instructions">Select the two grey clues whose values should be swapped after you start playing.</p>}
-      {puzzle.deconstruction ? <DeconstructionPuzzlePreview code={puzzle.deconstruction.code} /> : puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <Board
+      {puzzle.deconstruction ? <DeconstructionPuzzlePreview code={puzzle.deconstruction.code} /> : puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <div className={puzzle.twoWrongGivens ? 'two-wrong-givens-preview' : undefined}><Board
         content={{
           grid: puzzle.grid,
           whispersGuide: puzzle.whispersGuide,
@@ -461,7 +461,7 @@ export function ImportPuzzle({
           candidateLayout: 'center-corner',
           showGuides: false,
         }}
-      />}
+      /></div>}
       {preview?.game.algebraic ? (
         <>
           {preview.game.algebraic.source?.author && <p>By {preview.game.algebraic.source.author}</p>}

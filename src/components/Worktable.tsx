@@ -3054,6 +3054,7 @@ export function Worktable({
       id={puzzleStageId}
       ref={puzzleStageRef}
       data-no-panel-hold={mobile || undefined}
+      data-two-wrong-givens={twoWrongGivensPending || undefined}
       data-pointer-input={(mobile && inputModality === 'pointer') || undefined}
       className={`puzzle-stage${previewing ? ' solution-preview' : sketch.drawing || sketch.erasing || browsingStrongLinks || visibleChainAnnotations ? ' chain-sketch' : hintAnnotations ? ' hint-preview' : ''}`}
       onContextMenu={(event) => {

@@ -5761,8 +5761,11 @@ button.deconstruction-cell { cursor: pointer; }
 .two-wrong-givens-panel h2 { font-size: 1rem; }
 .two-wrong-givens-panel p, .two-wrong-givens-result { color: var(--muted); }
 .two-wrong-givens-clues { display: flex; flex-wrap: wrap; gap: var(--space-4); max-block-size: 10rem; overflow: auto; }
-.two-wrong-givens-clues button { padding: var(--space-4) var(--space-8); font-size: .8rem; }
+.two-wrong-givens-clues button { padding: var(--space-4) var(--space-8); color: var(--muted); font-size: .8rem; }
 .two-wrong-givens-clues button[aria-pressed="true"] { color: var(--ink); background: var(--surface-muted); }
+.puzzle-stage[data-two-wrong-givens] .cell.given, .two-wrong-givens-preview .cell.given {
+  color: color-mix(in srgb, var(--board-ink) 58%, var(--board-bg));
+}
 @media (hover: hover) {
   button.deconstruction-cell:hover:not(.active):not(.conflict) { background: color-mix(in srgb, var(--board-selected-bg) 45%, var(--board-bg)); }
 }
