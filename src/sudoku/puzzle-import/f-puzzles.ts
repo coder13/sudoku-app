@@ -104,9 +104,12 @@ function fpKropkiRuleset(text: string): FPKropkiDeclarations | undefined {
   const header = strip(FP_KROPKI_HEADER)
   const whiteDeclared = FP_KROPKI_WHITE.map(strip).some(Boolean)
   const blackDeclared = FP_KROPKI_BLACK.map(strip).some(Boolean)
-  const notAllDotsGiven = strip(FP_KROPKI_NOT_ALL_GIVEN)
+  let notAllDotsGivenCount = 0
+  remainder = remainder.replace(FP_KROPKI_NOT_ALL_GIVEN, () => { notAllDotsGivenCount++; return ' ' })
+  const notAllDotsGiven = notAllDotsGivenCount > 0
   const allDotsGiven = strip(FP_KROPKI_ALL_GIVEN)
-  if (duplicate || allDotsGiven && !whiteDeclared && !blackDeclared || notAllDotsGiven && !whiteDeclared && !blackDeclared) return
+  if (duplicate || notAllDotsGivenCount > 2 || notAllDotsGivenCount > 1 && !(whiteDeclared && blackDeclared) ||
+    allDotsGiven && !whiteDeclared && !blackDeclared || notAllDotsGiven && !whiteDeclared && !blackDeclared) return
   return { whiteDeclared, blackDeclared, allDotsGiven, hasRules: header || whiteDeclared || blackDeclared || allDotsGiven || notAllDotsGiven, remainder }
 }
 
