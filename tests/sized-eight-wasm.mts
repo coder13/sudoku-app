@@ -62,7 +62,7 @@ test('published 8 × 8 controls retain their two orientations through import, pl
       assert.equal(invalid.status, 400)
 
       delete fPuzzle.grid[0][0].region
-      await assert.rejects(detectPuzzle(JSON.stringify(fPuzzle)), /needs explicit/)
+      await assert.rejects(detectPuzzle(JSON.stringify(fPuzzle)), /invalid box layout/)
     }
   } finally { sqlite.close() }
 })
