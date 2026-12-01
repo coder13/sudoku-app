@@ -29,7 +29,7 @@ const FP_KROPKI_WHITE = [
   /consecutive cells \(difference of 1\) are marked with a white dot\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
-  /(?:digits|cells) separated by a black dot (?:have|must have) (?:a )?(?:ratio of )?(?:1:2|2:1)(?: ratio)?\.?/ig,
+  /(?:digits|cells) separated by a black dot (?:have|must have) (?:a )?(?:ratio(?: of)? )?(?:1:2|2:1)(?: ratio)?\.?/ig,
   /cells with ratio (?:1:2|2:1) are marked with a black dot\.?/ig,
   /across a black dot, one digit is double the other\.?/ig,
 ]
