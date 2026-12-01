@@ -46,6 +46,9 @@ const kropkiSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-kropk
 const sudokuPadSixBySixKropkiSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-kropki.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sudokuPadIrregularKropkiQuadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-kropki.json', import.meta.url), 'utf8')) as {
+  sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
+}
 const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-quadruples.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -1497,6 +1500,58 @@ test('published 6×6 SudokuPad Kropki preserves its native dots and published li
   assert.equal(linked.format, 'SudokuPad')
   assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules },
     { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules })
+})
+
+test('published 6×6 SudokuPad irregular Kropki Quadruple preserves every rule', async ({ mock }) => {
+  const source = sudokuPadIrregularKropkiQuadrupleSource
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/pd058hxjp8/)
+  assert.match(source.puzzleSource, /logic-masters\.de.*000OUO/)
+  const puzzle = JSON.parse(lzString.decompressFromBase64(source.code.slice(3))!)
+  assert.equal(puzzle.metadata.title, source.title)
+  assert.equal(puzzle.metadata.author, source.author)
+  assert.deepEqual(puzzle.regions, [])
+  assert.equal(puzzle.cages.length, 4)
+  assert.equal(puzzle.overlays.length, 15)
+  assert.equal(puzzle.underlays.length, 64)
+
+  const expectedRules = [
+    { type: 'extra-house', cells: [6, 7, 1, 8, 9, 15] },
+    { type: 'extra-house', cells: [4, 10, 11, 16, 22, 21] },
+    { type: 'extra-house', cells: [29, 28, 34, 27, 20, 26] },
+    { type: 'extra-house', cells: [31, 25, 24, 19, 13, 14] },
+    { type: 'quadruple', topLeft: 14, digits: [1, 6, 6, 5] },
+    { type: 'kropki',
+      consecutive: { pairs: [[13, 14], [21, 22], [25, 26], [3, 4], [28, 29], [24, 25]] },
+      ratioTwo: { pairs: [[20, 26], [8, 9], [12, 13], [22, 23]] },
+    },
+  ]
+  const direct = await detectPuzzle(source.code)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, source.title)
+  assert.equal(direct.sizedAuthor, source.author)
+  assert.equal(direct.givens, '0'.repeat(36))
+  assert.deepEqual(direct.grid, { size: 6, noRegions: true })
+  assert.deepEqual(direct.sizedRules, expectedRules)
+  assert.equal(direct.authoredSolution, '315426254361421635136542563214642153')
+  assert.equal(direct.authoredSolutionOnly, true)
+
+  const repack = (data: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(data))
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, cages: puzzle.cages.slice(1) })), /shaded no-repeat regions/)
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, underlays: puzzle.underlays.slice(1) })), /shaded no-repeat regions/)
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, underlays: [...puzzle.underlays.slice(0, 1), ...puzzle.underlays.slice(2)] })), /shaded no-repeat regions/)
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, overlays: puzzle.overlays.slice(0, -1) })), /Quadruple circle and digits/)
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace('Digits cannot repeat with a shaded region.\n\n', '') },
+  })), /unsupported rules or markings/)
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/pd058hxjp8')
+    return Response.json({ code: source.code })
+  })
+  const linked = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
+    { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
 })
 
 test('F-Puzzles Kropki dots map to Mini, regular, Jigsaw, and 8×8 grids', async () => {

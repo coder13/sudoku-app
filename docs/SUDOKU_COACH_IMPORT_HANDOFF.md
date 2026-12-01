@@ -200,14 +200,16 @@ only when the export omits authored meaning or an identity such as its title.
   import. Other native SudokuPad formats, F-Puzzles rules, grid sizes, and
   mixed-rule combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
-  synthetic schema cases. The 6×6 native SudokuPad Kropki source adds a real
-  rectangular-grid example. Published F-Puzzles exports for other sizes and
-  more mixed-rule combinations still need coverage.
+  synthetic schema cases. Published native 6×6 SudokuPad sources now cover
+  rectangular boxes and a boxless grid with shaded no-repeat regions, a
+  Quadruple, and positive Kropki dots. More F-Puzzles sizes and mixed-rule
+  combinations still need source coverage.
 - F-Puzzles Odd and Even markers import on the supported grid sizes. A
   published 6×6 Even Arrow puzzle now covers a mixed rule layout. Other
   cross-size combinations still need source coverage.
-- F-Puzzles Quadruple currently has source coverage for 9×9 only. Other grid
-  sizes and mixed-rule combinations still need source coverage.
+- F-Puzzles Quadruple has published source coverage on 9×9. A native 6×6
+  SudokuPad source now covers the rule with shaded no-repeat regions and Kropki
+  dots. Other grid sizes and combinations still need source coverage.
 - F-Puzzles Killer cages have source coverage on Mini 4×4, regular 6×6, and
   standard 9×9. Other sizes and mixed-rule combinations still need source
   coverage.
@@ -226,6 +228,12 @@ only when the export omits authored meaning or an identity such as its title.
 - The two user-provided mixed-rule source exports involving cosmetic lines
   remain verified in the local regression suite; raw private task data stays
   out of this handoff and out of public issue comments.
+
+## 6×6 SudokuPad shaded-region Kropki Quadruple
+
+The published [6x6 Irregular Kropki 2](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OUO) by Rail Man uses row and column houses without boxes. Four shaded groups each contain six cells that cannot repeat. Its large white circle lists 1, 6, 6, and 5 for the four cells that touch it. Six white dots mark consecutive digits, and four black dots mark a 1:2 ratio. SudokuPad publishes the puzzle at [pd058hxjp8](https://sudokupad.app/pd058hxjp8).
+
+The importer checks each group against both its shaded cell tiles and the border strips between neighboring cells. It imports the groups as extra houses, reads the four printed digits as a Quadruple, and keeps the marked Kropki dots positive. Tests cover the encoded export and published link; missing shaded cells, border strips, or Quadruple digits reject the whole import.
 
 ## 6×6 F-Puzzles Rainbow source
 
