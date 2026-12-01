@@ -73,6 +73,7 @@ const xSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-white
 const blackXSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-black.scl', import.meta.url), 'utf8').trim()
 const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
 const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
+const afternoonSnackCode = readFileSync(new URL('./fixtures/sudokupad-mini-afternoon-snack.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
 const entropyLineExamples = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-entropy-lines.json', import.meta.url), 'utf8')) as {
@@ -280,6 +281,46 @@ test('published 6 × 6 SudokuPad imports keep their combined rules and authored 
   assert.throws(() => readSizedRuleSudokuPad({ ...source, metadata: { ...source.metadata,
     rules: `${source.metadata.rules}\n-----German whisper lines:\nTwo cells connected by a German whisper line must have a difference of at least 2.`,
   } }), /authored rules this importer cannot verify/)
+})
+
+test('published Mini Kropki and German Whispers imports keep their source rules', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/0ofttjtwvv')
+    return Response.json({ code: afternoonSnackCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/0ofttjtwvv')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Afternoon snack')
+  assert.equal(imported.sizedAuthor, 'gUBBLOR')
+  assert.equal(imported.givens, '0'.repeat(16))
+  assert.deepEqual(imported.grid, { size: 4, boxRows: 2, boxColumns: 2 })
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'whispers', cells: [8, 5, 6, 3], minDifference: 2 },
+    { type: 'whispers', cells: [11, 14], minDifference: 2 },
+    { type: 'whispers', cells: [0, 1], minDifference: 2 },
+    { type: 'kropki', ratioTwo: { pairs: [[5, 6]] } },
+  ])
+  assert.equal(imported.authoredSolution, '1432324141232314')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the published solution satisfies all three Whisper paths and the black dot')
+
+  const game = makeGame('sudokupad-mini-afternoon-snack', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
 })
 
 test('published 6 × 6 Quads and a Parity Line imports and keeps its solution when saved or shared', async ({ mock }) => {

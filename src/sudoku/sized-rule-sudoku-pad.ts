@@ -1074,6 +1074,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
   const rowColumnBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1\s*[–-]\s*(\d+)(?: once each)? in every row and column\.?$/i.exec(rulesText[0])
   const shortBase = /^(?:Normal|Standard) (\d+)[x×](\d+) sudoku rules apply\.$/i.exec(rulesText[0])
+  const explicitNoRepeatBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1 through (\d+) in each empty cell\. Digits must not repeat within the same row, column, or box\.$/i.exec(rulesText[0])
   const semicolonBase = /^Normal (\d+)[x×](\d+) sudoku rules apply;$/i.exec(rulesText[0])
   const boxFirstBase = /^Normal (\d+)[x×](\d+) sudoku rules apply: every row, column and (\d+)[x×](\d+) box contains the digits 1[-–](\d+) exactly once each\.$/i.exec(rulesText[0])
   const compactBase = /^SUDOKU - Fill the grid with the digits 1[-–](\d+) so that no digit repeats in a row, column, or box\.$/i.exec(rulesText[0])
@@ -1095,11 +1096,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const separateWhiteKropki = /^Digits separated by a white dot are consecutive\.?$/i
   const separateBlackKropki = /^Digits separated by a black dot are in a 1:2 ratio\.?$/i
   const separateWhiteCircleKropki = /^Cells separated by a white dot are consecutive\.?$/i
+  const sourceBlackKropki = /^Kropki dots: A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.$/i
   const oddCellMarker = /^The brown circle contains an odd digit\.?$/i
   const oddCellMarkerCount = clauses.filter(clause => oddCellMarker.test(clause)).length
   const separateWhiteKropkiCount = clauses.filter(clause => separateWhiteKropki.test(clause)).length
   const separateBlackKropkiCount = clauses.filter(clause => separateBlackKropki.test(clause)).length
-  const isKropki = (clause: string) => kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
+  const isKropki = (clause: string) => sourceBlackKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
     separateWhiteKropki.test(clause) || separateBlackKropki.test(clause) || separateWhiteCircleKropki.test(clause)
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
   const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb)\.$/i
@@ -1214,9 +1216,11 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     const german = /^(?:German whisper lines: )?Two cells connected by a German whisper line must have a difference of at least (\d+)\.$/i.exec(clause)
     const dutch = /^(?:Dutch whisper lines: )?Two cells connected by a Dutch whisper line must have a difference of at least (\d+)\.$/i.exec(clause)
     const direct = /^(Dutch|German) whispers: adjacent digits on an? (?:orange|green) line must differ by at least (\d+)\.$/i.exec(clause)
+    const describedGerman = /^German Whispers: Adjacent digits along each German Whisper line must have a difference of at least (\d+)\. Digits may repeat on the line\.$/i.exec(clause)
     const match = german ?? dutch
     return match ? { family: german ? 'German' : 'Dutch', minimum: Number(match[1]) }
-      : direct ? { family: direct[1][0].toUpperCase() + direct[1].slice(1).toLowerCase(), minimum: Number(direct[2]) } : undefined
+      : direct ? { family: direct[1][0].toUpperCase() + direct[1].slice(1).toLowerCase(), minimum: Number(direct[2]) }
+        : describedGerman ? { family: 'German', minimum: Number(describedGerman[1]) } : undefined
   }
   const whisperStatements = clauses.flatMap(clause => {
     const statement = whisperStatement(clause)
@@ -1269,6 +1273,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     : genericBoxBase
     ? Number(genericBoxBase[1]) === size && Number(genericBoxBase[2]) === size && Number(genericBoxBase[3]) === size &&
       'boxRows' in grid && 'boxColumns' in grid
+    : explicitNoRepeatBase
+    ? explicitNoRepeatBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
     : Number(markedDiagonalBase?.[1]) === size || Number(compactBase?.[1]) === size || Number(shortBase?.[1]) === size && Number(shortBase?.[2]) === size ||
       Number(semicolonBase?.[1]) === size && Number(semicolonBase?.[2]) === size ||
       Number(authoredSizedBase?.[1]) === size && Number(authoredSizedBase?.[2]) === size && Number(authoredSizedBase?.[5]) === size &&

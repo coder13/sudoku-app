@@ -291,6 +291,12 @@ The published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselport
 
 The importer matches each printed digit to its nearest circle and keeps one to four digits per clue. It accepts diagonal steps on Parity Lines and recognizes this source's rules text. The published-link test verifies every rule and the authored solution, then checks save/reload and shared export.
 
+## Mini SudokuPad German Whispers and Kropki
+
+The published [Afternoon snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT8) by gUBBLOR is a 4×4 Sudoku with standard 2×2 boxes, three German Whispers paths, and one black Kropki dot. The paths require an adjacent difference of 2. The black dot marks a positive 2:1 pair, and the source says that not all dots are shown. SudokuPad publishes the puzzle at [0ofttjtwvv](https://sudokupad.app/0ofttjtwvv).
+
+The importer now recognizes the source's explicit 4×4 base, Whisper wording, and Kropki wording. Its regression checks all three paths, the dot pair, the authored solution, the published Worker route, save/reload, and shared export. This adds published Mini coverage for a mixed-rule puzzle; other sizes and combinations still need source coverage.
+
 ## Takeover notes
 
 The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`

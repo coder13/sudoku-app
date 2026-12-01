@@ -20,6 +20,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-dynamic-fog-f64t773m98.scl` preserves [On your marks, Get set, Whisper](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SGO). The test checks its 83 dynamic fog triggers, 13 German Whispers lines, and authored solution. It also checks the published link and share round-trip.
 
+`sudokupad-mini-afternoon-snack.scl` preserves gUBBLOR's published [Afternoon snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT8) and its SudokuPad link at [0ofttjtwvv](https://sudokupad.app/0ofttjtwvv). The 4×4 puzzle has three German Whispers paths with a minimum difference of 2 and one positive black Kropki dot. Since the source says not all dots are shown, unmarked pairs impose no rule.
+
 ## Sparse puzzles
 
 `mixed-puzzles.json` contains two puzzles:
