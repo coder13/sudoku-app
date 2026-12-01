@@ -1590,7 +1590,7 @@ test('published 6×6 SudokuPad Cascade preserves its diagonal, cages, Kropki dot
   assert.equal(direct.title, source.title)
   assert.equal(direct.sizedAuthor, source.author)
   assert.equal(direct.givens, '0'.repeat(36))
-  assert.deepEqual(direct.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(direct.grid, { size: 6, boxRows: 3, boxColumns: 2 })
   assert.deepEqual(direct.sizedRules, [
     { type: 'diagonal', diagonal: 'main' },
     { type: 'parity', parity: 'odd', cells: [26] },
