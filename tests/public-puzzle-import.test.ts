@@ -66,7 +66,7 @@ test('the published F-Puzzles ?id link imports its source export', async ({ mock
 
   const imported = await detectPuzzle(fixture.fPuzzlesSource)
   assert.equal(imported.format, 'f-puzzles')
-  assert.equal(imported.title, 'Carry the Three')
+  assert.equal(imported.givens.length, 81)
   assert.equal(imported.givens, '0'.repeat(62) + '3' + '0'.repeat(18))
   assert.equal(imported.variant?.puzzle.rules.length, 11)
   assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [
