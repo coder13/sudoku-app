@@ -26,6 +26,7 @@ const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference 
 const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?/ig
 const FP_KROPKI_WHITE = [
   /(?:digits|cells) sep(?:a|e)rated (?:by|with) a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
+  /The two digits separated by a white dot differ by exactly 1\.?/ig,
   /consecutive cells \(difference of 1\) are marked with a white dot\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
@@ -40,7 +41,8 @@ const FP_NINE_CLASSIC_BASE = /^classic sudoku rules apply\. every row, column an
 const FP_NINE_THERMOMETER = /(?:Digits along thermometers? must increase, starting from the round bulb|Digits on a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb)\.?/ig
 const FP_NINE_FAST_THERMOMETER = /(?:Also,?\s*)?Digits along thermometers? must increase by at least (\d+) at each step(?:\s+\([^)]*\))?\.?/ig
 const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along each thermometer)? must increase by at least (\d+) at each step\.?/ig
-const FP_NINE_ARROW_RULE = /Numbers along (?:an )?arrows? must sum to the number shown in the circled cells\.?/ig
+const FP_NINE_ARROW_RULE = /(?:Numbers along (?:an )?arrows? must sum to the number shown in the circled cells|Digits along an arrow sum to the value in the corresponding circle)\.?/ig
+const FP_NINE_PILL_ARROW_RULE = /When the circle contains two digits, read them as a single two-digit number from left to right\.?/ig
 const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten) )?(?:gray|grey) lines? (?:is|are) palindromes?\b/ig
 const FP_SIX_THERMOMETER_RULE = /Digits along the therm?ometers? must be in ascending order beginning at the bulb\.?/ig
 const FP_SIX_PALINDROME_RULE = /The\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+simple lines?\s+on\s+(?:the\s+)?grid\s+(?:is|are)\s+palindromes?(?:\s+and can be read the same in both directions)?\.?/ig
@@ -718,18 +720,18 @@ function knownJigsawRuleset(text: string, size: number) {
 }
 
 function nineRuleset(value: unknown): {
-  thermometersDeclared: boolean; minStep?: 2 | 3; arrowsDeclared: boolean
+  thermometersDeclared: boolean; minStep?: 2 | 3; arrowsDeclared: boolean; twoDigitArrowsDeclared: boolean
   palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
   oddDeclared: boolean; evenDeclared: boolean; quadruplesDeclared: boolean; killerDeclared: boolean; kropki: FPKropkiDeclarations
 } | undefined {
   if (value === undefined || value === null || value === '') {
-    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
+    return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, quadruplesDeclared: false, killerDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
   const text = value.replace(/\s+/g, ' ').trim().replace(/^In this Odd\/Even Sudoku,\s*/i, '')
   if (!text || PLAIN_RULES.test(text)) {
-    return { thermometersDeclared: false, arrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
+    return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, quadruplesDeclared: false, killerDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   const base = FP_NINE_BASE.exec(text) ?? FP_NINE_CLASSIC_BASE.exec(text)
@@ -744,6 +746,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_FAST_THERMOMETER_SHORT, (_rule, step: string) => {
     steps.push(Number(step)); thermometersDeclared = true; return ''
   })
+  let twoDigitArrowsDeclared = false
+  remainder = remainder.replace(FP_NINE_PILL_ARROW_RULE, () => { twoDigitArrowsDeclared = true; return '' })
   let arrowsDeclared = false
   remainder = remainder.replace(FP_NINE_ARROW_RULE, () => { arrowsDeclared = true; return '' })
   const palindromeDeclarations: Array<number | undefined> = []
@@ -776,7 +780,7 @@ function nineRuleset(value: unknown): {
     quadrupleRules.length > 1 || killerRules.length > 1 ||
     antiKnightRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
-  return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared,
+  return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared, twoDigitArrowsDeclared,
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
     palindromesDeclared: palindromeDeclarations.length === 1, antiKnightDeclared: antiKnightRules.length === 1,
     oddDeclared, evenDeclared, quadruplesDeclared: quadrupleRules.length === 1, killerDeclared: killerRules.length === 1, kropki }
@@ -815,21 +819,34 @@ function fpNineArrows(value: unknown): VariantRule[] {
   const rules: VariantRule[] = []
   for (const arrow of value) {
     if (!record(arrow) || Object.keys(arrow).some(key => key !== 'lines' && key !== 'cells') ||
-      !Array.isArray(arrow.cells) || arrow.cells.length !== 1 || !Array.isArray(arrow.lines) || !arrow.lines.length ||
+      !Array.isArray(arrow.cells) || ![1, 2].includes(arrow.cells.length) || !Array.isArray(arrow.lines) || !arrow.lines.length ||
       arrow.lines.length > 128 || rules.length + arrow.lines.length > 128 ||
       arrow.lines.some(line => !Array.isArray(line) || line.length < 2 || line.length > 81)) {
       throw new Error('This f-puzzles export has an invalid Arrow.')
     }
-    const circle = fpCellIndex(arrow.cells[0])
+    const head = arrow.cells.map(cell => fpCellIndex(cell))
+    if (new Set(head).size !== head.length ||
+      head.length === 2 && head[1] !== head[0] + 1 && head[1] !== head[0] + 9) {
+      throw new Error('This f-puzzles export has an invalid Arrow.')
+    }
     for (const line of arrow.lines as unknown[][]) {
       const path = line.map((cell: unknown) => fpCellIndex(cell))
-      const directedPath = path[0] === circle ? path : path[path.length - 1] === circle ? path.slice().reverse() : undefined
-      if (!directedPath || directedPath.slice(1).includes(circle) || new Set(directedPath).size !== directedPath.length ||
+      const startsAtHead = head.includes(path[0])
+      const endsAtHead = head.includes(path[path.length - 1])
+      const directedPath = startsAtHead && !endsAtHead ? path
+        : endsAtHead && !startsAtHead ? path.slice().reverse() : undefined
+      if (!directedPath || directedPath.slice(1).some(cell => head.includes(cell)) ||
+        new Set(directedPath).size !== directedPath.length ||
         directedPath.some((cell: number, index: number) => index > 0 &&
           Math.max(Math.abs(Math.floor(cell / 9) - Math.floor(directedPath[index - 1] / 9)), Math.abs(cell % 9 - directedPath[index - 1] % 9)) !== 1)) {
         throw new Error('This f-puzzles export has an invalid Arrow path.')
       }
-      rules.push({ type: 'arrow', circle, cells: directedPath.slice(1) })
+      if (head.length === 1) rules.push({ type: 'arrow', circle: head[0], cells: directedPath.slice(1) })
+      else {
+        const pill = head as [number, number]
+        rules.push({ type: 'pill-arrow', pill, cells: directedPath.slice(1),
+          ...(directedPath[0] === pill[0] && { fromTens: true }) })
+      }
     }
   }
   return rules

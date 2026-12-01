@@ -31,6 +31,9 @@ const booleanRulesSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles
 const arrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-arrows.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string
 }
+const twoDigitArrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-two-digit-arrows.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
+}
 const palindromeSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-palindromes.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string
 }
@@ -1061,7 +1064,72 @@ test('official 9×9 F-Puzzles arrows import through JSON, compressed code, and b
   })), /invalid Arrow path/)
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source,
     arrow: [{ cells: ['R1C1', 'R1C2'], lines: [['R1C1', 'R2C2']] }],
-  })), /invalid Arrow/)
+  })), /rules that do not match its clues/)
+})
+
+test('published F-Puzzles Carry the Three imports two-digit Arrow circles', async () => {
+  assert.match(twoDigitArrowSource.source, /logic-masters\.de.*0004ME/)
+  assert.match(twoDigitArrowSource.fPuzzlesSource, /f-puzzles\.com\/\?id=yxfutgzs/)
+  const source = twoDigitArrowSource.puzzle
+  assert.equal(source.title, twoDigitArrowSource.title)
+  assert.equal(source.author, twoDigitArrowSource.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(twoDigitArrowSource.code)!), source)
+  const ruleset = source.ruleset as string
+  assert.match(ruleset, /When the circle contains two digits, read them as a single two-digit number from left to right\./)
+  assert.match(ruleset, /The two digits separated by a white dot differ by exactly 1\./)
+  const sourceArrows = source.arrow as Array<{ cells: string[]; lines: string[][] }>
+  assert.equal(sourceArrows.length, 10)
+  assert.ok(sourceArrows.every(arrow => arrow.cells.length === 2))
+
+  const cellIndex = (reference: string) => {
+    const match = /^R(\d+)C(\d+)$/.exec(reference)
+    assert.ok(match)
+    return (Number(match[1]) - 1) * 9 + Number(match[2]) - 1
+  }
+  const arrowShapes = [
+    { pill: ['R1C4', 'R1C5'], path: ['R1C4', 'R2C3', 'R3C2', 'R3C3', 'R2C4', 'R3C4', 'R3C5', 'R2C5'], fromTens: true },
+    { pill: ['R4C1', 'R4C2'], path: ['R4C2', 'R5C2', 'R5C1', 'R6C1', 'R6C2', 'R7C2', 'R7C1', 'R8C1'], fromTens: false },
+    { pill: ['R1C1', 'R1C2'], path: ['R1C2', 'R1C3', 'R2C2', 'R2C1', 'R3C1'], fromTens: false },
+    { pill: ['R4C7', 'R4C8'], path: ['R4C7', 'R5C7', 'R6C7', 'R7C7', 'R7C8', 'R6C8', 'R5C9'], fromTens: true },
+    { pill: ['R1C8', 'R1C9'], path: ['R1C9', 'R2C9', 'R3C8', 'R4C9', 'R5C8', 'R6C9', 'R7C9'], fromTens: false },
+    { pill: ['R1C6', 'R1C7'], path: ['R1C6', 'R2C6', 'R3C6', 'R3C7', 'R2C7', 'R2C8', 'R3C9'], fromTens: true },
+    { pill: ['R9C8', 'R9C9'], path: ['R9C9', 'R8C9', 'R8C8', 'R8C7', 'R9C7', 'R9C6', 'R8C6'], fromTens: false },
+    { pill: ['R9C2', 'R9C3'], path: ['R9C2', 'R9C1', 'R8C2', 'R8C3', 'R8C4', 'R9C4', 'R9C5', 'R8C5'], fromTens: true },
+    { pill: ['R4C5', 'R4C6'], path: ['R4C6', 'R5C6', 'R6C6', 'R7C6', 'R7C5', 'R6C5', 'R7C4'], fromTens: false },
+    { pill: ['R4C3', 'R4C4'], path: ['R4C3', 'R5C3', 'R6C3', 'R7C3', 'R6C4', 'R5C4', 'R5C5'], fromTens: true },
+  ]
+  const expectedRules = [
+    ...arrowShapes.map(({ pill, path, fromTens }) => ({
+      type: 'pill-arrow',
+      pill: pill.map(cellIndex),
+      cells: path.slice(1).map(cellIndex),
+      ...(fromTens && { fromTens: true }),
+    })),
+    { type: 'kropki', consecutive: { pairs: [[cellIndex('R6C3'), cellIndex('R6C4')]] } },
+  ]
+  const expectedGivens = '0'.repeat(62) + '3' + '0'.repeat(18)
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [twoDigitArrowSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(twoDigitArrowSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(twoDigitArrowSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, expectedGivens)
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+    assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  }
+
+  const invalidPill = { ...source, arrow: [
+    { ...sourceArrows[0], cells: ['R1C4', 'R2C5'] }, ...sourceArrows.slice(1),
+  ] }
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidPill)), /invalid Arrow/)
+  const missingPillRule = { ...source,
+    ruleset: ruleset.replace(' When the circle contains two digits, read them as a single two-digit number from left to right.', ''),
+  }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingPillRule)), /rules that do not match its clues/)
 })
 
 test('official F-Puzzles Palindrome lines import with Anti-Knight through all routes', async () => {

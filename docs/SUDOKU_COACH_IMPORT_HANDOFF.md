@@ -215,8 +215,9 @@ only when the export omits authored meaning or an identity such as its title.
   6×6 Rainbow source also combines Palindromes with Kropki dots, a thermometer,
   and no-repeat cages. Other grid sizes and combinations still need source
   coverage.
-- F-Puzzles Arrow groups with multi-cell circled sums still need source
-  coverage.
+- F-Puzzles Arrow groups with two-cell circled sums now have a published 9×9
+  source. Three-cell circle totals and more mixed-rule combinations still need
+  source coverage.
 - #662's 7TN4 tunnel thermometer now imports as four rising segments joined
   by three equal-digit pairs. The three descending decoys and ten door labels
   stay visible as source artwork, and Preview checks the published solution.
@@ -231,6 +232,12 @@ only when the export omits authored meaning or an identity such as its title.
 The published [6x6 Rainbow Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006WZ) adds a mixed 6×6 source with white Kropki dots, no-repeat cages, a thermometer, and four Palindrome paths. Each no-repeat cage contains all six cells of a full house, so it maps exactly to an extra house. The two cosmetic line overlays are accepted only when they duplicate a Palindrome path with the published style.
 
 The importer requires each rule statement to match its clue data. It rejects incomplete no-repeat cages and cosmetic lines that do not match Palindrome paths. F-Puzzles publishes this source at [yg9agewr](https://f-puzzles.com/?id=yg9agewr).
+
+## 9×9 F-Puzzles two-digit Arrow source
+
+The published [Carry the Three](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0004ME) by clover uses ten two-cell arrow totals, read left to right, and one white Kropki pair. The F-Puzzles export records each pill's cells in reading order; arrow shafts attach to either end, so the importer maps them to existing Pill Arrow rules. The puzzle has one given digit at R7C9.
+
+The fixture preserves the F-Puzzles `?id=yxfutgzs` link and its encoded export. Tests cover raw JSON, compressed code, F-Puzzles `?load=` links, and SudokuPad `fpuz` links. The direct `?id=` link resolves to a `?load=` payload in F-Puzzles; app-side import of F-Puzzles `?id=` links remains separate work.
 
 ## Takeover notes
 
