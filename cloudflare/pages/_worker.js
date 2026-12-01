@@ -734,6 +734,9 @@ const cell = integer(0, 80)
 const cells = list(cell, 1, 81)
 const uniqueCells = (minimum, maximum) => value =>
   list(cell, minimum, maximum)(value) && new Set(value).size === value.length
+const fogRevealTriggers = list(trigger => fields(trigger, {
+  triggerCells: uniqueCells(1, 81), revealCells: uniqueCells(1, 81),
+}), 1, 256)
 const clueColor = value => typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
 const cellColor = value => typeof value === 'string' && (clueColor(value) ||
   /^(?:(?:white|grey|lime|blue|purple|red|green|yellow|orange|cyan|magenta)(?:Heavy)?|error)$/.test(value))
@@ -1062,12 +1065,16 @@ const rule = value => {
 const variantRules = (value, givenText) => list(rule, 0)(value) && value.filter(rule => rule.type === 'lettered-quadruples').length <= 1 &&
   value.filter(rule => rule.type === 'kurodoko').length <= 1 &&
   value.filter(rule => rule.type === 'kurodoko').every(rule => rule.clueCells.every(cell => givenText[cell] !== '0'))
+const fogDefinition = (value, id) => id === 'mixed' && fields(value, { initialCells: uniqueCells(1, 81) }, {
+  cellColors,
+  revealTriggers: fogRevealTriggers,
+})
 const variant = (value, grid) => fields(value, {
   id: id => typeof id === 'string' && (['jigsaw', 'windoku', 'mixed'].includes(id) || Object.hasOwn(ruleFields, id)),
   puzzle: puzzle => fields(puzzle, { version: oneOf(1), givens: oneOf(grid) }, {
     regions, rules: rules => variantRules(rules, puzzle.givens), extendedLogic: boolean,
   }),
-}, { fog: fog => value.id === 'mixed' && fields(fog, { initialCells: cells }, { cellColors }) && new Set(fog.initialCells).size === fog.initialCells.length })
+}, { fog: fog => fogDefinition(fog, value.id) })
 const collection = value => fields(value, {
   collectionId: id => typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id),
   puzzleId: id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id),

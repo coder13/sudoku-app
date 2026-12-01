@@ -17,6 +17,9 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-3-pointing-knights.fpuz` preserves the published SudokuPad export for Plok’s 6 × 6 *3 Pointing Knights*. The source link exports f-puzzles data with three Arrows and the Anti-Knight flag. The fixture verifies the short-link export through the shared sized engine.
 
+
+`sudokupad-dynamic-fog-f64t773m98.scl` preserves [On your marks, Get set, Whisper](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000SGO). The test checks its 83 dynamic fog triggers, 13 German Whispers lines, and authored solution. It also checks the published link and share round-trip.
+
 ## Sparse puzzles
 
 `mixed-puzzles.json` contains two puzzles:

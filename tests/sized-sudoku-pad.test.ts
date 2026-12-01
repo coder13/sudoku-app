@@ -8,7 +8,10 @@ import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharin
 import { readGame } from '../src/sudoku/storage.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { readSizedRuleSudokuPad, readSudokuPadXSumDots } from '../src/sudoku/sized-rule-sudoku-pad.ts'
+import { fogRevealPlacements, revealedFogCells } from '../src/sudoku/fog.ts'
+import { readClassicSudokuPad } from '../src/sudoku/puzzle-import/sudoku-pad-classic.ts'
 import { MemoryStorage } from './helpers/memory-storage.ts'
+import { syncDatabase } from './helpers/sync-database.ts'
 
 const metadata = {
   title: 'Shared totals',
@@ -67,6 +70,7 @@ const betweenLinesCode = readFileSync(new URL('./fixtures/sized-sudokupad-betwee
 const mountainClimbingCode = readFileSync(new URL('./fixtures/sudokupad-mountain-climbing.scl', import.meta.url), 'utf8').trim()
 const xSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-white-dots.scl', import.meta.url), 'utf8').trim()
 const blackXSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-black.scl', import.meta.url), 'utf8').trim()
+const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
 const entropyLineExamples = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-entropy-lines.json', import.meta.url), 'utf8')) as {
@@ -751,4 +755,73 @@ test('SudokuPad imports classic 9 × 9 Nonconsecutive, Quadruple, and Killer clu
   ])
   await assert.rejects(detectPuzzle(encode({ ...data, metadata: { ...data.metadata, rules: data.metadata.rules + '\nThermometers must increase.' } })),
     /authored rules this importer cannot verify/)
+})
+
+test('the published Dynamic Fog and German Whispers puzzle imports with its reveal chain', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/f64t773m98')
+    return Response.json({ code: dynamicFogCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/f64t773m98')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'On your marks, Get set, Whisper')
+  assert.equal(imported.sizedAuthor, 'Sudoku Joker')
+  assert.equal(imported.authoredSolution, '128937465359468721674512398795123846831654972462789513217895634983246157546371289')
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  const whispers = imported.variant?.puzzle.rules?.filter(rule => rule.type === 'whispers')
+  assert.equal(whispers?.length, 13)
+  assert.ok(whispers?.every(rule => rule.type === 'whispers' && rule.minDifference === 5))
+  const fog = imported.variant?.fog
+  assert.deepEqual(fog?.initialCells, [10])
+  assert.equal(fog?.revealTriggers?.length, 83)
+
+  const solution = imported.authoredSolution!
+  const givens = imported.givens
+  const empty = '0'.repeat(81)
+  const enter = (entries: string, cell: number, digit: string) => entries.slice(0, cell) + digit + entries.slice(cell + 1)
+  const wrongDigit = String(Number(solution[10]) % 9 + 1)
+  assert.deepEqual([...revealedFogCells(fog!, enter(empty, 10, wrongDigit), solution, givens)].sort((a, b) => a - b), [10, 74])
+  assert.deepEqual(fogRevealPlacements(new Set([10, 74]), fog, empty, solution, givens), [10])
+
+  const first = enter(empty, 10, solution[10])
+  assert.deepEqual([...revealedFogCells(fog!, first, solution, givens)].sort((a, b) => a - b), [10, 40, 74])
+  assert.deepEqual(fogRevealPlacements(new Set([10, 40, 74]), fog, first, solution, givens), [40])
+  const second = enter(first, 40, solution[40])
+  assert.deepEqual([...revealedFogCells(fog!, second, solution, givens)].sort((a, b) => a - b), [10, 40, 70, 74])
+  assert.deepEqual(fogRevealPlacements(new Set([10, 40, 70, 74]), fog, second, solution, givens), [70])
+  const third = enter(second, 70, solution[70])
+  assert.equal(revealedFogCells(fog!, third, solution, givens).size, 81)
+
+  const { sqlite, fetcher: workerFetch } = syncDatabase()
+  try {
+    const definition = {
+      version: 1,
+      title: imported.title,
+      givens,
+      variant: {
+        id: imported.variant!.id,
+        puzzle: { version: 1, givens, rules: imported.variant!.puzzle.rules },
+        fog,
+      },
+    }
+    const created = await workerFetch('/api/v1/shares', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(definition),
+    })
+    assert.equal(created.status, 201, await created.clone().text())
+    const { id } = await created.json() as { id: string }
+    const reopened = await workerFetch(`/api/v1/shares/${id}`)
+    assert.equal(reopened.status, 200)
+    const reopenedDefinition = await reopened.json()
+    assert.deepEqual(reopenedDefinition, JSON.parse(JSON.stringify(definition)))
+    const shared = await detectPuzzle(JSON.stringify({ ...definition, format: 'sudoku-app-puzzle' }))
+    assert.deepEqual(shared.variant?.fog, fog)
+    assert.deepEqual(shared.variant?.puzzle.rules, imported.variant?.puzzle.rules)
+  } finally { sqlite.close() }
+
+  const decoded = decodeSudokuPadEnvelope(dynamicFogCode) as Record<string, unknown>
+  assert.throws(() => readClassicSudokuPad({
+    ...decoded,
+    triggereffect: [{ trigger: { type: 'cellvalue', cell: 'r2c2' }, effect: { type: 'foglight', cells: 'r2c2r2c2' } }],
+  }), /repeats a cell reference/)
 })

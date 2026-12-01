@@ -1,10 +1,11 @@
 import type { VariantRule } from '../engine.ts'
+import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
 import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
-  'windoku', 'diagonal+', 'diagonal-'])
+  'windoku', 'diagonal+', 'diagonal-', 'foglight', 'triggereffect'])
 const METADATA = new Set(['source', 'title', 'author', 'rules', 'solution', 'msgcorrect', 'antiking', 'antiknight', 'nextpuzzle', 't'])
 
 function reject(message: string): never {
@@ -45,6 +46,38 @@ function readRegions(regions: unknown) {
     cells.forEach(cell => seen.add(cell))
   }
   if (seen.size !== 81) return reject('This SudokuPad puzzle has invalid 3 × 3 boxes.')
+}
+
+function readFogCellReferences(value: unknown) {
+  if (typeof value !== 'string' || !value.length) return reject('This SudokuPad dynamic fog has an invalid cell reference.')
+  const references = value.match(/r[1-9]c[1-9]/gi)
+  if (!references || references.join('') !== value) return reject('This SudokuPad dynamic fog has an invalid cell reference.')
+  const cells = references.map(reference => (Number(reference[1]) - 1) * 9 + Number(reference[3]) - 1)
+  if (new Set(cells).size !== cells.length) return reject('This SudokuPad dynamic fog repeats a cell reference.')
+  return cells
+}
+
+function readSudokuPadFog(foglight: unknown, triggereffect: unknown): FogDefinition {
+  if (!Array.isArray(foglight) || !foglight.length || foglight.length > 81 || !Array.isArray(triggereffect) ||
+    !triggereffect.length || triggereffect.length > 256) {
+    return reject('This SudokuPad dynamic fog is missing its starting cells or reveal triggers.')
+  }
+  const initialCells = foglight.map(cellIndex)
+  if (new Set(initialCells).size !== initialCells.length) return reject('This SudokuPad dynamic fog repeats a starting cell.')
+  const revealTriggers = triggereffect.map(item => {
+    if (!record(item) || Object.keys(item).some(key => key !== 'trigger' && key !== 'effect') ||
+      !record(item.trigger) || Object.keys(item.trigger).some(key => key !== 'type' && key !== 'cell') ||
+      item.trigger.type !== 'cellvalue' ||
+      !record(item.effect) || Object.keys(item.effect).some(key => key !== 'type' && key !== 'cells' && key !== 'ce') ||
+      item.effect.type !== 'foglight' || item.effect.cells !== undefined && item.effect.ce !== undefined) {
+      return reject('This SudokuPad export has an unsupported fog trigger or effect.')
+    }
+    return {
+      triggerCells: readFogCellReferences(item.trigger.cell),
+      revealCells: readFogCellReferences(item.effect.cells ?? item.effect.ce),
+    }
+  })
+  return { initialCells, revealTriggers }
 }
 
 function readThermometers(
@@ -290,6 +323,33 @@ function readSameParityLines(lines: unknown): VariantRule[] {
   })
 }
 
+function readGermanWhispers(lines: unknown, minDifference: number): VariantRule[] {
+  if (!Array.isArray(lines) || !lines.length || lines.length > 128) {
+    return reject('This SudokuPad German Whispers puzzle is missing its line paths.')
+  }
+  return lines.map(line => {
+    if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
+      typeof line.color !== 'string' || !/^#67f067(?:ff)?$/i.test(line.color) ||
+      typeof line.thickness !== 'number' || line.thickness <= 0) {
+      return reject('This SudokuPad export has an unsupported German Whispers line.')
+    }
+    const cells = readPath(line.wayPoints, 9, 82)
+    if (cells.length < 2 || cells.some((cell, index) => index > 0 && cell === cells[index - 1])) {
+      return reject('This SudokuPad German Whispers line has an invalid path.')
+    }
+    return { type: 'whispers', cells, minDifference }
+  })
+}
+
+function germanWhispersDifference(clause: string) {
+  const match = /^Adjacent digits along green German Whispers lines must differ by at least ([1-8])\. All possible German Whispers lines are given\.?$/i.exec(clause)
+  return match ? Number(match[1]) : undefined
+}
+
+function isDynamicFogDescription(clause: string) {
+  return /^The grid is covered in dynamic fog\. Entering a correct digit will clear fog in an unknown number of other cells in the grid\. No guessing is necessary to complete this puzzle\.?$/i.test(clause)
+}
+
 function readColoredGroupCircles(overlays: unknown) {
   if (!Array.isArray(overlays) || !overlays.length || overlays.length > 128) {
     return reject('This SudokuPad Colored Groups puzzle is missing its circles.')
@@ -356,11 +416,24 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasWindoku = false
   let hasXSudoku = false
   let hasSameParityLines = false
+  let hasDynamicFog = false
+  let hasDynamicFogDescription = false
+  let hasGermanWhispersHeading = false
+  let germanWhispersMinDifference: number | undefined
   let hasAverageArrow = false
   let hasProductArrow = false
   let hasPillArrows = false
   for (const clause of clauses.slice(1)) {
-    if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
+    if (/^Dynamic fog:?$/i.test(clause) && !hasDynamicFog) {
+      hasDynamicFog = true
+    } else if (isDynamicFogDescription(clause) && !hasDynamicFogDescription) {
+      hasDynamicFogDescription = true
+    } else if (/^German Whispers:?$/i.test(clause) && !hasGermanWhispersHeading) {
+      hasGermanWhispersHeading = true
+      // The next clause contains the line rule and its minimum difference.
+    } else if (germanWhispersDifference(clause) !== undefined && germanWhispersMinDifference === undefined) {
+      germanWhispersMinDifference = germanWhispersDifference(clause)
+    } else if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
       hasNonconsecutive = true
       rules.push({ type: 'non-consecutive' })
     } else if (/^Digits a knights move and kings move away from each other cannot be the same\.?$/i.test(clause)) {
@@ -407,6 +480,15 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
   }
+  const hasFogData = data.foglight !== undefined || data.triggereffect !== undefined
+  if (hasDynamicFog !== hasDynamicFogDescription || hasDynamicFog !== hasFogData ||
+    hasFogData && (data.foglight === undefined || data.triggereffect === undefined)) {
+    return reject('This SudokuPad export has inconsistent dynamic fog rules and data.')
+  }
+  const fog = hasDynamicFog ? readSudokuPadFog(data.foglight, data.triggereffect) : undefined
+  if (hasGermanWhispersHeading !== (germanWhispersMinDifference !== undefined)) {
+    return reject('This SudokuPad export has inconsistent German Whispers rules and paths.')
+  }
   let remainingOverlays = data.overlays
   if (hasColoredGroups) {
     rules.push({ type: 'colored-groups', clueCells: readColoredGroupCircles(remainingOverlays) })
@@ -436,7 +518,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   }
   hasAntiKing ||= data.metadata.antiking === true
   hasAntiKnight ||= data.metadata.antiknight === true
-  if (hasSameParityLines && (hasXSudoku || hasThermometers || hasSlowThermometers || hasFastThermometers || hasBulblessThermometers)) {
+  if (hasSameParityLines && (hasXSudoku || hasThermometers || hasSlowThermometers || hasFastThermometers || hasBulblessThermometers) ||
+    germanWhispersMinDifference !== undefined && (hasSameParityLines || hasXSudoku || hasThermometers || hasSlowThermometers ||
+      hasFastThermometers || hasBulblessThermometers)) {
     return reject('This SudokuPad export combines line rules this importer cannot separate.')
   }
   if (hasAntiKing) rules.push({ type: 'anti-king' })
@@ -480,7 +564,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     else if (data.underlays !== undefined && (!Array.isArray(data.underlays) || data.underlays.length)) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
     }
-    if (hasXSudoku && Array.isArray(data.lines) && data.lines.length) readDiagonalLines(data.lines)
+    if (germanWhispersMinDifference !== undefined) rules.push(...readGermanWhispers(data.lines, germanWhispersMinDifference))
+    else if (hasXSudoku && Array.isArray(data.lines) && data.lines.length) readDiagonalLines(data.lines)
     else if (hasSameParityLines) rules.push(...readSameParityLines(data.lines))
     else if (data.lines !== undefined && (!Array.isArray(data.lines) || data.lines.length)) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
@@ -497,7 +582,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   else if (data.cages !== undefined && (!Array.isArray(data.cages) || data.cages.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
-  const imported = makeImportedPuzzle(givens, rules, undefined)
+  const imported = makeImportedPuzzle(givens, rules, undefined, fog)
   const rawSolution = data.metadata.solution
   if (rawSolution !== undefined && (typeof rawSolution !== 'string' || !/^[0-9]{81}$/.test(rawSolution) || rawSolution.includes('0'))) {
     return reject('This SudokuPad puzzle has an invalid solution.')

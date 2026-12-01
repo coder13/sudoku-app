@@ -2,18 +2,35 @@ import type { MarkedPairs, VariantPuzzle, VariantRule } from './engine.ts'
 import { validImportedCellColors, type ImportedCellColors } from './imported-colors.ts'
 import { cellsShareEdge, quadrupleCells, type VariantGame } from './variants.ts'
 
-export const FOG_RULE = 'A correct placement clears fog from its cell and the surrounding cells.'
+export const FOG_RULE = 'Correct placements reveal more of the grid.'
 
-export type FogDefinition = { initialCells: readonly number[]; cellColors?: ImportedCellColors }
+export type FogRevealTrigger = { triggerCells: readonly number[]; revealCells: readonly number[] }
+export type FogDefinition = {
+  initialCells: readonly number[]
+  cellColors?: ImportedCellColors
+  revealTriggers?: readonly FogRevealTrigger[]
+}
+
+function validFogCells(value: unknown): value is readonly number[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= 81 &&
+    new Set(value).size === value.length && value.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81)
+}
 
 export function isFogDefinition(value: unknown): value is FogDefinition {
   if (!value || typeof value !== 'object' || !('initialCells' in value) ||
-    Object.keys(value).some(key => key !== 'initialCells' && key !== 'cellColors')) return false
-  const { initialCells, cellColors } = value as { initialCells: unknown; cellColors?: unknown }
-  return Array.isArray(initialCells) && initialCells.length > 0 && initialCells.length <= 81 &&
-    new Set(initialCells).size === initialCells.length &&
-    initialCells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81) &&
+    Object.keys(value).some(key => key !== 'initialCells' && key !== 'cellColors' && key !== 'revealTriggers')) return false
+  const { initialCells, cellColors, revealTriggers } = value as {
+    initialCells: unknown; cellColors?: unknown; revealTriggers?: unknown
+  }
+  return validFogCells(initialCells) &&
     (cellColors === undefined || validImportedCellColors(cellColors))
+    && (revealTriggers === undefined || Array.isArray(revealTriggers) && revealTriggers.length > 0 &&
+      revealTriggers.length <= 256 && revealTriggers.every(trigger => {
+        if (!trigger || typeof trigger !== 'object' ||
+          Object.keys(trigger).some(key => key !== 'triggerCells' && key !== 'revealCells')) return false
+        const { triggerCells, revealCells } = trigger as { triggerCells?: unknown; revealCells?: unknown }
+        return validFogCells(triggerCells) && validFogCells(revealCells)
+      }))
 }
 
 const fogNeighborhoods = Array.from({ length: 81 }, (_, cell) => {
@@ -26,9 +43,17 @@ const fogNeighborhoods = Array.from({ length: 81 }, (_, cell) => {
   return neighbors
 })
 
-/** Coach reveals the neighborhood of each currently correct player entry. */
-export function revealedFogCells(fog: FogDefinition, entries: string, solution: string): ReadonlySet<number> {
+/** Reveal cells from correct entries, using the source's trigger map when it has one. */
+export function revealedFogCells(fog: FogDefinition, entries: string, solution: string, givens = '0'.repeat(81)): ReadonlySet<number> {
   const cells = new Set(fog.initialCells)
+  if (fog.revealTriggers) {
+    const correct = (cell: number) => givens[cell] !== '0' ? givens[cell] === solution[cell]
+      : entries[cell] !== '0' && entries[cell] === solution[cell]
+    for (const trigger of fog.revealTriggers) {
+      if (trigger.triggerCells.every(correct)) trigger.revealCells.forEach(cell => cells.add(cell))
+    }
+    return cells
+  }
   for (let cell = 0; cell < 81; cell++) {
     if (entries[cell] === '0' || entries[cell] !== solution[cell]) continue
     for (const neighbor of fogNeighborhoods[cell]) cells.add(neighbor)
@@ -36,8 +61,28 @@ export function revealedFogCells(fog: FogDefinition, entries: string, solution: 
   return cells
 }
 
-/** A valid placement at any of these cells changes the visible puzzle. */
-export function fogRevealPlacements(visible: ReadonlySet<number>): number[] {
+/** Cells where a correct placement can reveal more of the puzzle. */
+export function fogRevealPlacements(
+  visible: ReadonlySet<number>,
+  fog?: FogDefinition,
+  entries?: string,
+  solution?: string,
+  givens = '0'.repeat(81),
+): number[] {
+  if (fog?.revealTriggers) {
+    if (!entries || !solution) return []
+    const correct = (cell: number) => givens[cell] !== '0' ? givens[cell] === solution[cell]
+      : entries[cell] !== '0' && entries[cell] === solution[cell]
+    const placements = new Set<number>()
+    for (const trigger of fog.revealTriggers) {
+      if (!trigger.revealCells.some(cell => !visible.has(cell))) continue
+      for (const cell of trigger.triggerCells) {
+        if (givens[cell] === '0' && entries[cell] === '0' && visible.has(cell) &&
+          trigger.triggerCells.every(other => other === cell || correct(other))) placements.add(cell)
+      }
+    }
+    return [...placements]
+  }
   return fogNeighborhoods.flatMap((neighbors, cell) => neighbors.some(neighbor => !visible.has(neighbor)) ? [cell] : [])
 }
 
@@ -348,7 +393,9 @@ export function fogView(variant: FogPuzzle | undefined, entries = emptyEntries):
   const { solution } = variant
   const complete = solution && [...solution].every((digit, cell) =>
     digit === (variant.puzzle.givens[cell] === '0' ? entries[cell] : variant.puzzle.givens[cell]))
-  const cells = complete ? fullFogView : solution ? revealedFogCells(variant.fog, entries, solution) : new Set(variant.fog.initialCells)
+  const cells = complete ? fullFogView : solution
+    ? revealedFogCells(variant.fog, entries, solution, variant.puzzle.givens)
+    : new Set(variant.fog.initialCells)
   const { cellColors } = variant.fog
   const view: FogView = { entries, cells, puzzle: projectFogPuzzle(variant.puzzle, cells),
     ...(cellColors && { cellColors: Object.fromEntries(Object.entries(cellColors).filter(([cell]) => cells.has(Number(cell)))) }),
@@ -360,3 +407,4 @@ export function fogView(variant: FogPuzzle | undefined, entries = emptyEntries):
 export function playVariantPuzzle(variant: VariantGame | undefined, entries?: string): VariantPuzzle | undefined {
   return fogView(variant, entries)?.puzzle ?? variant?.puzzle
 }
+
