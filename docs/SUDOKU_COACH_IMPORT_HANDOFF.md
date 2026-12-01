@@ -303,6 +303,12 @@ The published [Stalactites & Stalagmites](https://logic-masters.de/Raetselportal
 
 The published export drops one slash from its compressed code. The decoder restores a slash only when the result has a valid F-Puzzles grid. The source repeats “not all dots are given” in its white-dot and black-dot rules, so the importer accepts one statement for each declared type. Tests check the rules, the authored solution, the published SudokuPad URL, save/reload, and sharing.
 
+## 8×8 SudokuPad Sixty-Four
+
+The published [Sixty-Four](https://sudokupad.app/blobz/sixty-four) by Blobz is an irregular 8 × 8 Sudoku with three Killer cages, two slow thermometers, and two black Kropki dots. One slow thermometer has nine cells, so equal digits can appear on the line.
+
+The importer preserves all eight regions, the author's title and name, the cages, both line paths, both dots, and the authored solution. Tests cover the published link, saving and reopening, puzzle export, unique engine analysis, and F-Puzzles imports with the same irregular regions.
+
 ## Takeover notes
 
 The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`
@@ -314,4 +320,4 @@ contents. Use a clean checkout at the current PR revision or update through the
 GitHub integration with the expected file SHA. Keep the private
 `.coach-import-todo.md` and untracked `node_modules` out of commits.
 
-The PR remains a draft. Code head `bdf869d` passed [Cloudflare Pages run 1315](https://github.com/coder13/sudoku-app/actions/runs/46604204698) and [Sudoku engine run 1383](https://github.com/coder13/sudoku-app/actions/runs/46604204565). The runs include 1,395 passing npm tests, the Wasm build and browser contracts, native all-features Rust tests, Cargo docs, and desktop checks. The 9×9 Storybook preview was visually checked in an earlier local session.
+The PR remains a draft. Code head `0e55baf` passed [Cloudflare Pages run 1336](https://github.com/coder13/sudoku-app/actions/runs/46734275459) and [Sudoku engine run 1404](https://github.com/coder13/sudoku-app/actions/runs/46734275602). These runs cover the npm suite, Wasm profiles and contracts, native all-features Rust tests, Cargo docs, Cloudflare build, and desktop checks. The 9×9 Storybook preview was visually checked in an earlier local session.
