@@ -525,7 +525,7 @@ function readLayeredZipper(lines: unknown, overlays: unknown, underlays: unknown
 function sudokuPadRuleClauses(text: string) {
   const lines = text.trim().split(/\r?\n/)
   if (!lines.some(line => /^-{3,}/.test(line))) {
-    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Arrows|The Sun|Falling Rocks|Thermometer|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines|Palindromes?|Region sum lines):|The product of the digits inside the cage|At least one of the four corner cells must contain))/i)
+    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Arrows|The Sun|Falling Rocks|Thermometer|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines|Palindromes?|Region sum lines):|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
   }
@@ -1025,7 +1025,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const rulesInput = zeroBase ? sourceRules.slice(zeroBase[0].length) : sourceRules
   const rulesText = sudokuPadRuleClauses(rulesInput)
   const jigsawBase = JIGSAW_BASE.exec(rulesText[0])
-  const jigsaw = jigsawBase && isJigsawSize(size) && Number(jigsawBase[2]) === size && labels.every(label => label >= 0)
+  const irregularBase = /^Normal irregular sudoku rules apply\.$/i.test(rulesText[0])
+  const jigsaw = (irregularBase || jigsawBase && Number(jigsawBase[2]) === size) && isJigsawSize(size) && labels.every(label => label >= 0)
     ? { size, regions: regionsFromMembership(labels, size) } : undefined
   const rowRegions = size === 5 && new Set(labels).size === size &&
     labels.every((region, cell) => region === labels[Math.floor(cell / size) * size])
@@ -1074,7 +1075,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
   const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.)$/i
-  const authoredKiller = clauses.some(clause => killer.test(clause))
+  const killerNoRepeat = /^(?:Additionally, )?Digits may not repeat within a dotted cage\.$/i
+  const killerSums = /^The digits in each cage add up to the number marked in the top left of each cage\.$/i
+  const killerNoRepeatCount = clauses.filter(clause => killerNoRepeat.test(clause)).length
+  const killerSumsCount = clauses.filter(clause => killerSums.test(clause)).length
+  const isKiller = (clause: string) => killer.test(clause) || killerNoRepeat.test(clause) || killerSums.test(clause)
+  const authoredKiller = clauses.some(clause => killer.test(clause)) || killerNoRepeatCount === 1 && killerSumsCount === 1
   const productCageStatement = /^The product of the digits inside the cage is equal to (\d+)\. Digits can repeat within the cage if allowed by other rules\.$/i
   const productStatements = clauses.flatMap(clause => {
     const match = productCageStatement.exec(clause)
@@ -1212,7 +1218,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     zeroRows === size && zeroColumns === size && zeroMaximum === size - 1 &&
     'boxRows' in grid && (zeroBoxRows === grid.boxColumns && zeroBoxColumns === grid.boxRows ||
       zeroBoxRows === grid.boxRows && zeroBoxColumns === grid.boxColumns)
-  const validBase = zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : rowColumnBase
+  const validBase = zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : irregularBase
+    ? !!jigsaw && isJigsawGrid(jigsaw) : rowColumnBase
     ? rowColumnBase.slice(1, 4).every(part => Number(part) === size)
     : boxFirstBase
     ? [boxFirstBase[1], boxFirstBase[2], boxFirstBase[5]].every(value => Number(value) === size) &&
@@ -1228,8 +1235,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     conflictingWhisperMinimums || whispersClauses.some(difference => difference < 1 || difference >= size) ||
     separateWhiteKropkiCount > 1 || separateBlackKropkiCount > 1 ||
     (separateWhiteKropkiCount > 0) !== (separateBlackKropkiCount > 0) ||
+    killerNoRepeatCount > 1 || killerSumsCount > 1 || (killerNoRepeatCount > 0) !== (killerSumsCount > 0) ||
     clauses.some(clause => !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
-      !arrow.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !killer.test(clause) &&
+      !arrow.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
       !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !multiColorPalindrome.test(clause) && !parityLine.test(clause) &&

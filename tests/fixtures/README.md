@@ -1743,3 +1743,6 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 
 `sudoku-pad-six-by-six-irregular-palindrome-kropki.json` preserves the published native SudokuPad [6x6 Irregular Palindrome Kropki](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000ORD). The boxless 6×6 puzzle has four shaded no-repeat regions, two differently colored Palindrome paths, six white Kropki dots, one black 1:2 dot, and an authored solution. Tests cover its `scl` code and published link, and reject missing corner shading, inconsistent fill colors, missing rule text, and an incomplete Kropki rule declaration. [SudokuPad source](https://sudokupad.app/ej044qtnln)
+
+
+`sudoku-pad-six-by-six-irregular-killer.json` preserves the published native SudokuPad [6x6 Irregular Killer](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003YH). Its six irregular regions, seven no-repeat cages, and authored solution import through the `scl` code and published link. Tests reject incomplete regions or missing cage-rule statements. [SudokuPad source](https://sudokupad.app/flaxt1c8jt)

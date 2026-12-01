@@ -197,8 +197,10 @@ only when the export omits authored meaning or an identity such as its title.
   rule. The official completion satisfies all 42 pair constraints. Rule
   instructions and practice play are covered.
 - Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
-  import. Other native SudokuPad formats, F-Puzzles rules, grid sizes, and
-  mixed-rule combinations still need source coverage.
+  import. The published native 6×6 irregular Killer source also imports its six
+  regions, seven cages, and authored solution. Other native SudokuPad formats,
+  F-Puzzles rules, grid sizes, and mixed-rule combinations still need source
+  coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
   synthetic schema cases. Published native 6×6 SudokuPad sources now cover
   rectangular boxes and a boxless grid with shaded no-repeat regions, a
@@ -241,6 +243,12 @@ The importer checks each group against both its shaded cell tiles and the border
 The published [6x6 Irregular Palindrome Kropki](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000ORD) by Rail Man uses row and column houses without boxes. Four shaded regions each contain six cells that cannot repeat. Two diagonal lines in different colors are separate Palindromes. Six white dots mark consecutive digits, and one black dot marks a 1:2 ratio. SudokuPad publishes the puzzle at [ej044qtnln](https://sudokupad.app/ej044qtnln).
 
 The importer checks each region against its shaded cell tiles, border strips, and interior corner patches. It accepts the colored Palindrome paths only with the source's explicit rule text and keeps every positive Kropki dot. It requires both separate white-dot and black-dot rule statements. Tests cover the encoded export and published link; missing shading, a mixed fill color, missing rule text, or one Kropki statement reject the whole import.
+
+## 6×6 SudokuPad irregular Killer
+
+The published [6x6 Irregular Killer](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003YH) by logopolys has six irregular regions, seven no-repeat cages, and an authored solution. SudokuPad publishes it at [flaxt1c8jt](https://sudokupad.app/flaxt1c8jt).
+
+The importer accepts the source's “Normal irregular sudoku rules apply” declaration only when the encoded regions form a complete valid 6×6 Jigsaw. It requires both separate cage statements for no-repeat and cage sums, then checks all seven totals. Tests cover the source code and published link, and reject incomplete regions or either missing cage statement.
 
 ## 6×6 F-Puzzles Rainbow source
 

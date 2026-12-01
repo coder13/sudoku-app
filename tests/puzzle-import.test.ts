@@ -46,6 +46,9 @@ const kropkiSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-kropk
 const sudokuPadSixBySixKropkiSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-kropki.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sudokuPadIrregularKillerSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-killer.json', import.meta.url), 'utf8')) as {
+  sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
+}
 const sudokuPadIrregularKropkiQuadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-kropki.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -1503,6 +1506,70 @@ test('published 6×6 SudokuPad Kropki preserves its native dots and published li
   assert.equal(linked.format, 'SudokuPad')
   assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules },
     { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules })
+})
+
+test('published 6×6 SudokuPad irregular Killer preserves every region and cage', async ({ mock }) => {
+  const source = sudokuPadIrregularKillerSource
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/flaxt1c8jt/)
+  assert.match(source.puzzleSource, /logic-masters\.de.*0003YH/)
+  const puzzle = JSON.parse(lzString.decompressFromBase64(source.code.slice(3))!)
+  assert.equal(puzzle.metadata.title, source.title)
+  assert.equal(puzzle.metadata.author, source.author)
+  assert.equal(puzzle.regions.length, 6)
+  assert.equal(puzzle.cages.length, 7)
+
+  const expectedGrid = {
+    size: 6,
+    regions: [
+      [0, 1, 2, 3, 4, 10], [5, 11, 16, 17, 22, 23],
+      [6, 7, 8, 13, 14, 19], [9, 15, 20, 21, 27, 28],
+      [12, 18, 24, 25, 30, 31], [26, 29, 32, 33, 34, 35],
+    ],
+  }
+  const expectedRules = [{ type: 'killer-cages', cages: [
+    { cells: [0, 1, 2, 6], sum: 16 },
+    { cells: [3, 4, 5, 11], sum: 14 },
+    { cells: [7, 13, 14, 15], sum: 14 },
+    { cells: [16, 17, 22, 23], sum: 14 },
+    { cells: [20, 21, 27, 28], sum: 17 },
+    { cells: [24, 25, 30, 31], sum: 13 },
+    { cells: [32, 33, 34, 35], sum: 17 },
+  ] }]
+
+  const direct = await detectPuzzle(source.code)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, source.title)
+  assert.equal(direct.sizedAuthor, source.author)
+  assert.equal(direct.givens, '0'.repeat(36))
+  assert.deepEqual(direct.grid, expectedGrid)
+  assert.deepEqual(direct.sizedRules, expectedRules)
+  assert.equal(direct.authoredSolution, puzzle.metadata.solution)
+  assert.equal(direct.authoredSolutionOnly, true)
+
+  const repack = (data: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(data))
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle,
+    metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace(
+      'Additionally, digits may not repeat within a dotted cage. ', '') },
+  })))
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle,
+    metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace(
+      'The digits in each cage add up to the number marked in the top left of each cage.', '') },
+  })))
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, regions: puzzle.regions.map((region: number[][], index: number) =>
+      index === 0 ? region.slice(1) : region),
+  })))
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/flaxt1c8jt')
+    return Response.json({ code: source.code })
+  })
+  const linked = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
+    { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
 })
 
 test('published 6×6 SudokuPad irregular Kropki Quadruple preserves every rule', async ({ mock }) => {
