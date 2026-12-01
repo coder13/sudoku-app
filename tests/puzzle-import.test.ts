@@ -46,6 +46,9 @@ const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-qu
 const sixBySixKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-killer.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; code: string; puzzle: Record<string, unknown>
 }
+const sixBySixRainbowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-rainbow.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; code: string; puzzle: Record<string, unknown>
+}
 const miniKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-mini-killer.json', import.meta.url), 'utf8')) as {
   source: string; sudokuPadSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
 }
@@ -817,6 +820,69 @@ test('rejects 6 × 6 Killer clues that do not match the F-Puzzles ruleset', asyn
   await assert.rejects(detectPuzzle(JSON.stringify(missingDeclaration)), /metadata that does not match/)
   const invalidCage = { ...puzzle, killercage: [{ cells: ['R2C5', 'R3C5'], value: '99' }] }
   await assert.rejects(detectPuzzle(JSON.stringify(invalidCage)), /invalid sized rules/)
+})
+
+
+test('imports the published 6 × 6 F-Puzzles Rainbow puzzle through JSON, compressed, F-Puzzles, and SudokuPad routes', async () => {
+  assert.match(sixBySixRainbowSource.source, /logic-masters\.de/)
+  assert.match(sixBySixRainbowSource.fPuzzlesSource, /f-puzzles\.com\/\?id=yg9agewr/)
+  assert.match(sixBySixRainbowSource.sudokuPadSource, /sudokupad\.app\/fpuz/)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(sixBySixRainbowSource.code)!), sixBySixRainbowSource.puzzle)
+
+  const expectedRules = [
+    { type: 'kropki', consecutive: { pairs: [[18, 12], [30, 24], [6, 0], [16, 22], [9, 3], [34, 28], [26, 27], [14, 13], [19, 13]] } },
+    { type: 'extra-house', cells: [1, 2, 3, 4, 5, 10] },
+    { type: 'extra-house', cells: [28, 31, 32, 33, 34, 35] },
+    { type: 'extra-house', cells: [13, 14, 15, 19, 20, 21] },
+    { type: 'thermometer', cells: [26, 25] },
+    { type: 'palindrome', cells: [10, 17] },
+    { type: 'palindrome', cells: [23, 28] },
+    { type: 'palindrome', cells: [15, 16, 11] },
+    { type: 'palindrome', cells: [21, 22, 29] },
+  ]
+  const inputs = [
+    [JSON.stringify(sixBySixRainbowSource.puzzle), 'f-puzzles'],
+    [sixBySixRainbowSource.code, 'f-puzzles'],
+    ['https://f-puzzles.com/?load=' + encodeURIComponent(sixBySixRainbowSource.code), 'f-puzzles'],
+    ['https://sudokupad.app/fpuz' + encodeURIComponent(sixBySixRainbowSource.code), 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, '0'.repeat(36))
+    assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.title, sixBySixRainbowSource.title)
+    assert.equal(imported.sizedAuthor, 'AutumnFrog')
+    assert.equal(imported.authoredSolution, undefined)
+  }
+})
+
+test('rejects incomplete 6 × 6 no-repeat cages, mismatched line metadata, and unrelated line artwork', async () => {
+  const puzzle = sixBySixRainbowSource.puzzle
+  const cages = puzzle.killercage as Array<{ cells: string[] }>
+  const missingCages = { ...puzzle, killercage: undefined }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingCages)), /metadata/i)
+
+  const missingCageRule = { ...puzzle, ruleset: 'Normal Sudoku rules apply.' }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingCageRule)), /metadata/i)
+
+  const missingThermometer = { ...puzzle, thermometer: undefined }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingThermometer)), /line metadata/i)
+
+  const palindromes = puzzle.palindrome as Array<Record<string, unknown>>
+  const missingPalindrome = { ...puzzle, palindrome: palindromes.slice(1) }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingPalindrome)), /line metadata/i)
+
+  const missingDotRule = { ...puzzle, ruleset: (puzzle.ruleset as string).replace(/Cells seperated by a white dot must be consecutive/, '') }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingDotRule)), /Kropki dots that do not match/i)
+
+  const incompleteCage = { ...puzzle, killercage: [{ cells: cages[0].cells.slice(0, 5) }] }
+  await assert.rejects(detectPuzzle(JSON.stringify(incompleteCage)), /no-repeat cage/i)
+
+  const lines = puzzle.line as Array<Record<string, unknown>>
+  const unrelatedLine = { ...puzzle, line: [{ ...lines[0], lines: [['R1C1', 'R1C2']] }] }
+  await assert.rejects(detectPuzzle(JSON.stringify(unrelatedLine)), /line artwork/i)
 })
 
 test('imports the published 9 × 9 F-Puzzles Killer puzzle through every link form', async ({ mock }) => {

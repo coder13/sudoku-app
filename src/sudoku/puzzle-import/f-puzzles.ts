@@ -12,7 +12,7 @@ const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'littlekillersum', 'sandwichsum'])
-const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow'])
+const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
@@ -25,7 +25,7 @@ const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
 const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?/ig
 const FP_KROPKI_WHITE = [
-  /(?:digits|cells) separated by a white dot are consecutive(?: \(difference of 1\))?\.?/ig,
+  /(?:digits|cells) sep(?:a|e)rated by a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
   /consecutive cells \(difference of 1\) are marked with a white dot\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
@@ -42,6 +42,8 @@ const FP_NINE_FAST_THERMOMETER = /(?:Also,?\s*)?Digits along thermometers? must 
 const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along each thermometer)? must increase by at least (\d+) at each step\.?/ig
 const FP_NINE_ARROW_RULE = /Numbers along (?:an )?arrows? must sum to the number shown in the circled cells\.?/ig
 const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten) )?(?:gray|grey) lines? (?:is|are) palindromes?\b/ig
+const FP_SIX_THERMOMETER_RULE = /Digits along the therm?ometers? must be in ascending order beginning at the bulb\.?/ig
+const FP_SIX_PALINDROME_RULE = /The\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+simple lines?\s+on\s+(?:the\s+)?grid\s+(?:is|are)\s+palindromes?(?:\s+and can be read the same in both directions)?\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)\b/ig
 const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?/ig
@@ -192,13 +194,112 @@ function fpMiniRuleset(value: unknown) {
 
 function fpSixRuleset(value: unknown) {
   if (typeof value !== 'string') return
-  const match = /^(?:normal|standard) 6x6(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
+  const match = /^(?:normal|standard)(?: 6x6)?(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
   if (!match) return
-  const declarationsText = `${match[1] ?? ''} ${match[2] ?? ''}`.replace(
+  const declarationsText = (match[1] ?? '') + ' ' + (match[2] ?? '')
+  const cleanedDeclarations = declarationsText.replace(
     /^\s*\(Place a digit in each cell such that each row, column, and outlined region contains each digit from 1\s*[-–]\s*6 exactly once\.\)\s*/i,
     '',
   )
-  return { declarationsText }
+  return { declarationsText: cleanedDeclarations }
+}
+
+function fpSixDeclaredCount(value: string) {
+  const words: Record<string, number> = {
+    one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  }
+  const normalized = value.trim().toLowerCase()
+  const count = words[normalized] ?? Number(normalized)
+  if (!Number.isInteger(count) || count < 1 || count > 36) {
+    throw new Error('This f-puzzles export has an invalid Palindrome path count.')
+  }
+  return count
+}
+
+function fpSixLinePaths(value: unknown, size: number, type: 'thermometer' | 'palindrome'): number[][] {
+  const name = type === 'thermometer' ? 'thermometer' : 'Palindrome'
+  if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid ' + name + ' clues.')
+  const paths: number[][] = []
+  for (const clue of value) {
+    if (!record(clue) || Object.keys(clue).some(key => key !== 'lines') ||
+      !Array.isArray(clue.lines) || clue.lines.length === 0) {
+      throw new Error('This f-puzzles export has invalid ' + name + ' clues.')
+    }
+    for (const path of clue.lines) {
+      if (paths.length >= 128 || !Array.isArray(path) || path.length < 2 || path.length > size ** 2) {
+        throw new Error('This f-puzzles export has an invalid ' + name + ' path.')
+      }
+      const cells = path.map(cell => fpCellIndex(cell, size))
+      if (new Set(cells).size !== cells.length || cells.some((cell, index) => {
+        if (index === 0) return false
+        const previous = cells[index - 1]
+        const rowDistance = Math.abs(Math.floor(cell / size) - Math.floor(previous / size))
+        const columnDistance = Math.abs(cell % size - previous % size)
+        return type === 'thermometer'
+          ? rowDistance + columnDistance !== 1
+          : Math.max(rowDistance, columnDistance) !== 1
+      })) {
+        throw new Error('This f-puzzles export has an invalid ' + name + ' path.')
+      }
+      paths.push(cells)
+    }
+  }
+  return paths
+}
+
+function fpSixNoRepeatCages(data: Record<string, unknown>, size: number): Extract<SizedConstraintRule, { type: 'extra-house' }>[] {
+  const value = data.killercage
+  if (!Array.isArray(value) || value.length === 0 || value.length > size ** 2) {
+    throw new Error('This f-puzzles export has invalid no-repeat cages.')
+  }
+  return value.map((cage: unknown) => {
+    if (!record(cage) || Object.keys(cage).some(key => key !== 'cells') || !Array.isArray(cage.cells)) {
+      throw new Error('This f-puzzles export has an invalid no-repeat cage.')
+    }
+    const cells = cage.cells.map(cell => fpCellIndex(cell, size))
+    if (cells.length !== size || new Set(cells).size !== size) {
+      throw new Error('This f-puzzles export has a no-repeat cage that does not fill the grid with distinct cells.')
+    }
+    return { type: 'extra-house', cells }
+  })
+}
+
+function fpSixLineOverlays(value: unknown, size: number, palindromes: readonly number[][]) {
+  if (value === undefined || value === null) return
+  if (!Array.isArray(value) || value.length > 128) {
+    throw new Error('This f-puzzles export has unsupported line artwork.')
+  }
+  const canonicalPath = (cells: readonly number[]) => {
+    const forward = cells.join(',')
+    const reverse = [...cells].reverse().join(',')
+    return forward < reverse ? forward : reverse
+  }
+  const knownPaths = new Set(palindromes.map(canonicalPath))
+  const seenPaths = new Set<string>()
+  for (const overlay of value) {
+    if (!record(overlay) || Object.keys(overlay).some(key => !['lines', 'outlineC', 'width'].includes(key)) ||
+      overlay.outlineC !== '#7A7A7A' || overlay.width !== 0.5 ||
+      !Array.isArray(overlay.lines) || overlay.lines.length !== 1 || !Array.isArray(overlay.lines[0])) {
+      throw new Error('This f-puzzles export has unsupported line artwork.')
+    }
+    const cells = overlay.lines[0].map(cell => fpCellIndex(cell, size))
+    if (cells.length < 2 || cells.length > size ** 2 || new Set(cells).size !== cells.length ||
+      cells.some((cell, index) => {
+        if (index === 0) return false
+        const previous = cells[index - 1]
+        return Math.max(
+          Math.abs(Math.floor(cell / size) - Math.floor(previous / size)),
+          Math.abs(cell % size - previous % size),
+        ) !== 1
+      })) {
+      throw new Error('This f-puzzles export has invalid line artwork.')
+    }
+    const key = canonicalPath(cells)
+    if (!knownPaths.has(key) || seenPaths.has(key)) {
+      throw new Error('This f-puzzles export has line artwork that is not a redundant Palindrome overlay.')
+    }
+    seenPaths.add(key)
+  }
 }
 
 function fpParityData(data: Record<string, unknown>, size: number) {
@@ -434,9 +535,25 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   if (!sourceRuleset || !Array.isArray(data.grid) || data.grid.flat().some(cell => record(cell) && cell.region !== undefined)) return
 
   const killerDeclarations = sourceRuleset.declarationsText.match(/Killer: Digits in cages cannot repeat and must sum to the total given\.?/ig) ?? []
-  if (killerDeclarations.length > 1) throw new Error('This f-puzzles export contains repeated or invalid Killer rules text.')
+  const noRepeatCageDeclarations = sourceRuleset.declarationsText.match(/Digits inside the cages may not repeat\.?/ig) ?? []
+  if (killerDeclarations.length > 1 || noRepeatCageDeclarations.length > 1 ||
+    killerDeclarations.length + noRepeatCageDeclarations.length > 1) {
+    throw new Error('This f-puzzles export contains repeated or invalid Killer rules text.')
+  }
   const killerDeclared = killerDeclarations.length === 1
-  const remainder = sourceRuleset.declarationsText.replace(/Killer: Digits in cages cannot repeat and must sum to the total given\.?/ig, ' ')
+  const noRepeatCagesDeclared = noRepeatCageDeclarations.length === 1
+  const thermometerDeclarations = sourceRuleset.declarationsText.match(FP_SIX_THERMOMETER_RULE) ?? []
+  const palindromeDeclarations = Array.from(sourceRuleset.declarationsText.matchAll(FP_SIX_PALINDROME_RULE))
+  if (thermometerDeclarations.length > 1 || palindromeDeclarations.length > 1) {
+    throw new Error('This f-puzzles export contains repeated or invalid line rules text.')
+  }
+  const thermometerDeclared = thermometerDeclarations.length === 1
+  const palindromeDeclaredCount = palindromeDeclarations.length ? fpSixDeclaredCount(palindromeDeclarations[0][1]) : 0
+  const remainder = sourceRuleset.declarationsText
+    .replace(/Killer: Digits in cages cannot repeat and must sum to the total given\.?/ig, ' ')
+    .replace(/Digits inside the cages may not repeat\.?/ig, ' ')
+    .replace(FP_SIX_THERMOMETER_RULE, ' ')
+    .replace(FP_SIX_PALINDROME_RULE, ' ')
   const kropki = fpKropkiRuleset(remainder)
   if (!kropki) throw new Error('This f-puzzles export contains repeated or invalid Kropki rules text.')
   const parsedParity = fpParityDeclarations(kropki.remainder)
@@ -460,12 +577,18 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const hasArrows = hasData(data.arrow)
   const hasKillerCages = hasData(data.killercage)
   const parity = requireParityMetadata(data, 6, parsedParity)
+  const thermometerPaths = hasData(data.thermometer) ? fpSixLinePaths(data.thermometer, 6, 'thermometer') : []
+  const palindromePaths = hasData(data.palindrome) ? fpSixLinePaths(data.palindrome, 6, 'palindrome') : []
+  if (thermometerDeclared !== Boolean(thermometerPaths.length) || palindromeDeclaredCount !== palindromePaths.length) {
+    throw new Error('This f-puzzles export has line metadata that does not match its clues.')
+  }
+  fpSixLineOverlays(data.line, 6, palindromePaths)
   if (declarations.includes('anti-knight') && !hasAntiKnight ||
     declarations.includes('anti-king') && !hasAntiKing ||
     declarations.includes('disjoint-groups') && !hasDisjointGroups ||
     declarations.includes('non-consecutive') && !hasNonConsecutive ||
     hasArrows !== declarations.includes('arrows') ||
-    killerDeclared !== hasKillerCages ||
+    (killerDeclared || noRepeatCagesDeclared) !== hasKillerCages ||
     declarations.includes('clone') && !hasData(data.clone)) {
     throw new Error('This f-puzzles export has rule metadata that does not match its ruleset.')
   }
@@ -474,7 +597,8 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   rules.push(...booleanRules)
   rules.push(...parity.rules)
   rules.push(...fpDotRules(data, 6, kropki))
-  rules.push(...fpSizedKillerCages(data, 6))
+  if (killerDeclared) rules.push(...fpSizedKillerCages(data, 6))
+  if (noRepeatCagesDeclared) rules.push(...fpSixNoRepeatCages(data, 6))
   if (hasArrows) {
     if (!Array.isArray(data.arrow) || data.arrow.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
     for (const arrow of data.arrow) {
@@ -494,11 +618,13 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
       rules.push({ type: 'arrow', circle, cells: directedPath.slice(1) })
     }
   }
+  for (const cells of thermometerPaths) rules.push({ type: 'thermometer', cells })
+  for (const cells of palindromePaths) rules.push({ type: 'palindrome', cells })
 
   const grid = { size: 6, boxRows: 2, boxColumns: 3 } as const
   if (!isSizedRuleList(rules, grid)) throw new Error('This f-puzzles export has invalid sized rules.')
   const solution = Array.isArray(data.solution) && data.solution.length === 36 &&
-    data.solution.every(digit => /^(?:[1-6])$/.test(String(digit)))
+    data.solution.every(digit => /^[1-6]$/.test(String(digit)))
     ? data.solution.map(String).join('') : undefined
   return { givens, grid, sizedRules: rules,
     ...(typeof data.title === 'string' && data.title.trim() && { title: data.title.trim().slice(0, 72) }),

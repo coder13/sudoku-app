@@ -8,6 +8,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-group-theory.scl` preserves [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09). Its eight gray paths each satisfy exactly one of Renban, German Whispers or Equal-Sum. The line type is intentionally left unresolved, and the two loops keep their closing edge. The authored solution checks all rules during Import Preview and the test carries the imported definition through Play, save/reload and sharing.
 
+`f-puzzles-six-by-six-rainbow.json` preserves [6x6 Rainbow Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006WZ) by AutumnFrog, published on F-Puzzles as `yg9agewr`. It has three full-size no-repeat cages, nine white dots, one thermometer, and four Palindrome paths. Two gray line overlays duplicate Palindrome paths and are accepted only when they match those clues.
+
 `coach-killer-nonogram-8wWe.json` preserves the published Sudoku Coach Killer Nonogram export, its 9 × 9 completion, and all small cell values. Its row and column runs have one shared shade pattern; connected shaded groups derive thirteen Killer cages. The import test checks the clues, cage sums, authored completion, shading requirement, and share round-trip.
 
 `coach-mini-wrapped-jigsaw.json` preserves the published Sudoku Coach export for Mini Jigsaw 3, its 4 × 4 solution, and the author’s description of its wraparound regions. Import recognizes this reviewed export because disconnected region geometry alone cannot establish wraparound. The Rust/Wasm engine accepts the topology metadata, and sharing, Preview and Play preserve it. Finished and unfinished Storybook stories show the matching dashed seams beside the Whispers and Region Sum clues.

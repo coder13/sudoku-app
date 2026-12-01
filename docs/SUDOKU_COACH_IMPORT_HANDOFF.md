@@ -211,8 +211,10 @@ only when the export omits authored meaning or an identity such as its title.
 - F-Puzzles Killer cages have source coverage on Mini 4×4, regular 6×6, and
   standard 9×9. Other sizes and mixed-rule combinations still need source
   coverage.
-- F-Puzzles Palindrome line import currently covers standard 9×9 grids; other
-  grid sizes and Palindrome combinations still need source coverage.
+- F-Puzzles Palindrome line import now has published 9×9 and 6×6 sources. The
+  6×6 Rainbow source also combines Palindromes with Kropki dots, a thermometer,
+  and no-repeat cages. Other grid sizes and combinations still need source
+  coverage.
 - F-Puzzles Arrow groups with multi-cell circled sums still need source
   coverage.
 - #662's 7TN4 tunnel thermometer now imports as four rising segments joined
@@ -223,6 +225,12 @@ only when the export omits authored meaning or an identity such as its title.
 - The two user-provided mixed-rule source exports involving cosmetic lines
   remain verified in the local regression suite; raw private task data stays
   out of this handoff and out of public issue comments.
+
+## 6×6 F-Puzzles Rainbow source
+
+The published [6x6 Rainbow Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006WZ) adds a mixed 6×6 source with white Kropki dots, no-repeat cages, a thermometer, and four Palindrome paths. Each no-repeat cage contains all six cells of a full house, so it maps exactly to an extra house. The two cosmetic line overlays are accepted only when they duplicate a Palindrome path with the published style.
+
+The importer requires each rule statement to match its clue data. It rejects incomplete no-repeat cages and cosmetic lines that do not match Palindrome paths. F-Puzzles publishes this source at [yg9agewr](https://f-puzzles.com/?id=yg9agewr).
 
 ## Takeover notes
 
