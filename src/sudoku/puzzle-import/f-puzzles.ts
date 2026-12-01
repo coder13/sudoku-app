@@ -40,6 +40,8 @@ const FP_KROPKI_ALL_GIVEN = /all (?:possible )?(?:white and black )?dots are giv
 const FP_ROW_COLUMN_SUM = /^Diamond-Sum: Digits in cells horizontally connected by a diamond sum to their row index\. Digits in cells vertically connected by a diamond sum to their column index\.(?: (Not all diamonds are given\.))?$/i
 const FP_NINE_BASE = /^(?:normal|standard)(?: 9\s*[×x]\s*9)? sudoku rules apply[.!]?\s*/i
 const FP_NINE_CLASSIC_BASE = /^classic sudoku rules apply\. every row, column and 3x3 box must contain digits 1-9 exactly once\.\s*/i
+const FP_NINE_DESCRIPTION_INTRO = /^This is a puzzle with standard (Killer Sudoku and Anti-Knight Sudoku|Anti-Knight Sudoku and Killer Sudoku|Killer Sudoku|Anti-Knight Sudoku) rules\.\s*/i
+const FP_NINE_DESCRIPTION_BASE = /^Place a digit in each cell of the grid\. Each row, column, and outlined 3 by 3 box must contain each of the digits 1, \.{3}, 9 exactly once\.\s*/i
 const FP_NINE_THERMOMETER = /(?:Digits along thermometers? must increase, starting from the round bulb|Digits on a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb)\.?/ig
 const FP_NINE_FAST_THERMOMETER = /(?:Also,?\s*)?Digits along thermometers? must increase by at least (\d+) at each step(?:\s+\([^)]*\))?\.?/ig
 const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along each thermometer)? must increase by at least (\d+) at each step\.?/ig
@@ -49,8 +51,9 @@ const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|e
 const FP_SIX_THERMOMETER_RULE = /Digits along the therm?ometers? must be in ascending order beginning at the bulb\.?/ig
 const FP_SIX_PALINDROME_RULE = /The\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+simple lines?\s+on\s+(?:the\s+)?grid\s+(?:is|are)\s+palindromes?(?:\s+and can be read the same in both directions)?\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
-const FP_NINE_ANTI_KNIGHT_RULE = /Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)\b/ig
+const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
 const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?/ig
+const FP_NINE_DESCRIPTION_KILLER_RULE = /In the grid, there are some cages surrounded by dashed lines\. The digits within a cage must sum to the number written in the upper-left corner of the cage\. Digits may not repeat within a cage\./ig
 const FP_NINE_ODD_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?circle(?: in it)? must contain an odd digit|cells? in (?:gray|grey) circles? must contain odd digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?circles? must contain odd digits?|(?:digits?|numbers?) in (?:gray|grey) circles? (?:must be|have to be) odd\b|(?:every|each|one|a) (?:gray|grey )?circle cell must (?:contain|be) (?:an? )?odd digits?|(?:every|each|one|a) (?:gray|grey )?circle cell (?:has to be|must be) odd\b/ig
 const FP_NINE_EVEN_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?square(?: in it)? must contain an even digit|cells? in (?:gray|grey) squares? must contain even digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?squares? must contain even digits?|(?:digits?|numbers?) in (?:gray|grey) squares? (?:must be|have to be) even\b|(?:every|each|one|a) (?:gray|grey )?square cell must (?:contain|be) (?:an? )?even digits?|(?:every|each|one|a) (?:gray|grey )?square cell (?:has to be|must be) even\b/ig
 const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules apply[.!]?\s*$/i
@@ -747,12 +750,15 @@ function nineRuleset(value: unknown): {
       oddDeclared: false, evenDeclared: false, quadruplesDeclared: false, killerDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
-  const text = value.replace(/\s+/g, ' ').trim().replace(/^In this Odd\/Even Sudoku,\s*/i, '')
+  let text = value.replace(/\s+/g, ' ').trim().replace(/^In this Odd\/Even Sudoku,\s*/i, '')
   if (!text || PLAIN_RULES.test(text)) {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, quadruplesDeclared: false, killerDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
-  const base = FP_NINE_BASE.exec(text) ?? FP_NINE_CLASSIC_BASE.exec(text)
+  const descriptionIntro = FP_NINE_DESCRIPTION_INTRO.exec(text)
+  const introducedRules = descriptionIntro?.[1] ?? ''
+  if (descriptionIntro) text = text.slice(descriptionIntro[0].length)
+  const base = FP_NINE_BASE.exec(text) ?? FP_NINE_CLASSIC_BASE.exec(text) ?? FP_NINE_DESCRIPTION_BASE.exec(text)
   if (!base) return
   let remainder = text.slice(base[0].length).trim()
   let thermometersDeclared = false
@@ -779,8 +785,11 @@ function nineRuleset(value: unknown): {
   })
   const quadrupleRules = remainder.match(FP_NINE_QUADRUPLE_RULE) ?? []
   remainder = remainder.replace(FP_NINE_QUADRUPLE_RULE, '')
-  const killerRules = remainder.match(FP_NINE_KILLER_RULE) ?? []
-  remainder = remainder.replace(FP_NINE_KILLER_RULE, '')
+  const killerRules = [
+    ...(remainder.match(FP_NINE_KILLER_RULE) ?? []),
+    ...(remainder.match(FP_NINE_DESCRIPTION_KILLER_RULE) ?? []),
+  ]
+  remainder = remainder.replace(FP_NINE_KILLER_RULE, '').replace(FP_NINE_DESCRIPTION_KILLER_RULE, '')
   const antiKnightRules = remainder.match(FP_NINE_ANTI_KNIGHT_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
   const parityDeclarations = fpParityDeclarations(remainder)
@@ -800,8 +809,10 @@ function nineRuleset(value: unknown): {
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared, twoDigitArrowsDeclared,
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
-    palindromesDeclared: palindromeDeclarations.length === 1, antiKnightDeclared: antiKnightRules.length === 1,
-    oddDeclared, evenDeclared, quadruplesDeclared: quadrupleRules.length === 1, killerDeclared: killerRules.length === 1, kropki }
+    palindromesDeclared: palindromeDeclarations.length === 1,
+    antiKnightDeclared: antiKnightRules.length === 1 || /Anti-Knight Sudoku/i.test(introducedRules),
+    oddDeclared, evenDeclared, quadruplesDeclared: quadrupleRules.length === 1,
+    killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), kropki }
 }
 
 function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[] {

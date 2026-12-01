@@ -213,7 +213,8 @@ only when the export omits authored meaning or an identity such as its title.
   SudokuPad source now covers the rule with shaded no-repeat regions and Kropki
   dots. Other grid sizes and combinations still need source coverage.
 - F-Puzzles Killer cages have source coverage on Mini 4×4, regular 6×6, and
-  standard 9×9. Other sizes and mixed-rule combinations still need source
+  standard 9×9. A published 9×9 Anti-Knight Killer source now covers their
+  combination. Other sizes and mixed-rule combinations still need source
   coverage.
 - F-Puzzles Palindrome line import now has published 9×9 and 6×6 sources. The
   6×6 Rainbow source combines Palindromes with Kropki dots, a thermometer, and
@@ -267,6 +268,12 @@ The importer requires each rule statement to match its clue data. It rejects inc
 The published [Carry the Three](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0004ME) by clover uses ten two-cell arrow totals, read left to right, and one white Kropki pair. The F-Puzzles export records each pill's cells in reading order; arrow shafts attach to either end, so the importer maps them to existing Pill Arrow rules. The puzzle has one given digit at R7C9.
 
 The fixture preserves the F-Puzzles `?id=yxfutgzs` link and its encoded export. Tests cover raw JSON, compressed code, F-Puzzles `?load=` and `?id=` links, and SudokuPad `fpuz` links. The Worker resolves an F-Puzzles ID through TinyURL. It accepts only an HTTPS root link to F-Puzzles with one valid `load` code.
+
+## 9×9 F-Puzzles Anti-Knight Killer source
+
+The published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) by trivial171 combines standard 9×9 Sudoku, non-repeating sum cages, and Anti-Knight. Its F-Puzzles link is ?id=232cnf5s; SudokuPad publishes the same export at [yj5lbk20uw](https://sudokupad.app/yj5lbk20uw).
+
+The import reads the author's prose rules and checks them against the one given digit, eight cage sums, and Anti-Knight flag. The fixture covers raw JSON, compressed data, F-Puzzles ?load= and ?id= links, the SudokuPad fpuz route, and the published SudokuPad link. Missing cage or Anti-Knight clues reject the source.
 
 ## Takeover notes
 

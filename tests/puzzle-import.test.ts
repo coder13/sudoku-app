@@ -67,6 +67,15 @@ const sixBySixKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzl
 const sixBySixRainbowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-rainbow.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; code: string; puzzle: Record<string, unknown>
 }
+const antiKnightKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-anti-knight-killer.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; author: string; code: string
+  puzzle: {
+    size: number; title: string; author: string; ruleset: string; antiknight: boolean
+    grid: Array<Array<{ given?: boolean; value?: string | number }>>
+    killercage: Array<{ cells: string[]; value: string }>; solution: number[]
+  }
+}
+
 const miniKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-mini-killer.json', import.meta.url), 'utf8')) as {
   source: string; sudokuPadSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
 }
@@ -943,6 +952,66 @@ test('imports the published 9 × 9 F-Puzzles Killer puzzle through every link fo
 
   const missingCages = { ...source, killercage: undefined }
   await assert.rejects(detectPuzzle(JSON.stringify(missingCages)), /rules that do not match its clues/)
+})
+
+test('published F-Puzzles Anti-Knight Killer preserves both rules through every route', async ({ mock }) => {
+  const source = antiKnightKillerSource
+  const puzzle = source.puzzle
+  assert.match(source.source, /logic-masters\.de.*0003FA/)
+  assert.match(source.fPuzzlesSource, /f-puzzles\.com.*id=232cnf5s/)
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/yj5lbk20uw/)
+  assert.equal(puzzle.title, source.title)
+  assert.equal(puzzle.author, source.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(source.code)!), puzzle)
+  assert.equal(puzzle.size, 9)
+  assert.equal(puzzle.killercage.length, 8)
+  assert.equal(puzzle.solution.length, 81)
+
+  const cellIndex = (reference: string) => {
+    const match = /^R(\d+)C(\d+)$/.exec(reference)
+    assert.ok(match)
+    return (Number(match[1]) - 1) * 9 + Number(match[2]) - 1
+  }
+  const cages = puzzle.killercage.map(cage => ({
+    cells: cage.cells.map(cellIndex),
+    sum: Number(cage.value),
+  }))
+  const expectedRules = [{ type: 'anti-knight' }, { type: 'killer-cages', cages }]
+  const givens = Array(81).fill('0') as string[]
+  puzzle.grid.forEach((row, rowIndex) => row.forEach((cell, columnIndex) => {
+    if (cell.given) givens[rowIndex * 9 + columnIndex] = String(cell.value)
+  }))
+  assert.equal(givens.join(''), '0'.repeat(60) + '1' + '0'.repeat(20))
+
+  const routes = [
+    [JSON.stringify(puzzle), 'f-puzzles'],
+    [source.code, 'f-puzzles'],
+    ['https://f-puzzles.com/?load=' + encodeURIComponent(source.code), 'f-puzzles'],
+    ['https://sudokupad.app/fpuz' + encodeURIComponent(source.code), 'SudokuPad'],
+  ] as const
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, givens.join(''))
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+  }
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    if (path === '/api/v1/import/f-puzzles/232cnf5s') return Response.json({ code: source.code })
+    if (path === '/api/v1/import/sudokupad/yj5lbk20uw') return Response.json({ code: 'fpuz' + source.code })
+    assert.fail('unexpected source request: ' + path)
+  })
+  const fPuzzlesLink = await detectPuzzle(source.fPuzzlesSource)
+  const sudokuPadLink = await detectPuzzle(source.sudokuPadSource)
+  for (const imported of [fPuzzlesLink, sudokuPadLink]) {
+    assert.equal(imported.givens, givens.join(''))
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+  }
+  assert.equal(fPuzzlesLink.format, 'f-puzzles')
+  assert.equal(sudokuPadLink.format, 'SudokuPad')
+
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...puzzle, killercage: undefined })), /rules that do not match its clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...puzzle, antiknight: false })), /rules that do not match its clues/)
 })
 
 test('imports the published Mini Killer puzzle through every F-Puzzles and SudokuPad route', async ({ mock }) => {

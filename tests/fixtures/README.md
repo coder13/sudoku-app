@@ -1748,3 +1748,5 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 
 `sudoku-pad-six-by-six-irregular-killer.json` preserves the published native SudokuPad [6x6 Irregular Killer](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003YH). Its six irregular regions, seven no-repeat cages, and authored solution import through the `scl` code and published link. Tests reject incomplete regions or missing cage-rule statements. [SudokuPad source](https://sudokupad.app/flaxt1c8jt)
+
+`f-puzzles-anti-knight-killer.json` preserves the published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) and its F-Puzzles and SudokuPad links. Its prose rules state classic Sudoku, non-repeating sum cages, and Anti-Knight; the published payload has one given and eight cages. The test covers raw JSON, compressed data, F-Puzzles `?load=` and `?id=` links, and the SudokuPad `fpuz` and published-link routes.
