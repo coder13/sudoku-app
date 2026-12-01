@@ -206,7 +206,7 @@ function readQuadrupleOverlays(overlays: unknown, size: number) {
   const rules: SizedConstraintRule[] = []
   const white = (value: unknown) => typeof value === 'string' && ['#fff', '#ffffff', '#ffffffff'].includes(value.toLowerCase())
   const black = (value: unknown) => typeof value === 'string' && ['#000', '#000000', '#000000ff'].includes(value.toLowerCase())
-  const circles: { index: number; center: [number, number]; digits: number[] }[] = []
+  const circles: { index: number; center: [number, number]; marks: { digit: number; center: [number, number] }[] }[] = []
   for (const circleIndex of circleIndexes) {
     const circle = overlays[circleIndex]
     if (!record(circle) || Object.keys(circle).some(key =>
@@ -217,7 +217,7 @@ function readQuadrupleOverlays(overlays: unknown, size: number) {
       circle.width !== .62 || circle.height !== .62 || circle.thickness !== 1.28 || circle.text !== '' ||
       circle.rounded !== true || !white(circle.backgroundColor) || !black(circle.borderColor)) return fail()
     used.add(circleIndex)
-    circles.push({ index: circleIndex, center: circle.center as [number, number], digits: [] })
+    circles.push({ index: circleIndex, center: circle.center as [number, number], marks: [] })
   }
   const digitIndexes = overlays.flatMap((mark, index) => record(mark) && mark.width === .1 && mark.height === .1 &&
     Number.isInteger(mark.text) ? [index] : [])
@@ -231,13 +231,23 @@ function readQuadrupleOverlays(overlays: unknown, size: number) {
     const nearest = Math.min(...distances)
     const matches = distances.flatMap((distance, circleIndex) => Math.abs(distance - nearest) < 1e-9 ? [circleIndex] : [])
     if (nearest > .2 || matches.length !== 1 || used.has(index)) return fail()
-    circles[matches[0]].digits.push(Number(mark.text))
+    circles[matches[0]].marks.push({ digit: Number(mark.text), center: mark.center as [number, number] })
     used.add(index)
   }
-  for (const { center: [row, column], digits } of circles) {
-    if (digits.length < 1 || digits.length > 4) return fail()
+  const digitLayouts = [
+    [[0, 0]],
+    [[0, -.085], [0, .085]],
+    [[-.12, 0], [.12, 0]],
+    [[-.12, -.085], [-.12, .085], [.12, 0]],
+    [[-.12, -.085], [-.12, .085], [.12, -.085], [.12, .085]],
+  ] as const
+  for (const { center: [row, column], marks } of circles) {
+    const hasKnownLayout = digitLayouts.some(layout => layout.length === marks.length && layout.every(([rowOffset, columnOffset]) =>
+      marks.filter(mark => Math.abs(mark.center[0] - (row + rowOffset)) <= .002 &&
+        Math.abs(mark.center[1] - (column + columnOffset)) <= .002).length === 1))
+    if (!hasKnownLayout) return fail()
     const topLeft = boardCell([row - 1, column - 1], size)
-    rules.push({ type: 'quadruple', topLeft, digits })
+    rules.push({ type: 'quadruple', topLeft, digits: marks.map(mark => mark.digit) })
   }
   return { rules, unused: overlays.filter((_, index) => !used.has(index)) }
 }
