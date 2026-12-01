@@ -483,7 +483,7 @@ function sudokuPadRuleClauses(text: string) {
   if (!lines.some(line => /^-{3,}/.test(line))) {
     return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Arrows|The Sun|Falling Rocks|Thermometer|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines|Palindromes?|Region sum lines):|The product of the digits inside the cage|At least one of the four corner cells must contain))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
-      .map(part => part.replace(/\s+/g, ' '))
+      .map(part => part.trim().replace(/\s+/g, ' '))
   }
   const clauses: string[] = []
   let current = ''
