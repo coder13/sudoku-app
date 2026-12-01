@@ -1058,7 +1058,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const rulesText = sudokuPadRuleClauses(rulesInput)
   const jigsawBase = JIGSAW_BASE.exec(rulesText[0])
   const irregularBase = /^Normal irregular sudoku rules apply\.$/i.test(rulesText[0])
-  const jigsaw = (irregularBase || jigsawBase && Number(jigsawBase[2]) === size) && isJigsawSize(size) && labels.every(label => label >= 0)
+  const irregularEight = size === 8 && labels.every(label => label >= 0) && !rectangularGridFromRegions(8, labels)
+  const jigsaw = (irregularBase || jigsawBase && Number(jigsawBase[2]) === size || irregularEight) && isJigsawSize(size) && labels.every(label => label >= 0)
     ? { size, regions: regionsFromMembership(labels, size) } : undefined
   const rowRegions = size === 5 && new Set(labels).size === size &&
     labels.every((region, cell) => region === labels[Math.floor(cell / size) * size])
@@ -1084,14 +1085,14 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause))
   const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb)\.$/i
   const compactThermometer = /^THERMOMETER - Digits increase in value along a thermometer, starting from the bulb end\.(?: They don't have to be adjacent, for example 1-3-4 or 2-4 would be just fine\.)?$/i
-  const slowThermometer = /^Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease\.$/i
+  const slowThermometer = /^(?:Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease|Along SLOW thermometers, digits stay the same or increase as they move away from the bulb)\.$/i
   const renban = /^(?:Digits along a pink line form a set of non-repeating consecutive digits in any order|Renban: purple lines must contain a set of consecutive digits in any order)\.$/i
   const compactRenban = /^RENBAN - Digits on a purple Renban line must be a set of consecutive, non-repeating digits \(in any order\)\.(?: For example, a length 3 line could have -3-1-2-, but not -1-2-4- or -1-3-1-\.)?$/i
   const isRenban = (clause: string) => renban.test(clause) || compactRenban.test(clause)
   const isThermometer = (clause: string) => thermometer.test(clause) || compactThermometer.test(clause)
   const kropki = /^(?:Digits separated by a white dot are consecutive\. Digits separated by a black dot have a 1:2 ratio\. Not all dots are given|Digits separated by a small white dot are consecutive\. Digits separated by a black dot are in a 1:2 ratio|Kropki: digits separated by a black dot are in an 1:2 ratio \(i\.e\. one digit is double the other\); digits separated by a white dot are consecutive)\.$/i
   const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+)$/i
-  const blackKropki = /^Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+$/i
+  const blackKropki = /^(?:Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+|Black dots separate two digits where one is double the other\.)$/i
   const compactKropki = /^PARTIAL KROPKI - A white dot between two cells requires that the value in one cell is exactly 1 greater than the value of the other cell\. - A black dot between two cells requires that the value in one cell is exactly double the value of the other cell\.$/i
   const separateWhiteKropki = /^Digits separated by a white dot are consecutive\.?$/i
   const separateBlackKropki = /^Digits separated by a black dot are in a 1:2 ratio\.?$/i
@@ -1113,7 +1114,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const quadruple = /^(?:The four digits in the large white circle must appear in the four cells touching the circle|Quads: Digits in a white circle must appear in a square touching that circle)\.$/i
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
-  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.)$/i
+  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
   const killerNoRepeat = /^(?:Additionally, )?Digits may not repeat within a dotted cage\.$/i
   const killerSums = /^The digits in each cage add up to the number marked in the top left of each cage\.$/i
   const killerNoRepeatCount = clauses.filter(clause => killerNoRepeat.test(clause)).length
@@ -1355,9 +1356,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   if (authoredKiller) {
     if (!Array.isArray(killerCages) || !killerCages.length || killerCages.length > size ** 2) throw new Error('The SudokuPad Killer cages are missing.')
     rules.push({ type: 'killer-cages', cages: killerCages.map(cage => {
-      if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique', 'outlineC'].includes(key)) ||
+      if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique', 'outlineC', 'fontC'].includes(key)) ||
         !Array.isArray(cage.cells) || typeof cage.value !== 'number' || cage.unique !== true ||
-        cage.outlineC !== undefined && (typeof cage.outlineC !== 'string' || !/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(cage.outlineC))) {
+        cage.outlineC !== undefined && (typeof cage.outlineC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.outlineC)) ||
+        cage.fontC !== undefined && (typeof cage.fontC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.fontC))) {
         throw new Error('This SudokuPad export has an unsupported Killer cage.')
       }
       return { cells: cage.cells.map(cell => boardCell(cell, size)), sum: cage.value }

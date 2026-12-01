@@ -112,11 +112,14 @@ function expand(value: unknown, aliases: Record<string, string>): unknown {
 export function normalizeCompactSudokuPad(value: unknown): unknown {
   if (!record(value) || !Object.hasOwn(value, 'ce')) return value
   const data = expand(value, { ce: 'cells', re: 'regions', ca: 'cages', l: 'lines', u: 'underlays', o: 'overlays' }) as RecordValue
+  if (Object.hasOwn(data, 'metadata')) {
+    if (!record(data.metadata)) throw new Error('Invalid SudokuPad metadata.')
+    data.metadata = expand(data.metadata, { t: 'title' })
+  }
   if (typeof data.cs === 'number' && Number.isFinite(data.cs) && data.cs > 0) delete data.cs
   if (Array.isArray(data.cells)) data.cells = data.cells.map(row => Array.isArray(row) ? row.map(cell => expand(cell, { v: 'value' })) : row)
   if (Array.isArray(data.cages)) {
-    if (Object.hasOwn(data, 'metadata')) throw new Error('Duplicate SudokuPad metadata.')
-    const metadata: RecordValue = Object.create(null)
+    const metadata: RecordValue = record(data.metadata) ? data.metadata : Object.create(null)
     data.cages = data.cages.map(cage => expand(cage, { ce: 'cells', v: 'value' })).filter(cage => {
       if (!record(cage) || Object.keys(cage).some(key => !['value', 'fontC', 'outlineC'].includes(key)) ||
         typeof cage.value !== 'string' || ['fontC', 'outlineC'].some(key => cage[key] !== undefined && typeof cage[key] !== 'string')) return true

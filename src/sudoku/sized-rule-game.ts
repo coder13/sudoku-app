@@ -412,7 +412,8 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
     if (rule.type === 'parity') {
       return Object.keys(rule).length === 3 && cells.length > 0 && (rule.parity === 'even' || rule.parity === 'odd')
     }
-    if (!cells.length || new Set(cells).size !== cells.length || (rule.type !== 'region-sum' && cells.length > size)) return false
+    if (!cells.length || new Set(cells).size !== cells.length ||
+      (rule.type !== 'region-sum' && rule.type !== 'slow-thermometer' && cells.length > size)) return false
     if (rule.type === 'thermometer' || rule.type === 'slow-thermometer') return Object.keys(rule).length === 2 && cells.length >= 2
     if (rule.type === 'region-sum') {
       if (Object.keys(rule).some(key => !['type', 'cells', 'segments', 'groupByRegion'].includes(key)) ||

@@ -75,6 +75,7 @@ const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f6
 const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
 const afternoonSnackCode = readFileSync(new URL('./fixtures/sudokupad-mini-afternoon-snack.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
+const sixtyFourCode = readFileSync(new URL('./fixtures/sudokupad-sixty-four.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
 const entropyLineExamples = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-entropy-lines.json', import.meta.url), 'utf8')) as {
   examples: { id: string; title: string; code: string }[]
@@ -360,6 +361,64 @@ test('published 6 × 6 Quads and a Parity Line imports and keeps its solution wh
   assert.ok(restored)
   assert.deepEqual(restored.sized, sized)
 
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('published SudokuPad Sixty-Four imports its irregular grid and complete rule set', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/blobz/sixty-four')
+    return Response.json({ code: sixtyFourCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/blobz/sixty-four')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Sixty-Four')
+  assert.equal(imported.sizedAuthor, 'Blobz')
+  assert.equal(imported.givens, '0'.repeat(64))
+  assert.deepEqual(imported.grid, {
+    size: 8,
+    regions: [
+      [0, 1, 8, 9, 16, 17, 24, 25],
+      [32, 33, 40, 41, 48, 49, 56, 57],
+      [2, 3, 4, 5, 10, 11, 12, 13],
+      [18, 19, 26, 27, 34, 35, 42, 43],
+      [50, 51, 52, 53, 58, 59, 60, 61],
+      [20, 21, 28, 29, 36, 37, 44, 45],
+      [6, 7, 14, 15, 22, 23, 30, 31],
+      [38, 39, 46, 47, 54, 55, 62, 63],
+    ],
+  })
+  const slowThermometers = imported.sizedRules?.filter(rule => rule.type === 'slow-thermometer') ?? []
+  assert.deepEqual(slowThermometers.map(rule => rule.cells), [
+    [10, 17, 25, 33, 41, 50, 43, 35, 26],
+    [22, 29, 36, 37, 38, 46, 54],
+  ])
+  const killer = imported.sizedRules?.find(rule => rule.type === 'killer-cages')
+  assert.ok(killer)
+  assert.deepEqual(killer.cages, [
+    { cells: [0, 1], sum: 8 },
+    { cells: [2, 3, 4], sum: 18 },
+    { cells: [11, 12, 13, 19, 21], sum: 25 },
+  ])
+  const kropki = imported.sizedRules?.find(rule => rule.type === 'kropki')
+  assert.ok(kropki)
+  assert.deepEqual(kropki.ratioTwo, { pairs: [[50, 51], [54, 55]] })
+  assert.equal(imported.authoredSolution, '3548621748153726715426386281734583274561543618722763518416728453')
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules!,
+    solution: imported.authoredSolution!,
+    author: imported.sizedAuthor,
+  }, imported.grid!, imported.givens)
+  assert.ok(sized, 'the published solution satisfies every imported rule')
+  const game = makeGame('sudokupad-sixty-four', imported.title!, imported.givens, 'imported', Date.now(), imported.grid!)
+  game.sized = sized
+  const reloaded = readGame(game.id, JSON.stringify(game))
+  assert.ok(reloaded)
+  assert.deepEqual(reloaded.sized, sized)
   const shared = parsePuzzleExport(puzzleExportText(game))
   assert.deepEqual(shared.grid, imported.grid)
   assert.deepEqual(shared.sizedRules, imported.sizedRules)
@@ -725,12 +784,19 @@ test('compact SudokuPad retains empty cells, escaped metadata, and drawing layer
   const decoded = decodeSudokuPadEnvelope(encoded) as Record<string, unknown>
   assert.deepEqual(decoded.cells, [[{}, { value: 3 }, {}, {}]])
   assert.deepEqual(decoded.metadata, { author: "A'B", rules: 'First\nSecond' })
+  const titledCages = decodeSudokuPadEnvelope('scl' + lzString.compressToBase64(
+    "{id:'compact',metadata:{t:'Sixty-Four',author:'Blobz'},ce:[[,,]],ca:[{ce:[[0,0],[0,1]],v:8,unique:t}]}"
+  )) as Record<string, unknown>
+  assert.deepEqual(titledCages.metadata, { title: 'Sixty-Four', author: 'Blobz' })
+  assert.deepEqual(titledCages.cages, [{ cells: [[0, 0], [0, 1]], value: 8, unique: true }])
   assert.deepEqual(decoded.underlays, [{ center: [0.5, 0.5], rounded: true, backgroundColor: '#000000' }])
   assert.deepEqual(decoded.overlays, [{ center: [1, 0.5], borderColor: '#ffffff', backgroundColor: '#001122' }])
 
   for (const malformed of [
     "{ce:[[,,,]],cells:[]}",
     "{ce:[[,,,]],ca:[{v:'title: A'},{v:'title: B'}]}",
+    "{ce:[[,,,]],metadata:{author:'A'},ca:[{v:'author: B'}]}",
+    "{ce:[[,,,]],metadata:'bad',ca:[]}",
     "{ce:[[,,,]],ce:[]}",
     "{ce:[[,,,]]}junk",
   ]) assert.throws(() => decodeSudokuPadEnvelope('scl' + lzString.compressToBase64(malformed)), /does not contain a supported puzzle export/)

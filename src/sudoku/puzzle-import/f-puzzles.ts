@@ -752,7 +752,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
     ...(solution && { authoredSolution: solution }) }
 }
 
-function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 | 7, labels: readonly unknown[], givens: string): ImportResult {
+function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 | 7 | 8, labels: readonly unknown[], givens: string): ImportResult {
   const regions: number[][] = Array.from({ length: size }, () => [])
   for (const [cell, label] of labels.entries()) {
     if (typeof label !== 'number' || !Number.isInteger(label) || label < 0 || label >= size) {
@@ -1109,18 +1109,26 @@ export function fromFPuzzles(input: string, format: 'f-puzzles' | 'SudokuPad'): 
 
 function fromFPuzzlesData(data: unknown): ImportResult {
   if (!record(data) || !isJigsawSize(data.size) && data.size !== 8 && data.size !== 9 || !Array.isArray(data.grid) || data.grid.length !== data.size) {
-    throw new Error('Import supports 3 × 3 through 7 × 7 Jigsaw, plus 8 × 8 and 9 × 9 f-puzzles grids.')
+    throw new Error('Import supports 3 × 3 through 8 × 8 Jigsaw, plus 9 × 9 f-puzzles grids.')
   }
   const size = data.size
   const mini = size === MINI_GRID.size
+  const eightLabels = size === 8 && data.grid.every((row: unknown) => Array.isArray(row) && row.length === 8)
+    ? data.grid.flatMap((row: unknown[]) => row.map((cell: unknown) => record(cell) ? cell.region : undefined))
+    : []
+  const explicitEightRegions = eightLabels.length === 64 && eightLabels.every((label): label is number =>
+    typeof label === 'number' && Number.isInteger(label) && label >= 0 && label < 8)
+    ? eightLabels as number[] : undefined
+  const irregularEight = explicitEightRegions !== undefined && !rectangularGridFromRegions(8, explicitEightRegions)
   const miniLabels = mini ? data.grid.flatMap((row, rowIndex) => Array.isArray(row) ? row.map((cell, columnIndex) =>
     record(cell) && cell.region !== undefined ? cell.region : Math.floor(rowIndex / 2) * 2 + Math.floor(columnIndex / 2)) : []) : []
   const regularSix = size === 6 && (fpRulesetMissing(data.ruleset) ||
     typeof data.ruleset === 'string' && fpSixRuleset(data.ruleset) !== undefined) &&
     !data.grid.flat().some(cell => record(cell) && cell.region !== undefined)
-  const fortressCells = isJigsawSize(size) ? fpFortressCells(data, size) : undefined
+  const fortressCells = isJigsawSize(size) && size !== 8 ? fpFortressCells(data, size) : undefined
   const defaultRowRegions = size === 3 || size === 5 || size === 7
-  const jigsaw = defaultRowRegions || Boolean(fortressCells) || isJigsawSize(size) && (size !== 4 || !hasMiniBoxes(miniLabels)) && !regularSix
+  const jigsaw = defaultRowRegions || Boolean(fortressCells) || (size === 8 ? irregularEight
+    : isJigsawSize(size) && (size !== 4 || !hasMiniBoxes(miniLabels)) && !regularSix)
   const eight = size === 8
   const fields = fortressCells
     ? new Set([...FPUZZLES_JIGSAW_FIELDS, 'maximum', 'disabledlogic'])
