@@ -24,6 +24,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-mini-afternoon-snack.scl` preserves gUBBLOR's published [Afternoon snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT8) and its SudokuPad link at [0ofttjtwvv](https://sudokupad.app/0ofttjtwvv). The 4×4 puzzle has three German Whispers paths with a minimum difference of 2 and one positive black Kropki dot. Since the source says not all dots are shown, unmarked pairs impose no rule.
 
+`sudokupad-entropy-zigzag.scl` preserves Tinnifer's published [Entropy Zigzag (6×6)](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000NLI) at [ua0shvo1dt](https://sudokupad.app/ua0shvo1dt). It combines Anti-King, two Killer cages, one Entropic Line, and a white Kropki dot. The test checks the full rule set, authored solution, saved game, shared export, and published-link route.
+
 ## Sparse puzzles
 
 `mixed-puzzles.json` contains two puzzles:

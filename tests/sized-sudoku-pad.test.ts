@@ -73,6 +73,7 @@ const xSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-white
 const blackXSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-black.scl', import.meta.url), 'utf8').trim()
 const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
 const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
+const entropyZigzagCode = readFileSync(new URL('./fixtures/sudokupad-entropy-zigzag.scl', import.meta.url), 'utf8').trim()
 const afternoonSnackCode = readFileSync(new URL('./fixtures/sudokupad-mini-afternoon-snack.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
 const sixtyFourCode = readFileSync(new URL('./fixtures/sudokupad-sixty-four.scl', import.meta.url), 'utf8').trim()
@@ -361,6 +362,48 @@ test('published 6 × 6 Quads and a Parity Line imports and keeps its solution wh
   assert.ok(restored)
   assert.deepEqual(restored.sized, sized)
 
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('published Entropy Zigzag imports its full 6 × 6 mixed rule set', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/ua0shvo1dt')
+    return Response.json({ code: entropyZigzagCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/ua0shvo1dt')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Entropy Zigzag')
+  assert.equal(imported.sizedAuthor, 'Tinnifer')
+  assert.equal(imported.givens, '0'.repeat(36))
+  assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'anti-king' },
+    { type: 'killer-cages', cages: [{ cells: [4, 5], sum: 6 }, { cells: [24, 30], sum: 6 }] },
+    { type: 'entropic', cells: [32, 25, 19, 12, 6, 1], groups: [[1, 2], [3, 4], [5, 6]] },
+    { type: 'kropki', consecutive: { pairs: [[34, 35]] } },
+  ])
+  assert.equal(imported.authoredSolution, '634251125364561423342615213546456132')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const direct = await detectPuzzle(entropyZigzagCode)
+  assert.deepEqual(direct.sizedRules, imported.sizedRules)
+  assert.equal(direct.authoredSolution, imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the authored solution satisfies every imported rule')
+  const game = makeGame('sudokupad-entropy-zigzag', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
   const shared = parsePuzzleExport(puzzleExportText(game))
   assert.deepEqual(shared.grid, imported.grid)
   assert.deepEqual(shared.sizedRules, imported.sizedRules)

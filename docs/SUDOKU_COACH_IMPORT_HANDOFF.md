@@ -315,6 +315,12 @@ The published [How do you Even Kropki?](https://sudokupad.app/i1i2zzq7sg) by The
 
 The importer matches red circle artwork to the declared Anti-Kropki rule. The engine enforces the red edges, and the shared definition retains them. Tests cover the authored solution, candidate exclusions, invalid artwork, mismatched rule text, Preview, save/reload, and the published route.
 
+## 6×6 SudokuPad Entropy Zigzag
+
+The published [Entropy Zigzag (6×6)](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000NLI) by Tinnifer is available at [ua0shvo1dt](https://sudokupad.app/ua0shvo1dt). It combines Anti-King, two Killer cages, an Entropic Line, and a white Kropki dot.
+
+The regression imports the published link and raw SCL export, checks every rule and the authored solution, then verifies save/reload and shared export.
+
 ## Takeover notes
 
 The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`
