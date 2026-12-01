@@ -105,8 +105,10 @@ test('published Sixty-Four uses the 8 × 8 Jigsaw engine and F-Puzzles preserves
     title: 'Irregular 8 × 8',
     ruleset: 'Normal 8x8 sudoku rules apply.',
     solution: Array.from(answer, Number),
-    grid: Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) =>
-      ({ region: membership[row * 8 + column] }))),
+    grid: Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) => {
+      const cell = row * 8 + column
+      return { region: membership[cell], given: true, value: Number(answer[cell]) }
+    })),
   }
   const { game: importedFuzzles } = await prepareImportedPuzzle(JSON.stringify(fPuzzle))
   assert.deepEqual(importedFuzzles.grid, grid)
