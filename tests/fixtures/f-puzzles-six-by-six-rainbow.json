@@ -8,7 +8,7 @@
     "size": 6,
     "title": "6x6 Rainbow Sudoku",
     "author": "AutumnFrog",
-    "ruleset": "Normal Sudoku rules apply\n\n - Cells seperated by a white dot must be consecutive\n\n - Digits inside the cages may not repeat\n\n - Digits along the therometer must be in ascending order beginning at the bulb\n\n - The four simple lines on the grid are palindromes and can be read the same in both directions",
+    "ruleset": "Normal Sudoku rules apply\n\n - Cells seperated with a white dot must be consecutive\n\n - Digits inside the cages may not repeat\n\n - Digits along the therometer must be in ascending order beginning at the bulb\n\n - The four simple lines on the grid are palindromes and can be read the same in both directions",
     "grid": [
       [
         {},

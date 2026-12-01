@@ -25,7 +25,7 @@ const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
 const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?/ig
 const FP_KROPKI_WHITE = [
-  /(?:digits|cells) sep(?:a|e)rated by a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
+  /(?:digits|cells) sep(?:a|e)rated (?:by|with) a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
   /consecutive cells \(difference of 1\) are marked with a white dot\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
@@ -194,6 +194,7 @@ function fpMiniRuleset(value: unknown) {
 
 function fpSixRuleset(value: unknown) {
   if (typeof value !== 'string') return
+  if (/^(?:normal|standard)\s+irregular\b/i.test(value.trim())) return
   const match = /^(?:normal|standard)(?: 6x6)?(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
   if (!match) return
   const declarationsText = (match[1] ?? '') + ' ' + (match[2] ?? '')
