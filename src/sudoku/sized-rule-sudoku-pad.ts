@@ -1057,7 +1057,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+)$/i
   const blackKropki = /^Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+$/i
   const compactKropki = /^PARTIAL KROPKI - A white dot between two cells requires that the value in one cell is exactly 1 greater than the value of the other cell\. - A black dot between two cells requires that the value in one cell is exactly double the value of the other cell\.$/i
-  const isKropki = (clause: string) => kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause)
+  const separateWhiteKropki = /^Digits separated by a white dot are consecutive\.?$/i
+  const separateBlackKropki = /^Digits separated by a black dot are in a 1:2 ratio\.?$/i
+  const separateWhiteKropkiCount = clauses.filter(clause => separateWhiteKropki.test(clause)).length
+  const separateBlackKropkiCount = clauses.filter(clause => separateBlackKropki.test(clause)).length
+  const isKropki = (clause: string) => kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
+    separateWhiteKropki.test(clause) || separateBlackKropki.test(clause)
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
   const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb)\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
@@ -1221,6 +1226,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
       (!authoredSizedBase?.[3] || matchesBoxDimensions(authoredSizedBase[3], authoredSizedBase[4]))
   if (!validBase || authoredThermometers && authoredSlowThermometers ||
     conflictingWhisperMinimums || whispersClauses.some(difference => difference < 1 || difference >= size) ||
+    separateWhiteKropkiCount > 1 || separateBlackKropkiCount > 1 ||
+    (separateWhiteKropkiCount > 0) !== (separateBlackKropkiCount > 0) ||
     clauses.some(clause => !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
       !arrow.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !killer.test(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&

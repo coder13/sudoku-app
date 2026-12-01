@@ -1610,6 +1610,10 @@ test('published 6×6 SudokuPad irregular Palindrome Kropki preserves every rule'
     ...puzzle, metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace(
       'Digits cannot repeat within a blue shaded area.\n\n', '') },
   })), /unsupported rules or markings/)
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace(
+      'Digits separated by a black dot are in a 1:2 ratio', '') },
+  })), /authored rules/)
 
   mock.method(globalThis, 'fetch', async (path: string) => {
     assert.equal(path, '/api/v1/import/sudokupad/ej044qtnln')
