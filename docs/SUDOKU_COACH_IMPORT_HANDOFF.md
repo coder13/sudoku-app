@@ -240,7 +240,7 @@ The importer checks each group against both its shaded cell tiles and the border
 
 The published [6x6 Irregular Palindrome Kropki](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000ORD) by Rail Man uses row and column houses without boxes. Four shaded regions each contain six cells that cannot repeat. Two diagonal lines in different colors are separate Palindromes. Six white dots mark consecutive digits, and one black dot marks a 1:2 ratio. SudokuPad publishes the puzzle at [ej044qtnln](https://sudokupad.app/ej044qtnln).
 
-The importer checks each region against its shaded cell tiles, border strips, and interior corner patches. It accepts the colored Palindrome paths only with the source's explicit rule text and keeps every positive Kropki dot. Tests cover the encoded export and published link; missing shading, a mixed fill color, and missing rule text reject the whole import.
+The importer checks each region against its shaded cell tiles, border strips, and interior corner patches. It accepts the colored Palindrome paths only with the source's explicit rule text and keeps every positive Kropki dot. It requires both separate white-dot and black-dot rule statements. Tests cover the encoded export and published link; missing shading, a mixed fill color, missing rule text, or one Kropki statement reject the whole import.
 
 ## 6×6 F-Puzzles Rainbow source
 
@@ -265,6 +265,4 @@ contents. Use a clean checkout at the current PR revision or update through the
 GitHub integration with the expected file SHA. Keep the private
 `.coach-import-todo.md` and untracked `node_modules` out of commits.
 
-The PR remains a draft. CI passed on code head `a594b71`; rerun relevant
-checks and review the current diff after each code change. The 9×9 Storybook
-preview was visually checked in an earlier local session.
+The PR remains a draft. Code head `bdf869d` passed [Cloudflare Pages run 1315](https://github.com/coder13/sudoku-app/actions/runs/46604204698) and [Sudoku engine run 1383](https://github.com/coder13/sudoku-app/actions/runs/46604204565). The runs include 1,395 passing npm tests, the Wasm build and browser contracts, native all-features Rust tests, Cargo docs, and desktop checks. The 9×9 Storybook preview was visually checked in an earlier local session.
