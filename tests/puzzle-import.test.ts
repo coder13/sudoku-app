@@ -874,8 +874,8 @@ test('rejects incomplete 6 × 6 no-repeat cages, mismatched line metadata, and u
   const missingPalindrome = { ...puzzle, palindrome: palindromes.slice(1) }
   await assert.rejects(detectPuzzle(JSON.stringify(missingPalindrome)), /line metadata/i)
 
-  const missingDotRule = { ...puzzle, ruleset: (puzzle.ruleset as string).replace(/Cells seperated by a white dot must be consecutive/, '') }
-  await assert.rejects(detectPuzzle(JSON.stringify(missingDotRule)), /Kropki dots that do not match/i)
+  const mismatchedDotRule = { ...puzzle, ruleset: (puzzle.ruleset as string).replace(/Cells seperated by a white dot must be consecutive/, 'Digits separated by a black dot must have ratio 1:2') }
+  await assert.rejects(detectPuzzle(JSON.stringify(mismatchedDotRule)), /Kropki dots that do not match/i)
 
   const incompleteCage = { ...puzzle, killercage: [{ cells: cages[0].cells.slice(0, 5) }] }
   await assert.rejects(detectPuzzle(JSON.stringify(incompleteCage)), /no-repeat cage/i)
