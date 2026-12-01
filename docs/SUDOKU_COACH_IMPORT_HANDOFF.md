@@ -237,7 +237,7 @@ The importer requires each rule statement to match its clue data. It rejects inc
 
 The published [Carry the Three](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0004ME) by clover uses ten two-cell arrow totals, read left to right, and one white Kropki pair. The F-Puzzles export records each pill's cells in reading order; arrow shafts attach to either end, so the importer maps them to existing Pill Arrow rules. The puzzle has one given digit at R7C9.
 
-The fixture preserves the F-Puzzles `?id=yxfutgzs` link and its encoded export. Tests cover raw JSON, compressed code, F-Puzzles `?load=` links, and SudokuPad `fpuz` links. The direct `?id=` link resolves to a `?load=` payload in F-Puzzles; app-side import of F-Puzzles `?id=` links remains separate work.
+The fixture preserves the F-Puzzles `?id=yxfutgzs` link and its encoded export. Tests cover raw JSON, compressed code, F-Puzzles `?load=` and `?id=` links, and SudokuPad `fpuz` links. The Worker resolves an F-Puzzles ID through TinyURL. It accepts only an HTTPS root link to F-Puzzles with one valid `load` code.
 
 ## Takeover notes
 

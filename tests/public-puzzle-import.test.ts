@@ -28,6 +28,52 @@ test('the worker extracts published codes only from fixed provider URLs', async 
   assert.equal(fetcher.mock.callCount(), 2)
 })
 
+test('F-Puzzles short IDs resolve only through a validated TinyURL redirect', async ({ mock }) => {
+  const code = 'N4IgzglgXgpiBcBO'
+  const fetcher = mock.method(globalThis, 'fetch', async () =>
+    new Response(null, { status: 302, headers: {
+      Location: `https://www.f-puzzles.com/?load=${encodeURIComponent(code)}`,
+    } }))
+  const response = await request('f-puzzles/yxfutgzs')
+  assert.deepEqual(await response.json(), { code })
+  assert.equal(fetcher.mock.calls[0].arguments[0], 'https://tinyurl.com/yxfutgzs')
+  assert.equal(fetcher.mock.calls[0].arguments[1]?.redirect, 'manual')
+  assert.equal((await request('f-puzzles/bad/id')).status, 404)
+  assert.equal((await request('f-puzzles/yxfutgzs', { method: 'POST' })).status, 405)
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  fetcher.mock.mockImplementation(async () =>
+    new Response(null, { status: 302, headers: { Location: 'https://attacker.example/?load=ABC' } }))
+  assert.equal((await request('f-puzzles/yxfutgzs')).status, 502)
+  fetcher.mock.mockImplementation(async () =>
+    new Response(null, { status: 302, headers: { Location: 'https://www.f-puzzles.com/?load=%3Cscript%3E' } }))
+  assert.equal((await request('f-puzzles/yxfutgzs')).status, 422)
+})
+
+test('the published F-Puzzles ?id link imports its source export', async ({ mock }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-two-digit-arrows.json', import.meta.url), 'utf8'))
+  const shortIdEndpoint = 'https://tinyurl.com/yxfutgzs'
+  const codeUrl = `https://www.f-puzzles.com/?load=${encodeURIComponent(fixture.code)}`
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
+    if (path === '/api/v1/import/f-puzzles/yxfutgzs') {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    if (path === shortIdEndpoint) {
+      return new Response(null, { status: 302, headers: { Location: codeUrl } })
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const imported = await detectPuzzle(fixture.fPuzzlesSource)
+  assert.equal(imported.format, 'f-puzzles')
+  assert.equal(imported.title, 'Carry the Three')
+  assert.equal(imported.givens, '0'.repeat(62) + '3' + '0'.repeat(18))
+  assert.equal(imported.variant?.puzzle.rules.length, 11)
+  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [
+    '/api/v1/import/f-puzzles/yxfutgzs', shortIdEndpoint,
+  ])
+})
+
 test('published SudokuPad paths keep the author namespace and decode a percent-encoded export once', async ({ mock }) => {
   const fetcher = mock.method(globalThis, 'fetch', async () => new Response('fpuzN4A%2FB%2BC%3D'))
   const result = await request('sudokupad/author-name/first-puzzle')

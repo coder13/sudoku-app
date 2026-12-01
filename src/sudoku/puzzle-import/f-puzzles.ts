@@ -5,6 +5,7 @@ import { isSizedRuleList } from '../sized-rule-game.ts'
 import { hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, standardRegion } from './shared.ts'
 import { cloneCellColor, coloredCloneShapes, hasColoredCloneRuleset } from './f-puzzles-clone.ts'
 import type { ImportResult, PuzzleImporter } from './types.ts'
+import { fetchPublishedExport } from './published-link.ts'
 
 export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
@@ -1134,7 +1135,16 @@ export const fPuzzles = {
   format: 'f-puzzles',
   links: {
     domains: ['f-puzzles.com'],
-    read: url => fromFPuzzles(url.searchParams.get('load') ?? '', 'f-puzzles'),
+    async read(url) {
+      const loads = url.searchParams.getAll('load')
+      const ids = url.searchParams.getAll('id')
+      if (loads.length === 1 && ids.length === 0) return fromFPuzzles(loads[0], 'f-puzzles')
+      if (loads.length === 0 && ids.length === 1 && /^[A-Za-z0-9_-]{1,32}$/.test(ids[0])) {
+        const { code } = await fetchPublishedExport('f-puzzles', ids[0])
+        return fromFPuzzles(code, 'f-puzzles')
+      }
+      return fromFPuzzles('', 'f-puzzles')
+    },
   },
   readText(text) {
     if (FP_CODE.test(text)) return fromFPuzzles(text.replace(FP_CODE, ''), 'f-puzzles')

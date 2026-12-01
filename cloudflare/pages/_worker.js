@@ -334,10 +334,52 @@ async function loadCoachCollectionPuzzle(collectionPath, id, signal) {
   return json({ code, coach })
 }
 
+async function resolveFPuzzlesId(id, signal) {
+  let response
+  try {
+    response = await fetch(`https://tinyurl.com/${id}`, { redirect: 'manual', signal })
+  } catch {
+    throw new HttpError(502, 'Could not open the published puzzle.')
+  }
+  if (response.status === 404) {
+    await response.body?.cancel()
+    throw new HttpError(404, 'The published puzzle could not be found.')
+  }
+  if (response.status < 300 || response.status >= 400) {
+    await response.body?.cancel()
+    throw new HttpError(502, 'The puzzle source is unavailable.')
+  }
+
+  const location = response.headers.get('Location')
+  await response.body?.cancel()
+  let target
+  try { target = location ? new URL(location, 'https://tinyurl.com') : undefined } catch { /* Reject malformed redirects. */ }
+  if (!target || target.username || target.password ||
+      !['https://f-puzzles.com', 'https://www.f-puzzles.com'].includes(target.origin) ||
+      target.pathname !== '/' || target.hash || target.searchParams.size !== 1 ||
+      target.searchParams.getAll('load').length !== 1) {
+    throw new HttpError(502, 'The puzzle source redirected to another location.')
+  }
+
+  const code = target.searchParams.get('load')?.replaceAll(' ', '+')
+  if (!code || code.length > 10_000 || !/^[A-Za-z0-9+/=]+$/.test(code)) {
+    throw new HttpError(422, 'This link does not contain a supported puzzle export.')
+  }
+  return code
+}
+
 async function loadPublicPuzzle(request, path) {
   const [, provider, ...parts] = path.split('/')
-  const source = Object.hasOwn(publicPuzzleSources, provider) ? publicPuzzleSources[provider] : undefined
   const id = parts.pop()
+  if (provider === 'f-puzzles') {
+    if (parts.length || !/^[A-Za-z0-9_-]{1,32}$/.test(id ?? '')) {
+      throw new HttpError(404, 'Unknown puzzle link.')
+    }
+    if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
+    const code = await resolveFPuzzlesId(id, AbortSignal.timeout(5_000))
+    return json({ code })
+  }
+  const source = Object.hasOwn(publicPuzzleSources, provider) ? publicPuzzleSources[provider] : undefined
   const isCollection = provider === 'sudoku-coach' && parts[0] === 'collections' &&
     parts.length >= 2 && parts.length <= 5 && parts.slice(1).every(segment => coachCollectionSegment.test(segment))
   const sudokuPad = provider === 'sudokupad'
