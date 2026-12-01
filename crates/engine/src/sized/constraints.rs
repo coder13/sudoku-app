@@ -838,7 +838,7 @@ impl SizedConstraintGrid {
                     thermometers.push((cells.clone(), false));
                 }
                 SizedConstraint::SlowThermometer { cells } => {
-                    if !(2..=size).contains(&cells.len())
+                    if !(2..=layout.cell_count()).contains(&cells.len())
                         || cells.iter().enumerate().any(|(index, &cell)| {
                             cell >= layout.cell_count() || cells[..index].contains(&cell)
                         })
@@ -3005,6 +3005,23 @@ mod tests {
             .collect();
         let strict_grid = SizedConstraintGrid::new(spec, &strict).unwrap();
         assert_eq!(strict_grid.analyze(&solution, 100), Analysis::Conflict);
+    }
+
+    #[test]
+    fn eight_by_eight_slow_thermometers_accept_paths_longer_than_the_grid_size() {
+        let spec = GridSpec {
+            size: 8,
+            box_rows: 2,
+            box_columns: 4,
+        };
+        let cells = vec![10, 17, 25, 33, 41, 50, 43, 35, 26];
+        let slow = [SizedConstraint::SlowThermometer {
+            cells: cells.clone(),
+        }];
+        assert!(SizedConstraintGrid::new(spec, &slow).is_some());
+
+        let strict = [SizedConstraint::Thermometer { cells }];
+        assert!(SizedConstraintGrid::new(spec, &strict).is_none());
     }
 
     #[test]
