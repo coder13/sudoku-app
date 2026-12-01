@@ -23,6 +23,7 @@ import { puzzleTiming } from './puzzle-timing.ts'
 import { isImportedColor, validGivenCellColors, validImportedCellColors } from './imported-colors.ts'
 import { validImportedDrawings } from './imported-drawings.ts'
 import { validAuthoredArtwork } from './authored-artwork.ts'
+import { validTwoWrongGivens } from './two-wrong-givens.ts'
 import { hasPracticePuzzles, hasVariantPracticePuzzles } from './practice-play.ts'
 import { isRollPositionText, readRollCode, validRollSolution } from './roll-import.ts'
 import { validChaosRegionEdgeMarks } from './chaos-construction.ts'
@@ -174,6 +175,9 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
         validGivenCellColors(value.givenCellColors, value.variant, value.grid)) &&
       (value.authoredArtwork === undefined || !draft &&
         (value.grid ? value.grid.size === 9 : !value.variant || !value.variant.fog) && validAuthoredArtwork(value.authoredArtwork)) &&
+      (value.twoWrongGivens === undefined || value.source === 'imported' && !value.grid && !value.variant && !value.algebraic &&
+        !value.sized && !roll && !deconstruction && validTwoWrongGivens(value.twoWrongGivens, value.givens) &&
+        (value.twoWrongGivens.confirmedPair !== undefined || typeof value.position?.entries === 'string' && /^0{81}$/.test(value.position.entries))) &&
       validPosition(value.position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction) &&
       Array.isArray(value.past) && value.past.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&
       Array.isArray(value.future) && value.future.every(position => validPosition(position, grid, draft, cageDraft, roll, allowChaosEdges, deconstruction)) &&

@@ -440,12 +440,14 @@ export function ImportPuzzle({
         </>
       }
     >
+      {puzzle.twoWrongGivens && <p className="import-preview-instructions">Select the two grey clues whose values should be swapped after you start playing.</p>}
       {puzzle.deconstruction ? <DeconstructionPuzzlePreview code={puzzle.deconstruction.code} /> : puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <Board
         content={{
           grid: puzzle.grid,
           whispersGuide: puzzle.whispersGuide,
-          givens: puzzle.givens,
-          values: preview ? valuesOf(preview.game) : [...puzzle.givens].map((digit, cell) => (digit === '0' ? (progress?.entries[cell] ?? '0') : digit)).join(''),
+          givens: puzzle.twoWrongGivens?.authoredGivens ?? puzzle.givens,
+          values: puzzle.twoWrongGivens?.authoredGivens ?? (preview ? valuesOf(preview.game) :
+            [...puzzle.givens].map((digit, cell) => (digit === '0' ? (progress?.entries[cell] ?? '0') : digit)).join('')),
           givenCellColors: puzzle.givenCellColors,
           position: progress,
           variantPuzzle: puzzle.variant?.puzzle,

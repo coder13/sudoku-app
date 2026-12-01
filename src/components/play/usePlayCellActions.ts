@@ -85,6 +85,18 @@ export function usePlayCellActions({ puzzle, selection, input, capability, gestu
 
   function clickCell(index: number, event: ReactMouseEvent) {
     if (suppressHoldClick(event)) return
+    if (game.twoWrongGivens && !game.twoWrongGivens.confirmedPair) {
+      if (game.twoWrongGivens.authoredGivens[index] !== '0') {
+        setActive(index)
+        setAnchor(index)
+        setSelected(current => {
+          const clueCells = current.filter(cell => game.twoWrongGivens!.authoredGivens[cell] !== '0')
+          return clueCells.includes(index) ? clueCells.filter(cell => cell !== index)
+            : clueCells.length >= 2 ? [...clueCells.slice(1), index] : [...clueCells, index]
+        })
+      }
+      return
+    }
     if (desktop && event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault()
       const mask = cellHighlightMask(index)
@@ -156,7 +168,8 @@ export function usePlayCellActions({ puzzle, selection, input, capability, gestu
   }
 
   function doubleClickCell(index: number, event: ReactMouseEvent) {
-    if (!canDoubleClickSingle || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
+    if (game.twoWrongGivens && !game.twoWrongGivens.confirmedPair || !canDoubleClickSingle ||
+      event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
     const pending = pendingDoubleClickSingle.current?.index === index ? pendingDoubleClickSingle.current : null
     pendingDoubleClickSingle.current = null
     if (!pending || pending.game.position !== game.position || valuesOf(pending.game)[index] !== '0') return

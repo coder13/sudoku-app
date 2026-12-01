@@ -8,6 +8,7 @@ import type { SizedRuleGame } from '../sized-rule-game.ts'
 import type { VariantGame } from '../variants.ts'
 import type { FutoshikiEntry } from '../../futoshiki/catalog.ts'
 import type { CalcudokuEntry } from '../../calcudoku/catalog.ts'
+import type { TwoWrongGivens } from '../two-wrong-givens.ts'
 
 export type ImportResult = {
   givens: string
@@ -29,6 +30,7 @@ export type ImportResult = {
     'shades' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges' | 'boxOrigins' | 'emptyCells'>>
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
+  twoWrongGivens?: TwoWrongGivens
   whispersGuide?: true
 }
 

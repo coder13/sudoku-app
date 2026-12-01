@@ -11,6 +11,7 @@ import { validAuthoredArtwork, type AuthoredMark } from './authored-artwork.ts'
 import { isRollPositionText, readRollCode } from './roll-import.ts'
 import { validChaosRegionEdgeMarks, type ChaosRegionEdgeMarks } from './chaos-construction.ts'
 import { isDeconstructionText, readDeconstructionCode, validDeconstructionPosition } from './deconstruction.ts'
+import { validTwoWrongGivens, type TwoWrongGivens } from './two-wrong-givens.ts'
 
 export type SharedPuzzleDefinition = {
   version: 1
@@ -26,6 +27,7 @@ export type SharedPuzzleDefinition = {
   whispersGuide?: true
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
+  twoWrongGivens?: TwoWrongGivens
   collection?: CollectionReference
   progress?: { entries: string; shades?: string; regionEdges?: ChaosRegionEdgeMarks; boxOrigins?: readonly number[]; emptyCells?: readonly number[] }
 }
@@ -85,6 +87,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     ...(game.whispersGuide && { whispersGuide: true }),
     ...(game.givenCellColors && { givenCellColors: game.givenCellColors }),
     ...(game.authoredArtwork && { authoredArtwork: game.authoredArtwork }),
+    ...(game.twoWrongGivens && { twoWrongGivens: game.twoWrongGivens }),
     ...(progress && { progress }),
     ...(algebraic && { algebraic }),
     ...(game.sized && (game.grid?.size === 6 && 'boxRows' in game.grid
@@ -154,12 +157,13 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
   const data = value as Partial<SharedPuzzlePayload>
   const allowedKeys = [
     'version', 'title', 'givens', 'roll', 'deconstruction', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
-    'sizedRules', 'sizedAuthor', 'whispersGuide', 'givenCellColors', 'authoredArtwork',
+    'sizedRules', 'sizedAuthor', 'whispersGuide', 'givenCellColors', 'authoredArtwork', 'twoWrongGivens',
     'progress',
     ...(source === 'export' ? ['format'] : []),
   ]
   if (Object.keys(data).some(key => !allowedKeys.includes(key))) throw new Error(unsupported)
-  const { version, title, givens, roll, deconstruction, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork, progress } = data
+  const { version, title, givens, roll, deconstruction, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide,
+    givenCellColors, authoredArtwork, twoWrongGivens, progress } = data
   if (deconstruction !== undefined) {
     const code = deconstruction && typeof deconstruction === 'object' && !Array.isArray(deconstruction) &&
       Object.keys(deconstruction).length === 1 && typeof deconstruction.code === 'string' ? deconstruction.code : undefined
@@ -209,12 +213,15 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
       !validGivenCellColors(givenCellColors, variant, grid))) ||
     (authoredArtwork !== undefined && ((grid !== undefined ? grid.size !== 9 : variant?.fog !== undefined) ||
       !validAuthoredArtwork(authoredArtwork))) ||
+    (twoWrongGivens !== undefined && (grid !== undefined || variant !== undefined || algebraic !== undefined ||
+      sizedRules !== undefined || !validTwoWrongGivens(twoWrongGivens, givens) ||
+      twoWrongGivens.confirmedPair === undefined && progress !== undefined)) ||
     (collection !== undefined && !isCollectionReference(collection))) {
     throw new Error(unsupported)
   }
   return { version, title, givens, variant, collection, grid, sizedRules, sizedAuthor,
     ...(algebraic && { algebraic }), ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }),
-    ...(authoredArtwork && { authoredArtwork }), ...(progress && { progress }) }
+    ...(authoredArtwork && { authoredArtwork }), ...(twoWrongGivens && { twoWrongGivens }), ...(progress && { progress }) }
 }
 
 function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, chaos: boolean,

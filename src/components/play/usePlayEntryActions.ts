@@ -14,6 +14,7 @@ type Options = {
     selected: readonly number[]
     completed: boolean
     draft: boolean
+    inputBlocked: boolean
   }
   state: {
     mode: Mode
@@ -48,7 +49,7 @@ type Options = {
 
 /** Route keypad input through the active Play mode while keeping entry edits reusable. */
 export function usePlayEntryActions({ puzzle, state, modes, actions }: Options) {
-  const { values, visibleGivens, gridSize, selected, completed, draft } = puzzle
+  const { values, visibleGivens, gridSize, selected, completed, draft, inputBlocked } = puzzle
   const { mode, highlightMode, selectedDigit, highlightedDigitMask, brush, colorBrush, colorTarget,
     givenHighlightSelection, multi } = state
   const { edit, clearHighlightedDigits, toggleDigitIfPinned, paintCandidateDigits, changeHintVisuals, leaveChainInput,
@@ -56,6 +57,7 @@ export function usePlayEntryActions({ puzzle, state, modes, actions }: Options) 
     setEraseMode, placeNakedSingles } = actions
 
   function enterFromInput(cells: readonly number[], digit: number, inputMode: Mode, options?: EnterOptions) {
+    if (inputBlocked) return
     if (inputMode === 'color') changeHintVisuals('player')
     let placement: Game | undefined
     edit(current => {
@@ -78,6 +80,7 @@ export function usePlayEntryActions({ puzzle, state, modes, actions }: Options) 
   }
 
   function input(digit: number, inputMode: Mode = highlightMode ? 'value' : mode, selectedCells: readonly number[] = selected, placeInSelection = false) {
+    if (inputBlocked) return
     if (inputMode !== 'color' && digit > gridSize) return
     if (brush !== null && inputMode === 'value') {
       if (digit > 0) {

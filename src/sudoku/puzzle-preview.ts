@@ -14,6 +14,7 @@ import { sizedGridName } from './new-puzzle.ts'
 import { variantName } from './variants.ts'
 import { readRollCode, validRollSolution } from './roll-import.ts'
 import { readDeconstructionCode, validDeconstructionPosition } from './deconstruction.ts'
+import { swapTwoGivenClues, twoWrongGivensForSolution, validTwoWrongGivens } from './two-wrong-givens.ts'
 import { solveLatin } from '../latin/engine.ts'
 import type { FutoshikiEntry } from '../futoshiki/catalog.ts'
 import type { CalcudokuEntry } from '../calcudoku/catalog.ts'
@@ -139,8 +140,8 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
     }
   }
   const { givens, variant, format, title, collection, sharedPuzzleId, grid, algebraic, sizedRules, sizedAuthor, roll, deconstruction,
-    authoredSolution, authoredSolutionOnly, progress, whispersGuide, givenCellColors, authoredArtwork } = imported
-  const existing = findImportedPuzzle(games, imported)
+    authoredSolution, authoredSolutionOnly, progress, whispersGuide, givenCellColors, authoredArtwork, twoWrongGivens } = imported
+  const existing = twoWrongGivens ? undefined : findImportedPuzzle(games, imported)
   if (roll) {
     const puzzle = readRollCode(roll.code)
     let solution = existing?.roll?.solution
@@ -172,7 +173,28 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
     : variant ? `Imported ${variantName(variant)} puzzle`
       : grid ? `Imported ${sizedGridName(grid)}` : 'Imported puzzle'
   let game: Game = { ...makeGame(createGameId(), title ?? name, givens, 'imported', undefined, grid), collection, sharedPuzzleId,
-    ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }), ...(authoredArtwork && { authoredArtwork }) }
+    ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }), ...(authoredArtwork && { authoredArtwork }),
+    ...(twoWrongGivens && { twoWrongGivens }) }
+  if (twoWrongGivens) {
+    if (grid || variant || algebraic || sizedRules || progress || !validTwoWrongGivens(twoWrongGivens, givens)) {
+      throw new Error('This Sudoku Coach swap puzzle is incomplete.')
+    }
+    let correctedGivens = givens
+    if (authoredSolution !== undefined) {
+      const correctionPair = twoWrongGivensForSolution(twoWrongGivens.authoredGivens, authoredSolution)
+      correctedGivens = correctionPair && swapTwoGivenClues(twoWrongGivens.authoredGivens, correctionPair) || ''
+      if (!/^[1-9]{81}$/.test(authoredSolution) || !correctionPair ||
+        Array.from(correctedGivens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell]) ||
+        twoWrongGivens.confirmedPair && twoWrongGivens.confirmedPair.some((cell, index) => cell !== correctionPair[index])) {
+        throw new Error('The authored clues do not match the Sudoku Coach solution.')
+      }
+    }
+    if (twoWrongGivens.confirmedPair || authoredSolution !== undefined) {
+      const status = await run({ type: 'analyze', values: correctedGivens })
+      if (status !== 'unique') throw new PuzzleVerificationError(status)
+    }
+    return { game: { ...game, difficulty: null, score: null }, format }
+  }
   if (grid && ('regions' in grid || grid.size !== 4 || sizedRules?.length)) {
     if (!sizedRules) throw new Error('This puzzle is missing its rule list.')
     game.sized = await verifySizedRulePuzzle({ grid, givens, rules: sizedRules, author: sizedAuthor, authoredSolution, authoredSolutionOnly })

@@ -38,6 +38,7 @@ import type { ImportedDrawing } from './imported-drawings.ts'
 import type { AuthoredMark } from './authored-artwork.ts'
 import { chaosRegionEdgeKey, type ChaosRegionEdgeMarks, type ChaosRegionEdgeRelation } from './chaos-construction.ts'
 import { DECONSTRUCTION_SIZE, readDeconstructionCode, validDeconstructionCompletion } from './deconstruction.ts'
+import type { TwoWrongGivens } from './two-wrong-givens.ts'
 
 export type Mode = 'value' | 'candidate' | 'center' | 'corner' | 'color'
 export type CandidateLayout = 'grid' | 'center-corner'
@@ -87,6 +88,7 @@ export type Game = {
   whispersGuide?: true
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
+  twoWrongGivens?: TwoWrongGivens
   uniquenessProof?: string
   nonUnique?: true
   difficulty?: Difficulty | null
@@ -198,15 +200,18 @@ export function setChaosRegionEdgeMark(game: Game, a: number, b: number, relatio
 }
 
 export function restartGame(game: Game): Game {
+  const falseAlibi = game.twoWrongGivens
+  const restartGivens = falseAlibi ? '0'.repeat(game.givens.length) : game.givens
   return {
-    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid, game.roll, game.deconstruction),
+    ...makeGame(game.id, game.title, restartGivens, game.source, game.created, game.grid, game.roll, game.deconstruction),
     difficulty: game.difficulty,
     collection: game.collection,
     sharedPuzzleId: game.sharedPuzzleId,
     ...(game.whispersGuide && { whispersGuide: true }),
     ...(game.givenCellColors && { givenCellColors: game.givenCellColors }),
     ...(game.authoredArtwork && { authoredArtwork: game.authoredArtwork }),
-    ...(game.uniquenessProof && { uniquenessProof: game.uniquenessProof }),
+    ...(falseAlibi && { twoWrongGivens: { authoredGivens: falseAlibi.authoredGivens } }),
+    ...(!falseAlibi && game.uniquenessProof && { uniquenessProof: game.uniquenessProof }),
     ...(game.nonUnique && { nonUnique: true as const }),
     score: game.score,
     ...(game.fogRatingVersion !== undefined && { fogRatingVersion: game.fogRatingVersion }),
@@ -249,7 +254,12 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
   grid?: SizedGrid
   sized?: Pick<SizedRuleGame, 'rules'>
   sizedRules?: SizedRuleGame['rules']
+  twoWrongGivens?: TwoWrongGivens
 }): string {
+  if (game.twoWrongGivens) {
+    const pair = game.twoWrongGivens.confirmedPair?.join(',') ?? 'choose'
+    return `false-alibi:${game.twoWrongGivens.authoredGivens}:${pair}:${game.givens}`
+  }
   if (game.roll) return `roll:${game.givens}:two-overlapping-grids`
   if (game.deconstruction) return `deconstruction:${game.deconstruction.code}`
   if (game.grid && ('regions' in game.grid || game.grid.size !== 4 || game.sized || game.sizedRules?.length)) {
@@ -298,7 +308,7 @@ export function uniquenessKey(game: Parameters<typeof puzzleIdentity>[0]): strin
   return `v1:${puzzleIdentity(game)}`
 }
 
-export function hasUniquenessProof(game: Pick<Game, 'givens' | 'variant' | 'grid' | 'source' | 'uniquenessProof'>): boolean {
+export function hasUniquenessProof(game: Pick<Game, 'givens' | 'variant' | 'grid' | 'source' | 'uniquenessProof' | 'twoWrongGivens'>): boolean {
   return !game.grid && game.source !== 'draft' && typeof game.uniquenessProof === 'string' &&
     game.uniquenessProof === uniquenessKey(game)
 }

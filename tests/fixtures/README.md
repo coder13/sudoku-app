@@ -1730,3 +1730,5 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 `f-puzzles-mini-killer.json` preserves the encoded SudokuPad F-Puzzles export for [Super Killer](https://sudokupad.app/3g63968c7c), a published Mini 4×4 Killer puzzle. Its five cage clues import through raw JSON, compressed code, F-Puzzles links, the SudokuPad F-Puzzles route, and the published SudokuPad URL.
 
 `f-puzzles-nine-by-nine-killer.json` preserves the encoded SudokuPad F-Puzzles export for the March 17, 2025 [GAS Leak 50](https://sudokutheory.com/gas/leaks/GAS_Leak_50_-_March_2025.pdf) Killer puzzle. Its twenty cage clues import through raw JSON, compressed code, F-Puzzles links, the SudokuPad F-Puzzles route, and the published SudokuPad URL. The importer recognizes the source's cage-sum rules text and rejects the export when that declaration has no cage data.
+
+`coach-two-suspects-CpDF.json` preserves Sudoku Coach's [False Alibi 2: Two suspects](https://sudoku.coach/en/s/CpDF). The grey clue digits are authored text, not ordinary Sudoku givens, so the fixture keeps them separate until a player confirms the unique clue swap.

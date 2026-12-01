@@ -14,7 +14,8 @@ const format = 'Puzzle link'
 export type NativeImport = ImportResult & { format: typeof format }
 
 export async function importSharedPuzzle(id: string, signal?: AbortSignal): Promise<NativeImport> {
-  const { givens, variant, collection, title, grid, algebraic, sizedRules, sizedAuthor, deconstruction, whispersGuide, givenCellColors, authoredArtwork, progress } = await downloadSharedPuzzle(id, signal)
+  const { givens, variant, collection, title, grid, algebraic, sizedRules, sizedAuthor, deconstruction, whispersGuide,
+    givenCellColors, authoredArtwork, twoWrongGivens, progress } = await downloadSharedPuzzle(id, signal)
   if (deconstruction) return { givens, title, deconstruction, ...(progress && { progress: { ...progress,
     boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
     emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
@@ -25,6 +26,7 @@ export async function importSharedPuzzle(id: string, signal?: AbortSignal): Prom
   const cages = sizing ? { rules: sizing.rules, source: sizing.source } : algebraic && 'rules' in algebraic ? algebraic : undefined
   return { givens, variant, collection, title, grid, sizedRules, sizedAuthor, ...(cages && { algebraic: cages }),
     ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }), ...(authoredArtwork && { authoredArtwork }),
+    ...(twoWrongGivens && { twoWrongGivens }),
     ...(progress && { progress: { ...progress, boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
       emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
       center: Array(givens.length).fill(0), corner: Array(givens.length).fill(0) } }),

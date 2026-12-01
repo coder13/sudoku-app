@@ -1113,6 +1113,27 @@ function validKurodokoProgress(progress, data) {
   return kurodokoRules[0].clueCells.every(cell => progress.shades[cell] !== '2')
 }
 
+function validTwoWrongGivens(value, data) {
+  if (data.grid !== undefined || data.variant !== undefined || data.algebraic !== undefined ||
+    data.sizedRules !== undefined || data.sixRules !== undefined || !/^0*[0-9]{81}$/.test(data.givens)) return false
+  const valid = fields(value, {
+    authoredGivens: givens => typeof givens === 'string' && /^[0-9]{81}$/.test(givens) && /[1-9].*[1-9]/.test(givens),
+  }, {
+    confirmedPair: pair => {
+      if (!Array.isArray(pair) || pair.length !== 2) return false
+      const [first, second] = pair
+      if (!integer(0, 80)(first) || !integer(1, 80)(second) || first >= second ||
+        value.authoredGivens[first] === '0' || value.authoredGivens[second] === '0' ||
+        value.authoredGivens[first] === value.authoredGivens[second]) return false
+      const corrected = [...value.authoredGivens]
+      ;[corrected[first], corrected[second]] = [corrected[second], corrected[first]]
+      return corrected.join('') === data.givens
+    },
+  })
+  if (!valid) return false
+  return Object.hasOwn(value, 'confirmedPair') || data.givens === '0'.repeat(81)
+}
+
 async function sharePuzzle(request, db, path) {
   if (path === 'shares' && request.method === 'POST') {
     const data = await input(request, maxDefinitionBytes, 'This puzzle definition is too large to share.')
@@ -1131,6 +1152,7 @@ async function sharePuzzle(request, db, path) {
       authoredArtwork: value => (data.grid === undefined
         ? data.variant?.fog === undefined
         : data.grid.size === 9) && authoredArtwork(value),
+      twoWrongGivens: value => validTwoWrongGivens(value, data),
       progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
       !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))

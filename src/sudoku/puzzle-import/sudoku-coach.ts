@@ -11,6 +11,7 @@ import { readReviewedCoachEntropyBreaks } from '../coach-entropy-breaks.ts'
 import { coachNonogramRules } from '../coach-nonogram.ts'
 import { coachSkyscrapersRules } from '../coach-skyscrapers.ts'
 import { readCoachKillerNonogram } from './coach-killer-nonogram.ts'
+import { readCoachTwoWrongGivens } from './coach-two-wrong-givens.ts'
 import { parseCoachEntropyWindowGroups } from '../entropy-window-groups.ts'
 import { coachConnectedLines, coachConsecutiveRuns } from '../coach-lines.ts'
 import { readCoachColouredLines } from '../coach-coloured-lines.ts'
@@ -1024,6 +1025,8 @@ async function readCoachTunnelThermometer(code: string, data: Record<string, unk
 
 async function fromCoach(code: string, publication?: CoachPublication | null, fromCollection = false): Promise<ImportResult> {
   const data: Record<string, unknown> = /^[0-9]{81}$/.test(code) ? { gridSize: 9, givenDigits: code } : await decodeCoach(code)
+  const twoWrongGivens = await readCoachTwoWrongGivens(code, data)
+  if (twoWrongGivens) return { ...twoWrongGivens, ...(publication?.title && { title: publication.title }) }
   const killerNonogram = await readCoachKillerNonogram(code, data)
   if (killerNonogram) {
     if (publication?.authoredRule && publication.authoredRule !== 'killer-nonogram') {
