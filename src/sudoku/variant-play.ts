@@ -64,7 +64,7 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
   const hasMiracleArrows = puzzle?.extendedLogic && puzzle.givens === EMPTY && rules.some(rule => rule.type === 'arrow')
   const hasGroupLine = rules.some(rule => rule.type === 'entropic' || rule.type === 'modular')
   const hasGroupPairs = hasGroupLine && (rules.some(rule =>
-    rule.type === 'kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
+    rule.type === 'kropki' || rule.type === 'anti-kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
     layouts?.some(layout => layout.type === 'markers' || layout.type === 'adjacent-total' || layout.type === 'inequality'))
   if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasSlowThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
 

@@ -282,6 +282,9 @@ export function kropkiDigitExclusions(rules: readonly (SizedConstraintRule | Var
       black ||= rule.ratioTwo?.pairs?.some(matches) === true
       negativeWhite ||= rule.consecutive?.negative === true
       negativeBlack ||= rule.ratioTwo?.negative === true
+    } else if (rule.type === 'anti-kropki' && rule.pairs.some(matches)) {
+      if (digit > 1) excluded |= 1 << (digit - 2)
+      if (digit < size) excluded |= 1 << digit
     } else if (rule.type === 'labeled-dots') {
       const ratio = rule.relation === 'ratio'
       const bit = ratio ? 2 : 1

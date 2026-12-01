@@ -206,25 +206,27 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     }
     case 'kropki': {
       const dots = rules.filter(r => r?.type === 'kropki')
+      const antiDots = rules.filter(r => r?.type === 'anti-kropki')
       const white = dots.some(r => hasMarkedPair(r.consecutive?.pairs, a, b))
       const black = dots.some(r => hasMarkedPair(r.ratioTwo?.pairs, a, b))
+      const red = antiDots.some(r => hasMarkedPair(r.pairs, a, b))
       let description: string
-      if (white && black) description = 'Both dots apply. Only 1 and 2 differ by one with one digit double the other.'
-      else if (white) description = `The white dot between ${pair} requires digits that differ by one.`
-      else if (black) description = `The black dot between ${pair} requires one digit to be twice the other.`
-      else {
-        const missing = []
-        if (dots.some(r => r.consecutive?.negative)) missing.push('There is no white dot, so these digits cannot differ by one.')
-        if (dots.some(r => r.ratioTwo?.negative)) missing.push('There is no black dot, so neither digit can be twice the other.')
-        description = missing.join(' ')
-      }
+      const relations = [
+        white && 'The white dot requires digits that differ by one.',
+        black && 'The black dot requires one digit to be twice the other.',
+        red && 'The red dot forbids consecutive digits.',
+      ].filter(Boolean)
+      if (!relations.length && dots.some(r => r.consecutive?.negative)) relations.push('There is no white dot, so these digits cannot differ by one.')
+      if (!relations.length && dots.some(r => r.ratioTwo?.negative)) relations.push('There is no black dot, so neither digit can be twice the other.')
+      description = relations.join(' ')
       const fixed = domains.findIndex(mask => onlyCandidate(mask) !== null)
-      if ((white || black) && fixed >= 0) {
+      if ((white || black || red) && fixed >= 0) {
         const digit = onlyCandidate(domains[fixed])!
         const partners = DIGITS.filter(other => (!white || Math.abs(digit - other) === 1)
-          && (!black || digit === 2 * other || other === 2 * digit))
+          && (!black || digit === 2 * other || other === 2 * digit)
+          && (!red || Math.abs(digit - other) !== 1))
         const choices = new Intl.ListFormat('en', { type: 'disjunction' }).format(partners.map(String))
-        return { description, reason: `${at(cells[fixed])} must be ${digit}. Across the dot, only ${choices} can match it.` }
+        return { description, reason: `${at(cells[fixed])} must be ${digit}. Across the dot, only ${choices || 'no digit'} can match it.` }
       }
       return { description, reason: 'Each crossed-out digit has no partner in the other cell that fits the dot rules.' }
     }
@@ -1158,12 +1160,19 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
       const house = houseLabel(evidence.house)
       const [a, b] = evidence.pair
       const rules = evidence.rules.map(index => puzzle.rules?.[index]).filter(rule => rule?.type === 'kropki')
+      const anti = evidence.rules.map(index => puzzle.rules?.[index]).filter(rule => rule?.type === 'anti-kropki')
       const white = rules.some(rule => hasMarkedPair(rule.consecutive?.pairs, a, b))
       const black = rules.some(rule => hasMarkedPair(rule.ratioTwo?.pairs, a, b))
-      const dot = white && black ? 'The white and black dots' : white ? 'The white dot' : 'The black dot'
-      const rule = white && black ? 'The two digits must be 1 and 2.'
-        : white ? 'The two digits must be consecutive.' : 'One digit must be double the other.'
-      description = `${dot} join${white && black ? '' : 's'} ${nameCell(a)} and ${nameCell(b)} in ${house}. ${rule}`
+      const red = anti.some(rule => hasMarkedPair(rule.pairs, a, b))
+      const colors = [white && 'white', black && 'black', red && 'red']
+        .filter((color): color is string => Boolean(color))
+      const dot = `The ${new Intl.ListFormat('en', { type: 'conjunction' }).format(colors)} dot${colors.length > 1 ? 's' : ''}`
+      const rule = [
+        white && 'The digits must be consecutive.',
+        black && 'One digit must be double the other.',
+        red && 'The digits cannot be consecutive.',
+      ].filter(Boolean).join(' ')
+      description = `${dot} ${colors.length > 1 ? 'join' : 'joins'} ${nameCell(a)} and ${nameCell(b)} in ${house}. ${rule}`
       cells = evidence.cells
       const pairDigits = (mask: number) => new Intl.ListFormat('en').format(DIGITS
         .filter(digit => mask & (1 << (digit - 1))).map(String))

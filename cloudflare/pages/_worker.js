@@ -949,6 +949,7 @@ const ruleFields = {
   'row-indexer': [{ cells: uniqueCells(1, 81) }],
   'knight-pair-relations': [{ pairs: list(list(cell, 2, 2), 1, 224) }],
   xv: [{}, { five: marks, ten: marks }],
+  'anti-kropki': [{ pairs: list(value => list(cell, 2, 2)(value), 1, 144) }],
   'anti-king': [{}],
   'anti-knight': [{}],
   arrow: [{ circle: cell, cells }],
@@ -982,6 +983,15 @@ const rule = value => {
   if (typeof value?.type !== 'string' || !Object.hasOwn(ruleFields, value.type)) return false
   const [required, optional] = ruleFields[value.type]
   if (!fields(value, { type: oneOf(value.type), ...required }, optional)) return false
+  if (value.type === 'anti-kropki') {
+    const seen = new Set()
+    return value.pairs.every(([a, b]) => {
+      const key = Math.min(a, b) * 81 + Math.max(a, b)
+      if (!sharesGridEdge(a, b, 9) || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
   if (value.type === 'fast-thermometer' && (new Set(value.cells).size !== value.cells.length ||
     value.cells.length > Math.floor(8 / value.minStep) + 1)) return false
   if (value.type === 'bulbless-thermometer' && new Set(value.cells).size !== value.cells.length) return false

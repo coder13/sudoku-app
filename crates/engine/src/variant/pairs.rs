@@ -443,6 +443,26 @@ impl PairCompiler {
                     invalid,
                 )?;
             }
+            PuzzleRule::AntiKropki { pairs } => {
+                if pairs.is_empty() || pairs.len() > 144 {
+                    return Err(invalid);
+                }
+                let source = source(VariantTechnique::Kropki);
+                let mut seen = BTreeSet::new();
+                for &[a, b] in pairs {
+                    let cells = [a, b];
+                    valid_cells(&cells, 2..=2)?;
+                    if a.abs_diff(b) != 9 && !(a / 9 == b / 9 && a.abs_diff(b) == 1) {
+                        return Err(invalid);
+                    }
+                    let edge = [a.min(b), a.max(b)];
+                    if !seen.insert(edge) {
+                        return Err(invalid);
+                    }
+                    self.clues
+                        .push(pair(&source, edge, |left, right| left.abs_diff(right) != 1));
+                }
+            }
             PuzzleRule::LabeledDots {
                 relation,
                 marks,
@@ -850,5 +870,40 @@ mod distant_neighbors_tests {
         assert!(!right_face_to_neighbor.permits(3, 3));
         assert!(!right_face_to_neighbor.permits(3, 4));
         assert!(right_face_to_neighbor.permits(3, 5));
+    }
+}
+
+#[cfg(test)]
+mod anti_kropki_tests {
+    use super::super::{PuzzleRule, VariantDefinitionError, VariantPuzzle};
+    use crate::CELLS;
+
+    #[test]
+    fn red_dots_forbid_consecutive_digits_on_marked_edges() {
+        let mut puzzle = VariantPuzzle::classic([0; CELLS]);
+        puzzle.rules.push(PuzzleRule::AntiKropki {
+            pairs: vec![[0, 1], [10, 11]],
+        });
+        let compiled = puzzle.compile().unwrap();
+        let clue = compiled
+            .pair_clues
+            .iter()
+            .find(|clue| clue.cells == [0, 1])
+            .unwrap();
+        let relation = clue.binary_relation().unwrap();
+        assert!(!relation.permits(3, 4));
+        assert!(relation.permits(3, 5));
+    }
+
+    #[test]
+    fn red_dots_reject_duplicate_or_non_adjacent_edges() {
+        for pairs in [vec![[0, 1], [1, 0]], vec![[0, 10]]] {
+            let mut puzzle = VariantPuzzle::classic([0; CELLS]);
+            puzzle.rules.push(PuzzleRule::AntiKropki { pairs });
+            assert!(matches!(
+                puzzle.compile(),
+                Err(VariantDefinitionError::InvalidRule(0))
+            ));
+        }
     }
 }

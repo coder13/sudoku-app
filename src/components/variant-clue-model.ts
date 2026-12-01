@@ -13,7 +13,7 @@ export type VariantClueDrawingItem = {
 
 export const pairKey = (a: number, b: number, size = 9) => Math.min(a, b) * size ** 2 + Math.max(a, b)
 
-/** Merge every Kropki relation on an edge into a two-bit mask. */
+/** Merge every Kropki relation on an edge into a bit mask. */
 export function kropkiDots(rules: readonly (VariantRule | SizedConstraintRule)[], size = 9) {
   const dots = new Map<number, number>()
   for (const rule of rules) {
@@ -22,6 +22,12 @@ export function kropkiDots(rules: readonly (VariantRule | SizedConstraintRule)[]
       for (const { cells: [a, b] } of rule.marks) {
         const key = pairKey(a, b, size)
         dots.set(key, (dots.get(key) ?? 0) | mask)
+      }
+    }
+    if (rule.type === 'anti-kropki') {
+      for (const [a, b] of rule.pairs) {
+        const key = pairKey(a, b, size)
+        dots.set(key, (dots.get(key) ?? 0) | 4)
       }
     }
     if (rule.type !== 'kropki') continue
@@ -41,7 +47,7 @@ function drawingLayer(rule: VariantRule) {
       rule.type === 'aqre' ? -1.8 :
       rule.type === 'renban' ? -1.5 : rule.type === 'palindrome' ? -1 :
         rule.type === 'inequality' ? 2 : rule.type === 'xv' || rule.type === 'adjacent-total' ? 1.5 :
-          isQuadrupleRule(rule) || rule.type === 'lettered-quadruples' || rule.type === 'kropki' || rule.type === 'labeled-dots' ? 1 :
+          isQuadrupleRule(rule) || rule.type === 'lettered-quadruples' || rule.type === 'kropki' || rule.type === 'anti-kropki' || rule.type === 'labeled-dots' ? 1 :
             rule.type === 'between' || rule.type === 'lockout' ? .3 : rule.type === 'region-sum' ? .15 : 0
 }
 

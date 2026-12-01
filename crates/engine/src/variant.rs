@@ -603,6 +603,11 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default))]
         ratio_two: MarkedPairs,
     }
+    /// Forbid consecutive digits on each red Kropki edge.
+    AntiKropki => "anti-kropki" {
+        /// Orthogonally adjacent pairs that cannot differ by one.
+        pairs: Vec<[usize; 2]>,
+    }
     /// Constrain adjacent digits using numbered difference or ratio dots.
     LabeledDots => "labeled-dots" {
         /// Relationship indicated by this color of dot.

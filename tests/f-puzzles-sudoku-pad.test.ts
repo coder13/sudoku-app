@@ -2,13 +2,21 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
 import { makeGame } from '../src/sudoku/game.ts'
 import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharing.ts'
 import { readGame } from '../src/sudoku/storage.ts'
 import { restoreSizedRuleGame } from '../src/sudoku/sized-rule-game.ts'
+import { fpDecompressedPuzzle } from '../src/sudoku/puzzle-import/f-puzzles.ts'
+import { kropkiDigitExclusions } from '../src/sudoku/grid.ts'
+import { useWasmWorker } from './helpers/wasm-worker.ts'
+
+useWasmWorker()
 
 const code = readFileSync(new URL('./fixtures/sudokupad-stalactites-stalagmites.fpuz', import.meta.url), 'utf8').trim()
+const evenKropkiCode = readFileSync(new URL('./fixtures/sudokupad-even-kropki.fpuz', import.meta.url), 'utf8').trim()
 const solution = '8614752375238614648127355372184641683257325741682746538118356472'
+const evenKropkiSolution = '671384592543291687982756413869543721714829356235617849398165274127438965456972138'
 const expected = {
   format: 'SudokuPad',
   givens: '0'.repeat(64),
@@ -74,6 +82,81 @@ test('imports the published 8 × 8 SudokuPad puzzle and keeps its authored solut
   assert.deepEqual(shared.sizedRules, imported.sizedRules)
   assert.equal(shared.sizedAuthor, imported.sizedAuthor)
   assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('imports the published Even Kropki puzzle with all dots, parity clues, and its solution', async ({ mock }) => {
+  const direct = await detectPuzzle(evenKropkiCode)
+  assert.equal(direct.format, 'f-puzzles')
+  assert.equal(direct.title, 'How do you Even Kropki?')
+  assert.equal(direct.sizedAuthor, 'The Bard')
+  assert.equal(direct.givens, '000004000' + '0'.repeat(26) + '1' + '0'.repeat(9) + '2' + '0'.repeat(35))
+  assert.equal(direct.authoredSolution, evenKropkiSolution)
+
+  const rules = direct.variant?.puzzle.rules ?? []
+  const odd = rules.find(rule => rule.type === 'parity' && rule.parity === 'odd')
+  const even = rules.find(rule => rule.type === 'parity' && rule.parity === 'even')
+  assert.ok(odd && odd.type === 'parity')
+  assert.ok(even && even.type === 'parity')
+  assert.deepEqual(odd.cells, [1, 9, 71, 79, 7, 17, 63, 73, 21, 57, 59, 42, 29, 33, 47])
+  assert.deepEqual(even.cells, [0, 10, 8, 80, 70, 64, 72, 16, 68, 77, 4])
+
+  const kropki = rules.find(rule => rule.type === 'kropki')
+  const antiKropki = rules.find(rule => rule.type === 'anti-kropki')
+  assert.ok(kropki && kropki.type === 'kropki')
+  assert.ok(antiKropki && antiKropki.type === 'anti-kropki')
+  assert.deepEqual(kropki.consecutive?.pairs, [[30, 31], [32, 31], [22, 31], [36, 27], [6, 15]])
+  assert.deepEqual(kropki.ratioTwo?.pairs, [[31, 40], [40, 49]])
+  assert.deepEqual(antiKropki.pairs, [[60, 59], [28, 29], [51, 42], [68, 67]])
+  assert.equal(kropkiDigitExclusions(rules, 59, 60, 3, 9), (1 << 1) | (1 << 3))
+
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/i1i2zzq7sg')
+    return Response.json({ code: evenKropkiCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/i1i2zzq7sg')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.deepEqual(imported.variant?.puzzle, direct.variant?.puzzle)
+  assert.equal(imported.authoredSolution, evenKropkiSolution)
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  const preview = await prepareImportedPuzzle(evenKropkiCode, [], { deferRating: true })
+  assert.deepEqual(preview.game.variant?.puzzle, direct.variant?.puzzle)
+  assert.equal(preview.game.variant?.solution, evenKropkiSolution)
+  const restored = readGame(preview.game.id, JSON.stringify(preview.game))
+  assert.ok(restored)
+  assert.deepEqual(restored.variant, preview.game.variant)
+  const shared = parsePuzzleExport(puzzleExportText(preview.game))
+  assert.deepEqual(shared.variant, { id: 'mixed', puzzle: preview.game.variant!.puzzle })
+})
+
+test('rejects Even Kropki imports when red-dot art and rule text disagree', async () => {
+  const decoded = fpDecompressedPuzzle(evenKropkiCode.replace(/^fpuz/i, ''))
+  assert.ok(decoded)
+  const source = JSON.parse(decoded) as {
+    ruleset: string
+    circle: Record<string, unknown>[]
+    [key: string]: unknown
+  }
+  const [first, ...rest] = source.circle
+  assert.ok(first)
+  const firstCells = first.cells as string[]
+
+  await assert.rejects(detectPuzzle(JSON.stringify({
+    ...source,
+    ruleset: source.ruleset.replace(/Anti-Kropki:[^.]*\.?/, ''),
+  })), /Anti-Kropki rules that do not match its red dots/)
+  await assert.rejects(detectPuzzle(JSON.stringify({
+    ...source,
+    circle: [{ ...first, baseC: '#ff0000' }, ...rest],
+  })), /unsupported Anti-Kropki artwork/)
+  await assert.rejects(detectPuzzle(JSON.stringify({
+    ...source,
+    circle: [{ ...first, cells: ['R1C1', 'R9C9'] }, ...rest],
+  })), /Anti-Kropki dot outside neighboring cells/)
+  await assert.rejects(detectPuzzle(JSON.stringify({
+    ...source,
+    circle: [...source.circle, { ...first, cells: [...firstCells].reverse() }],
+  })), /repeats an Anti-Kropki dot/)
 })
 
 test('rejects 8 × 8 F-Puzzles clues without matching rule text or artwork', async () => {

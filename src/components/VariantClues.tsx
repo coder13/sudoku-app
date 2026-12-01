@@ -198,13 +198,17 @@ function DistantNeighborsClue({ markedCells }: Extract<VariantRule, { type: 'dis
   </g>
 }
 
-function renderKropkiDot(a: number, b: number, kind: number, paired: boolean, compact: boolean, size: number, value?: number) {
-  const offset = paired ? (kind ? 1 : -1) * (compact ? .1 : .125) : 0
+function renderKropkiDot(a: number, b: number, kind: number, dotMask: number, compact: boolean, size: number, value?: number) {
+  const kinds = [0, 1, 2].filter(index => dotMask & (1 << index))
+  const lane = kinds.indexOf(kind)
+  const paired = kinds.length > 1
+  const spacing = compact ? .1 : kinds.length === 3 ? .18 : .125
+  const offset = kinds.length > 1 ? (lane - (kinds.length - 1) / 2) * spacing : 0
   const [ax, ay] = center(a, size), [bx, by] = center(b, size)
   const cx = (ax + bx) / 2 + (ax === bx ? offset : 0)
   const cy = (ay + by) / 2 + (ay === by ? offset : 0)
   const key = `${kind}-${a}-${b}`
-  const color = kind ? 'variant-dot-black' : 'variant-dot-white'
+  const color = ['variant-dot-white', 'variant-dot-black', 'variant-dot-red'][kind]
   if (value === undefined) return <circle key={key} className={`variant-dot ${color}`} cx={cx} cy={cy} r={compact ? .085 : .105} />
   return <g key={key} className={`variant-labeled-dot ${kind ? 'ratio' : 'difference'}`}>
     <circle className={`variant-dot ${color}`} cx={cx} cy={cy} r={paired ? .111 : .145} />
@@ -392,7 +396,7 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
     {[...dots].flatMap(([edge, marks]) => {
       const a = Math.floor(edge / (size ** 2)), b = edge % (size ** 2)
       return [0, 1].filter(kind => marks & (1 << kind))
-        .map(kind => renderKropkiDot(a, b, kind, marks === 3, false, size, dotValues.get(edge)?.[kind]))
+        .map(kind => renderKropkiDot(a, b, kind, dots.get(edge) ?? (1 << kind), false, size, dotValues.get(edge)?.[kind]))
     })}
     {rules.map((rule, index) => rule.type === 'difference' &&
       <DifferenceClue key={index} {...rule} dots={dots.get(pairKey(...rule.cells, size)) ?? 0} size={size} />)}
@@ -936,19 +940,25 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           const kind = rule.relation === 'ratio' ? 1 : 0
           return <g key={index}>{rule.marks.map(({ cells: [a, b], value }) => {
             const edge = pairKey(a, b)
-            const paired = dots.get(edge) === 3
-            return renderKropkiDot(a, b, kind, paired, paired && sums.has(edge), 9, value === kind + 1 ? undefined : value)
+            const dotMask = dots.get(edge) ?? 0
+            return renderKropkiDot(a, b, kind, dotMask, dotMask > 0 && (dotMask & (dotMask - 1)) !== 0 && sums.has(edge), 9, value === kind + 1 ? undefined : value)
           })}</g>
         }
         case 'kropki':
           return <g key={index}>{[rule.consecutive, rule.ratioTwo].flatMap((marks, kind) =>
             (marks?.pairs ?? []).map(([a, b]) => {
-              const other = dots.get(pairKey(a, b)) === 3
+              const dotMask = dots.get(pairKey(a, b)) ?? 0
               // A sum of three can validly share both dots and a sign. Keep
               // the complete group inside the cells even at the grid edge.
-              const compact = other && sums.has(pairKey(a, b))
-              return renderKropkiDot(a, b, kind, other, compact, 9)
+              const compact = (dotMask & (dotMask - 1)) !== 0 && sums.has(pairKey(a, b))
+              return renderKropkiDot(a, b, kind, dotMask, compact, 9)
             }))}</g>
+        case 'anti-kropki':
+          return <g key={index}>{rule.pairs.map(([a, b]) => {
+            const dotMask = dots.get(pairKey(a, b)) ?? 0
+            const compact = (dotMask & (dotMask - 1)) !== 0 && sums.has(pairKey(a, b))
+            return renderKropkiDot(a, b, 2, dotMask, compact, 9)
+          })}</g>
         default: return null
       }
     })}

@@ -193,6 +193,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
           labels[b].push(`${clue} with ${reference(a)}`)
         }
         break
+      case 'anti-kropki':
+        for (const [a, b] of rule.pairs) {
+          labels[a].push(`red dot with ${reference(b)}`)
+          labels[b].push(`red dot with ${reference(a)}`)
+        }
+        break
       case 'inequality':
         labels[rule.less].push(`inequality, smaller than ${reference(rule.greater)}`)
         labels[rule.greater].push(`inequality, larger than ${reference(rule.less)}`)

@@ -5052,6 +5052,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .variant-labeled-dot.ratio text { fill: #fff; }
 .variant-dot-white { fill: #fff; stroke: #222; }
 .variant-dot-black { fill: #161616; stroke: #eee; }
+.variant-dot-red { fill: #ff0019; stroke: #000; }
 .variant-preview .variant-dot { r: .23px; }
 .variant-preview .variant-arrow-line, .variant-preview .variant-arrow-circle { stroke-width: .13; }
 .variant-preview .variant-average-arrow-ring { stroke-width: .13; }

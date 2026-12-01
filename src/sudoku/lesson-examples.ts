@@ -58,6 +58,7 @@ export function variantLessonClues(puzzle: VariantPuzzle) {
         ...(rule.consecutive?.negative ? ['All white dots are given.'] : []),
         ...(rule.ratioTwo?.negative ? ['All black dots are given.'] : []),
       ]
+      case 'anti-kropki': return rule.pairs.map(pair => `Red dot · ${cells(pair)}`)
       case 'xv': return ([['V', rule.five], ['X', rule.ten]] as const).flatMap(([label, marks]) => [
         ...(marks?.pairs ?? []).map((pair) => `${label} · ${cells(pair)}`),
         ...(marks?.negative ? [`All ${label} marks are given.`] : []),

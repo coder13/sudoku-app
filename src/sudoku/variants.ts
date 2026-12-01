@@ -524,11 +524,11 @@ const exclusionIndexes = new WeakMap<readonly VariantRule[], ReturnType<typeof i
 function indexExclusions(rules: readonly VariantRule[]) {
   const byCell = Array<CellExclusionRule[] | undefined>(81)
   const edgeRules: EdgeExclusionRule[] = []
-  const kropki: Extract<VariantRule, { type: 'kropki' | 'labeled-dots' }>[] = []
+  const kropki: Extract<VariantRule, { type: 'kropki' | 'labeled-dots' | 'anti-kropki' }>[] = []
   let clones: ReturnType<typeof cloneLayout>['at'] | undefined
   for (const rule of rules) {
     switch (rule.type) {
-      case 'kropki': case 'labeled-dots': kropki.push(rule); continue
+      case 'kropki': case 'labeled-dots': case 'anti-kropki': kropki.push(rule); continue
       case 'xv': case 'non-consecutive': case 'minimum': case 'maximum': edgeRules.push(rule); continue
       case 'clone': clones ??= cloneLayout(rules).at; continue
       case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers': case 'same-parity-line': case 'parity-line': case 'fast-thermometer':
@@ -737,6 +737,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
+  'anti-kropki': ['type', 'pairs'],
   'adjacent-total': ['type', 'cells', 'sum'],
   xv: ['type', 'five', 'ten'],
 }
@@ -994,6 +995,11 @@ function isPlayableRule(rule: VariantRule): boolean {
       (marks.negative === undefined || typeof marks.negative === 'boolean') &&
       (marks.pairs === undefined || Array.isArray(marks.pairs) &&
         marks.pairs.every((pair) => validCells(pair, 2) && pair.length === 2)))
+    case 'anti-kropki': return Array.isArray(rule.pairs) && rule.pairs.length > 0 && rule.pairs.length <= 144 &&
+      rule.pairs.every((pair, index) => validCells(pair, 2) && pair.length === 2 &&
+        cellsShareEdge(pair[0], pair[1]) && rule.pairs.slice(0, index).every(prior =>
+          prior[0] !== pair[0] || prior[1] !== pair[1]) &&
+        rule.pairs.slice(0, index).every(prior => prior[0] !== pair[1] || prior[1] !== pair[0]))
     case 'adjacent-total': return validCells(rule.cells, 2) && rule.cells.length === 2 && cellsShareEdge(rule.cells[0], rule.cells[1]) &&
       Number.isInteger(rule.sum) && rule.sum >= 3 && rule.sum <= 17
     case 'xv': return [rule.five, rule.ten].every(marks => marks === undefined ||
@@ -1100,6 +1106,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'product-arrow': PUZZLE_VARIANTS['product-arrow'].name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
+  'anti-kropki': 'Anti-Kropki',
   whispers: PUZZLE_VARIANTS.whispers.name,
   'same-parity-line': PUZZLE_VARIANTS['same-parity-line'].name,
   'parity-line': PUZZLE_VARIANTS['parity-line'].name,
@@ -1413,6 +1420,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         if (rule.ratioTwo?.negative) descriptions.push('For cells sharing an edge without a Kropki dot, neither digit can be twice the other.')
         break
       }
+      case 'anti-kropki':
+        descriptions.push('Digits joined by a red dot cannot be consecutive.')
+        break
       default:
         if (isVariantId(rule.type)) descriptions.push(VARIANTS[rule.type].rule)
     }
@@ -1445,7 +1455,7 @@ export function variantRuleSections(puzzle: VariantPuzzle, fog?: FogDefinition):
 }
 
 function hasPairClues(rules: VariantPuzzle['rules'], layouts: readonly VariantClueLayout[]) {
-  return rules?.some(rule => rule.type === 'kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality')
+  return rules?.some(rule => rule.type === 'kropki' || rule.type === 'anti-kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality')
     || layouts.some(layout => layout.type === 'adjacent-total' || layout.type === 'inequality' || layout.type === 'markers')
 }
 
@@ -1459,7 +1469,8 @@ export function hasMatchingAndPairClues(rules: VariantPuzzle['rules'], layouts: 
 
 export function hasPrintedKropki(rules: VariantPuzzle['rules']) {
   return Boolean(rules?.some(rule => rule.type === 'kropki' &&
-    (rule.consecutive?.pairs?.length || rule.ratioTwo?.pairs?.length)))
+    (rule.consecutive?.pairs?.length || rule.ratioTwo?.pairs?.length)) ||
+    rules?.some(rule => rule.type === 'anti-kropki' && rule.pairs.length))
 }
 
 export function validVariantSave(variant: unknown, givens: string): variant is VariantGame {

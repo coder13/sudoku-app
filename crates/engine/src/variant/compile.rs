@@ -380,6 +380,7 @@ impl VariantPuzzle {
                 | PuzzleRule::Minimum { .. }
                 | PuzzleRule::Maximum { .. }
                 | PuzzleRule::Kropki { .. }
+                | PuzzleRule::AntiKropki { .. }
                 | PuzzleRule::LabeledDots { .. }
                 | PuzzleRule::Xv { .. }
                 | PuzzleRule::AdjacentTotal { .. }

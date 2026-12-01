@@ -310,6 +310,12 @@ impl TryFrom<Rule> for SizedConstraint {
                 consecutive,
                 ratio_two,
             },
+            Rule::Variant(PuzzleRule::AntiKropki { .. }) => {
+                return Err((
+                    "invalid-rules",
+                    "Anti-Kropki dots are not supported on the sized grid.",
+                ));
+            }
             Rule::Variant(PuzzleRule::Renban {
                 cells,
                 segments,

@@ -189,6 +189,10 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const ratioTwo = visibleMarks(rule.ratioTwo, visible, completeKropki)
         return consecutive || ratioTwo ? [{ type: 'kropki', ...(consecutive && { consecutive }), ...(ratioTwo && { ratioTwo }) }] : []
       }
+      case 'anti-kropki': {
+        const pairs = rule.pairs.filter(pair => allVisible(pair))
+        return pairs.length ? [{ type: 'anti-kropki', pairs }] : []
+      }
       case 'labeled-dots': {
         const marks = rule.marks.filter(mark => allVisible(mark.cells))
         const negative = rule.negative && rules.every(other => other.type !== 'labeled-dots' ||
@@ -361,6 +365,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
       case 'kropki':
         for (const pair of rule.consecutive?.pairs ?? []) addFragment(pair, 'part of a white dot')
         for (const pair of rule.ratioTwo?.pairs ?? []) addFragment(pair, 'part of a black dot')
+        break
+      case 'anti-kropki':
+        for (const pair of rule.pairs) addFragment(pair, 'part of a red dot')
         break
       case 'xv':
         for (const pair of [...(rule.five?.pairs ?? []), ...(rule.ten?.pairs ?? [])]) addFragment(pair, 'part of a sum clue')

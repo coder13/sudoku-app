@@ -309,6 +309,12 @@ The published [Sixty-Four](https://sudokupad.app/blobz/sixty-four) by Blobz is a
 
 The importer preserves all eight regions, the author's title and name, the cages, both line paths, both dots, and the authored solution. Tests cover the published link, saving and reopening, puzzle export, unique engine analysis, and F-Puzzles imports with the same irregular regions.
 
+## 9×9 SudokuPad Even Kropki
+
+The published [How do you Even Kropki?](https://sudokupad.app/i1i2zzq7sg) by The Bard combines Odd and Even cells with white, black, and red Kropki dots. White dots require consecutive digits. Black dots require a 1:2 ratio. Red dots forbid consecutive digits.
+
+The importer matches red circle artwork to the declared Anti-Kropki rule. The engine enforces the red edges, and the shared definition retains them. Tests cover the authored solution, candidate exclusions, invalid artwork, mismatched rule text, Preview, save/reload, and the published route.
+
 ## Takeover notes
 
 The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`
