@@ -1130,7 +1130,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const coloredClone = size === 9 && hasColoredCloneRuleset(data.ruleset)
   const nineSourceRules = size === 9 ? nineRuleset(data.ruleset) : undefined
   const simpleSourceRules = mini ? fpMiniRuleset(data.ruleset) : eight ? fpEightRuleset(data.ruleset) : undefined
-  const eightSourceRules = eight && simpleSourceRules && 'standardBaseDeclared' in simpleSourceRules ? simpleSourceRules : undefined
+  const eightSourceRules = eight ? simpleSourceRules as ReturnType<typeof fpEightRuleset> : undefined
   if (!coloredClone && hasData(data.ruleset) && (typeof data.ruleset !== 'string' ||
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
     !(mini && simpleSourceRules !== undefined) && !(eight && simpleSourceRules !== undefined) &&
