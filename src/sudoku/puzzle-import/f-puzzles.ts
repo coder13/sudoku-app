@@ -1061,6 +1061,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const hasThermometerData = hasData(data.thermometer)
     const thermometerRules = fpNineThermometers(data.thermometer, nineSourceRules?.minStep)
     const arrowRules = fpNineArrows(data.arrow)
+    const hasPillArrowData = arrowRules.some(rule => rule.type === 'pill-arrow')
     const palindromeRules = fpNinePalindromes(data.palindrome)
     const quadrupleRules = fpNineQuadruples(data.quadruple)
     const { oddRules, evenRules } = fpParityData(data, size)
@@ -1074,6 +1075,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       nineSourceRules?.minStep !== undefined && !thermometerRules.some(rule => rule.type === 'fast-thermometer') ||
       nineSourceRules?.arrowsDeclared && !hasData(data.arrow) ||
       hasData(data.arrow) && !nineSourceRules?.arrowsDeclared ||
+      nineSourceRules !== undefined && nineSourceRules.twoDigitArrowsDeclared !== hasPillArrowData ||
       nineSourceRules?.palindromesDeclared && !palindromeRules.length ||
       nineSourceRules?.palindromeCount !== undefined && nineSourceRules.palindromeCount !== palindromeRules.length ||
       nineSourceRules?.quadruplesDeclared && !quadrupleRules.length ||
