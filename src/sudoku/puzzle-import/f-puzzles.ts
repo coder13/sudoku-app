@@ -560,6 +560,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const parsedParity = fpParityDeclarations(kropki.remainder)
   if (!parsedParity) throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   const declarations = parsedParity.remainder
+    .replace(/^[ \t]*[-*•][ \t]*/gm, ' ')
     .replace(/anti[\s-]+knight/ig, 'anti-knight')
     .replace(/anti[\s-]+king/ig, 'anti-king')
     .replace(/disjoint[\s-]+groups/ig, 'disjoint-groups')
