@@ -14,6 +14,7 @@ const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone',
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'littlekillersum', 'sandwichsum'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line'])
+const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
@@ -193,6 +194,10 @@ function fpMiniRuleset(value: unknown) {
   remainder = remainder.replace(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig, ' ')
   const standard = fpStandardRuleset(`Standard 4x4 sudoku rules apply. ${remainder}`, MINI_GRID.size)
   return standard && { ...standard, killerDeclared }
+}
+
+function fpRulesetMissing(value: unknown) {
+  return value === undefined || value === null || typeof value === 'string' && value.trim() === ''
 }
 
 function fpSixRuleset(value: unknown) {
@@ -535,8 +540,13 @@ function fpRowColumnSum(data: Record<string, unknown>, clauses: readonly string[
 }
 
 function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): ImportResult | undefined {
-  const sourceRuleset = fpSixRuleset(data.ruleset)
+  const rulesetMissing = fpRulesetMissing(data.ruleset)
+  const sourceRuleset = rulesetMissing ? { declarationsText: '' } : fpSixRuleset(data.ruleset)
   if (!sourceRuleset || !Array.isArray(data.grid) || data.grid.flat().some(cell => record(cell) && cell.region !== undefined)) return
+  if (rulesetMissing && Object.entries(data).some(([key, value]) =>
+    hasData(value) && !FPUZZLES_SIX_NO_RULESET_FIELDS.has(key))) {
+    throw new Error('This f-puzzles export has extra clues without rules text.')
+  }
 
   const killerDeclarations = sourceRuleset.declarationsText.match(/Killer: Digits in cages cannot repeat and must sum to the total given\.?/ig) ?? []
   const noRepeatCageDeclarations = sourceRuleset.declarationsText.match(/Digits inside the cages may not repeat\.?/ig) ?? []
@@ -588,13 +598,13 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
     throw new Error('This f-puzzles export has line metadata that does not match its clues.')
   }
   fpSixLineOverlays(data.line, 6, palindromePaths)
-  if (declarations.includes('anti-knight') && !hasAntiKnight ||
+  if (!rulesetMissing && (declarations.includes('anti-knight') && !hasAntiKnight ||
     declarations.includes('anti-king') && !hasAntiKing ||
     declarations.includes('disjoint-groups') && !hasDisjointGroups ||
     declarations.includes('non-consecutive') && !hasNonConsecutive ||
     hasArrows !== declarations.includes('arrows') ||
     (killerDeclared || noRepeatCagesDeclared) !== hasKillerCages ||
-    declarations.includes('clone') && !hasData(data.clone)) {
+    declarations.includes('clone') && !hasData(data.clone))) {
     throw new Error('This f-puzzles export has rule metadata that does not match its ruleset.')
   }
 
@@ -606,21 +616,28 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   if (noRepeatCagesDeclared) rules.push(...fpSixNoRepeatCages(data, 6))
   if (hasArrows) {
     if (!Array.isArray(data.arrow) || data.arrow.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
+    let shaftCount = 0
     for (const arrow of data.arrow) {
       if (!record(arrow) || Object.keys(arrow).some(key => key !== 'lines' && key !== 'cells') ||
-        !Array.isArray(arrow.cells) || arrow.cells.length !== 1 || !Array.isArray(arrow.lines) || arrow.lines.length !== 1 ||
-        !Array.isArray(arrow.lines[0]) || arrow.lines[0].length < 2 || arrow.lines[0].length > 36) {
+        !Array.isArray(arrow.cells) || arrow.cells.length !== 1 || !Array.isArray(arrow.lines) ||
+        arrow.lines.length < 1 || arrow.lines.length > 128 - shaftCount) {
         throw new Error('This f-puzzles export has an invalid Arrow.')
       }
       const circle = fpCellIndex(arrow.cells[0], 6)
-      const path = arrow.lines[0].map(cell => fpCellIndex(cell, 6))
-      const directedPath = path[0] === circle ? path : path[path.length - 1] === circle ? path.slice().reverse() : undefined
-      if (!directedPath || directedPath.slice(1).includes(circle) || new Set(directedPath).size !== directedPath.length ||
-        directedPath.some((cell, index) => index > 0 &&
-          Math.max(Math.abs(Math.floor(cell / 6) - Math.floor(directedPath[index - 1] / 6)), Math.abs(cell % 6 - directedPath[index - 1] % 6)) !== 1)) {
-        throw new Error('This f-puzzles export has an invalid Arrow path.')
+      for (const line of arrow.lines) {
+        if (!Array.isArray(line) || line.length < 2 || line.length > 36) {
+          throw new Error('This f-puzzles export has an invalid Arrow.')
+        }
+        const path = line.map(cell => fpCellIndex(cell, 6))
+        const directedPath = path[0] === circle ? path : path[path.length - 1] === circle ? path.slice().reverse() : undefined
+        if (!directedPath || directedPath.slice(1).includes(circle) || new Set(directedPath).size !== directedPath.length ||
+          directedPath.some((cell, index) => index > 0 &&
+            Math.max(Math.abs(Math.floor(cell / 6) - Math.floor(directedPath[index - 1] / 6)), Math.abs(cell % 6 - directedPath[index - 1] % 6)) !== 1)) {
+          throw new Error('This f-puzzles export has an invalid Arrow path.')
+        }
+        rules.push({ type: 'arrow', circle, cells: directedPath.slice(1) })
       }
-      rules.push({ type: 'arrow', circle, cells: directedPath.slice(1) })
+      shaftCount += arrow.lines.length
     }
   }
   for (const cells of thermometerPaths) rules.push({ type: 'thermometer', cells })
@@ -948,8 +965,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const mini = size === MINI_GRID.size
   const miniLabels = mini ? data.grid.flatMap((row, rowIndex) => Array.isArray(row) ? row.map((cell, columnIndex) =>
     record(cell) && cell.region !== undefined ? cell.region : Math.floor(rowIndex / 2) * 2 + Math.floor(columnIndex / 2)) : []) : []
-  const regularSix = size === 6 && typeof data.ruleset === 'string' &&
-    fpSixRuleset(data.ruleset) !== undefined &&
+  const regularSix = size === 6 && (fpRulesetMissing(data.ruleset) ||
+    typeof data.ruleset === 'string' && fpSixRuleset(data.ruleset) !== undefined) &&
     !data.grid.flat().some(cell => record(cell) && cell.region !== undefined)
   const fortressCells = isJigsawSize(size) ? fpFortressCells(data, size) : undefined
   const defaultRowRegions = size === 3 || size === 5 || size === 7

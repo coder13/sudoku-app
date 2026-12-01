@@ -1,0 +1,113 @@
+{
+  "source": "https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000E5I",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=27w94swq",
+  "title": "6x6 Even arrow sudoku",
+  "author": "William Cheese",
+  "code": "N4IgzglgXgpiBcA2ANCA5gJwgEwQbT2AF9ljSSzKiBdZQih8p42+5xq1q99rj/8nx7cWtEDABuMAHb5QAYxgAbJQhAAlRAGEATCBqoAhhgwB7AO5yQSiNJhh8eDTq0BmEKnWvdHjQBYfVmc3X3UARi0/UIiAVhBqMUUVB3gndRd3agprW3tHf0jQmK04z204oPUAqM9vd1rAxOUlFLTq+OybO1a07TDQ7T0ykITUJJb8DT6OrKA=",
+  "puzzle": {
+    "size": 6,
+    "grid": [
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "even": [
+      {
+        "cell": "R6C2"
+      }
+    ],
+    "arrow": [
+      {
+        "lines": [
+          [
+            "R2C3",
+            "R3C2",
+            "R4C2"
+          ],
+          [
+            "R2C3",
+            "R1C4",
+            "R1C5"
+          ]
+        ],
+        "cells": [
+          "R2C3"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R4C4",
+            "R5C5",
+            "R6C5"
+          ],
+          [
+            "R4C4",
+            "R3C3",
+            "R3C2"
+          ]
+        ],
+        "cells": [
+          "R4C4"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R6C1",
+            "R6C2",
+            "R6C3"
+          ]
+        ],
+        "cells": [
+          "R6C1"
+        ]
+      }
+    ]
+  }
+}

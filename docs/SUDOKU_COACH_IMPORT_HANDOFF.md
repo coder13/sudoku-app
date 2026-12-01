@@ -131,11 +131,12 @@ only when the export omits authored meaning or an identity such as its title.
   paths, and line-only imports when optional rules text is absent. The
   puzzle-import suite passes 43/43 and `tsc --noEmit` passes.
 - F-Puzzles Odd and Even tests cover the published 9×9 example through raw
-  JSON, compressed code, F-Puzzles links, and SudokuPad links. Schema-based
-  tests cover 4×4 Mini, regular 6×6 with an Arrow, 4×4 Jigsaw, and 8×8. Tests
-  reject malformed marker shapes, duplicate or overlapping cells, out-of-range
-  references, and recognized rules text that does not match the markers. The
-  puzzle-import suite passes 45/45, and `tsc --noEmit` passes.
+  JSON, compressed code, F-Puzzles links, and SudokuPad links. A published 6×6
+  Even Arrow source adds one Even marker and five Arrow shafts. Its F-Puzzles
+  export has no ruleset text, so the importer accepts only its known Arrow and
+  Even fields. Schema-based tests cover Mini, Jigsaw, and 8×8 grids.
+  Tests reject malformed markers, duplicate or overlapping cells, out-of-range
+  references, and rules text that does not match the markers.
 - The published Classic Kropki Sudoku imports through raw JSON, compressed
   code, F-Puzzles links, and SudokuPad links. Cross-size tests cover Mini,
   regular 6×6, Jigsaw, and 8×8. Invalid marker geometry, duplicate marks,
@@ -202,10 +203,9 @@ only when the export omits authored meaning or an identity such as its title.
   synthetic schema cases. The 6×6 native SudokuPad Kropki source adds a real
   rectangular-grid example. Published F-Puzzles exports for other sizes and
   more mixed-rule combinations still need coverage.
-- F-Puzzles Odd and Even markers now support the importer's existing grid
-  sizes. More source-backed exports and mixed-rule combinations still need
-  coverage; the cross-size test cases currently verify the decoder schema with
-  synthetic payloads.
+- F-Puzzles Odd and Even markers import on the supported grid sizes. A
+  published 6×6 Even Arrow puzzle now covers a mixed rule layout. Other
+  cross-size combinations still need source coverage.
 - F-Puzzles Quadruple currently has source coverage for 9×9 only. Other grid
   sizes and mixed-rule combinations still need source coverage.
 - F-Puzzles Killer cages have source coverage on Mini 4×4, regular 6×6, and

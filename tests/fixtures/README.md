@@ -1731,6 +1731,7 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `f-puzzles-six-by-six-killer.json` preserves the encoded SudokuPad F-Puzzles export for the 6×6 Killer published in [GAS Leak 32](https://sudokutheory.com/gas/leaks/GAS_Leak_32_-_September_2023.pdf). Its rules text and six cage clues import through raw JSON, compressed code, F-Puzzles links, the SudokuPad F-Puzzles route, and the published SudokuPad URL.
 
+`f-puzzles-six-by-six-even-arrow.json` preserves William Cheese's published [6x6 Even arrow sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000E5I). It has one Even marker and five Arrow shafts on a standard 2×3 grid. The F-Puzzles export has no ruleset text. The importer accepts this form only with known Arrow and Even clues.
 
 `f-puzzles-mini-killer.json` preserves the encoded SudokuPad F-Puzzles export for [Super Killer](https://sudokupad.app/3g63968c7c), a published Mini 4×4 Killer puzzle. Its five cage clues import through raw JSON, compressed code, F-Puzzles links, the SudokuPad F-Puzzles route, and the published SudokuPad URL.
 

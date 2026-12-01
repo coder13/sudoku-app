@@ -29,10 +29,10 @@ test('the worker extracts published codes only from fixed provider URLs', async 
 })
 
 test('F-Puzzles short IDs resolve only through a validated TinyURL redirect', async ({ mock }) => {
-  const code = 'N4IgzglgXgpiBcBO'
+  const code = 'N4IgzglgXgpi+Bc/BO='
   const fetcher = mock.method(globalThis, 'fetch', async () =>
     new Response(null, { status: 302, headers: {
-      Location: `https://www.f-puzzles.com/?load=${encodeURIComponent(code)}`,
+      Location: `https://www.f-puzzles.com/?load=${code}`,
     } }))
   const response = await request('f-puzzles/yxfutgzs')
   assert.deepEqual(await response.json(), { code })
@@ -53,7 +53,7 @@ test('F-Puzzles short IDs resolve only through a validated TinyURL redirect', as
 test('the published F-Puzzles ?id link imports its source export', async ({ mock }) => {
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-two-digit-arrows.json', import.meta.url), 'utf8'))
   const shortIdEndpoint = 'https://tinyurl.com/yxfutgzs'
-  const codeUrl = `https://www.f-puzzles.com/?load=${encodeURIComponent(fixture.code)}`
+  const codeUrl = `https://www.f-puzzles.com/?load=${fixture.code}`
   const fetcher = mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
     if (path === '/api/v1/import/f-puzzles/yxfutgzs') {
       return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})

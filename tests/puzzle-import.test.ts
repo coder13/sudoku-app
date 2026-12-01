@@ -34,6 +34,9 @@ const arrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-arrows
 const twoDigitArrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-two-digit-arrows.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
 }
+const sixBySixEvenArrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-even-arrow.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
+}
 const palindromeSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-palindromes.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string
 }
@@ -1395,6 +1398,39 @@ test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Gro
 
   for (const field of ['antiknight', 'antiking', 'disjointgroups', 'nonconsecutive']) {
     await assert.rejects(detectPuzzle(JSON.stringify({ ...source, [field]: 1 })), /invalid .* flag/)
+  }
+})
+
+test('published 6×6 F-Puzzles Even Arrow preserves all five shafts', async () => {
+  assert.match(sixBySixEvenArrowSource.source, /logic-masters\.de.*000E5I/)
+  assert.match(sixBySixEvenArrowSource.fPuzzlesSource, /f-puzzles\.com\/\?id=27w94swq/)
+  assert.equal(sixBySixEvenArrowSource.author, 'William Cheese')
+  const source = sixBySixEvenArrowSource.puzzle
+  assert.equal(source.ruleset, undefined)
+  assert.deepEqual(source.even, [{ cell: 'R6C2' }])
+  const arrows = source.arrow as Array<{ cells: string[]; lines: string[][] }>
+  assert.equal(arrows.length, 3)
+  assert.equal(arrows.reduce((count, arrow) => count + arrow.lines.length, 0), 5)
+
+  const expectedRules = [
+    { type: 'parity', parity: 'even', cells: [31] },
+    { type: 'arrow', circle: 8, cells: [13, 19] },
+    { type: 'arrow', circle: 8, cells: [3, 4] },
+    { type: 'arrow', circle: 21, cells: [28, 34] },
+    { type: 'arrow', circle: 21, cells: [14, 13] },
+    { type: 'arrow', circle: 30, cells: [31, 32] },
+  ]
+  const inputs = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [sixBySixEvenArrowSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(sixBySixEvenArrowSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(sixBySixEvenArrowSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+    assert.deepEqual(imported.sizedRules, expectedRules)
   }
 })
 
