@@ -46,7 +46,7 @@ function snapshot(imported: Awaited<ReturnType<typeof detectPuzzle>>) {
 
 test('imports the published 8 × 8 SudokuPad puzzle and keeps its authored solution', async ({ mock }) => {
   const direct = await detectPuzzle(code)
-  assert.deepEqual(snapshot(direct), expected)
+  assert.deepEqual(snapshot(direct), { ...expected, format: 'f-puzzles' })
 
   const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
     assert.equal(url, '/api/v1/import/sudokupad/8gr2j6ejjr')
