@@ -64,6 +64,9 @@ const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-qu
 const sixBySixKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-killer.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; code: string; puzzle: Record<string, unknown>
 }
+const sixBySixXSumSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-xsums.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
+}
 const sixBySixRainbowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-rainbow.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; code: string; puzzle: Record<string, unknown>
 }
@@ -847,6 +850,52 @@ test('rejects 6 × 6 Killer clues that do not match the F-Puzzles ruleset', asyn
   await assert.rejects(detectPuzzle(JSON.stringify(missingDeclaration)), /metadata that does not match/)
   const invalidCage = { ...puzzle, killercage: [{ cells: ['R2C5', 'R3C5'], value: '99' }] }
   await assert.rejects(detectPuzzle(JSON.stringify(invalidCage)), /invalid sized rules/)
+})
+
+test('imports the published 6 × 6 F-Puzzles X-Sums through every route', async () => {
+  assert.match(sixBySixXSumSource.source, /logic-masters\.de.*0006SB/)
+  assert.match(sixBySixXSumSource.fPuzzlesSource, /f-puzzles\.com.*id=yftuc9m7/)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(sixBySixXSumSource.code)!), sixBySixXSumSource.puzzle)
+
+  const expectedRules = [
+    { type: 'x-sum', direction: 'north', cells: [34, 28, 22, 16, 10, 4], sum: 6 },
+    { type: 'x-sum', direction: 'north', cells: [32, 26, 20, 14, 8, 2], sum: 10 },
+    { type: 'x-sum', direction: 'east', cells: [6, 7, 8, 9, 10, 11], sum: 15 },
+    { type: 'x-sum', direction: 'west', cells: [5, 4, 3, 2, 1, 0], sum: 14 },
+    { type: 'x-sum', direction: 'west', cells: [29, 28, 27, 26, 25, 24], sum: 1 },
+    { type: 'x-sum', direction: 'east', cells: [18, 19, 20, 21, 22, 23], sum: 8 },
+  ]
+  const inputs = [
+    [JSON.stringify(sixBySixXSumSource.puzzle), 'f-puzzles'],
+    [sixBySixXSumSource.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(sixBySixXSumSource.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(sixBySixXSumSource.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, '0'.repeat(36))
+    assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.title, sixBySixXSumSource.title)
+    assert.equal(imported.sizedAuthor, sixBySixXSumSource.author)
+  }
+})
+
+test('rejects 6 × 6 X-Sum text that does not match its rules and clues', async () => {
+  const puzzle = sixBySixXSumSource.puzzle
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...puzzle, text: undefined })), /rules that do not match its text clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...puzzle, ruleset: 'Normal sudoku rules apply.' })), /rules that do not match its text clues/)
+
+  const text = puzzle.text as Array<Record<string, unknown>>
+  const unsupportedText = { ...puzzle, text: [{ ...text[0], fontC: '#ff0000' }, ...text.slice(1)] }
+  await assert.rejects(detectPuzzle(JSON.stringify(unsupportedText)), /unsupported X-Sum text clue/)
+  const insideGrid = { ...puzzle, text: [{ ...text[0], cells: ['R1C1'] }, ...text.slice(1)] }
+  await assert.rejects(detectPuzzle(JSON.stringify(insideGrid)), /invalid outside clue cell/)
+  const invalidSum = { ...puzzle, text: [{ ...text[0], value: '22' }, ...text.slice(1)] }
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidSum)), /invalid X-Sum clue/)
+  const duplicateClue = { ...puzzle, text: [...text, text[0]] }
+  await assert.rejects(detectPuzzle(JSON.stringify(duplicateClue)), /repeats an X-Sum text clue/)
 })
 
 

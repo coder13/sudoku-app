@@ -79,6 +79,10 @@ only when the export omits authored meaning or an identity such as its title.
   [GAS Leak 32](https://sudokutheory.com/gas/leaks/GAS_Leak_32_-_September_2023.pdf)
   preserves all six cages through its encoded SudokuPad source and supported
   F-Puzzles link forms. Rules text and cage data must match.
+- Imports the published 6×6 F-Puzzles X-Sums puzzle from
+  [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006SB).
+  It maps six outside text clues to complete row and column rays. Missing,
+  malformed, duplicate, or mismatched X-Sum clues reject the import.
 - Imports Killer cages on Mini 4×4 grids when the source states the standard
   4×4 rules and explicitly declares the cage rule. The published [Super
   Killer](https://sudokupad.app/3g63968c7c) source preserves all five cages
@@ -159,6 +163,10 @@ only when the export omits authored meaning or an identity such as its title.
   raw JSON, compressed code, F-Puzzles links, the SudokuPad F-Puzzles route,
   and its published SudokuPad URL. Tests reject missing cages, missing rules
   text, and cage sums outside the 6×6 range.
+- The published 6×6 F-Puzzles X-Sums puzzle preserves all six clue sums through
+  raw JSON, compressed code, F-Puzzles `?load=` and `?id=` links, and SudokuPad
+  `fpuz` links. Tests reject missing rules, missing clues, invalid clue cells,
+  duplicate clues, and sums outside the 6×6 range.
 - The published 4×4 Super Killer preserves all five cages through raw JSON,
   compressed code, F-Puzzles links, and its published SudokuPad URL. Tests
   reject missing cages, missing rules text, and cage sums outside the 4×4

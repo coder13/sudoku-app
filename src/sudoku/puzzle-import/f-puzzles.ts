@@ -13,7 +13,7 @@ const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum'])
-const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line'])
+const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even'])
@@ -54,6 +54,7 @@ const FP_NINE_PILL_ARROW_RULE = /When the circle contains two digits, read them 
 const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten) )?(?:gray|grey) lines? (?:is|are) palindromes?\b/ig
 const FP_SIX_THERMOMETER_RULE = /Digits along the therm?ometers? must be in ascending order beginning at the bulb\.?/ig
 const FP_SIX_PALINDROME_RULE = /The\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+simple lines?\s+on\s+(?:the\s+)?grid\s+(?:is|are)\s+palindromes?(?:\s+and can be read the same in both directions)?\.?/ig
+const FP_SIX_X_SUM_RULE = /X-Sums:\s*clues outside the grid are X-Sums\. They represent the sum of the first X digits in the row or column where X is the first number along that row or column\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
 const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?/ig
@@ -279,7 +280,7 @@ function fpRulesetMissing(value: unknown) {
 function fpSixRuleset(value: unknown) {
   if (typeof value !== 'string') return
   if (/^(?:normal|standard)\s+irregular\b/i.test(value.trim())) return
-  const match = /^(?:normal|standard)(?: 6x6)?(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
+  const match = /^(?:[-*•][ \t]*)?(?:normal|standard)(?: 6x6)?(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
   if (!match) return
   const declarationsText = (match[1] ?? '') + ' ' + (match[2] ?? '')
   const cleanedDeclarations = declarationsText.replace(
@@ -599,6 +600,46 @@ function fpLittleKillerClues(value: unknown, size: number): Extract<VariantRule,
   })
 }
 
+function fpSixXSumClues(data: Record<string, unknown>, size: number, declared: boolean): Extract<SizedConstraintRule, { type: 'x-sum' }>[] {
+  const present = hasData(data.text)
+  if (declared !== present) throw new Error('This f-puzzles export has X-Sum rules that do not match its text clues.')
+  if (!present) return []
+  if (!Array.isArray(data.text) || data.text.length > 4 * size) {
+    throw new Error('This f-puzzles export has invalid X-Sum text clues.')
+  }
+  const seen = new Set<string>()
+  return data.text.map(clue => {
+    if (!record(clue) || Object.keys(clue).length !== 4 ||
+      Object.keys(clue).some(key => !['cells', 'value', 'fontC', 'size'].includes(key)) ||
+      !Array.isArray(clue.cells) || clue.cells.length !== 1 || clue.fontC !== '#000000' || clue.size !== 0.5) {
+      throw new Error('This f-puzzles export has an unsupported X-Sum text clue.')
+    }
+    const { row, column } = fpOutsidePoint(clue.cells[0], size)
+    const key = `${row}:${column}`
+    if (seen.has(key)) throw new Error('This f-puzzles export repeats an X-Sum text clue.')
+    seen.add(key)
+    let direction: 'north' | 'east' | 'south' | 'west'
+    let cells: number[]
+    if (row === -1 && column >= 0 && column < size) {
+      direction = 'south'
+      cells = Array.from({ length: size }, (_, index) => index * size + column)
+    } else if (row === size && column >= 0 && column < size) {
+      direction = 'north'
+      cells = Array.from({ length: size }, (_, index) => (size - 1 - index) * size + column)
+    } else if (column === -1 && row >= 0 && row < size) {
+      direction = 'east'
+      cells = Array.from({ length: size }, (_, index) => row * size + index)
+    } else if (column === size && row >= 0 && row < size) {
+      direction = 'west'
+      cells = Array.from({ length: size }, (_, index) => row * size + size - 1 - index)
+    } else {
+      throw new Error('This f-puzzles X-Sum clue must sit beside a row or column.')
+    }
+    const sum = fpClueSum(clue.value, 1, size * (size + 1) / 2, 'X-Sum')
+    return { type: 'x-sum', direction, cells, sum }
+  })
+}
+
 function fpCloneRules(data: Record<string, unknown>, size: number): Extract<VariantRule, { type: 'clone' }>[] {
   if (data.clone === undefined) return []
   if (!Array.isArray(data.clone)) throw new Error('This f-puzzles export has invalid Clone clues.')
@@ -691,16 +732,19 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const noRepeatCagesDeclared = noRepeatCageDeclarations.length === 1
   const thermometerDeclarations = sourceRuleset.declarationsText.match(FP_SIX_THERMOMETER_RULE) ?? []
   const palindromeDeclarations = Array.from(sourceRuleset.declarationsText.matchAll(FP_SIX_PALINDROME_RULE))
-  if (thermometerDeclarations.length > 1 || palindromeDeclarations.length > 1) {
-    throw new Error('This f-puzzles export contains repeated or invalid line rules text.')
+  const xSumDeclarations = sourceRuleset.declarationsText.match(FP_SIX_X_SUM_RULE) ?? []
+  if (thermometerDeclarations.length > 1 || palindromeDeclarations.length > 1 || xSumDeclarations.length > 1) {
+    throw new Error('This f-puzzles export contains repeated or invalid rules text.')
   }
   const thermometerDeclared = thermometerDeclarations.length === 1
   const palindromeDeclaredCount = palindromeDeclarations.length ? fpSixDeclaredCount(palindromeDeclarations[0][1]) : 0
+  const xSumsDeclared = xSumDeclarations.length === 1
   const remainder = sourceRuleset.declarationsText
     .replace(/Killer: Digits in cages cannot repeat and must sum to the total given\.?/ig, ' ')
     .replace(/Digits inside the cages may not repeat\.?/ig, ' ')
     .replace(FP_SIX_THERMOMETER_RULE, ' ')
     .replace(FP_SIX_PALINDROME_RULE, ' ')
+    .replace(FP_SIX_X_SUM_RULE, ' ')
   const kropki = fpKropkiRuleset(remainder)
   if (!kropki) throw new Error('This f-puzzles export contains repeated or invalid Kropki rules text.')
   const parsedParity = fpParityDeclarations(kropki.remainder)
@@ -725,6 +769,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const hasArrows = hasData(data.arrow)
   const hasKillerCages = hasData(data.killercage)
   const parity = requireParityMetadata(data, 6, parsedParity)
+  const xSumClues = fpSixXSumClues(data, 6, xSumsDeclared)
   const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, 6, 'thermometer') : []
   const palindromePaths = hasData(data.palindrome) ? fpLinePaths(data.palindrome, 6, 'palindrome') : []
   if (thermometerDeclared !== Boolean(thermometerPaths.length) || palindromeDeclaredCount !== palindromePaths.length) {
@@ -745,6 +790,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   rules.push(...booleanRules)
   rules.push(...parity.rules)
   rules.push(...fpDotRules(data, 6, kropki))
+  rules.push(...xSumClues)
   if (killerDeclared) rules.push(...fpSizedKillerCages(data, 6))
   if (noRepeatCagesDeclared) rules.push(...fpSixNoRepeatCages(data, 6))
   if (hasArrows) {

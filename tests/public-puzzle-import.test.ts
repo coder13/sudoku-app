@@ -75,6 +75,30 @@ test('the published F-Puzzles ?id link imports its source export', async ({ mock
   assert.ok(requestedUrls.includes(shortIdEndpoint))
 })
 
+test('the published 6 × 6 F-Puzzles X-Sums link imports its source export', async ({ mock }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-xsums.json', import.meta.url), 'utf8'))
+  const shortIdEndpoint = 'https://tinyurl.com/yftuc9m7'
+  const codeUrl = `https://www.f-puzzles.com/?load=${fixture.code}`
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
+    if (path === '/api/v1/import/f-puzzles/yftuc9m7') {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    if (path === shortIdEndpoint) {
+      return new Response(null, { status: 302, headers: { Location: codeUrl } })
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const imported = await detectPuzzle(fixture.fPuzzlesSource)
+  assert.equal(imported.format, 'f-puzzles')
+  assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.equal(imported.sizedRules?.length, 6)
+  assert.equal(imported.title, fixture.title)
+  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [
+    shortIdEndpoint, '/api/v1/import/f-puzzles/yftuc9m7',
+  ])
+})
+
 test('published SudokuPad paths keep the author namespace and decode a percent-encoded export once', async ({ mock }) => {
   const fetcher = mock.method(globalThis, 'fetch', async () => new Response('fpuzN4A%2FB%2BC%3D'))
   const result = await request('sudokupad/author-name/first-puzzle')
