@@ -216,8 +216,8 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         black && 'The black dot requires one digit to be twice the other.',
         red && 'The red dot forbids consecutive digits.',
       ].filter(Boolean)
-      if (!relations.length && dots.some(r => r.consecutive?.negative)) relations.push('There is no white dot, so these digits cannot differ by one.')
-      if (!relations.length && dots.some(r => r.ratioTwo?.negative)) relations.push('There is no black dot, so neither digit can be twice the other.')
+      if (!white && dots.some(r => r.consecutive?.negative)) relations.push('There is no white dot, so these digits cannot differ by one.')
+      if (!black && dots.some(r => r.ratioTwo?.negative)) relations.push('There is no black dot, so neither digit can be twice the other.')
       description = relations.join(' ')
       const fixed = domains.findIndex(mask => onlyCandidate(mask) !== null)
       if ((white || black || red) && fixed >= 0) {
