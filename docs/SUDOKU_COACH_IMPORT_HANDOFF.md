@@ -99,6 +99,8 @@ only when the export omits authored meaning or an identity such as its title.
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
   published board.
+- Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
+- Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Tracks 130 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
 
@@ -110,6 +112,8 @@ only when the export omits authored meaning or an identity such as its title.
   and that the share Worker rejected its rule. The importer now provides the
   published completion for validation, and the Worker validates the outside
   clues.
+- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
 - Coach authored-layer tests cover Underpromotion rule import/share and the
   9J9J rule, outside-clue labels, and published completion. The Wasm-backed
   Knight Pair Relations practice test, Rust engine contract, TypeScript
