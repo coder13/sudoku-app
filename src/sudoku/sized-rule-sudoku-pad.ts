@@ -206,6 +206,7 @@ function readQuadrupleOverlays(overlays: unknown, size: number) {
   const rules: SizedConstraintRule[] = []
   const white = (value: unknown) => typeof value === 'string' && ['#fff', '#ffffff', '#ffffffff'].includes(value.toLowerCase())
   const black = (value: unknown) => typeof value === 'string' && ['#000', '#000000', '#000000ff'].includes(value.toLowerCase())
+  const circles: { index: number; center: [number, number]; digits: number[] }[] = []
   for (const circleIndex of circleIndexes) {
     const circle = overlays[circleIndex]
     if (!record(circle) || Object.keys(circle).some(key =>
@@ -216,22 +217,25 @@ function readQuadrupleOverlays(overlays: unknown, size: number) {
       circle.width !== .62 || circle.height !== .62 || circle.thickness !== 1.28 || circle.text !== '' ||
       circle.rounded !== true || !white(circle.backgroundColor) || !black(circle.borderColor)) return fail()
     used.add(circleIndex)
-    const [row, column] = circle.center as number[]
-    const digits: number[] = []
-    for (const [rowSign, columnSign] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-      const expectedRow = row + rowSign * .12
-      const expectedColumn = column + columnSign * .085
-      const matches = overlays.flatMap((mark, index) => record(mark) && Array.isArray(mark.center) &&
-        mark.center.length === 2 && typeof mark.center[0] === 'number' && typeof mark.center[1] === 'number' &&
-        Math.abs(mark.center[0] - expectedRow) <= .002 && Math.abs(mark.center[1] - expectedColumn) <= .002 ? [index] : [])
-      if (matches.length !== 1 || used.has(matches[0])) return fail()
-      const index = matches[0], mark = overlays[index]
-      if (!record(mark) || Object.keys(mark).some(key => !['center', 'width', 'height', 'text'].includes(key)) ||
-        mark.width !== .1 || mark.height !== .1 || !Number.isInteger(mark.text) ||
-        Number(mark.text) < 1 || Number(mark.text) > size) return fail()
-      used.add(index)
-      digits.push(Number(mark.text))
-    }
+    circles.push({ index: circleIndex, center: circle.center as [number, number], digits: [] })
+  }
+  const digitIndexes = overlays.flatMap((mark, index) => record(mark) && mark.width === .1 && mark.height === .1 &&
+    Number.isInteger(mark.text) ? [index] : [])
+  for (const index of digitIndexes) {
+    const mark = overlays[index]
+    if (!record(mark) || Object.keys(mark).some(key => !['center', 'width', 'height', 'text'].includes(key)) ||
+      !Array.isArray(mark.center) || mark.center.length !== 2 || !mark.center.every(value => typeof value === 'number' && Number.isFinite(value)) ||
+      Number(mark.text) < 1 || Number(mark.text) > size) return fail()
+    const [row, column] = mark.center as number[]
+    const distances = circles.map(circle => Math.hypot(row - circle.center[0], column - circle.center[1]))
+    const nearest = Math.min(...distances)
+    const matches = distances.flatMap((distance, circleIndex) => Math.abs(distance - nearest) < 1e-9 ? [circleIndex] : [])
+    if (nearest > .2 || matches.length !== 1 || used.has(index)) return fail()
+    circles[matches[0]].digits.push(Number(mark.text))
+    used.add(index)
+  }
+  for (const { center: [row, column], digits } of circles) {
+    if (digits.length < 1 || digits.length > 4) return fail()
     const topLeft = boardCell([row - 1, column - 1], size)
     rules.push({ type: 'quadruple', topLeft, digits })
   }
@@ -542,7 +546,7 @@ function sudokuPadRuleClauses(text: string) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
   if (!lines.some(line => /^-{3,}/.test(line))) {
-    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Arrows|The Sun|Falling Rocks|Thermometer|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines|Palindromes?|Region sum lines):|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage))/i)
+    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines):|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
   }
@@ -1057,6 +1061,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   // SudokuPad's generic lines and circles are drawing primitives. The rules
   // text identifies what they mean, and the bulb determines direction.
   const base = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once each)? in every row, column,? and (\d+)[x×](\d+) box\.?$/i.exec(rulesText[0])
+  const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
   const rowColumnBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1\s*[–-]\s*(\d+)(?: once each)? in every row and column\.?$/i.exec(rulesText[0])
   const shortBase = /^(?:Normal|Standard) (\d+)[x×](\d+) sudoku rules apply\.$/i.exec(rulesText[0])
   const semicolonBase = /^Normal (\d+)[x×](\d+) sudoku rules apply;$/i.exec(rulesText[0])
@@ -1066,7 +1071,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const authoredSizedBase = /^Normal (\d+)[x×](\d+) sudoku rules apply: In every row, column and (?:in )?(?:(\d+)[x×](\d+) )?every box the digits from 1 to (\d+) have to appear at ?least once\.$/i.exec(rulesText[0])
   const clauses = (zeroBase ? rulesText.filter(Boolean) : rulesText.slice(1))
     .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause))
-  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip)\.$/i
+  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb)\.$/i
   const compactThermometer = /^THERMOMETER - Digits increase in value along a thermometer, starting from the bulb end\.(?: They don't have to be adjacent, for example 1-3-4 or 2-4 would be just fine\.)?$/i
   const slowThermometer = /^Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease\.$/i
   const renban = /^(?:Digits along a pink line form a set of non-repeating consecutive digits in any order|Renban: purple lines must contain a set of consecutive digits in any order)\.$/i
@@ -1093,7 +1098,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const shadedNoRepeat = /^(?:Digits cannot repeat with a shaded region|Digits cannot repeat within a [a-z]+ shaded area)\.$/i
   const shadedNoRepeatCount = clauses.filter(clause => shadedNoRepeat.test(clause)).length
   const authoredShadedRegions = shadedNoRepeatCount === 1
-  const quadruple = /^The four digits in the large white circle must appear in the four cells touching the circle\.$/i
+  const quadruple = /^(?:The four digits in the large white circle must appear in the four cells touching the circle|Quads: Digits in a white circle must appear in a square touching that circle)\.$/i
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
   const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.)$/i
@@ -1177,7 +1182,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const multiColorPalindrome = /^Lines are palindromes\. Digits must read the same from both ends of a palindrome\. Different color lines are different palindromes\.$/i
   const multiColorPalindromeCount = clauses.filter(clause => multiColorPalindrome.test(clause)).length
   const authoredMultiColorPalindrome = multiColorPalindromeCount === 1
-  const parityLine = /^Parity lines: along a red line, adjacent digits must alternate between odd and even\.$/i
+  const parityLine = /^Parity lines?: (?:along a red line, adjacent digits|adjacent digits on the (?:the )?red line) must alternate between odd and even(?: digits)?\.$/i
   const evenZipper = /^Zipper(?: Lines)?: Digits an equal distance to the circled center of a line sum to the same total\.$/i
   const squareDigitRule = /^S: The top-left corner contains a square digit \(1 or 4\)\.$/i
   const regionSumCompanion = /^Region Sum Lines: Box borders divide lines into segments with equal sums\.$/i
@@ -1251,6 +1256,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     : base
     ? base.slice(1, 4).every(part => Number(part) === size) &&
       matchesBoxDimensions(base[4], base[5])
+    : genericBoxBase
+    ? Number(genericBoxBase[1]) === size && Number(genericBoxBase[2]) === size && Number(genericBoxBase[3]) === size &&
+      'boxRows' in grid && 'boxColumns' in grid
     : Number(markedDiagonalBase?.[1]) === size || Number(compactBase?.[1]) === size || Number(shortBase?.[1]) === size && Number(shortBase?.[2]) === size ||
       Number(semicolonBase?.[1]) === size && Number(semicolonBase?.[2]) === size ||
       Number(authoredSizedBase?.[1]) === size && Number(authoredSizedBase?.[2]) === size && Number(authoredSizedBase?.[5]) === size &&

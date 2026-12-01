@@ -101,6 +101,7 @@ only when the export omits authored meaning or an identity such as its title.
   published board.
 - Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
+- Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
 - Tracks 130 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
 
@@ -114,6 +115,7 @@ only when the export omits authored meaning or an identity such as its title.
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
 - The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
+- The published `jy5ta2n8p9` test checks all five Quadruple clues, both Thermometers, the diagonal Parity Line, and the authored completion. The solution passes sized-rule validation and survives save/reload and shared export.
 - Coach authored-layer tests cover Underpromotion rule import/share and the
   9J9J rule, outside-clue labels, and published completion. The Wasm-backed
   Knight Pair Relations practice test, Rust engine contract, TypeScript
@@ -231,8 +233,12 @@ only when the export omits authored meaning or an identity such as its title.
 - #662's 7TN4 tunnel thermometer now imports as four rising segments joined
   by three equal-digit pairs. The three descending decoys and ten door labels
   stay visible as source artwork, and Preview checks the published solution.
-- #664 Killer Nonogram and #665 two-wrong-givens remain larger semantic/model
-  gaps; do not accept partial imports.
+- #664 Killer Nonogram now imports its row and column clues, candidate values,
+  authored solution, and unique shading pattern. Its derived cages and shade
+  progress survive Play, save/reload, and sharing.
+- #665 False Alibi 2: Two suspects imports as a two-stage puzzle. The printed
+  clue digits stay as artwork until the player confirms the unique swap; the
+  confirmed pair survives saves and sharing.
 - The two user-provided mixed-rule source exports involving cosmetic lines
   remain verified in the local regression suite; raw private task data stays
   out of this handoff and out of public issue comments.
@@ -278,6 +284,12 @@ The fixture preserves the F-Puzzles `?id=yxfutgzs` link and its encoded export. 
 The published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) by trivial171 combines standard 9×9 Sudoku, non-repeating sum cages, and Anti-Knight. Its F-Puzzles link is ?id=232cnf5s; SudokuPad publishes the same export at [yj5lbk20uw](https://sudokupad.app/yj5lbk20uw).
 
 The import reads the author's prose rules and checks them against the one given digit, eight cage sums, and Anti-Knight flag. The fixture covers raw JSON, compressed data, F-Puzzles ?load= and ?id= links, the SudokuPad fpuz route, and the published SudokuPad link. Missing cage or Anti-Knight clues reject the source.
+
+## 6×6 SudokuPad Quads and a Parity Line
+
+The published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) by Rail Man uses regular 2×3 boxes, five Quadruple circles, one red Parity Line, and two Thermometers. Four circles show three digits; the fifth shows four. The parity path contains diagonal steps. SudokuPad publishes the puzzle at [jy5ta2n8p9](https://sudokupad.app/jy5ta2n8p9).
+
+The importer matches each printed digit to its nearest circle and keeps one to four digits per clue. It accepts diagonal steps on Parity Lines and recognizes this source's rules text. The published-link test verifies every rule and the authored solution, then checks save/reload and shared export.
 
 ## Takeover notes
 

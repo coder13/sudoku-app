@@ -182,7 +182,7 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       rule.cells.length >= 2 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
       new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell: number, index: number) =>
-        index === 0 || gridCellsShareEdge(rule.cells[index - 1], cell, size))
+        index === 0 || gridCellsShareEdgeOrCorner(rule.cells[index - 1], cell, size))
     if (rule.type === 'palindrome') return Object.keys(rule).length === 2 && Array.isArray(rule.cells) &&
       rule.cells.length >= 2 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&

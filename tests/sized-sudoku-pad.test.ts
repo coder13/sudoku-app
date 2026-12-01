@@ -8,6 +8,7 @@ import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharin
 import { readGame } from '../src/sudoku/storage.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { readSizedRuleSudokuPad, readSudokuPadXSumDots } from '../src/sudoku/sized-rule-sudoku-pad.ts'
+import { restoreSizedRuleGame } from '../src/sudoku/sized-rule-game.ts'
 import { fogRevealPlacements, revealedFogCells } from '../src/sudoku/fog.ts'
 import { readClassicSudokuPad } from '../src/sudoku/puzzle-import/sudoku-pad-classic.ts'
 import { MemoryStorage } from './helpers/memory-storage.ts'
@@ -71,6 +72,7 @@ const mountainClimbingCode = readFileSync(new URL('./fixtures/sudokupad-mountain
 const xSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-white-dots.scl', import.meta.url), 'utf8').trim()
 const blackXSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-black.scl', import.meta.url), 'utf8').trim()
 const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
+const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
 const entropyLineExamples = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-entropy-lines.json', import.meta.url), 'utf8')) as {
@@ -278,6 +280,50 @@ test('published 6 × 6 SudokuPad imports keep their combined rules and authored 
   assert.throws(() => readSizedRuleSudokuPad({ ...source, metadata: { ...source.metadata,
     rules: `${source.metadata.rules}\n-----German whisper lines:\nTwo cells connected by a German whisper line must have a difference of at least 2.`,
   } }), /authored rules this importer cannot verify/)
+})
+
+test('published 6 × 6 Quads and a Parity Line imports and keeps its solution when saved or shared', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/jy5ta2n8p9')
+    return Response.json({ code: sixBySixQuadsParityCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/jy5ta2n8p9')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, '6x6 Quads and a Parity Line')
+  assert.equal(imported.sizedAuthor, 'Rail Man')
+  assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.equal(imported.givens, '0'.repeat(36))
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'parity-line', cells: [24, 18, 13, 8, 9, 16, 23, 29] },
+    { type: 'thermometer', cells: [30, 31] },
+    { type: 'thermometer', cells: [35, 34] },
+    { type: 'quadruple', topLeft: 13, digits: [4, 5, 6] },
+    { type: 'quadruple', topLeft: 15, digits: [1, 2, 3] },
+    { type: 'quadruple', topLeft: 4, digits: [4, 5, 6] },
+    { type: 'quadruple', topLeft: 0, digits: [1, 2, 3] },
+    { type: 'quadruple', topLeft: 26, digits: [1, 3, 4, 6] },
+  ])
+  assert.equal(imported.authoredSolution, '234165615243342516156324423651561432')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the authored solution satisfies every imported rule')
+
+  const game = makeGame('sudokupad-6x6-quads-parity-line', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
 })
 
 test('#396 imports the published Anti-King and Region Sum combination with its solution annotation', async () => {
