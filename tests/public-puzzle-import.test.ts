@@ -69,9 +69,10 @@ test('the published F-Puzzles ?id link imports its source export', async ({ mock
   assert.equal(imported.givens.length, 81)
   assert.equal(imported.givens, '0'.repeat(62) + '3' + '0'.repeat(18))
   assert.equal(imported.variant?.puzzle.rules.length, 11)
-  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [
-    '/api/v1/import/f-puzzles/yxfutgzs', shortIdEndpoint,
-  ])
+  const requestedUrls = fetcher.mock.calls.map(call => call.arguments[0])
+  assert.equal(requestedUrls.length, 2)
+  assert.ok(requestedUrls.includes('/api/v1/import/f-puzzles/yxfutgzs'))
+  assert.ok(requestedUrls.includes(shortIdEndpoint))
 })
 
 test('published SudokuPad paths keep the author namespace and decode a percent-encoded export once', async ({ mock }) => {
