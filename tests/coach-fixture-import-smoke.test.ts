@@ -123,7 +123,7 @@ const expectedRejections = new Map([
 ])
 
 test('every preserved raw Coach fixture imports or matches its explicit unsupported control', async () => {
-  assert.equal(codes.size, 128)
+  assert.equal(codes.size, 130)
   const rejected = new Set<string>()
 
   for (const [code, source] of [...codes].sort(([, left], [, right]) => left.localeCompare(right))) {
@@ -519,7 +519,7 @@ test('preserved Coach exports reject unknown root, layer, setting, segment and p
       }
     }
   }
-  assert.equal(mutations, 7108)
+  assert.equal(mutations, 7438)
 })
 
 test('every preserved Coach Sudoku export survives public sharing and reopen', async () => {

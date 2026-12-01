@@ -221,6 +221,12 @@ export function gridCellsShareEdge(first: number, second: number, size: number) 
   return Math.abs(Math.floor(first / size) - Math.floor(second / size)) + Math.abs(first % size - second % size) === 1
 }
 
+export function gridCellsShareEdgeOrCorner(first: number, second: number, size: number) {
+  const rowDistance = Math.abs(Math.floor(first / size) - Math.floor(second / size))
+  const columnDistance = Math.abs(first % size - second % size)
+  return Math.max(rowDistance, columnDistance) === 1
+}
+
 export function connectedGridCells(cells: readonly number[], size: number, wrapAround = false) {
   if (cells.length < 2) return cells.length === 1
   return connectedGridComponent(new Set(cells), cells[0], size, wrapAround).size === cells.length

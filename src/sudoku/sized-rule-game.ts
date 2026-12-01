@@ -6,7 +6,7 @@ import { nonogramState, validNonogramRule } from './sized-nonogram.ts'
 import { skyscrapersState, validSizedSkyscrapersRule } from './sized-skyscrapers.ts'
 import { runEngine, type EngineRequest, type EngineResult, type EngineRunner, type MarkedPairs, type SizedConstraintPosition, type SizedConstraintRule } from './engine.ts'
 import { conflictsOf } from './game.ts'
-import { isGridText, gridCellsShareEdge, gridDiagonalCells, gridValueOffset, kropkiDigitExclusions, rowColumnSumTotal, sizedClassicPosition, type SizedGrid } from './grid.ts'
+import { isGridText, gridCellsShareEdge, gridCellsShareEdgeOrCorner, gridDiagonalCells, gridValueOffset, kropkiDigitExclusions, rowColumnSumTotal, sizedClassicPosition, type SizedGrid } from './grid.ts'
 import { positionDigit, positionText } from './digit-symbols.ts'
 import { sizedRegionSumParts } from './region-sum.ts'
 import { sizedKillerState, validSizedKillerRule } from './sized-killer.ts'
@@ -187,7 +187,7 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       rule.cells.length >= 2 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
       new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell: number, index: number) =>
-        index === 0 || gridCellsShareEdge(rule.cells[index - 1], cell, size))
+        index === 0 || gridCellsShareEdgeOrCorner(rule.cells[index - 1], cell, size))
     if (rule.type === 'clone') return Object.keys(rule).length === 2 && Array.isArray(rule.groups) &&
       rule.groups.length > 0 && rule.groups.length <= size ** 2 && rule.groups.every((group: unknown) =>
         Array.isArray(group) && group.length >= 2 && group.length <= size ** 2 &&

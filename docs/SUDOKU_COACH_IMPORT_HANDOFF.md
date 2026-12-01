@@ -99,12 +99,12 @@ only when the export omits authored meaning or an identity such as its title.
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
   published board.
-- Tracks 128 preserved Coach source codes, including three explicit rejection
+- Tracks 130 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
 
 ## Verification
 
-- The Coach import/Preview suite covers 128 source codes, whole-import
+- The Coach import/Preview suite covers 130 source codes, whole-import
   rejection controls, public sharing/reopen paths, and unknown-field mutation
   checks. Its first full run found that 9J9J exhausted Preview's search limit
   and that the share Worker rejected its rule. The importer now provides the
