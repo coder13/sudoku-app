@@ -297,6 +297,12 @@ The published [Afternoon snack](https://logic-masters.de/Raetselportal/Raetsel/z
 
 The importer now recognizes the source's explicit 4×4 base, Whisper wording, and Kropki wording. Its regression checks all three paths, the dot pair, the authored solution, the published Worker route, save/reload, and shared export. This adds published Mini coverage for a mixed-rule puzzle; other sizes and combinations still need source coverage.
 
+## 8×8 SudokuPad Stalactites & Stalagmites
+
+The published [Stalactites & Stalagmites](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000UTX) by Skully571 also appears at [8gr2j6ejjr](https://sudokupad.app/8gr2j6ejjr). Its 8 × 8 grid uses 2 × 4 boxes, six Thermometers, four positive white Kropki dots, one positive black Kropki dot, and one Killer cage. Its colored line overlays match the Thermometer paths.
+
+The published export drops one slash from its compressed code. The decoder restores a slash only when the result has a valid F-Puzzles grid. Tests check the rules, the authored solution, the published SudokuPad URL, save/reload, and sharing.
+
 ## Takeover notes
 
 The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`
