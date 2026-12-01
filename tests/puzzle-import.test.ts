@@ -49,6 +49,9 @@ const sudokuPadSixBySixKropkiSource = JSON.parse(readFileSync(new URL('./fixture
 const sudokuPadIrregularKropkiQuadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-kropki.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sudokuPadIrregularPalindromeKropkiSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-palindrome-kropki.json', import.meta.url), 'utf8')) as {
+  sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
+}
 const quadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-quadruples.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -1546,6 +1549,70 @@ test('published 6×6 SudokuPad irregular Kropki Quadruple preserves every rule',
 
   mock.method(globalThis, 'fetch', async (path: string) => {
     assert.equal(path, '/api/v1/import/sudokupad/pd058hxjp8')
+    return Response.json({ code: source.code })
+  })
+  const linked = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
+    { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
+})
+
+test('published 6×6 SudokuPad irregular Palindrome Kropki preserves every rule', async ({ mock }) => {
+  const source = sudokuPadIrregularPalindromeKropkiSource
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/ej044qtnln/)
+  assert.match(source.puzzleSource, /logic-masters\.de.*000ORD/)
+  const puzzle = JSON.parse(lzString.decompressFromBase64(source.code.slice(3))!)
+  assert.equal(puzzle.metadata.title, source.title)
+  assert.equal(puzzle.metadata.author, source.author)
+  assert.deepEqual(puzzle.regions, [])
+  assert.equal(puzzle.cages.length, 4)
+  assert.equal(puzzle.lines.length, 2)
+  assert.equal(puzzle.overlays.length, 7)
+  assert.equal(puzzle.underlays.length, 88)
+
+  const expectedRules = [
+    { type: 'extra-house', cells: [7, 2, 12, 13, 14, 8] },
+    { type: 'extra-house', cells: [10, 17, 3, 9, 15, 16] },
+    { type: 'extra-house', cells: [25, 18, 32, 26, 20, 19] },
+    { type: 'extra-house', cells: [28, 33, 23, 22, 21, 27] },
+    { type: 'palindrome', cells: [28, 21, 14, 7] },
+    { type: 'palindrome', cells: [25, 20, 15, 10] },
+    { type: 'kropki',
+      consecutive: { pairs: [[8, 14], [20, 26], [25, 26], [28, 29], [23, 29], [29, 35]] },
+      ratioTwo: { pairs: [[7, 8]] },
+    },
+  ]
+  const direct = await detectPuzzle(source.code)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, source.title)
+  assert.equal(direct.sizedAuthor, source.author)
+  assert.equal(direct.givens, '0'.repeat(36))
+  assert.deepEqual(direct.grid, { size: 6, noRegions: true })
+  assert.deepEqual(direct.sizedRules, expectedRules)
+  assert.equal(direct.authoredSolution, '362415236154415326623541154632541263')
+  assert.equal(direct.authoredSolutionOnly, true)
+
+  const repack = (data: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(data))
+  const cornerPatch = puzzle.underlays.findIndex((mark: Record<string, unknown>) => mark.width === .1 && mark.height === .1)
+  assert.notEqual(cornerPatch, -1)
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, underlays: puzzle.underlays.filter((_: unknown, index: number) => index !== cornerPatch),
+  })), /shaded no-repeat regions/)
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, underlays: puzzle.underlays.map((mark: Record<string, unknown>, index: number) =>
+      index === 0 ? { ...mark, backgroundColor: '#0003' } : mark),
+  })), /shaded no-repeat regions/)
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace(
+      'Lines are palindromes. Digits must read the same from both ends of a palindrome. Different color lines are different palindromes.\n\n', '') },
+  })), /markings without supported rules/)
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle, metadata: { ...puzzle.metadata, rules: puzzle.metadata.rules.replace(
+      'Digits cannot repeat within a blue shaded area.\n\n', '') },
+  })), /unsupported rules or markings/)
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/ej044qtnln')
     return Response.json({ code: source.code })
   })
   const linked = await detectPuzzle(source.sudokuPadSource)

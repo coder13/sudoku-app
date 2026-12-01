@@ -88,16 +88,43 @@ function readShadedNoRepeatRegions(cages: unknown, underlays: unknown, size: num
 
   const shadedCells = new Set<number>()
   const stripSides = new Map<string, Set<number>>()
+  const cornerPatches = new Set<string>()
+  let fillColor: string | undefined
   const near = (value: number, expected: number) => Math.abs(value - expected) <= .002
   for (const mark of underlays) {
     if (!record(mark) || Object.keys(mark).some(key => !['center', 'width', 'height', 'backgroundColor'].includes(key)) ||
       !Array.isArray(mark.center) || mark.center.length !== 2 ||
-      mark.center.some(value => typeof value !== 'number' || !Number.isFinite(value)) || mark.backgroundColor !== '#0003') return fail()
+      mark.center.some(value => typeof value !== 'number' || !Number.isFinite(value)) ||
+      typeof mark.backgroundColor !== 'string' || !/^#(?:[a-f\d]{3}|[a-f\d]{4}|[a-f\d]{6}|[a-f\d]{8})$/i.test(mark.backgroundColor)) return fail()
+    const color = mark.backgroundColor.toLowerCase()
+    const alpha = color.length === 5 ? color.slice(4).repeat(2) : color.length === 9 ? color.slice(7) : undefined
+    if (alpha === '00' || fillColor !== undefined && fillColor !== color) return fail()
+    fillColor = color
     const [row, column] = mark.center as number[]
     if (mark.width === .8 && mark.height === .8) {
       const cell = boardCell(mark.center, size, .5)
       if (shadedCells.has(cell)) return fail()
       shadedCells.add(cell)
+      continue
+    }
+    if (mark.width === .1 && mark.height === .1) {
+      const vertexRow = Math.round(row), vertexColumn = Math.round(column)
+      if (!near(Math.abs(row - vertexRow), .05) || !near(Math.abs(column - vertexColumn), .05) ||
+        vertexRow < 1 || vertexRow >= size || vertexColumn < 1 || vertexColumn >= size) return fail()
+      const cellRow = row < vertexRow ? vertexRow - 1 : vertexRow
+      const cellColumn = column < vertexColumn ? vertexColumn - 1 : vertexColumn
+      const cell = cellRow * size + cellColumn
+      const region = owner.get(cell)
+      const adjacentCells = [
+        (vertexRow - 1) * size + vertexColumn - 1,
+        (vertexRow - 1) * size + vertexColumn,
+        vertexRow * size + vertexColumn - 1,
+        vertexRow * size + vertexColumn,
+      ]
+      if (region === undefined || adjacentCells.some(adjacent => owner.get(adjacent) !== region)) return fail()
+      const key = `${vertexRow}:${vertexColumn}:${cell}`
+      if (cornerPatches.has(key)) return fail()
+      cornerPatches.add(key)
       continue
     }
     let edge: string, side: number
@@ -135,6 +162,23 @@ function readShadedNoRepeatRegions(cages: unknown, underlays: unknown, size: num
       const sides = stripSides.get(edge)
       return !sides || sides.size !== 2 || !sides.has(-1) || !sides.has(1)
     })) return fail()
+
+  const expectedCornerPatches = new Set<string>()
+  for (let row = 1; row < size; row++) {
+    for (let column = 1; column < size; column++) {
+      const adjacentCells = [
+        (row - 1) * size + column - 1,
+        (row - 1) * size + column,
+        row * size + column - 1,
+        row * size + column,
+      ]
+      const region = owner.get(adjacentCells[0])
+      if (region === undefined || adjacentCells.some(cell => owner.get(cell) !== region)) continue
+      for (const cell of adjacentCells) expectedCornerPatches.add(`${row}:${column}:${cell}`)
+    }
+  }
+  if (cornerPatches.size !== expectedCornerPatches.size ||
+    [...expectedCornerPatches].some(patch => !cornerPatches.has(patch))) return fail()
   return regions.map(cells => ({ type: 'extra-house' as const, cells }))
 }
 
@@ -1018,7 +1062,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb)\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
   const fallingRocks = /^Falling Rocks: Digits separated by grey rocks must sum to 5\.$/i
-  const shadedNoRepeat = /^Digits cannot repeat with a shaded region\.$/i
+  const shadedNoRepeat = /^(?:Digits cannot repeat with a shaded region|Digits cannot repeat within a [a-z]+ shaded area)\.$/i
   const shadedNoRepeatCount = clauses.filter(clause => shadedNoRepeat.test(clause)).length
   const authoredShadedRegions = shadedNoRepeatCount === 1
   const quadruple = /^The four digits in the large white circle must appear in the four cells touching the circle\.$/i
@@ -1095,6 +1139,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const authoredRenban = clauses.some(isRenban)
   const regionSum = /^(?:Box borders split region sum lines into segments with the same sum\. Different lines can have different segment sums|Region sum lines: region borders divide blue lines into segments\. The values on each segment have the same sum, though this sum can be different for different lines|Region Sum Lines: The sum of the digits on a line is the same within every region it crosses)\.$/i
   const palindrome = /^(?:Palindromes: digits on a grey line read the same forwards and backwards\.|Digits along a gr[ae]y palindrome line read the same forwards as backwards along the line\.)$/i
+  const multiColorPalindrome = /^Lines are palindromes\. Digits must read the same from both ends of a palindrome\. Different color lines are different palindromes\.$/i
+  const multiColorPalindromeCount = clauses.filter(clause => multiColorPalindrome.test(clause)).length
+  const authoredMultiColorPalindrome = multiColorPalindromeCount === 1
   const parityLine = /^Parity lines: along a red line, adjacent digits must alternate between odd and even\.$/i
   const evenZipper = /^Zipper(?: Lines)?: Digits an equal distance to the circled center of a line sum to the same total\.$/i
   const squareDigitRule = /^S: The top-left corner contains a square digit \(1 or 4\)\.$/i
@@ -1135,7 +1182,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const conflictingWhisperMinimums = [...whisperMinimums.values()].some(minimums => minimums.size > 1)
   const whisperDifference = (clause: string) => whisperStatement(clause)?.minimum
   const authoredWhispers = whispersClauses.length > 0
-  const authoredPalindrome = clauses.some(clause => palindrome.test(clause))
+  const authoredPalindrome = authoredMultiColorPalindrome || clauses.some(clause => palindrome.test(clause))
   const authoredParityLine = clauses.some(clause => parityLine.test(clause))
   const xv = /^XV-Pairs: Cells joined by an X or V must sum to 10\(X\) or 5\(V\)\.$/i
   const authoredXv = clauses.some(clause => xv.test(clause))
@@ -1178,7 +1225,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
       !arrow.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !killer.test(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
-      !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !parityLine.test(clause) &&
+      !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !multiColorPalindrome.test(clause) && !parityLine.test(clause) &&
       !(dualZipper && (evenZipper.test(clause) || squareDigitRule.test(clause) || regionSumCompanion.test(clause))) &&
       !(ambiguityZipper && (evenZipper.test(clause) || ambiguityClauses.some(pattern => pattern.test(clause))))) ||
     metadata.antiking === false && printedAntiKing || metadata.antiknight === false && printedAntiKnight) {
@@ -1271,7 +1318,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
       ((!authoredAnyThermometers && !authoredRegionSum && !authoredDoubleArrows && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#f067f0(?:ff)?$/i.test(line.color))
     const whisperMin = sudokuPadWhispersMinimum(line.color, whisperStatements)
     const mayBeWhispers = authoredWhispers && whisperMin !== undefined && whispersClauses.includes(whisperMin)
-    const mayBePalindrome = authoredPalindrome && /^(?:#([a-f\d])\1\1f?|#([a-f\d]{2})\2\2(?:ff)?)$/i.test(line.color)
+    const unrestrictedPalindromeColors = authoredMultiColorPalindrome && !authoredAnyThermometers && !authoredRenban && !authoredRegionSum && !authoredDoubleArrows && !authoredWhispers && !authoredParityLine && !authoredBetween && !authoredEntropic && !authoredZipper
+    const mayBePalindrome = authoredPalindrome && (unrestrictedPalindromeColors || /^(?:#([a-f\d])\1\1f?|#([a-f\d]{2})\2\2(?:ff)?)$/i.test(line.color))
     const path = readPath(line.wayPoints, size, mayBeRegionSum || mayBePalindrome || authoredDoubleArrows || authoredEntropic || authoredBetween ? size ** 2 + 1 : size)
     if (authoredBetween) {
       const color = line.color.toLowerCase()
@@ -1403,7 +1451,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     authoredCornerKropki !== rules.some(rule => rule.type === 'corner-kropki') ||
     authoredQuadruple !== rules.some(rule => rule.type === 'quadruple') ||
     authoredShadedRegions !== rules.some(rule => rule.type === 'extra-house') ||
-    shadedNoRepeatCount > 1 || quadrupleCount > 1 ||
+    shadedNoRepeatCount > 1 || multiColorPalindromeCount > 1 || quadrupleCount > 1 ||
     authoredRenban !== rules.some(rule => rule.type === 'renban') ||
     authoredDoubleArrows !== rules.some(rule => rule.type === 'double-arrow') ||
     authoredBetween !== rules.some(rule => rule.type === 'between') ||

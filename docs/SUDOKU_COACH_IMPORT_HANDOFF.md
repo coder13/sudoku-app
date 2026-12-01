@@ -214,9 +214,10 @@ only when the export omits authored meaning or an identity such as its title.
   standard 9×9. Other sizes and mixed-rule combinations still need source
   coverage.
 - F-Puzzles Palindrome line import now has published 9×9 and 6×6 sources. The
-  6×6 Rainbow source also combines Palindromes with Kropki dots, a thermometer,
-  and no-repeat cages. Other grid sizes and combinations still need source
-  coverage.
+  6×6 Rainbow source combines Palindromes with Kropki dots, a thermometer, and
+  no-repeat cages. A native SudokuPad 6×6 source adds two differently colored
+  Palindrome paths with shaded regions and Kropki dots. Other grid sizes and
+  combinations still need source coverage.
 - F-Puzzles Arrow groups with two-cell circled sums now have a published 9×9
   source. Three-cell circle totals and more mixed-rule combinations still need
   source coverage.
@@ -234,6 +235,12 @@ only when the export omits authored meaning or an identity such as its title.
 The published [6x6 Irregular Kropki 2](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OUO) by Rail Man uses row and column houses without boxes. Four shaded groups each contain six cells that cannot repeat. Its large white circle lists 1, 6, 6, and 5 for the four cells that touch it. Six white dots mark consecutive digits, and four black dots mark a 1:2 ratio. SudokuPad publishes the puzzle at [pd058hxjp8](https://sudokupad.app/pd058hxjp8).
 
 The importer checks each group against both its shaded cell tiles and the border strips between neighboring cells. It imports the groups as extra houses, reads the four printed digits as a Quadruple, and keeps the marked Kropki dots positive. Tests cover the encoded export and published link; missing shaded cells, border strips, or Quadruple digits reject the whole import.
+
+## 6×6 SudokuPad irregular Palindrome Kropki
+
+The published [6x6 Irregular Palindrome Kropki](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000ORD) by Rail Man uses row and column houses without boxes. Four shaded regions each contain six cells that cannot repeat. Two diagonal lines in different colors are separate Palindromes. Six white dots mark consecutive digits, and one black dot marks a 1:2 ratio. SudokuPad publishes the puzzle at [ej044qtnln](https://sudokupad.app/ej044qtnln).
+
+The importer checks each region against its shaded cell tiles, border strips, and interior corner patches. It accepts the colored Palindrome paths only with the source's explicit rule text and keeps every positive Kropki dot. Tests cover the encoded export and published link; missing shading, a mixed fill color, and missing rule text reject the whole import.
 
 ## 6×6 F-Puzzles Rainbow source
 
