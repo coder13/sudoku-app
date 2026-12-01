@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import worker from '../cloudflare/pages/_worker.js'
 import { enter } from '../src/sudoku/game.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
@@ -72,15 +73,20 @@ test('#640 imports the published ambiguous-line puzzle through preview, play, sa
 })
 
 test('imports the published Group Theory puzzle and keeps its three rule choices and closed lines', async (context) => {
-  const fetcher = context.mock.method(globalThis, 'fetch', async () =>
-    new Response(JSON.stringify({ code: groupTheoryCode }), { headers: { 'Content-Type': 'application/json' } }))
+  const requests: string[] = []
+  context.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (url === 'https://sudokupad.app/api/puzzle/dwa3x2ld09') return new Response(groupTheoryCode)
+    return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), init), {}, {})
+  })
   const imported = await detectPuzzle('https://sudokupad.app/dwa3x2ld09')
   assert.equal(imported.format, 'SudokuPad')
   assert.equal(imported.title, 'Photocopied Series #4: Group Theory')
   assert.equal(imported.givens, '0'.repeat(81))
   assert.equal(imported.authoredSolution, groupTheorySolution)
   assert.equal(imported.authoredSolutionOnly, true)
-  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), ['/api/v1/import/sudokupad/dwa3x2ld09'])
+  assert.deepEqual(requests, ['/api/v1/import/sudokupad/dwa3x2ld09', 'https://sudokupad.app/api/puzzle/dwa3x2ld09'])
 
   const rules = imported.variant?.puzzle.rules ?? []
   assert.equal(rules.length, 1)
