@@ -1299,7 +1299,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     if (hiddenMainDiagonalCages.length !== 1 || !diagonalLines) {
       throw new Error('The SudokuPad marked diagonal is missing or unsupported.')
     }
-    killerCages = sourceCages?.filter(cage => cage !== hiddenMainDiagonalCages[0])
+    killerCages = Array.isArray(sourceCages) ? sourceCages.filter((cage: unknown) => cage !== hiddenMainDiagonalCages[0]) : sourceCages
   }
   const oddCell = authoredOddCell ? readOddCellUnderlay(ruleUnderlays, size) : undefined
   if (authoredOddCell) ruleUnderlays = undefined
