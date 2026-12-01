@@ -48,6 +48,42 @@ test('SudokuPad endless IDs resolve through its CORS-enabled legacy export endpo
   assert.equal(fetcher.mock.calls[0].arguments[0], 'https://sudokupad.svencodes.com/ctclegacy/p8eox828os')
 })
 
+test('published 6×6 SudokuPad Blizzard preserves its Killer cages, palindrome lines, and solution', async ({ mock }) => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-blizzard.scl', import.meta.url), 'utf8').trim()
+  const endpoint = 'https://sudokupad.app/api/puzzle/b1ow3wrqvu'
+  mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === endpoint) return Promise.resolve(new Response(code))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const direct = await detectPuzzle(code)
+  const linked = await detectPuzzle('https://sudokupad.app/b1ow3wrqvu')
+  const expectedRules = [
+    { type: 'killer-cages', cages: [
+      { cells: [0, 6], sum: 6 }, { cells: [5, 11, 17], sum: 10 },
+      { cells: [30, 31, 32], sum: 8 }, { cells: [29, 35], sum: 9 },
+    ] },
+    { type: 'palindrome', cells: [32, 25, 18, 13, 8, 9, 15] },
+    { type: 'palindrome', cells: [14, 21, 16, 10, 3, 2, 1] },
+    { type: 'palindrome', cells: [20, 27, 22, 17] },
+    { type: 'palindrome', cells: [33, 28, 23] },
+    { type: 'palindrome', cells: [7, 12] },
+  ]
+  for (const imported of [direct, linked]) {
+    assert.equal(imported.format, 'SudokuPad')
+    assert.equal(imported.title, 'Blizzard')
+    assert.equal(imported.givens, '0'.repeat(36))
+    assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.authoredSolution, '546321123564264135315642652413431256')
+    assert.equal(imported.authoredSolutionOnly, true)
+  }
+  assert.deepEqual(linked, direct)
+})
+
 test('the Pages worker does not follow a redirect from a published provider', async ({ mock }) => {
   const fetcher = mock.method(globalThis, 'fetch', async () =>
     new Response(null, { status: 302, headers: { Location: 'https://another.example/puzzle' } }))

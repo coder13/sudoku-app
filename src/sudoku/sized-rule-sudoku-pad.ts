@@ -12,10 +12,23 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 /** SudokuPad stores authored solutions in a pseudo-cage on some puzzles. */
+function isSudokuPadSolutionAnnotation(cage: unknown, solution: unknown) {
+  return record(cage) && Object.keys(cage).length === 1 && Object.hasOwn(cage, 'value') &&
+    typeof solution === 'string' && cage.value === `solution: ${solution}`
+}
+
+function withoutSudokuPadSolutionAnnotation(cages: unknown, solution: unknown) {
+  if (!Array.isArray(cages)) return cages
+  const annotations = cages.flatMap((cage, index) => isSudokuPadSolutionAnnotation(cage, solution) ? [index] : [])
+  if (!annotations.length) return cages
+  if (annotations.length !== 1 || annotations[0] !== cages.length - 1) {
+    throw new Error('This SudokuPad export has an invalid solution annotation.')
+  }
+  return cages.slice(0, -1)
+}
+
 export function hasSudokuPadSolutionAnnotation(cages: unknown, solution: unknown): boolean {
-  return Array.isArray(cages) && cages.length === 1 && record(cages[0]) &&
-    Object.keys(cages[0]).length === 1 && Object.hasOwn(cages[0], 'value') &&
-    typeof solution === 'string' && cages[0].value === `solution: ${solution}`
+  return Array.isArray(cages) && cages.length === 1 && isSudokuPadSolutionAnnotation(cages[0], solution)
 }
 
 const JIGSAW_BASE = /^Place the digits (1)[-–](\d+) once each into every row, column,? and region\.$/i
@@ -825,6 +838,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     throw new Error('This SudokuPad export has an invalid grid.')
   }
   const size = cells.length
+  const sourceCages = withoutSudokuPadSolutionAnnotation(cages, metadata.solution)
   const sourceRules = metadata.rules.trim()
   const zeroBase = /^(?:(?:Normal|Standard) (\d+)\s*[x×]\s*(\d+) sudoku rules apply, using the digits 0\s*[-–]\s*(\d+)\.\s*Place the digits 0\s*[-–]\s*\3 once in every row, column,? and (\d+)\s*[x×]\s*(\d+) (?:box|region)\.|(\d+)\s*[x×]\s*(\d+) sudoku rules apply\.\s*Place the digits 0\s*[-–]\s*(\d+) once in every row, once in every column, and once in every (\d+)\s*[x×]\s*(\d+) box\.)(?:\s+|$)/i.exec(sourceRules)
   const zeroRows = Number(zeroBase?.[1] ?? zeroBase?.[6])
@@ -890,7 +904,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb)\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
   const fallingRocks = /^Falling Rocks: Digits separated by grey rocks must sum to 5\.$/i
-  const killer = /^Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.$/i
+  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.)$/i
   const authoredKiller = clauses.some(clause => killer.test(clause))
   const productCageStatement = /^The product of the digits inside the cage is equal to (\d+)\. Digits can repeat within the cage if allowed by other rules\.$/i
   const productStatements = clauses.flatMap(clause => {
@@ -909,7 +923,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     cornerDigits.some(digit => !Number.isInteger(digit) || digit < 1 || digit > size)) {
     throw new Error('This SudokuPad puzzle has unsupported product-cage rules.')
   }
-  let productRule = authoredProductCage ? readProductCage(cages, size, productStatements[0]) : undefined
+  let productRule = authoredProductCage ? readProductCage(sourceCages, size, productStatements[0]) : undefined
   let ruleUnderlays: unknown[] | undefined = Array.isArray(underlays) ? underlays : undefined
   if (productRule) {
     if (!Array.isArray(underlays)) throw new Error('The SudokuPad product-cage shading is missing.')
@@ -955,7 +969,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const compactBulbs = clauses.some(clause => compactThermometer.test(clause)) || authoredThermometers || authoredSlowThermometers
   const authoredRenban = clauses.some(isRenban)
   const regionSum = /^(?:Box borders split region sum lines into segments with the same sum\. Different lines can have different segment sums|Region sum lines: region borders divide blue lines into segments\. The values on each segment have the same sum, though this sum can be different for different lines|Region Sum Lines: The sum of the digits on a line is the same within every region it crosses)\.$/i
-  const palindrome = /^Palindromes: digits on a grey line read the same forwards and backwards\.$/i
+  const palindrome = /^(?:Palindromes: digits on a grey line read the same forwards and backwards\.|Digits along a gr[ae]y palindrome line read the same forwards as backwards along the line\.)$/i
   const parityLine = /^Parity lines: along a red line, adjacent digits must alternate between odd and even\.$/i
   const evenZipper = /^Zipper(?: Lines)?: Digits an equal distance to the circled center of a line sum to the same total\.$/i
   const squareDigitRule = /^S: The top-left corner contains a square digit \(1 or 4\)\.$/i
@@ -1068,13 +1082,13 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     rules.push({ type: 'digit-restriction', cells: [0], digits: [1, 4], shape: 'square' })
   }
   if (authoredKiller) {
-    if (!Array.isArray(cages) || !cages.length || cages.length > size ** 2) throw new Error('The SudokuPad Killer cages are missing.')
-    rules.push({ type: 'killer-cages', cages: cages.map(cage => {
+    if (!Array.isArray(sourceCages) || !sourceCages.length || sourceCages.length > size ** 2) throw new Error('The SudokuPad Killer cages are missing.')
+    rules.push({ type: 'killer-cages', cages: sourceCages.map(cage => {
       if (!record(cage) || Object.keys(cage).length !== 3 || !Array.isArray(cage.cells) ||
         typeof cage.value !== 'number' || cage.unique !== true) throw new Error('This SudokuPad export has an unsupported Killer cage.')
       return { cells: cage.cells.map(cell => boardCell(cell, size)), sum: cage.value }
     }) })
-  } else if (cages !== undefined && !productRule && (!Array.isArray(cages) || cages.length && !hasSudokuPadSolutionAnnotation(cages, metadata.solution))) {
+  } else if (sourceCages !== undefined && !productRule && (!Array.isArray(sourceCages) || sourceCages.length > 0)) {
     throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (lines !== undefined && (!Array.isArray(lines) || lines.length > 128)) {
