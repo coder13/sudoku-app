@@ -1521,8 +1521,8 @@ test('published 6×6 SudokuPad irregular Kropki Quadruple preserves every rule',
     { type: 'extra-house', cells: [31, 25, 24, 19, 13, 14] },
     { type: 'quadruple', topLeft: 14, digits: [1, 6, 6, 5] },
     { type: 'kropki',
-      consecutive: { pairs: [[13, 14], [21, 22], [25, 26], [3, 4], [28, 29], [24, 25]] },
-      ratioTwo: { pairs: [[20, 26], [8, 9], [12, 13], [22, 23]] },
+      consecutive: { pairs: [[13, 14], [21, 22], [26, 32], [3, 9], [29, 35], [24, 30]] },
+      ratioTwo: { pairs: [[20, 26], [9, 15], [12, 13], [22, 23]] },
     },
   ]
   const direct = await detectPuzzle(source.code)
