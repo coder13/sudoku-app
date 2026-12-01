@@ -22,6 +22,7 @@ import { skyscrapersState } from './skyscrapers.ts'
 import { regionSumState, sizedRegionSumState } from './region-sum.ts'
 import { isPuzzleVariantId, puzzleForVariantTools, variantDigitExclusions, variantHouseCells, variantPeers, type VariantGame, type VariantToolId } from './variants.ts'
 import { ambiguousLineSupport } from './ambiguous-lines.ts'
+import { killerNonogramShadeString } from './killer-nonogram.ts'
 import type { RatingAttempt } from './player-rating.ts'
 import type { ActionHistoryEntry } from './action-history.ts'
 import { createUuid } from '../uuid.ts'
@@ -168,8 +169,9 @@ export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unsha
   const rules = game.variant?.puzzle.rules ?? []
   const hasKurodoko = rules.some(rule => rule.type === 'kurodoko')
   const hasColoredGroups = rules.some(rule => rule.type === 'colored-groups')
+  const hasKillerNonogram = rules.some(rule => rule.type === 'killer-nonogram')
   const hasAqre = rules.some(rule => rule.type === 'aqre')
-  if (game.givens[cell] !== '0' && (!hasKurodoko && !hasColoredGroups || hasAqre)) return game
+  if (game.givens[cell] !== '0' && (!hasKurodoko && !hasColoredGroups && !hasKillerNonogram || hasAqre)) return game
   if (rules.some(rule =>
     rule.type === 'aqre' && rule.givenShades.some(given => given.cell === cell) ||
     rule.type === 'kurodoko' && rule.clueCells.includes(cell))) return game
@@ -740,7 +742,8 @@ export function isSolved(game: Game): boolean {
   const aqreRules = game.variant?.puzzle.rules?.filter(rule => rule.type === 'aqre') ?? []
   const kurodokoRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'kurodoko' }> => rule.type === 'kurodoko') ?? []
   const coloredGroupsRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'colored-groups' }> => rule.type === 'colored-groups') ?? []
-  if (aqreRules.length || kurodokoRules.length || coloredGroupsRules.length) {
+  const killerNonogramRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'killer-nonogram' }> => rule.type === 'killer-nonogram') ?? []
+  if (aqreRules.length || kurodokoRules.length || coloredGroupsRules.length || killerNonogramRules.length) {
     const shades = [...(game.position.shades ?? '0'.repeat(game.givens.length))]
     for (const rule of game.variant?.puzzle.rules ?? []) {
       if (rule.type === 'aqre') for (const given of rule.givenShades) {
@@ -755,6 +758,7 @@ export function isSolved(game: Game): boolean {
         rule.type === 'aqre' && validCompletedAqre(values, shades.join(''), rule)) &&
       kurodokoRules.every(rule => validCompletedKurodoko(values, shades.join(''), rule))
       && coloredGroupsRules.every(rule => validCompletedColoredGroups(values, shades.join(''), rule))
+      && killerNonogramRules.every(rule => shades.join('') === killerNonogramShadeString(rule))
   }
   return game.source !== 'draft' && (solution ? values === solution : !values.includes('0') && !conflictsOf(values, undefined, game.grid).size)
 }

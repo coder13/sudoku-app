@@ -10,6 +10,7 @@ import { readReviewedCoachEntropyGroupOrder } from '../coach-entropy-group-order
 import { readReviewedCoachEntropyBreaks } from '../coach-entropy-breaks.ts'
 import { coachNonogramRules } from '../coach-nonogram.ts'
 import { coachSkyscrapersRules } from '../coach-skyscrapers.ts'
+import { readCoachKillerNonogram } from './coach-killer-nonogram.ts'
 import { parseCoachEntropyWindowGroups } from '../entropy-window-groups.ts'
 import { coachConnectedLines, coachConsecutiveRuns } from '../coach-lines.ts'
 import { readCoachColouredLines } from '../coach-coloured-lines.ts'
@@ -232,7 +233,7 @@ type CoachTypedDeclaration = { globalEntropy: true; adjacentTotals: readonly [7,
 type CoachPublication = {
   hasAuthorInstructions: boolean
   title?: string
-  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region' | 'tunnel-thermometer'
+  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region' | 'tunnel-thermometer' | 'killer-nonogram'
   declaredRules?: CoachTypedDeclaration
   whispersGuide?: true
 }
@@ -1023,6 +1024,19 @@ async function readCoachTunnelThermometer(code: string, data: Record<string, unk
 
 async function fromCoach(code: string, publication?: CoachPublication | null, fromCollection = false): Promise<ImportResult> {
   const data: Record<string, unknown> = /^[0-9]{81}$/.test(code) ? { gridSize: 9, givenDigits: code } : await decodeCoach(code)
+  const killerNonogram = await readCoachKillerNonogram(code, data)
+  if (killerNonogram) {
+    if (publication?.authoredRule && publication.authoredRule !== 'killer-nonogram') {
+      throw new Error('This Sudoku Coach publication has mismatched rule information.')
+    }
+    const imported = makeImportedPuzzle(killerNonogram.givens, [killerNonogram.rule], undefined)
+    const progress = readCoachProgress(data, killerNonogram.givens)
+    return { ...imported, title: publication?.title ?? 'Killer Nonogram', authoredArtwork: killerNonogram.artwork,
+      authoredSolution: killerNonogram.solution, authoredSolutionOnly: true, ...(progress && { progress }) }
+  }
+  if (publication?.authoredRule === 'killer-nonogram') {
+    throw new Error('The Sudoku Coach export does not match the published Killer Nonogram clues.')
+  }
   const tunnelThermometer = await readCoachTunnelThermometer(code, data, publication)
   if (tunnelThermometer) return tunnelThermometer
   const insideDigitGroups = await readCoachInsideDigitGroups(code, data)
@@ -2250,6 +2264,7 @@ function readPublication(coach: unknown): CoachPublication | null {
     ? { hasAuthorInstructions: coach.hasAuthorInstructions,
       ...((coach.authoredRule === 'x-sum' || coach.authoredRule === 'all-black-dots' ||
         coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum' || coach.authoredRule === 'sandwich-region' || coach.authoredRule === 'tunnel-thermometer') && { authoredRule: coach.authoredRule }),
+      ...(coach.authoredRule === 'killer-nonogram' && { authoredRule: coach.authoredRule }),
       ...(isCoachTypedDeclaration(coach.declaredRules) && { declaredRules: coach.declaredRules }),
       ...(coach.whispersGuide === true && { whispersGuide: true }),
       title: typeof coach.title === 'string' ? coach.title.trim().slice(0, 72) : undefined }

@@ -224,6 +224,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
       case 'kurodoko':
       case 'colored-groups':
         return allVisible(rule.clueCells) ? [rule] : []
+      case 'killer-nonogram':
+        return visible.size === 81 ? [rule] : []
       case 'neighbor-match':
         return rule.clues.every(({ cell }) => {
           const neighbors = [cell - 9, cell + 9, cell - 1, cell + 1].filter(neighbor =>

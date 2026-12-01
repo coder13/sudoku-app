@@ -325,6 +325,50 @@ impl SquareTransform {
                 }
                 cages.sort_unstable();
             }
+            KillerNonogram {
+                rows,
+                columns,
+                cell_values,
+                shaded_cells,
+            } => {
+                fn line_runs(cells: impl Iterator<Item = bool>) -> Vec<u8> {
+                    let mut result = Vec::new();
+                    let mut length = 0;
+                    for shaded in cells {
+                        if shaded {
+                            length += 1;
+                        } else if length > 0 {
+                            result.push(length);
+                            length = 0;
+                        }
+                    }
+                    if length > 0 {
+                        result.push(length);
+                    }
+                    result
+                }
+
+                let original_values = cell_values.as_bytes();
+                let mut transformed_values = vec![b'0'; CELLS];
+                let mut transformed_shades = [false; CELLS];
+                for cell in 0..CELLS {
+                    let target = self.cell(cell);
+                    transformed_values[target] = original_values[cell];
+                }
+                for &cell in shaded_cells.iter() {
+                    transformed_shades[self.cell(cell)] = true;
+                }
+                self.path(shaded_cells);
+                shaded_cells.sort_unstable();
+                *cell_values =
+                    String::from_utf8(transformed_values).expect("cell values are ASCII digits");
+                *rows = (0..9)
+                    .map(|row| line_runs((0..9).map(|column| transformed_shades[row * 9 + column])))
+                    .collect();
+                *columns = (0..9)
+                    .map(|column| line_runs((0..9).map(|row| transformed_shades[row * 9 + column])))
+                    .collect();
+            }
             AlternativeCages { cages } => {
                 for cage in &mut *cages {
                     self.unordered(&mut cage.cells);

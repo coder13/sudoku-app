@@ -237,7 +237,10 @@ async function coachPublication(puzzle, id, code) {
     await digest(normalizedDescription) === '5a81c40e9790e9877d160f43b0bf70947717ea2cea43b9cd36a804abf53ec3a1'
   const tunnelThermometer = id === '7TN4' &&
     await digest(code) === 'e167c68aabc2b67cd4b7734b2f3554aae39696f5b21bc7fc138ce5906ef7260e'
-  const authoredRule = coachAuthoredRule(lines) ?? (tunnelThermometer ? 'tunnel-thermometer' : rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
+  const killerNonogram = id === '8wWe' && title === 'Killer Nonogram' &&
+    await digest(code) === 'd4375def708c88a6f60468f25c30cc6bfa8e7e4f92fe09b5a0d4fecc0d2a79a3' &&
+    await digest(normalizedDescription) === '13d3052cec60cff5433c08f176ee4ea7f2d90141660bd0c1c68c566da347ed8e'
+  const authoredRule = coachAuthoredRule(lines) ?? (killerNonogram ? 'killer-nonogram' : tunnelThermometer ? 'tunnel-thermometer' : rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
     : mirroredRenbans ? 'mirrored-renban' : neighborMatch ? 'neighbor-match'
       : sunnyEntropy ? 'entropy-window-groups' : aqreSnake ? 'aqre-snake' : xvEntropy ? 'xv-empty-cosmetic-cage'
         : aqrePlus ? 'aqre-plus' : reviewedArtwork ? 'reviewed-artwork'
@@ -811,6 +814,50 @@ const ambiguousLine = value => fields(value, {
   interpretations: list(oneOf('entropic', 'modular', 'parity-line'), 3, 3),
   exactly: integer(2, 2),
 }) && new Set(value.interpretations).size === 3
+const nonogramRuns = value => Array.isArray(value) && value.length <= 5 &&
+  value.every(length => Number.isInteger(length) && length >= 1 && length <= 9) &&
+  value.reduce((sum, length) => sum + length, value.length ? value.length - 1 : 0) <= 9
+const maskRuns = mask => {
+  const runs = []
+  let length = 0
+  for (let column = 0; column < 9; column++) {
+    if (mask & (1 << column)) length++
+    else if (length) { runs.push(length); length = 0 }
+  }
+  if (length) runs.push(length)
+  return runs
+}
+const lineMasks = runs => Array.from({ length: 512 }, (_, mask) => mask)
+  .filter(mask => JSON.stringify(maskRuns(mask)) === JSON.stringify(runs))
+function uniqueKillerNonogram(rows, columns) {
+  if (rows.length !== 9 || columns.length !== 9 || !rows.every(nonogramRuns) || !columns.every(nonogramRuns) ||
+    rows.flat().reduce((sum, run) => sum + run, 0) !== columns.flat().reduce((sum, run) => sum + run, 0)) return
+  const rowMasks = rows.map(lineMasks), columnMasks = columns.map(lineMasks)
+  if (rowMasks.some(masks => !masks.length) || columnMasks.some(masks => !masks.length)) return
+  const solutions = []
+  let visited = 0
+  const visit = (row, chosen, possibleColumns) => {
+    if (solutions.length > 1 || ++visited > 250_000) return
+    for (const mask of rowMasks[row]) {
+      const narrowed = possibleColumns.map((possible, column) => possible.filter(candidate =>
+        ((candidate >> row) & 1) === ((mask >> column) & 1)))
+      if (narrowed.some(possible => !possible.length)) continue
+      const next = [...chosen, mask]
+      if (row === 8) {
+        solutions.push(next.flatMap((line, currentRow) => Array.from({ length: 9 }, (_, column) =>
+          line & (1 << column) ? currentRow * 9 + column : -1).filter(cell => cell >= 0)))
+      } else visit(row + 1, next, narrowed)
+      if (solutions.length > 1 || visited > 250_000) return
+    }
+  }
+  visit(0, [], columnMasks)
+  return solutions.length === 1 && visited <= 250_000 ? solutions[0] : undefined
+}
+const killerNonogramRule = value => fields(value, {
+  type: oneOf('killer-nonogram'), rows: list(nonogramRuns, 9, 9), columns: list(nonogramRuns, 9, 9),
+  cellValues: text => typeof text === 'string' && /^[1-9]{81}$/.test(text), shadedCells: uniqueCells(1, 81),
+}) && value.shadedCells.every((cell, index) => !index || value.shadedCells[index - 1] < cell) &&
+  JSON.stringify(uniqueKillerNonogram(value.rows, value.columns)) === JSON.stringify(value.shadedCells)
 const aqreRule = value => fields(value, {
   type: oneOf('aqre'), kind: oneOf('snake', 'plus'), regions: list(aqreRegion, 1, 81),
   givenShades: list(shade => fields(shade, { cell, shade: oneOf('unshaded', 'shaded') }), 0, 81),
@@ -868,6 +915,7 @@ const ruleFields = {
   'consecutive-run': [{ cells: uniqueCells(2, 9) }, { color: clueColor, fromBulb: boolean }],
   'inside-grid': [{ rows: insideGridRows }],
   'killer-cages': [{ cages: list(value => fields(value, { cells, sum: integer(1, 45) }, { showSum: boolean }), 1) }, { coverGrid: boolean }],
+  'killer-nonogram': [{}],
   kropki: [{}, { consecutive: marks, ratioTwo: marks }],
   'non-consecutive': [{}, { except: pairs }],
   parity: [{ cells, parity: oneOf('odd', 'even') }],
@@ -885,6 +933,7 @@ const ruleFields = {
 const rule = value => {
   if (value?.type === 'labeled-dots') return numberedDotRule(value, 9)
   if (value?.type === 'aqre') return aqreRule(value)
+  if (value?.type === 'killer-nonogram') return killerNonogramRule(value)
   if (typeof value?.type !== 'string' || !Object.hasOwn(ruleFields, value.type)) return false
   const [required, optional] = ruleFields[value.type]
   if (!fields(value, { type: oneOf(value.type), ...required }, optional)) return false
@@ -1049,6 +1098,14 @@ function validChaosProgress(progress, data) {
 function validKurodokoProgress(progress, data) {
   const rules = data.variant?.puzzle?.rules
   const kurodokoRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'kurodoko') : []
+  const coloredGroupsRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'colored-groups') : []
+  const killerNonogramRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'killer-nonogram') : []
+  if (killerNonogramRules.length === 1 && kurodokoRules.length === 0 && coloredGroupsRules.length === 0) {
+    if (!fields(progress, { entries: value => typeof value === 'string' && /^[0-9]{81}$/.test(value) }, {
+      shades: value => typeof value === 'string' && /^[012]{81}$/.test(value) && /[12]/.test(value),
+    }) || [...progress.entries].some((digit, cell) => data.givens[cell] !== '0' && digit !== '0')) return false
+    return /[1-9]/.test(progress.entries) || typeof progress.shades === 'string' && /[12]/.test(progress.shades)
+  }
   if (kurodokoRules.length !== 1 || !fields(progress, {
     entries: value => typeof value === 'string' && /^0{81}$/.test(value),
     shades: value => typeof value === 'string' && /^[012]{81}$/.test(value) && /[12]/.test(value),

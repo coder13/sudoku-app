@@ -62,11 +62,17 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     : game.algebraic ? { rules: game.algebraic.rules } : undefined
   const isChaosConstruction = game.grid?.size === 6 && 'noRegions' in game.grid &&
     game.sized?.rules.some(rule => rule.type === 'chaos-construction')
-  const hasShadeRule = game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups') ?? false
+  const hasKillerNonogram = game.variant?.puzzle.rules?.some(rule => rule.type === 'killer-nonogram') ?? false
+  const hasShadeRule = game.variant?.puzzle.rules?.some(rule =>
+    rule.type === 'kurodoko' || rule.type === 'colored-groups' || rule.type === 'killer-nonogram') ?? false
   const shades = game.position.shades ?? '0'.repeat(game.givens.length)
   const hasShadeProgress = hasShadeRule && /[12]/.test(shades)
   const hasProgress = isChaosConstruction && (/[1-9]/.test(game.position.entries) || Object.keys(game.position.regionEdges ?? {}).length > 0)
-  const progress = hasShadeProgress ? {
+  const hasKillerNonogramProgress = hasKillerNonogram && (/[1-9]/.test(game.position.entries) || hasShadeProgress)
+  const progress = hasKillerNonogramProgress ? {
+    entries: game.position.entries,
+    ...(hasShadeProgress && { shades }),
+  } : hasShadeProgress ? {
     entries: '0'.repeat(game.givens.length), shades,
   } : hasProgress ? {
     entries: game.position.entries,
@@ -218,6 +224,19 @@ function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | u
     Boolean(rule && typeof rule === 'object' && rule.type === 'kurodoko' && Array.isArray(rule.clueCells))) : []
   const coloredGroupsRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'colored-groups' }> =>
     Boolean(rule && typeof rule === 'object' && rule.type === 'colored-groups' && Array.isArray(rule.clueCells))) : []
+  const killerNonogramRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'killer-nonogram' }> =>
+    Boolean(rule && typeof rule === 'object' && rule.type === 'killer-nonogram')) : []
+  if (killerNonogramRules.length === 1 && kurodokoRules.length === 0 && coloredGroupsRules.length === 0 &&
+    givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
+    const progress = value as Record<string, unknown>
+    const entries = progress.entries
+    const shades = progress.shades
+    if (!hasOnlyKeys(progress, ['entries', 'shades']) || typeof entries !== 'string' || !/^[0-9]{81}$/.test(entries) ||
+      [...entries].some((digit, cell) => givens[cell] !== '0' && digit !== '0') ||
+      shades !== undefined && (typeof shades !== 'string' || !/^[012]{81}$/.test(shades) || !/[12]/.test(shades)) ||
+      !/[1-9]/.test(entries) && !(typeof shades === 'string' && /[12]/.test(shades))) return false
+    return true
+  }
   const hasOneShadeRule = (kurodokoRules.length === 1 && coloredGroupsRules.length === 0) ||
     (coloredGroupsRules.length === 1 && kurodokoRules.length === 0)
   if (hasOneShadeRule && givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {

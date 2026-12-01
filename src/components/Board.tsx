@@ -24,6 +24,7 @@ import { activeHighlightDigit, type DigitHighlightMatch } from '../sudoku/highli
 import { DEFAULT_HIGHLIGHT_PREFERENCES, type HighlightPreferences } from '../sudoku/preferences'
 import type { PuzzleInputMode } from '../sudoku/puzzle-input-mode'
 import { DISJOINT_GROUPS_RULE, disjointGroupRuleIndices, regionMembership, variantHouseFillCells, type VariantRuleSectionId } from '../sudoku/variants'
+import { killerNonogramCages, killerNonogramShadeString } from '../sudoku/killer-nonogram'
 import { outsideClueLayout, type OutsideRuleSource } from '../sudoku/outside-clues'
 import { cellSelectionEdges } from '../sudoku/selection'
 import { WHISPERS_GUIDE_COUNTS, whispersGuideDigits, whispersLinkCounts } from '../sudoku/whispers-guide'
@@ -304,17 +305,31 @@ export function Board(props: BoardProps) {
   const hasAqre = variantRules?.some(rule => rule.type === 'aqre') ?? false
   const hasKurodoko = variantRules?.some(rule => rule.type === 'kurodoko') ?? false
   const hasColoredGroups = variantRules?.some(rule => rule.type === 'colored-groups') ?? false
-  const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups
+  const hasKillerNonogram = variantRules?.some(rule => rule.type === 'killer-nonogram') ?? false
+  const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups || hasKillerNonogram
   const onShade = onCellShade ?? onAqreShade
   const cellShades = savedCellShades ?? aqreShades
   const clipCells = fog && fog.cells.size < 81 ? fog.cells : undefined
   const drawingRules = useMemo(() => {
-    if (!clipCells || !fullPuzzle?.rules) return variantRules
-    if (!fullPuzzle.rules.some((rule) => rule.type === 'clone')) return fullPuzzle.rules
-    // Keep lettered Clone clues in the same order as the rules and hints.
-    const visibleClones = variantRules?.filter((rule) => rule.type === 'clone') ?? []
-    return [...fullPuzzle.rules.filter((rule) => rule.type !== 'clone'), ...visibleClones]
-  }, [clipCells, fullPuzzle?.rules, variantRules])
+    let rules = variantRules
+    if (clipCells && fullPuzzle?.rules) {
+      if (!fullPuzzle.rules.some((rule) => rule.type === 'clone')) rules = fullPuzzle.rules
+      else {
+        // Keep lettered Clone clues in the same order as the rules and hints.
+        const visibleClones = variantRules?.filter((rule) => rule.type === 'clone') ?? []
+        rules = [...fullPuzzle.rules.filter((rule) => rule.type !== 'clone'), ...visibleClones]
+      }
+    }
+    if (!rules) return undefined
+    const expandedRules: VariantRule[] = []
+    for (const rule of rules) {
+      expandedRules.push(rule)
+      if (rule.type === 'killer-nonogram' && cellShades === killerNonogramShadeString(rule)) {
+        expandedRules.push({ type: 'killer-cages', cages: killerNonogramCages(rule) })
+      }
+    }
+    return expandedRules
+  }, [cellShades, clipCells, fullPuzzle?.rules, variantRules])
   const cageCaptionOffsets = useMemo(() => new Map((authoredArtwork ?? []).flatMap(mark =>
     mark.type === 'cage-caption-offset' ? [[mark.cell, mark.offset] as const] : [])), [authoredArtwork])
   const linkCounts = useMemo(() => (whispersGuide && variantPuzzle ? whispersLinkCounts(variantPuzzle) : undefined), [whispersGuide, variantPuzzle])
@@ -923,7 +938,7 @@ export function Board(props: BoardProps) {
         {!badgeOnFrame && modeBadge}
       </div>
       {badgeOnFrame && modeBadge}
-      {hasShadeControls && (onShade || overlay?.visible) && <div className="cell-shade-controls" role="group" aria-label={`${hasColoredGroups ? 'Colored Groups' : hasKurodoko ? 'Kurodoko' : 'Aqre'} cell coloring`}
+      {hasShadeControls && (onShade || overlay?.visible) && <div className="cell-shade-controls" role="group" aria-label={`${hasKillerNonogram ? 'Killer Nonogram' : hasColoredGroups ? 'Colored Groups' : hasKurodoko ? 'Kurodoko' : 'Aqre'} cell shading`}
         inert={overlay?.visible}>
         <span>Mark cells:</span>
         {(['shaded', 'unshaded', 'unknown'] as const).map(shade => <button key={shade} type="button"

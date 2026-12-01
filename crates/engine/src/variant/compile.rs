@@ -143,6 +143,23 @@ impl VariantPuzzle {
                         return Err(VariantDefinitionError::IncompleteCages);
                     }
                 }
+                PuzzleRule::KillerNonogram {
+                    rows,
+                    columns,
+                    cell_values,
+                    shaded_cells,
+                } => {
+                    let cages = super::killer_nonogram::compile(
+                        rows,
+                        columns,
+                        cell_values,
+                        shaded_cells,
+                    )
+                    .map_err(|_| VariantDefinitionError::InvalidRule(index))?;
+                    for (cage_index, cage) in cages.iter().enumerate() {
+                        compiled.add_cage(cage, index, cage_index, &mut occupied_cages)?;
+                    }
+                }
                 PuzzleRule::AlternativeCages { cages } => {
                     for (cage_index, cage) in cages.iter().enumerate() {
                         let line = LineConstraint::compile_alternative_cage(

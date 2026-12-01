@@ -2,6 +2,7 @@ import { difficultyIndex } from './difficulty.ts'
 import type { Difficulty, VariantClueLayout, VariantGenerationRequest, VariantPuzzle, VariantRule } from './engine.ts'
 import seedBank from './variant-seeds.json' with { type: 'json' }
 import { clueDelta } from './outside-clues.ts'
+import { killerNonogramRuns } from './killer-nonogram.ts'
 import { quadrupleCells, WINDOKU_REGIONS, type PlayableVariant } from './variants.ts'
 
 export type VariantSeed = {
@@ -164,6 +165,12 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         case 'killer-cages':
           return { ...rule, cages: rule.cages.map((cage) => ({ ...cage, cells: cage.cells.map(cell),
             ...(cage.ignoredCells && { ignoredCells: cage.ignoredCells.map(cell) }) })) }
+        case 'killer-nonogram': {
+          const shadedCells = rule.shadedCells.map(cell).sort((a, b) => a - b)
+          const cellValues = Array<string>(81)
+          for (let index = 0; index < 81; index++) cellValues[cell(index)] = rule.cellValues[index]
+          return { ...rule, ...killerNonogramRuns(shadedCells), cellValues: cellValues.join(''), shadedCells }
+        }
         case 'row-indexer': return { ...rule, cells: rule.cells.map(cell) }
         case 'parity': case 'digit-restriction': case 'extra-house': case 'distinct-cells': case 'consecutive-run': return { ...rule, cells: rule.cells.map(cell) }
         case 'entropy-window-group': return { ...rule, cells: rule.cells.map(cell).sort((a, b) => a - b) as [number, number, number, number] }

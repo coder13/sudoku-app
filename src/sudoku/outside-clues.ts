@@ -3,13 +3,15 @@ import type { SizedConstraintRule, SizedOutsideTextRule } from './engine.ts'
 
 type CrustOutsideClue = { type: 'crust-clue'; direction: Direction; cells: readonly number[]; sum: number; crossed?: number }
 type UnknownSandwichClue = { type: 'unknown-sandwich'; direction: Direction; cells: readonly number[] }
+type ShadingNonogramClue = { type: 'killer-nonogram-clue'; axis: 'row' | 'column'; index: number; runs: readonly number[] }
 export type OutsideRule = Extract<VariantRule, { type: 'sandwich' | 'border-sum' | 'little-killer' | 'x-sum' | 'skyscrapers' | 'terrain-sandwich' }>
   | Extract<VariantRule, { type: 'digit-order' }>
   | UnknownSandwichClue
+  | ShadingNonogramClue
   | Extract<SizedConstraintRule, { type: 'nonogram' }>
   | SizedOutsideTextRule
   | CrustOutsideClue
-export type OutsideRuleSource = VariantRule | Extract<SizedConstraintRule, { type: 'sandwich' | 'nonogram' | 'x-sum' | 'outside-text' }> | CrustOutsideClue
+export type OutsideRuleSource = VariantRule | ShadingNonogramClue | Extract<SizedConstraintRule, { type: 'sandwich' | 'nonogram' | 'x-sum' | 'outside-text' }> | CrustOutsideClue
 const ORTHOGONAL_CLUES = {
   sandwich: { prefix: 'S', name: 'Sandwich' },
   'sandwich-region': { prefix: 'S', name: 'Sandwich' },
@@ -71,6 +73,8 @@ export function outsideClueLabel(rule: OutsideRule, size = 9) {
     const otherDigits = Array.from({ length: size }, (_, index) => index + 1).filter(digit => !rule.digits.includes(digit)).join(', ')
     return `Nonogram ${rule.axis} ${rule.index + 1}: selected digits ${digitGroup} form consecutive groups of lengths ${rule.runs.join(', ')}, separated by other digits ${otherDigits}.`
   }
+  if (rule.type === 'killer-nonogram-clue')
+    return `Killer Nonogram ${rule.axis} ${rule.index + 1}: shade groups of lengths ${rule.runs.join(', ')}, with unshaded cells between groups.`
   if (rule.type === 'crust-clue') {
     const side = rule.direction === 'south' ? 'top' : rule.direction === 'north' ? 'bottom'
       : rule.direction === 'east' ? 'left' : 'right'
@@ -136,6 +140,9 @@ export function outsideClueLayout(rules?: readonly OutsideRuleSource[], size = 9
   for (const rule of rules ?? []) {
     if (rule.type === 'sandwich-region') {
       expandedRules.push(...rule.clues.map(clue => ({ type: 'unknown-sandwich' as const, ...clue })))
+    } else if (rule.type === 'killer-nonogram') {
+      expandedRules.push(...rule.columns.map((runs, index) => ({ type: 'killer-nonogram-clue' as const, axis: 'column' as const, index, runs })))
+      expandedRules.push(...rule.rows.map((runs, index) => ({ type: 'killer-nonogram-clue' as const, axis: 'row' as const, index, runs })))
     } else {
       expandedRules.push(rule)
     }
@@ -163,7 +170,7 @@ export function outsideClueLayout(rules?: readonly OutsideRuleSource[], size = 9
       anchors.set(key, { lane: prior.lane + 1, extent })
       continue
     }
-    if (rule.type === 'nonogram') {
+    if (rule.type === 'nonogram' || rule.type === 'killer-nonogram-clue') {
       const key = `nonogram-${rule.axis}-${rule.index}`
       const prior = anchors.get(key) ?? { lane: 0, extent: 0 }
       const label = rule.runs.join(' ')

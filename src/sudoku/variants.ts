@@ -4,6 +4,7 @@ import { isHexColor } from './imported-colors.ts'
 import { isFogDefinition, FOG_RULE, type FogDefinition } from './fog.ts'
 import { DIFFICULTY_OPTIONS, currentDifficulty, difficultyOptionLabel, type DifficultyPreference } from './difficulty.ts'
 import type { Difficulty, SizedConstraintRule, VariantClueLayout, VariantHouse, VariantPuzzle, VariantRule } from './engine.ts'
+import { validKillerNonogramRule } from './killer-nonogram.ts'
 import { lineGroupMask } from './line-groups.ts'
 import { lineSkipsCells } from './line-geometry.ts'
 import { regionSumParts } from './region-sum.ts'
@@ -733,6 +734,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'product-arrow': ['type', 'circle', 'cells'],
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
+  'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
   'adjacent-total': ['type', 'cells', 'sum'],
@@ -960,6 +962,7 @@ function isPlayableRule(rule: VariantRule): boolean {
       Number.isInteger(cage.sum) && cage.sum >= 1 && cage.sum <= 45 &&
       (cage.showSum === undefined || typeof cage.showSum === 'boolean') && validIgnoredCells(cage.ignoredCells, cage.cells) &&
       cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
+    case 'killer-nonogram': return validKillerNonogramRule(rule)
     case 'alternative-cages': {
       if (!Array.isArray(rule.cages) || !rule.cages.length) return false
       const cages = rule.cages as readonly { cells: readonly number[]; sums: readonly [number, number] }[]
@@ -1086,6 +1089,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'consecutive-run': 'Consecutive Lines',
   diagonal: VARIANTS.diagonal.name,
   'killer-cages': VARIANTS['killer-cages'].name,
+  'killer-nonogram': 'Killer Nonogram',
   'anti-knight': VARIANTS['anti-knight'].name,
   thermometer: VARIANTS.thermometer.name,
   'slow-thermometer': PUZZLE_VARIANTS['slow-thermometer'].name,
@@ -1283,6 +1287,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'colored-groups':
         descriptions.push(PUZZLE_VARIANTS['colored-groups'].rule)
+        break
+      case 'killer-nonogram':
+        descriptions.push('Shade cells to match the row and column Nonogram clues. Each group of orthogonally connected shaded cells forms a Killer cage, and its total equals the printed small values in those cells.')
         break
       case 'renban':
         descriptions.push(PUZZLE_VARIANTS.renban.rule)

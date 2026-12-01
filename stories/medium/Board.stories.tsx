@@ -8,6 +8,7 @@ import { projectFogPuzzle } from '../../src/sudoku/fog'
 import { conflictsOf, enter, paintCandidates, valuesOf } from '../../src/sudoku/game'
 import { fiveJigsawForSeed, MINI_GRID, NINE_BOXLESS_GRID, SEVEN_BOXLESS_GRID, SIX_BOXLESS_GRID, type SizedGrid } from '../../src/sudoku/grid'
 import { decodeSudokuCoachPayload } from '../../src/sudoku/puzzle-import/sudoku-coach'
+import { killerNonogramShadeString } from '../../src/sudoku/killer-nonogram'
 import { coachNonogramRules } from '../../src/sudoku/coach-nonogram'
 import { coachSkyscrapersRules } from '../../src/sudoku/coach-skyscrapers'
 import { sizedGridName } from '../../src/sudoku/new-puzzle'
@@ -17,6 +18,7 @@ import { variantRuleDescriptions } from '../../src/sudoku/variants'
 import { decodeCoachSix, detectPuzzle } from '../../src/sudoku/puzzle-import.ts'
 import authoredLayers from '../../tests/fixtures/sudoku-coach-authored-layers.json'
 import coachNonogram from '../../tests/fixtures/sized-coach-nonogram.json'
+import coachKillerNonogram from '../../tests/fixtures/coach-killer-nonogram-8wWe.json'
 import coachSkyscrapers from '../../tests/fixtures/skyscrapers-coach-9W3o.json'
 import coachCrust from '../../tests/fixtures/sudoku-coach-crust.json'
 import coachTerrain from '../../tests/fixtures/coach-terrain.json'
@@ -146,6 +148,43 @@ export const ColoredGroupsShadingNarrow: Story = {
   render: () => <ColoredGroupsBoard />,
   decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
+
+function CoachKillerNonogramBoard({ finished = false }: { finished?: boolean }) {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  const [cellShades, setCellShades] = useState(() => '0'.repeat(81))
+  useEffect(() => {
+    void detectPuzzle(coachKillerNonogram.puzzleCode).then(setPuzzle)
+  }, [])
+  const rule = puzzle?.variant?.puzzle.rules?.find(rule => rule.type === 'killer-nonogram')
+  if (!puzzle || !rule || rule.type !== 'killer-nonogram') return <p>Loading the published Killer Nonogram…</p>
+
+  return <div>
+    <p>Shade cells to match the row and column clues. Once every shade is correct, the connected groups appear as Killer cages.</p>
+    <BoardExample variantPuzzle={puzzle.variant!.puzzle} givens={puzzle.givens}
+      values={finished ? puzzle.authoredSolution ?? puzzle.givens : puzzle.givens}
+      cellShades={finished ? killerNonogramShadeString(rule) : cellShades}
+      authoredArtwork={puzzle.authoredArtwork} selected={finished ? [] : [4]}
+      onCellShade={(cell, shade) => setCellShades(current => current.slice(0, cell) +
+        (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1))} />
+  </div>
+}
+
+export const CoachKillerNonogramUnfinished: Story = {
+  render: () => <CoachKillerNonogramBoard />,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('group', { name: 'Killer Nonogram cell shading' })
+    await expect(canvasElement.querySelectorAll('[data-killer-cage]').length).toBe(0)
+    const grid = canvasElement.querySelector('.board-body')
+    const controls = canvasElement.querySelector('.cell-shade-controls')
+    if (!grid || !controls) throw new Error('Killer Nonogram grid and shade controls must render')
+    await expect(controls.getBoundingClientRect().top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().bottom)
+  },
+}
+export const CoachKillerNonogramUnfinishedNarrow: Story = {
+  render: () => <CoachKillerNonogramBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
+}
+export const CoachKillerNonogramFinished: Story = { render: () => <CoachKillerNonogramBoard finished /> }
 
 function InvisibleRuleCellsBoard() {
   const givens = '0'.repeat(81)

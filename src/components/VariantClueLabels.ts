@@ -277,6 +277,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
             : `Killer cage at ${corner}, total ${sum}; this cell counts toward the cage rule`)
         }
         break
+      case 'killer-nonogram':
+        for (let row = 0; row < 9; row++) for (let column = 0; column < 9; column++) {
+          const cell = row * 9 + column
+          labels[cell].push(`Killer Nonogram printed value ${rule.cellValues[cell]} contributes to the total of its shaded group`)
+        }
+        break
       case 'alternative-cages':
         for (const { cells, sums } of rule.cages) {
           const corner = reference(Math.min(...cells))

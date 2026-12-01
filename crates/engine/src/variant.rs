@@ -12,6 +12,7 @@ mod compile;
 mod generation;
 pub(crate) mod global_entropy;
 mod kurodoko;
+mod killer_nonogram;
 mod lines;
 mod logical;
 mod pairs;
@@ -463,6 +464,17 @@ rules! {
         /// Require all cells to belong to a cage.
         #[cfg_attr(feature = "wasm-api", serde(default))]
         cover_grid: bool,
+    }
+    /// Derive distinct-digit Killer cages from a uniquely solved shading Nonogram.
+    KillerNonogram => "killer-nonogram" {
+        /// Shaded run lengths for each row.
+        rows: Vec<Vec<u8>>,
+        /// Shaded run lengths for each column.
+        columns: Vec<Vec<u8>>,
+        /// Small printed values used to sum each derived cage.
+        cell_values: String,
+        /// Row-major cells shaded by the unique clue solution.
+        shaded_cells: Vec<usize>,
     }
     /// Require each cage to use distinct digits with either of its two totals.
     AlternativeCages => "alternative-cages" {
