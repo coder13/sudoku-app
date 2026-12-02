@@ -1167,8 +1167,29 @@ export function readSudokuPadXSumDots(data: Record<string, unknown>) {
 export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const doubledClues = readDoubleTheCluesSudokuPad(data)
   if (doubledClues) return doubledClues
-  const sharedLittleKiller = readSharedLittleKillerSudokuPad(data, readQuadrupleOverlays)
-  if (sharedLittleKiller) return sharedLittleKiller
+  const sharedLittleKiller = readSharedLittleKillerSudokuPad(data)
+  if (sharedLittleKiller) {
+    const imported = readSizedRuleSudokuPad(sharedLittleKiller.data)
+    if (!imported?.sizedRules || !imported.grid) throw new Error('This SudokuPad puzzle has incomplete Little Killer clues.')
+    const solution = imported.authoredSolution
+    if (solution !== undefined) {
+      if (solution.length !== sharedLittleKiller.size ** 2 || !/^[1-9]+$/.test(solution)) {
+        throw new Error('The SudokuPad authored solution cannot verify its Little Killer clues.')
+      }
+      const digits = [...solution].map(Number)
+      const sumFor = (cells: readonly number[]) => cells.reduce((sum, cell) => sum + digits[cell]!, 0)
+      const unknownTotals = sharedLittleKiller.rays.filter(ray => ray.label === '?').map(ray => sumFor(ray.cells))
+      if (new Set(unknownTotals).size !== 1 || sharedLittleKiller.rays.some(ray =>
+        ray.sum !== undefined && ray.sum !== sumFor(ray.cells))) {
+        throw new Error('The SudokuPad authored solution does not match its Little Killer clues.')
+      }
+    }
+    return {
+      ...imported,
+      sizedRules: [...imported.sizedRules, ...sharedLittleKiller.rules],
+      authoredSolutionOnly: true as const,
+    }
+  }
   const fields = ['id', 'metadata', 'cages', 'cellSize', 'cells', 'regions', 'lines', 'underlays', 'overlays', 'arrows']
   const { cells, metadata, regions, cages, lines, underlays, overlays, arrows } = data
   if (Object.keys(data).some(key => !fields.includes(key)) ||

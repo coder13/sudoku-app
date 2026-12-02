@@ -72,6 +72,30 @@ test('imports the published puzzle from its SudokuPad link through the Worker', 
   ])
 })
 
+test('combines shared unknown totals with other supported rules without a title fingerprint', async () => {
+  const decoded = await import('../src/sudoku/sized-sudoku-pad.ts')
+  const payload = decoded.decodeSudokuPadPayload(fixture) as {
+    metadata: Record<string, unknown>
+    arrows: unknown[]
+    underlays: unknown[]
+  }
+  const clauses = String(payload.metadata.rules).split(/\n\s*\n/)
+  payload.metadata.title = 'Another published title'
+  payload.metadata.author = 'Another author'
+  payload.metadata.antiknight = true
+  delete payload.metadata.solution
+  payload.metadata.rules = [...clauses,
+    'Anti-Knight: Cells separated by a chess knight\'s move cannot contain the same digit.'].join('\n\n')
+
+  const imported = await detectPuzzle('scl' + lzString.compressToBase64(JSON.stringify(payload)))
+  assert.equal(imported.title, 'Another published title')
+  assert.equal(imported.sizedAuthor, 'Another author')
+  assert.ok(imported.sizedRules?.some(rule => rule.type === 'anti-knight'))
+  assert.ok(imported.sizedRules?.some(rule => rule.type === 'constraint-alternatives' &&
+    rule.family === 'shared-little-killer-total'))
+  assert.equal(imported.sizedRules?.filter(rule => rule.type === 'quadruple').length, 5)
+})
+
 test('uses the filled clues to identify the shared total in hints', async () => {
   const imported = await detectPuzzle(fixture)
   assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
