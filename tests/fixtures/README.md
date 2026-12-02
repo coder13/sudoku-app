@@ -30,6 +30,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-4x4-warm-up.scl` preserves FireTruckFuel's published [The warm-up](https://sudokupad.app/i0rhb8e13a). The 4×4 puzzle has one Quadruple, two Parity lines, and two Renban lines. Its test checks the published solution and save/share round-trip.
 
+`sudokupad-simply-arrows.scl` preserves Riccardo's published [Simply Arrows](https://sudokupad.app/1qsy5zo2ri). The 9×9 puzzle combines pill and circle arrows, white Kropki dots, and Dynamic Fog. Its test checks the legacy fog mask, all arrow and dot clues, the published solution, and save/share round-trip.
+
 `sudokupad-entropy-zigzag.scl` preserves Tinnifer's published [Entropy Zigzag (6×6)](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000NLI) at [ua0shvo1dt](https://sudokupad.app/ua0shvo1dt). It combines Anti-King, two Killer cages, one Entropic Line, and a white Kropki dot. The test checks the full rule set, authored solution, saved game, shared export, and published-link route.
 
 ## Sparse puzzles

@@ -72,6 +72,7 @@ const mountainClimbingCode = readFileSync(new URL('./fixtures/sudokupad-mountain
 const xSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-white-dots.scl', import.meta.url), 'utf8').trim()
 const blackXSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-black.scl', import.meta.url), 'utf8').trim()
 const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
+const simplyArrowsCode = readFileSync(new URL('./fixtures/sudokupad-simply-arrows.scl', import.meta.url), 'utf8').trim()
 const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
 const entropyZigzagCode = readFileSync(new URL('./fixtures/sudokupad-entropy-zigzag.scl', import.meta.url), 'utf8').trim()
 const afternoonSnackCode = readFileSync(new URL('./fixtures/sudokupad-mini-afternoon-snack.scl', import.meta.url), 'utf8').trim()
@@ -1062,4 +1063,99 @@ test('the published Dynamic Fog and German Whispers puzzle imports with its reve
     ...decoded,
     triggereffect: [{ trigger: { type: 'cellvalue', cell: 'r2c2' }, effect: { type: 'foglight', cells: 'r2c2r2c2' } }],
   }), /repeats a cell reference/)
+})
+
+test('the published Simply Arrows import keeps mixed arrows, Kropki dots, and Dynamic Fog', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/1qsy5zo2ri')
+    return Response.json({ code: simplyArrowsCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/1qsy5zo2ri')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Simply Arrows')
+  assert.equal(imported.sizedAuthor, 'Riccardo')
+  assert.equal(imported.givens, `${'0'.repeat(35)}7${'0'.repeat(45)}`)
+  assert.equal(imported.authoredSolution, '271498653689523714435176928964315287328647195157982436546239871893761542712854369')
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  const rules = imported.variant?.puzzle.rules ?? []
+  const arrows = rules.filter(rule => rule.type === 'arrow' || rule.type === 'pill-arrow')
+  assert.deepEqual(arrows, [
+    { type: 'pill-arrow', pill: [3, 12], cells: [2, 1, 0, 9, 18, 19, 20, 11, 10], fromTens: true },
+    { type: 'pill-arrow', pill: [30, 39], cells: [21, 22, 23, 14, 5, 4, 13], fromTens: true },
+    { type: 'pill-arrow', pill: [57, 66], cells: [49, 50, 41, 32, 31, 40], fromTens: true },
+    { type: 'arrow', circle: 59, cells: [58, 67] },
+    { type: 'arrow', circle: 76, cells: [77, 68] },
+    { type: 'arrow', circle: 60, cells: [69, 78] },
+    { type: 'arrow', circle: 80, cells: [71, 62, 52, 42, 33] },
+    { type: 'pill-arrow', pill: [25, 26], cells: [34, 43, 53, 44], fromTens: true },
+    { type: 'pill-arrow', pill: [45, 46], cells: [54, 55, 56], fromTens: true },
+  ])
+
+  const solution = imported.authoredSolution!
+  for (const arrow of arrows) {
+    const total = arrow.cells.reduce((sum, cell) => sum + Number(solution[cell]), 0)
+    const target = arrow.type === 'arrow' ? Number(solution[arrow.circle])
+      : Number(arrow.pill.map(cell => solution[cell]).join(''))
+    assert.equal(total, target, 'the published solution satisfies every arrow')
+  }
+  const kropki = rules.find(rule => rule.type === 'kropki')
+  assert.ok(kropki && kropki.type === 'kropki')
+  assert.deepEqual(kropki.consecutive?.pairs, [
+    [66, 67], [76, 77], [51, 52], [6, 7], [47, 56], [38, 47], [73, 74], [65, 74], [63, 72],
+  ])
+  assert.ok(kropki.consecutive?.pairs.every(([left, right]) =>
+    Math.abs(Number(solution[left]) - Number(solution[right])) === 1))
+
+  const fog = imported.variant?.fog
+  assert.deepEqual(fog?.initialCells, [
+    6, 7, 8, 15, 16, 17, 24, 25, 26, 27, 28, 29, 33, 34, 35, 36, 37, 38, 42, 43, 44, 45, 46, 47,
+    51, 52, 53, 54, 55, 56, 60, 61, 62, 63, 64, 65, 69, 70, 71, 72, 73, 74, 78, 79, 80,
+  ])
+  assert.equal(fog?.revealTriggers?.length, 87)
+  assert.ok(imported.variant)
+
+  const game = makeGame('sudokupad-simply-arrows', imported.title!, imported.givens, 'imported')
+  game.variant = { ...imported.variant!, solution: imported.authoredSolution! }
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.variant, game.variant)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.variant?.puzzle.rules, rules)
+  assert.deepEqual(shared.variant?.fog, fog)
+
+  const { sqlite, fetcher: workerFetch } = syncDatabase()
+  try {
+    const definition = {
+      version: 1,
+      title: imported.title,
+      givens: imported.givens,
+      variant: {
+        id: imported.variant!.id,
+        puzzle: { version: 1, givens: imported.givens, rules },
+        fog,
+      },
+    }
+    const created = await workerFetch('/api/v1/shares', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(definition),
+    })
+    assert.equal(created.status, 201, await created.clone().text())
+    const { id } = await created.json() as { id: string }
+    const reopened = await workerFetch(`/api/v1/shares/${id}`)
+    assert.equal(reopened.status, 200)
+    assert.deepEqual(await reopened.json(), JSON.parse(JSON.stringify(definition)))
+  } finally { sqlite.close() }
+
+  const decoded = decodeSudokuPadEnvelope(simplyArrowsCode) as Record<string, unknown>
+  const cages = decoded.cages as { cells: number[][]; value: string }[]
+  assert.throws(() => readClassicSudokuPad({
+    ...decoded,
+    cages: [{ ...cages[0], cells: [...cages[0].cells, cages[0].cells[0]] }],
+  }), /repeats a cell/)
+  const metadata = decoded.metadata as { rules: string }
+  assert.throws(() => readClassicSudokuPad({
+    ...decoded,
+    metadata: { ...decoded.metadata as object, rules: metadata.rules.replace('only three red arrows', 'only two red arrows') },
+  }), /authored rules this importer cannot verify/)
 })

@@ -772,11 +772,8 @@ export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[],
 }
 
 /** Import SudokuPad arrows whose rounded pill spans two or three ordered cells. */
-export function readSudokuPadPillArrowGeometry(arrows: unknown, overlays: unknown[], size: number) {
-  if (!Array.isArray(arrows) || !arrows.length || arrows.length > 128 || !Array.isArray(overlays) || overlays.length > 256) {
-    throw new Error('This SudokuPad Pill Arrow is missing its pill or shaft.')
-  }
-  const capsules = overlays.flatMap((overlay, index) => {
+function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number) {
+  return overlays.flatMap((overlay, index) => {
     if (!record(overlay) || overlay.rounded !== true || typeof overlay.width !== 'number' ||
       typeof overlay.height !== 'number' || overlay.width === overlay.height) return []
     const allowed = ['center', 'width', 'height', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'borderSize', 'thickness', 'color', 'stroke']
@@ -811,6 +808,13 @@ export function readSudokuPadPillArrowGeometry(arrows: unknown, overlays: unknow
     }
     return [{ index, cells, color: overlay.borderColor.toLowerCase() }]
   })
+}
+
+export function readSudokuPadPillArrowGeometry(arrows: unknown, overlays: unknown[], size: number) {
+  if (!Array.isArray(arrows) || !arrows.length || arrows.length > 128 || !Array.isArray(overlays) || overlays.length > 256) {
+    throw new Error('This SudokuPad Pill Arrow is missing its pill or shaft.')
+  }
+  const capsules = readSudokuPadPillArrowCapsules(overlays, size)
   if (!capsules.length) throw new Error('This SudokuPad Pill Arrow is missing its capsule.')
   const usedCapsules = new Set<number>()
   const pathCells = new Set<number>()
@@ -852,6 +856,62 @@ export function readSudokuPadPillArrowGeometry(arrows: unknown, overlays: unknow
   if (usedCapsules.size !== capsules.length) throw new Error('A SudokuPad Pill Arrow capsule is missing its shaft.')
   const used = new Set(capsules.map(capsule => capsule.index))
   return { paths, unused: overlays.filter((_, index) => !used.has(index)) }
+}
+
+/** Import a source that mixes rounded pill heads with single-cell arrow bulbs. */
+export function readSudokuPadMixedArrowGeometry(arrows: unknown, overlays: unknown[], size: number,
+  oneArrowPerCircle = false) {
+  if (!Array.isArray(arrows) || !arrows.length || arrows.length > 128 || !Array.isArray(overlays) || overlays.length > 256) {
+    throw new Error('This SudokuPad export has invalid mixed arrows.')
+  }
+  const capsules = readSudokuPadPillArrowCapsules(overlays, size)
+  const capsuleIndexes = new Set(capsules.map(capsule => capsule.index))
+  const pillOverlays = overlays.filter((_, index) => capsuleIndexes.has(index))
+  const circleOverlays = overlays.filter((_, index) => !capsuleIndexes.has(index))
+  const circles = readArrowCircles(circleOverlays)
+  const pillArrows: { index: number; arrow: unknown }[] = []
+  const circleArrows: { index: number; arrow: unknown }[] = []
+
+  arrows.forEach((arrow, index) => {
+    if (!record(arrow) || !Array.isArray(arrow.wayPoints) || arrow.wayPoints.length < 2 ||
+      !isPoint(arrow.wayPoints[0]) || typeof arrow.color !== 'string') {
+      throw new Error('This SudokuPad export has an unsupported mixed arrow.')
+    }
+    const start = arrow.wayPoints[0]
+    const color = arrow.color.toLowerCase()
+    const pillMatches = capsules.filter(capsule => capsule.color === color && capsule.cells.some(cell =>
+      Math.hypot(start[0] - Math.floor(cell / size) - .5, start[1] - cell % size - .5) <= .48))
+    const nearbyCircles = circles.filter(circle =>
+      Math.hypot(start[0] - circle.center[0], start[1] - circle.center[1]) <= circle.radius + .035)
+    const matchingCircles = nearbyCircles.filter(circle => circle.color === color)
+    const circleMatches = matchingCircles.length ? matchingCircles : nearbyCircles
+    if (pillMatches.length && circleMatches.length) {
+      throw new Error('This SudokuPad arrow has more than one possible bulb.')
+    }
+    if (pillMatches.length === 1) pillArrows.push({ index, arrow })
+    else if (circleMatches.length === 1) circleArrows.push({ index, arrow })
+    else throw new Error('Each SudokuPad arrow must start at exactly one matching bulb.')
+  })
+  if (!pillArrows.length || !circleArrows.length) throw new Error('This SudokuPad export does not mix pill and circle arrows.')
+
+  const pillParsed = readSudokuPadPillArrowGeometry(pillArrows.map(item => item.arrow), pillOverlays, size)
+  const circleParsed = readSudokuPadArrowGeometry(circleArrows.map(item => item.arrow), circleOverlays, size)
+  if (oneArrowPerCircle) {
+    const circleCells = circleParsed.paths.map(path => path.circle)
+    if (circleCells.length !== circles.length || new Set(circleCells).size !== circleCells.length) {
+      throw new Error('Each SudokuPad arrow circle must have exactly one outgoing arrow.')
+    }
+  }
+
+  const paths = new Map<number, { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number];
+    cells: number[]; fromTens?: boolean; fromHundreds?: boolean } | { type: 'arrow'; circle: number; cells: number[] }>()
+  pillArrows.forEach((item, index) => paths.set(item.index, pillParsed.paths[index]))
+  circleArrows.forEach((item, index) => paths.set(item.index, { type: 'arrow', ...circleParsed.paths[index] }))
+  const unusedCircleOverlays = new Set(circleParsed.unused)
+  return {
+    paths: arrows.map((_, index) => paths.get(index)!),
+    unused: overlays.filter((overlay, index) => !capsuleIndexes.has(index) && unusedCircleOverlays.has(overlay)),
+  }
 }
 
 function readArrows(arrows: unknown, overlays: unknown[], size: number, maxShaftLength = size) {

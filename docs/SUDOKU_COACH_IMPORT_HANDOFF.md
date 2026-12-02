@@ -340,6 +340,14 @@ The published [Entropy Zigzag (6×6)](https://logic-masters.de/Raetselportal/Rae
 
 The regression imports the published link and raw SCL export, checks every rule and the authored solution, then verifies save/reload and shared export.
 
+## 9×9 SudokuPad Simply Arrows
+
+The published [Simply Arrows](https://sudokupad.app/1qsy5zo2ri) by Riccardo uses a standard 9×9 grid, five two-cell pill arrows, four circle arrows, nine white Kropki dots, and Dynamic Fog.
+
+The source has one given and an authored solution. Each arrow head has one outgoing arrow. Three red shafts match the source note. The export stores 36 hidden cells in a `Foglight` cage and has 87 reveal triggers.
+
+The importer converts the hidden cells to the initial visible set. It checks each arrow path and Kropki pair against the published solution. The regression checks Worker import, save/reload, sharing, and fog data. Duplicate fog cells and changed arrow notes reject the import.
+
 ## Takeover notes
 
 The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`

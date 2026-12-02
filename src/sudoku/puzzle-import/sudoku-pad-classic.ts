@@ -1,7 +1,7 @@
 import type { VariantRule } from '../engine.ts'
 import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
-import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -347,7 +347,54 @@ function germanWhispersDifference(clause: string) {
 }
 
 function isDynamicFogDescription(clause: string) {
-  return /^The grid is covered in dynamic fog\. Entering a correct digit will clear fog in an unknown number of other cells in the grid\. No guessing is necessary to complete this puzzle\.?$/i.test(clause)
+  return /^The grid is covered in dynamic fog\. Entering a correct digit will clear fog in an unknown number of other cells in the grid\. No guessing is necessary to complete this puzzle\.?$/i.test(clause) ||
+    /^Shaded cells are hidden\. When a cell is filled with the correct digit it may reveal other shaded cells\. No guessing is required\.?$/i.test(clause)
+}
+
+function normalizeClassicRuleHeadings(clauses: string[]) {
+  const normalized: string[] = []
+  for (let index = 0; index < clauses.length; index++) {
+    const clause = clauses[index]
+    const detail = clauses[index + 1]
+    if (index === 0 && clause === '🔲 Normal 9×9 sudoku rules apply:' &&
+      detail === 'Place the digits 1–9 in every row, column, and 3×3 box.') {
+      normalized.push('Normal 9x9 sudoku rules apply.')
+      index++
+    } else if (clause === '➶ Arrows:' &&
+      /^Digits along an arrow sum to the digit in the attached circle \(Digits on arrow['’]s circle are read left to right, top to bottom\)\.$/i.test(detail ?? '')) {
+      normalized.push('SudokuPad mixed pill and circle arrows.')
+      index++
+    } else if (clause === '⚪ White Kropki dots:' &&
+      /^A white dot between cells means the digits are consecutive\. Not all dots are shown\.$/i.test(detail ?? '')) {
+      normalized.push('Kropki: Two digits separated by a white dot are consecutive.')
+      index++
+    } else if (clause === '🌫️ Dynamic Fog of War:' && isDynamicFogDescription(detail ?? '')) {
+      normalized.push('Dynamic fog:', detail!)
+      index++
+    } else normalized.push(clause)
+  }
+  return normalized
+}
+
+function readFogMaskCage(cages: unknown, hasDynamicFog: boolean) {
+  if (!Array.isArray(cages)) return undefined
+  const indexes = cages.flatMap((cage, index) => record(cage) && cage.value === 'Foglight' ? [index] : [])
+  if (!indexes.length) return undefined
+  if (!hasDynamicFog || indexes.length !== 1) return reject('This SudokuPad export has an unsupported fog mask.')
+  const [index] = indexes
+  const marker = cages[index]
+  if (!record(marker) || Object.keys(marker).some(key => key !== 'cells' && key !== 'value') ||
+    !Array.isArray(marker.cells) || marker.cells.length === 0 || marker.cells.length >= 81) {
+    return reject('This SudokuPad export has an invalid fog mask.')
+  }
+  const hidden = marker.cells.map(cellIndex)
+  if (new Set(hidden).size !== hidden.length) return reject('This SudokuPad fog mask repeats a cell.')
+  const hiddenCells = new Set(hidden)
+  return {
+    initialCells: Array.from({ length: 81 }, (_, cell) => cell).filter(cell => !hiddenCells.has(cell))
+      .map(cell => [Math.floor(cell / 9), cell % 9]),
+    cages: cages.filter((_, cageIndex) => cageIndex !== index),
+  }
 }
 
 function readColoredGroupCircles(overlays: unknown) {
@@ -397,7 +444,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   const givens = readGivens(data.cells)
   readRegions(data.regions)
   const rulesText = Array.isArray(data.metadata.rules) ? data.metadata.rules.join('\n') : data.metadata.rules as string
-  const clauses = rulesText.trim().split(/\n+/).map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const rawClauses = rulesText.trim().split(/\n+/).map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const clauses = normalizeClassicRuleHeadings(rawClauses)
   if (!clauses.length || !BASE_RULE.test(clauses[0])) return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   const rules: VariantRule[] = []
   const hasColoredGroups = coloredGroupsRuleClauses(clauses.slice(1))
@@ -423,11 +471,19 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasAverageArrow = false
   let hasProductArrow = false
   let hasPillArrows = false
+  let hasMixedPillAndCircleArrows = false
+  let hasOneArrowPerCircleNote = false
   for (const clause of clauses.slice(1)) {
     if (/^Dynamic fog:?$/i.test(clause) && !hasDynamicFog) {
       hasDynamicFog = true
     } else if (isDynamicFogDescription(clause) && !hasDynamicFogDescription) {
       hasDynamicFogDescription = true
+    } else if (clause === 'SudokuPad mixed pill and circle arrows.' && !hasPillArrows) {
+      hasPillArrows = true
+      hasMixedPillAndCircleArrows = true
+    } else if (/^⚠️ Note: There are only three red arrows and each circle has exactly one arrow leading out of it\.$/i.test(clause) &&
+      !hasOneArrowPerCircleNote) {
+      hasOneArrowPerCircleNote = true
     } else if (/^German Whispers:?$/i.test(clause) && !hasGermanWhispersHeading) {
       hasGermanWhispersHeading = true
       // The next clause contains the line rule and its minimum difference.
@@ -480,12 +536,18 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
   }
-  const hasFogData = data.foglight !== undefined || data.triggereffect !== undefined
+  if (hasMixedPillAndCircleArrows !== hasOneArrowPerCircleNote) {
+    return reject('This SudokuPad export has inconsistent mixed arrow rules.')
+  }
+  const fogMask = readFogMaskCage(data.cages, hasDynamicFog)
+  if (fogMask && data.foglight !== undefined) return reject('This SudokuPad export has conflicting dynamic fog data.')
+  const foglight = fogMask?.initialCells ?? data.foglight
+  const hasFogData = foglight !== undefined || data.triggereffect !== undefined
   if (hasDynamicFog !== hasDynamicFogDescription || hasDynamicFog !== hasFogData ||
-    hasFogData && (data.foglight === undefined || data.triggereffect === undefined)) {
+    hasFogData && (foglight === undefined || data.triggereffect === undefined)) {
     return reject('This SudokuPad export has inconsistent dynamic fog rules and data.')
   }
-  const fog = hasDynamicFog ? readSudokuPadFog(data.foglight, data.triggereffect) : undefined
+  const fog = hasDynamicFog ? readSudokuPadFog(foglight, data.triggereffect) : undefined
   if (hasGermanWhispersHeading !== (germanWhispersMinDifference !== undefined)) {
     return reject('This SudokuPad export has inconsistent German Whispers rules and paths.')
   }
@@ -498,9 +560,19 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
       return reject('This SudokuPad Pill Arrow is missing its capsule.')
     }
-    const parsed = readSudokuPadPillArrowGeometry(data.arrows, data.overlays, 9)
-    rules.push(...parsed.paths)
-    remainingOverlays = parsed.unused
+    if (hasMixedPillAndCircleArrows) {
+      if (!Array.isArray(data.arrows) || data.arrows.filter(arrow => record(arrow) && typeof arrow.color === 'string' &&
+        arrow.color.toLowerCase() === '#f33d12ff').length !== 3) {
+        return reject('This SudokuPad puzzle needs exactly three red arrows.')
+      }
+      const parsed = readSudokuPadMixedArrowGeometry(data.arrows, data.overlays, 9, hasOneArrowPerCircleNote)
+      rules.push(...parsed.paths)
+      remainingOverlays = parsed.unused
+    } else {
+      const parsed = readSudokuPadPillArrowGeometry(data.arrows, data.overlays, 9)
+      rules.push(...parsed.paths)
+      remainingOverlays = parsed.unused
+    }
   } else if (hasAverageArrow || hasProductArrow) {
     if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
       return reject(`This SudokuPad ${hasProductArrow ? 'Product Arrow' : 'Average Arrow'} is missing its circle.`)
@@ -578,8 +650,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (!hasAverageArrow && !hasProductArrow && !hasPillArrows && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
-  if (hasKillerCages) rules.push(readCages(data.cages))
-  else if (data.cages !== undefined && (!Array.isArray(data.cages) || data.cages.length)) {
+  const sourceCages = fogMask?.cages ?? data.cages
+  if (hasKillerCages) rules.push(readCages(sourceCages))
+  else if (sourceCages !== undefined && (!Array.isArray(sourceCages) || sourceCages.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   const imported = makeImportedPuzzle(givens, rules, undefined, fog)
