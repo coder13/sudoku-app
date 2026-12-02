@@ -111,12 +111,15 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
-- Tracks 131 preserved Coach source codes, including three explicit rejection
+- Tracks 132 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
+- Imports Sudoku Coach [3-line Puzzle](https://sudoku.coach/en/s/H8Fe). The
+  German Whispers, Entropic, and Region Sum paths remain separate rules. Its
+  reviewed export fingerprint supplies the published completion for Preview.
 
 ## Verification
 
-- The Coach import/Preview suite covers 131 source codes, whole-import
+- The Coach import/Preview suite covers 132 source codes, whole-import
   rejection controls, public sharing/reopen paths, and unknown-field mutation
   checks. Its first full run found that 9J9J exhausted Preview's search limit
   and that the share Worker rejected its rule. The importer now provides the

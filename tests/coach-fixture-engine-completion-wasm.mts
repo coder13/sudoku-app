@@ -41,7 +41,7 @@ function coachProgress(givens: string, solution: string) {
 }
 
 test('published Sudoku Coach completions pass the Rust engine with every imported rule combination', async () => {
-  assert.equal(sources.size, 84)
+  assert.equal(sources.size, 85)
   const standaloneSeen = new Set<string>()
   let checked = 0, transformedChecks = 0
 
@@ -114,8 +114,8 @@ test('published Sudoku Coach completions pass the Rust engine with every importe
     checked++
   }
 
-  assert.equal(checked, 81)
-  assert.equal(transformedChecks, 488)
+  assert.equal(checked, 82)
+  assert.equal(transformedChecks, 496)
   assert.deepEqual([...standaloneSeen].sort(), [...standaloneCoachSolutionSources].sort())
 })
 
@@ -160,7 +160,7 @@ test('every published Coach combination has order-independent candidate propagat
     }
     checked++
   }
-  assert.equal(checked, 61)
+  assert.equal(checked, 62)
 })
 
 test('published 9 × 9 Coach combinations compose with solution-valid Odd and Even rules', async () => {
@@ -210,7 +210,7 @@ test('published 9 × 9 Coach combinations compose with solution-valid Odd and Ev
     checked++
   }
 
-  assert.equal(checked, 61)
+  assert.equal(checked, 62)
 })
 
 test('the published Every Constraint combination compiles and propagates in the Rust engine', async () => {
@@ -345,7 +345,7 @@ test('every published Coach combination detects an inconsistent digit-restrictio
       `${source.references[0]}: disjoint circle/square restrictions intersect to no digit at cell ${cell}`)
     checked++
   }
-  assert.equal(checked, 61)
+  assert.equal(checked, 62)
 })
 
 test('zero-given published Coach Bento needs Global Entropy and labeled dots for uniqueness', async () => {

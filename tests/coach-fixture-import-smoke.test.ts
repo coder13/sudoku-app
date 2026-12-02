@@ -123,7 +123,7 @@ const expectedRejections = new Map([
 ])
 
 test('every preserved raw Coach fixture imports or matches its explicit unsupported control', async () => {
-  assert.equal(codes.size, 131)
+  assert.equal(codes.size, 132)
   const rejected = new Set<string>()
 
   for (const [code, source] of [...codes].sort(([, left], [, right]) => left.localeCompare(right))) {
@@ -198,7 +198,19 @@ test('SCv7 Coach solution sources preserve authored data with an appended soluti
       assert.ok(count > 0, `${source.references.join(', ')}: existing ${mark.relation} marker must survive`)
       markCounts.set(key, count - 1)
     }
-    assert.deepEqual(withoutCoachDotRules(combined), withoutCoachDotRules(rewritten),
+    const threeLineSourceMapping = source.references.some(reference => reference.includes('coach-3line-H8Fe.json'))
+    if (threeLineSourceMapping) {
+      assert.equal(combined.title, undefined, 'changing the export invalidates the source-specific title')
+      assert.equal(combined.authoredSolution, undefined, 'changing the export invalidates its source-specific completion')
+      assert.equal(combined.authoredSolutionOnly, undefined, 'changing the export invalidates its source-specific completion flag')
+    }
+    const withoutThreeLineSourceMapping = (value: unknown) => {
+      const normalized = withoutCoachDotRules(value)
+      if (!threeLineSourceMapping || !isRecord(normalized)) return normalized
+      const { title: _title, authoredSolution: _solution, authoredSolutionOnly: _solutionOnly, ...authoredData } = normalized
+      return authoredData
+    }
+    assert.deepEqual(withoutThreeLineSourceMapping(combined), withoutThreeLineSourceMapping(rewritten),
       `${source.references.join(', ')}: original clues, colors, and artwork must remain unchanged`)
     checked++
   }
@@ -365,7 +377,7 @@ test('K95q keeps its authored complete-black-dot rule with an appended Ratio com
 })
 
 test('all preserved published Coach links import the same rules as their raw exports', async ({ mock }) => {
-  assert.equal(publicCoachLinks.size, 85)
+  assert.equal(publicCoachLinks.size, 86)
   const authoredRules: Record<string, string> = {
     K95q: 'all-black-dots',
     '7rs9': 'line-colours',
@@ -519,7 +531,7 @@ test('preserved Coach exports reject unknown root, layer, setting, segment and p
       }
     }
   }
-  assert.equal(mutations, 7489)
+  assert.equal(mutations, 7502)
 })
 
 test('every preserved Coach Sudoku export survives public sharing and reopen', async () => {
