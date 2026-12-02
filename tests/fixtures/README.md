@@ -12,6 +12,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-6x6-quads-little-killers.scl` preserves Rail Man's [6x6 Quads and Little Killers](https://sudokupad.app/sg8fj7me1i). It keeps five Quadruple circles and three Little Killer clues that share an unknown total.
 
+`sudokupad-6x6-recliners.scl` preserves EvanB's published [Recliners (6×6)](https://sudokupad.app/63hju9uc0j) from [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000UZZ). Its regular 2×3 grid combines Anti-Knight with four Region Sum Lines. The regression checks the exact paths, published completion, and SudokuPad link.
+
 `sudokupad-maximum-effort.scl` preserves Chris Napolitano's published [Maximum Effort](https://sudokupad.app/qs53ivj39n). It has six standard Arrows, three Double Arrows, four German Whispers paths and one three-cell Killer cage. The test imports the published link and checks the authored completion against every rule.
 
 `sudokupad-6x6-variant-pack-thermo.scl` preserves TVDK's published [6x6 Thermo](https://sudokupad.app/mitbe9yf43) from the [6x6 Variant Pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RIQ). It has six ordered thermometers and an authored solution.
