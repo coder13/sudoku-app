@@ -1784,3 +1784,5 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 `sudokupad-morning-snack.scl` preserves gUBBLOR's published [Morning snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT7). Its 4×4 SudokuPad export has two circle arrows, an authored completion, and rule text that allows repeats along an arrow. The regression imports the published link and checks both arrow totals. [SudokuPad source](https://sudokupad.app/0huzg1afm9)
 
 `sudokupad-4x4-slow-sudoku.scl` preserves the published [4x4 slow sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000GAZ). It has six slow thermometers, with two pairs sharing bulb cells. The regression checks the published solution and all six ordered paths. [SudokuPad source](https://sudokupad.app/lfjhgr0z5v)
+
+`sudokupad-4x4-day-3-thermometers.scl` preserves SharpFox's published [Day 3: Thermometers](https://sudokupad.app/feu2753g2g). It has three ordered thermometers, two positive white Kropki dots, and an authored completion. The regression checks the public link and rejects a black dot because the source declares only white dots.
