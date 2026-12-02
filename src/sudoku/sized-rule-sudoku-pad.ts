@@ -1240,6 +1240,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   // SudokuPad's generic lines and circles are drawing primitives. The rules
   // text identifies what they mean, and the bulb determines direction.
   const base = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once each)? in every row, column,? and (\d+)[x×](\d+) box\.?$/i.exec(rulesText[0])
+  const normalBoxBase = /^Normal (\d+)[x×](\d+) sudoku: Place the digits 1\s*[–-]\s*(\d+) in every row, column, and box\.$/i.exec(rulesText[0])
   const classicBase = grid === CLASSIC_GRID && /^Normal sudoku rules apply\.$/i.test(rulesText[0])
   const plainBoxBase = /^Place the digits 1\s*[–-]\s*(\d+) in the grid so they each appear exactly once in every row, column and box\.$/i.exec(rulesText[0])
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
@@ -1254,7 +1255,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const authoredSizedBase = /^Normal (\d+)[x×](\d+) sudoku rules apply: In every row, column and (?:in )?(?:(\d+)[x×](\d+) )?every box the digits from 1 to (\d+) have to appear at ?least once\.$/i.exec(rulesText[0])
   const clauses = (zeroBase ? rulesText.filter(Boolean) : rulesText.slice(1))
     .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause))
-  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
+  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Thermometers: Digits strictly increase in value along a thermometer, starting from the bulb end|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
   const compactThermometer = /^THERMOMETER - Digits increase in value along a thermometer, starting from the bulb end\.(?: They don't have to be adjacent, for example 1-3-4 or 2-4 would be just fine\.)?$/i
   const slowThermometer = /^(?:Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease|Along SLOW thermometers, digits stay the same or increase as they move away from the bulb)\.$/i
   const renban = /^(?:Digits along a pink line form a set of non-repeating consecutive digits in any order|Renban: purple lines must contain a set of consecutive digits in any order|Digits on a PINK line must form a consecutive series but can appear in any order)\.$/i
@@ -1281,13 +1282,13 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
-  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb|Arrows: the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?)\.$/i
+  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb|Arrows: the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows: Digits along an arrow's path sum to the value indicated on said arrow's circled cell)\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
   const fallingRocks = /^Falling Rocks: Digits separated by grey rocks must sum to 5\.$/i
   const shadedNoRepeat = /^(?:Digits cannot repeat with a shaded region|Digits cannot repeat within a [a-z]+ shaded area)\.$/i
   const shadedNoRepeatCount = clauses.filter(clause => shadedNoRepeat.test(clause)).length
   const authoredShadedRegions = shadedNoRepeatCount === 1
-  const quadruple = /^(?:The four digits in the large white circle must appear in the four cells touching the circle|Quads: Digits in a white circle must appear in a square touching that circle|A digit in a circle must appear in one of the four cells the circle touches)\.$/i
+  const quadruple = /^(?:The four digits in the large white circle must appear in the four cells touching the circle|Quads: Digits in a white circle must appear in a square touching that circle|A digit in a circle must appear in one of the four cells the circle touches|Quadruples: Digits appearing in circles placed on grid intersections must appear in the surrounding cells\. If a digit appears in a circle more than once, it appears in the surrounding cells more than once)\.$/i
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
   const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
@@ -1382,7 +1383,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const multiColorPalindrome = /^Lines are palindromes\. Digits must read the same from both ends of a palindrome\. Different color lines are different palindromes\.$/i
   const multiColorPalindromeCount = clauses.filter(clause => multiColorPalindrome.test(clause)).length
   const authoredMultiColorPalindrome = multiColorPalindromeCount === 1
-  const parityLine = /^(?:Parity lines?: (?:along a red line, adjacent digits|adjacent digits on the (?:the )?red line) must alternate between odd and even(?: digits)?|Colored lines: Digits must alternate between odd and even as you move along a RED line from one end to the other)\.$/i
+  const parityLine = /^(?:Parity lines?: (?:along a red line, adjacent digits|adjacent digits on the (?:the )?red line) must alternate between odd and even(?: digits)?|Parity Lines: Digits along a red line alternate between odd and even|Colored lines: Digits must alternate between odd and even as you move along a RED line from one end to the other)\.$/i
   const evenZipper = /^Zipper(?: Lines)?: Digits an equal distance to the circled center of a line sum to the same total\.$/i
   const squareDigitRule = /^S: The top-left corner contains a square digit \(1 or 4\)\.$/i
   const regionSumCompanion = /^Region Sum Lines: Box borders divide lines into segments with equal sums\.$/i
@@ -1469,6 +1470,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     ? Number(plainBoxBase[1]) === size && 'boxRows' in grid && 'boxColumns' in grid
     : explicitNoRepeatBase
     ? explicitNoRepeatBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
+    : normalBoxBase
+    ? normalBoxBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
     : Number(markedDiagonalBase?.[1]) === size || Number(compactBase?.[1]) === size || Number(shortBase?.[1]) === size && Number(shortBase?.[2]) === size ||
       Number(semicolonBase?.[1]) === size && Number(semicolonBase?.[2]) === size ||
       Number(authoredSizedBase?.[1]) === size && Number(authoredSizedBase?.[2]) === size && Number(authoredSizedBase?.[5]) === size &&

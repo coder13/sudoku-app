@@ -8,6 +8,7 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-group-theory.scl` preserves [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09). Its eight gray paths each satisfy exactly one of Renban, German Whispers or Equal-Sum. The line type is intentionally left unresolved, and the two loops keep their closing edge. The authored solution checks all rules during Import Preview and the test carries the imported definition through Play, save/reload and sharing.
 `sudokupad-simon.scl` preserves [Simon](https://sudokupad.app/t6j44ydzgr) by pieguy from [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000IRG). It keeps the source box layout, four colored line rules, two Kropki dots, and the authored completion.
+`sudokupad-6x6-quadruple-arrows-parity-thermometers.scl` preserves Gincal's [Double, Double, Toil and Trouble](https://sudokupad.app/xurpsi8h5e) from [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RFC). It keeps the 2 × 3 boxes, two arrows, one thermometer, two Parity Lines, and both Quadruple digit multisets. The regression validates the published solution.
 
 `sudokupad-maximum-effort.scl` preserves Chris Napolitano's published [Maximum Effort](https://sudokupad.app/qs53ivj39n). It has six standard Arrows, three Double Arrows, four German Whispers paths and one three-cell Killer cage. The test imports the published link and checks the authored completion against every rule.
 
