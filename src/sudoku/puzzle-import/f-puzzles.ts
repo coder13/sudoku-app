@@ -884,6 +884,30 @@ function fpJigsawArrows(value: unknown, size: number): SizedConstraintRule[] {
   return rules
 }
 
+function fpUsesBoxRegionDefaults(grid: unknown, size: 4 | 6) {
+  if (!Array.isArray(grid) || grid.length !== size) return false
+  const valid = (fallback: (cell: number) => number) => {
+    const regions: number[][] = Array.from({ length: size }, () => [])
+    let index = 0
+    for (const row of grid) {
+      if (!Array.isArray(row) || row.length !== size) return false
+      for (const cell of row) {
+        if (!record(cell)) return false
+        const label = cell.region === undefined ? fallback(index) : cell.region
+        if (typeof label !== 'number' || !Number.isInteger(label) || label < 0 || label >= size) return false
+        regions[label].push(index++)
+      }
+    }
+    return isJigsawGrid({ size, regions })
+  }
+  const rowRegionsValid = valid(cell => Math.floor(cell / size))
+  const boxGrid = size === 4
+    ? { size: 4, boxRows: 2, boxColumns: 2 } as const
+    : { size: 6, boxRows: 2, boxColumns: 3 } as const
+  const boxRegionsValid = valid(cell => gridRegionIndex(boxGrid, cell))
+  return !rowRegionsValid && boxRegionsValid
+}
+
 function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 | 7 | 8, labels: readonly unknown[], givens: string): ImportResult {
   const regions: number[][] = Array.from({ length: size }, () => [])
   for (const [cell, label] of labels.entries()) {
@@ -1278,6 +1302,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const defaultRowRegions = size === 3 || size === 5 || size === 7
   const jigsaw = defaultRowRegions || Boolean(fortressCells) || (size === 8 ? irregularEight
     : isJigsawSize(size) && (size !== 4 || !hasMiniBoxes(miniLabels)) && !regularSix)
+  const boxJigsawDefaults = jigsaw && (size === 4 || size === 6) &&
+    (Boolean(fortressCells) || fpUsesBoxRegionDefaults(data.grid, size))
   const eight = size === 8
   const fields = fortressCells
     ? new Set([...FPUZZLES_JIGSAW_FIELDS, 'maximum', 'disabledlogic'])
@@ -1334,11 +1360,11 @@ function fromFPuzzlesData(data: unknown): ImportResult {
           throw new Error(`This f-puzzles cell clue is not supported yet (${key}).`)
         }
       }
-      // F-Puzzles omits labels for the default regions: rows on 3×3, 5×5, and 7×7,
-      // and boxes on 4×4 and 6×6 Jigsaw grids.
+      // F-Puzzles omits labels for default regions. Keep row defaults on 3×3, 5×5, and 7×7.
+      // For 4×4 and 6×6 Jigsaw grids, infer boxes only when row defaults are invalid.
       const region = defaultRowRegions ? Math.floor(index / size)
-        : jigsaw && size === 4 ? gridRegionIndex({ size, boxRows: 2, boxColumns: 2 }, index)
-          : jigsaw && size === 6 ? gridRegionIndex({ size, boxRows: 2, boxColumns: 3 }, index)
+        : jigsaw && boxJigsawDefaults && size === 4 ? gridRegionIndex({ size: 4, boxRows: 2, boxColumns: 2 }, index)
+          : jigsaw && boxJigsawDefaults && size === 6 ? gridRegionIndex({ size: 6, boxRows: 2, boxColumns: 3 }, index)
             : jigsaw ? Math.floor(index / size)
               : mini ? Math.floor(index / 8) * 2 + Math.floor(index % 4 / 2)
                 : eight ? undefined : standardRegion(index)
