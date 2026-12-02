@@ -16,12 +16,13 @@ const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antikin
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line'])
-const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even'])
+const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'arrow', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
 const FP_JIGSAW_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_JIGSAW_ANTI_KNIGHT_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? anti-?knight sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_FORTRESS_DESCRIPTION = /^Fortress rules apply: Digits in gr[ae]y cells have to be larger than digits in neighboring white cells\.$/i
 const FP_JIGSAW_THERMOMETER = /^(?:Digits along a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb|Thermometer rules apply: The digits on a thermometer has to increase moving from the bulb to the tip)\.$/i
+const FP_JIGSAW_ARROW = /^Arrow rules apply: The digits on an arrow sum to the value of the digit in the circle of that arrow\.$/i
 const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adjacent|connected) cells may not sum to (\d{1,2})\.$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
@@ -691,9 +692,11 @@ function fpSuccessMessage(data: Record<string, unknown>) {
     Array.isArray(cage.cells) && cage.cells.length === 1 && cage.cells[0] === 'R1C1')
 }
 
+const FP_DISABLED_LOGIC = new Set(['tuples', 'pointing', 'fishes', 'wings', 'aic', 'contradictions'])
+
 function fpDisabledLogic(value: unknown) {
-  return value === undefined || Array.isArray(value) && value.length <= 1 &&
-    (value.length === 0 || value[0] === 'contradictions')
+  return value === undefined || Array.isArray(value) && value.length <= FP_DISABLED_LOGIC.size &&
+    value.every((option, index) => typeof option === 'string' && FP_DISABLED_LOGIC.has(option) && value.indexOf(option) === index)
 }
 
 function fpJigsawMetadata(data: Record<string, unknown>, hasAntiSum: boolean) {
@@ -844,6 +847,36 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
     ...(solution && { authoredSolution: solution }) }
 }
 
+function fpJigsawArrows(value: unknown, size: number): SizedConstraintRule[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
+  const rules: SizedConstraintRule[] = []
+  for (const arrow of value) {
+    if (!record(arrow) || Object.keys(arrow).some(key => key !== 'lines' && key !== 'cells') ||
+      !Array.isArray(arrow.cells) || arrow.cells.length !== 1 || !Array.isArray(arrow.lines) || !arrow.lines.length ||
+      arrow.lines.length > 128 || rules.length + arrow.lines.length > 128 ||
+      arrow.lines.some(line => !Array.isArray(line) || line.length < 2 || line.length > size ** 2)) {
+      throw new Error('This f-puzzles export has an invalid Arrow.')
+    }
+    const circle = fpCellIndex(arrow.cells[0], size)
+    for (const line of arrow.lines as unknown[][]) {
+      const path = line.map(cell => fpCellIndex(cell, size))
+      const startsAtCircle = path[0] === circle
+      const endsAtCircle = path[path.length - 1] === circle
+      const directedPath = startsAtCircle && !endsAtCircle ? path
+        : endsAtCircle && !startsAtCircle ? path.slice().reverse() : undefined
+      if (!directedPath || directedPath.slice(1).includes(circle) || new Set(directedPath).size !== directedPath.length ||
+        directedPath.some((cell, index) => index > 0 &&
+          Math.max(Math.abs(Math.floor(cell / size) - Math.floor(directedPath[index - 1] / size)),
+            Math.abs(cell % size - directedPath[index - 1] % size)) !== 1)) {
+        throw new Error('This f-puzzles export has an invalid Arrow path.')
+      }
+      rules.push({ type: 'arrow', circle, cells: directedPath.slice(1) })
+    }
+  }
+  return rules
+}
+
 function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 | 7 | 8, labels: readonly unknown[], givens: string): ImportResult {
   const regions: number[][] = Array.from({ length: size }, () => [])
   for (const [cell, label] of labels.entries()) {
@@ -858,6 +891,11 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
   const kropkiClauses = clauses.filter(clause => fpKropkiRuleset(clause)?.hasRules)
   const kropkiDeclarations = fpKropkiRuleset(kropkiClauses.join(' ')) ?? FP_NO_KROPKI_DECLARATIONS
   const rules: SizedConstraintRule[] = []
+  const arrowDeclarations = clauses.filter(clause => FP_JIGSAW_ARROW.test(clause))
+  if (arrowDeclarations.length > 1 || Boolean(arrowDeclarations.length) !== hasData(data.arrow)) {
+    throw new Error('This f-puzzles export has Arrow metadata that does not match its ruleset.')
+  }
+  rules.push(...fpJigsawArrows(data.arrow, size))
   const parityDeclarations = fpParityDeclarations(jigsawRuleClauses(data.ruleset).slice(1).join(' '))
   if (!parityDeclarations) throw new Error('This f-puzzles export has repeated Odd/Even rules text.')
   const parity = requireParityMetadata(data, size, parityDeclarations)
@@ -922,7 +960,7 @@ function knownJigsawRuleset(text: string, size: number) {
       !parity.remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
     const kropki = fpKropkiRuleset(clause)
     const kropkiClause = kropki?.hasRules && !kropki.remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
-    return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_DOTS.test(clause) || kropkiClause || FP_ROW_COLUMN_SUM.test(clause) ||
+    return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_DOTS.test(clause) || kropkiClause || FP_ROW_COLUMN_SUM.test(clause) ||
       FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined || parityClause
   })
 }
@@ -1284,10 +1322,11 @@ function fromFPuzzlesData(data: unknown): ImportResult {
           throw new Error(`This f-puzzles cell clue is not supported yet (${key}).`)
         }
       }
-      // On these Jigsaw grids, f-puzzles omits labels for the default row regions.
+      // F-Puzzles omits labels for the default regions: rows on 3×3, 5×5, and 7×7,
+      // and boxes on 4×4 and 6×6 Jigsaw grids.
       const region = defaultRowRegions ? Math.floor(index / size)
-        : jigsaw && fortressCells && size === 4 ? gridRegionIndex({ size, boxRows: 2, boxColumns: 2 }, index)
-          : jigsaw && fortressCells && size === 6 ? gridRegionIndex({ size, boxRows: 2, boxColumns: 3 }, index)
+        : jigsaw && size === 4 ? gridRegionIndex({ size, boxRows: 2, boxColumns: 2 }, index)
+          : jigsaw && size === 6 ? gridRegionIndex({ size, boxRows: 2, boxColumns: 3 }, index)
             : jigsaw ? Math.floor(index / size)
               : mini ? Math.floor(index / 8) * 2 + Math.floor(index % 4 / 2)
                 : eight ? undefined : standardRegion(index)

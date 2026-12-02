@@ -246,9 +246,10 @@ only when the export omits authored meaning or an identity such as its title.
   import. Published native 6×6 SudokuPad sources cover the 6×6 Variant Pack's
   Thermo, Renban, Arrow, and Region Sum Line puzzles, plus irregular Killer,
   Kropki, and other mixed rules. Published 5×5 and 7×7 irregular Thermometer
-  sources now extend native SudokuPad coverage across those grid sizes. Other
-  native formats, F-Puzzles rules and grid sizes, and mixed-rule combinations
-  still need source coverage.
+  sources now extend native SudokuPad coverage across those grid sizes. The
+  published irregular Arrow pack now covers F-Puzzles Jigsaw sizes 3×3 through
+  7×7. Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
+  combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
   synthetic schema cases. Published native 6×6 SudokuPad sources now cover
   rectangular boxes and a boxless grid with shaded no-repeat regions, a
@@ -412,7 +413,13 @@ The importer checks the standard 3×3 regions and maps the puzzle to the classic
 
 The published [Irregular thermometer sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=00081I) by Aspartagcus includes 5×5 and 7×7 SudokuPad puzzles. The 5×5 source is an encoded SudokuPad F-Puzzles link; the 7×7 puzzle is published at [uama74jsoz](https://sudokupad.app/uama74jsoz). Both exports include irregular regions, ordered Thermometer paths, and the `disabledlogic: ["contradictions"]` field.
 
-The importer recognizes the pack's Thermometer wording and this known Disabled Logic value while rejecting other nonempty Disabled Logic settings. The regressions check exact regions and every ordered path through the direct 5×5 link and the 7×7 Worker route.
+The importer recognizes the pack's Thermometer wording and known Disabled Logic options while rejecting unknown settings. The regressions check exact regions and every ordered path through the direct 5×5 link and the 7×7 Worker route.
+
+## 3×3 to 7×7 Irregular Arrow Sudoku
+
+Aspartagcus's published [Irregular arrow sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0007ZG) contains five irregular SudokuPad/F-Puzzles puzzles. Each uses the same rule: digits on each arrow shaft sum to the digit in its circle. The 7×7 puzzle has two shafts from one circle.
+
+The importer recognizes the Arrow rules text, keeps each ordered shaft and circle, validates adjacency and path geometry, and requires the clue metadata to match the rules. Tests check the exact regions and paths for 3×3 through 7×7, including the published short-link Worker routes. The parser also accepts the published F-Puzzles solver settings and rejects unknown settings.
 
 ## Takeover notes
 

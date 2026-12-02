@@ -77,11 +77,11 @@ for (const source of sources) {
   })
 }
 
-test('rejects unsupported Disabled Logic settings on an irregular-grid export', async () => {
+test('rejects unknown Disabled Logic settings on an irregular-grid export', async () => {
   const decoded = lzString.decompressFromBase64(fiveByFiveCode.slice(4))
   assert.ok(decoded)
   const payload = JSON.parse(decoded) as Record<string, unknown>
-  payload.disabledlogic = ['tuples']
+  payload.disabledlogic = ['unsupported']
   const alteredCode = `fpuz${lzString.compressToBase64(JSON.stringify(payload))}`
 
   await assert.rejects(

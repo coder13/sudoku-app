@@ -1788,6 +1788,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudokupad-4x4-day-3-thermometers.scl` preserves SharpFox's published [Day 3: Thermometers](https://sudokupad.app/feu2753g2g). It has three ordered thermometers, two positive white Kropki dots, and an authored completion. The regression checks the public link and rejects a black dot because the source declares only white dots.
 
-`sudokupad-5x5-irregular-thermometers.fpuz` preserves the 5×5 puzzle from Aspartagcus's published [Irregular thermometer sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=00081I). The direct SudokuPad F-Puzzles link has five irregular regions and seven ordered Thermometer paths. The regression checks every region and path and rejects other Disabled Logic values.
+`sudokupad-5x5-irregular-thermometers.fpuz` preserves the 5×5 puzzle from Aspartagcus's published [Irregular thermometer sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=00081I). The direct SudokuPad F-Puzzles link has five irregular regions and seven ordered Thermometer paths. The regression checks every region and path and rejects unknown Disabled Logic values.
 
 `sudokupad-7x7-irregular-thermometers.fpuz` preserves the 7×7 puzzle from the same source pack, published at [uama74jsoz](https://sudokupad.app/uama74jsoz). It has seven irregular regions and six ordered Thermometer paths. The regression imports the published Worker route and checks every region and path.
+
+`sudokupad-{3x3,4x4,5x5,6x6,7x7}-irregular-arrows.fpuz` preserve the five published puzzles in Aspartagcus's [Irregular arrow sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0007ZG). The regressions check every irregular region and ordered Arrow path, including two shafts from one circle on the 7×7 puzzle, through direct F-Puzzles codes and the published SudokuPad routes.
