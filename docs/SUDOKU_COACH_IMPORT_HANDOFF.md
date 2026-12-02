@@ -126,6 +126,7 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The published German Whisper Arrow regression imports the source Worker route, checks the three-cell arrow sum and German Whisper differences against its authored solution, and rejects a missing explanatory oval rule. The Morning snack regression checks both repeat-allowed 4×4 arrows against the published completion and covers save/reload and shared export. Both focused test commands pass locally.
 - The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
 - The published `jy5ta2n8p9` test checks all five Quadruple clues, both Thermometers, the diagonal Parity Line, and the authored completion. The solution passes sized-rule validation and survives save/reload and shared export.
 - The published 6×6 Coach Crust source imports from its copied code and short
@@ -201,6 +202,8 @@ only when the export omits authored meaning or an identity such as its title.
   domain pruning, but Preview success does not prove uniqueness. Its source
   provides no completion. Prior solver experiments are recorded in the local
   queue and were reverted when they did not improve this case.
+
+- On code head `58a235d`, [Cloudflare Pages run 1351](https://github.com/coder13/sudoku-app/actions/runs/46814913143) and [Sudoku engine run 1419](https://github.com/coder13/sudoku-app/actions/runs/46814913160) passed. They cover the npm suite, Wasm contracts, all-features Rust tests, desktop checks, and Cloudflare build.
 
 ## Issue and source queue
 
@@ -365,13 +368,4 @@ The importer requires all three source text rules and the published line, connec
 
 ## Takeover notes
 
-The local worktree at `/home/cailyn/.codex/worktrees/sudoku-import-parity/sudoku-app`
-is dirty, and its `HEAD` does not match this PR head. Do not stage, reset, or
-create follow-up commits from that worktree. Local Git fetch and push are
-unavailable here, so the PR was updated through the connected GitHub
-integration. Before any further edit, read the current PR head and exact file
-contents. Use a clean checkout at the current PR revision or update through the
-GitHub integration with the expected file SHA. Keep the private
-`.coach-import-todo.md` and untracked `node_modules` out of commits.
-
-The PR remains a draft. Code head `0e55baf` passed [Cloudflare Pages run 1336](https://github.com/coder13/sudoku-app/actions/runs/46734275459) and [Sudoku engine run 1404](https://github.com/coder13/sudoku-app/actions/runs/46734275602). These runs cover the npm suite, Wasm profiles and contracts, native all-features Rust tests, Cargo docs, Cloudflare build, and desktop checks. The 9×9 Storybook preview was visually checked in an earlier local session.
+This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-theory/sudoku-app`. That checkout has local changes and its `HEAD` does not match the PR branch. Do not stage, reset, or commit from it. Read each file from the current PR branch before editing, and use the GitHub integration with the expected branch SHA to publish follow-up commits. Leave unrelated local changes out of the PR.
