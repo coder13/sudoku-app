@@ -66,7 +66,7 @@ function crossedEdgePosition(x: number, y: number, size: number): { side: Side; 
   return undefined
 }
 
-function textClues(layer: Record<string, unknown>, expectedSettings: Record<string, number>, expectedCount: number): TextClue[] | undefined {
+function textClues(layer: Record<string, unknown>, expectedSettings: Record<string, number | boolean>, expectedCount: number): TextClue[] | undefined {
   const settings = record(layer.settings) ? layer.settings : undefined
   if (Object.keys(layer).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
     layer.type !== 'cosmeticText' || !Array.isArray(layer.segments) ||
