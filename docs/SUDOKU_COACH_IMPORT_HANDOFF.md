@@ -126,6 +126,7 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- Four published 6×6 Variant Pack regressions import the Thermo, Renban, Arrow, and Region Sum Line links. They check 2×3 boxes, exact paths, givens, authored completions, and rule validity; all four focused tests pass.
 - The published German Whisper Arrow regression imports the source Worker route, checks the three-cell arrow sum and German Whisper differences against its authored solution, and rejects a missing explanatory oval rule. The Morning snack regression checks both repeat-allowed 4×4 arrows against the published completion and covers save/reload and shared export. Both focused test commands pass locally.
 - The published 4×4 slow SudokuPad regression checks the Worker route, one given, all six slow thermometer paths (including two pairs sharing bulbs), the authored completion, and rejection when the base rule is removed. The focused test passes locally.
 - The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
@@ -228,10 +229,10 @@ only when the export omits authored meaning or an identity such as its title.
   rule. The official completion satisfies all 42 pair constraints. Rule
   instructions and practice play are covered.
 - Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
-  import. The published native 6×6 irregular Killer source also imports its six
-  regions, seven cages, and authored solution. Other native SudokuPad formats,
-  F-Puzzles rules, grid sizes, and mixed-rule combinations still need source
-  coverage.
+  import. Published native 6×6 SudokuPad sources cover the 6×6 Variant Pack's
+  Thermo, Renban, Arrow, and Region Sum Line puzzles, plus irregular Killer,
+  Kropki, and other mixed rules. Other native formats, F-Puzzles rules and
+  grid sizes, and mixed-rule combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
   synthetic schema cases. Published native 6×6 SudokuPad sources now cover
   rectangular boxes and a boxless grid with shaded no-repeat regions, a
@@ -372,6 +373,12 @@ The importer converts the hidden cells to the initial visible set. It checks eac
 The published [German Whisper Arrow](https://sudokupad.app/moofxmkgtt) by Md88keys has one green line whose 35 cells form both a German Whispers path and an arrow shaft. A separate arrowhead sits at the shaft end. The arrow total is printed in a three-cell white oval joined to the shaft by a short green connector; the digits in the oval are excluded from both rules.
 
 The importer requires all three source text rules and the published line, connector, arrowhead, and oval geometry. The regression imports the published Worker route, checks the three-cell total and Whisper differences against the authored solution, and rejects an export with the explanatory oval note removed. [Logic Masters source](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000PFB)
+
+## 6×6 SudokuPad Variant Pack
+
+TVDK's published [6×6 Variant Pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RIQ) links to four additional native SudokuPad puzzles: [Thermo](https://sudokupad.app/mitbe9yf43), [Renban](https://sudokupad.app/f3ownh9dic), [Arrow](https://sudokupad.app/68v1n4di20), and [Region Sum Line](https://sudokupad.app/2yastk3l6j). Each uses a regular 6×6 grid with 2×3 boxes and includes an authored completion.
+
+The regressions check every ordered path and validate each published completion against the imported rules. This extends native 6×6 coverage across four line families.
 
 ## Takeover notes
 

@@ -8,6 +8,11 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-group-theory.scl` preserves [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09). Its eight gray paths each satisfy exactly one of Renban, German Whispers or Equal-Sum. The line type is intentionally left unresolved, and the two loops keep their closing edge. The authored solution checks all rules during Import Preview and the test carries the imported definition through Play, save/reload and sharing.
 
+`sudokupad-6x6-variant-pack-thermo.scl` preserves TVDK's published [6x6 Thermo](https://sudokupad.app/mitbe9yf43) from the [6x6 Variant Pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RIQ). It has six ordered thermometers and an authored solution.
+`sudokupad-6x6-variant-pack-renban.scl` preserves TVDK's published [6x6 Renban](https://sudokupad.app/f3ownh9dic). It has two givens, five ordered Renban lines, and an authored solution.
+`sudokupad-6x6-variant-pack-arrows.scl` preserves TVDK's published [6x6 Arrow](https://sudokupad.app/68v1n4di20). It has six circle arrows and an authored solution.
+`sudokupad-6x6-variant-pack-region-sum.scl` preserves TVDK's published [6x6 Region Sum Line](https://sudokupad.app/2yastk3l6j). It has five ordered Region Sum paths and an authored solution.
+
 `coach-3line-H8Fe.json` preserves Sudoku Coach's published [3-line Puzzle](https://sudoku.coach/en/s/H8Fe) by funnyamliy. It has one German Whispers path, one Entropic path, and one Region Sum path. A reviewed export fingerprint supplies the published completion for Preview. Tests check the rule paths, the completion, and the public short link.
 
 `f-puzzles-six-by-six-rainbow.json` preserves [6x6 Rainbow Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006WZ) by AutumnFrog, published on F-Puzzles as `yg9agewr`. It has three full-size no-repeat cages, nine white dots, one thermometer, and four Palindrome paths. Two gray line overlays duplicate Palindrome paths and are accepted only when they match those clues.
