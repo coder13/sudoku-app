@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import lzString from 'lz-string'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
-import { decodeSudokuPadEnvelope } from '../src/sudoku/sized-rule-sudoku-pad.ts'
+import { decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { restoreSizedRuleGame } from '../src/sudoku/sized-rule-game.ts'
 
 const sourceCode = readFileSync(new URL('./fixtures/sudokupad-4x4-day-3-thermometers.scl', import.meta.url), 'utf8').trim()
