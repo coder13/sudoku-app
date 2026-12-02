@@ -365,7 +365,7 @@ test('K95q keeps its authored complete-black-dot rule with an appended Ratio com
 })
 
 test('all preserved published Coach links import the same rules as their raw exports', async ({ mock }) => {
-  assert.equal(publicCoachLinks.size, 84)
+  assert.equal(publicCoachLinks.size, 85)
   const authoredRules: Record<string, string> = {
     K95q: 'all-black-dots',
     '7rs9': 'line-colours',
@@ -455,7 +455,7 @@ test('every imported sized Coach rule rejects unknown engine fields', async () =
       mutations++
     })
   }
-  assert.equal(mutations, 129)
+  assert.equal(mutations, 130)
 })
 
 test('preserved Coach exports reject unknown root, layer, setting, segment and parameter fields', async () => {
@@ -519,7 +519,7 @@ test('preserved Coach exports reject unknown root, layer, setting, segment and p
       }
     }
   }
-  assert.equal(mutations, 7438)
+  assert.equal(mutations, 7489)
 })
 
 test('every preserved Coach Sudoku export survives public sharing and reopen', async () => {
