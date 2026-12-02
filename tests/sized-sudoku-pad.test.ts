@@ -75,6 +75,7 @@ const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f6
 const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
 const entropyZigzagCode = readFileSync(new URL('./fixtures/sudokupad-entropy-zigzag.scl', import.meta.url), 'utf8').trim()
 const afternoonSnackCode = readFileSync(new URL('./fixtures/sudokupad-mini-afternoon-snack.scl', import.meta.url), 'utf8').trim()
+const warmUpCode = readFileSync(new URL('./fixtures/sudokupad-4x4-warm-up.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
 const sixtyFourCode = readFileSync(new URL('./fixtures/sudokupad-sixty-four.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
@@ -313,6 +314,47 @@ test('published Mini Kropki and German Whispers imports keep their source rules'
   assert.ok(sized, 'the published solution satisfies all three Whisper paths and the black dot')
 
   const game = makeGame('sudokupad-mini-afternoon-snack', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('published Mini The warm-up imports its Quadruple, parity, and Renban rules', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/i0rhb8e13a')
+    return Response.json({ code: warmUpCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/i0rhb8e13a')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'The warm-up')
+  assert.equal(imported.sizedAuthor, 'FireTruckFuel')
+  assert.equal(imported.givens, '0'.repeat(16))
+  assert.deepEqual(imported.grid, { size: 4, boxRows: 2, boxColumns: 2 })
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'parity-line', cells: [12, 13, 9] },
+    { type: 'parity-line', cells: [14, 15, 11] },
+    { type: 'renban', cells: [1, 0, 4] },
+    { type: 'renban', cells: [3, 2, 6] },
+    { type: 'quadruple', topLeft: 5, digits: [1, 1, 3, 3] },
+  ])
+  assert.equal(imported.authoredSolution, '3421213443121243')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the published solution satisfies each line and Quadruple clue')
+
+  const game = makeGame('sudokupad-mini-the-warm-up', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
   game.sized = sized
   const restored = readGame(game.id, JSON.stringify(game))
   assert.ok(restored)
