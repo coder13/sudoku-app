@@ -245,8 +245,10 @@ only when the export omits authored meaning or an identity such as its title.
 - Standard 9×9 F-Puzzles/SudokuPad Little Killer and Sandwich exports now
   import. Published native 6×6 SudokuPad sources cover the 6×6 Variant Pack's
   Thermo, Renban, Arrow, and Region Sum Line puzzles, plus irregular Killer,
-  Kropki, and other mixed rules. Other native formats, F-Puzzles rules and
-  grid sizes, and mixed-rule combinations still need source coverage.
+  Kropki, and other mixed rules. Published 5×5 and 7×7 irregular Thermometer
+  sources now extend native SudokuPad coverage across those grid sizes. Other
+  native formats, F-Puzzles rules and grid sizes, and mixed-rule combinations
+  still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
   synthetic schema cases. Published native 6×6 SudokuPad sources now cover
   rectangular boxes and a boxless grid with shaded no-repeat regions, a
@@ -405,6 +407,12 @@ The regressions check every ordered path and validate each published completion 
 Chris Napolitano's published [Maximum Effort](https://sudokupad.app/qs53ivj39n) uses one 9×9 given, six standard Arrows, three Double Arrows, four German Whispers paths, and one three-cell Killer cage. The Killer cage sums to 7.
 
 The importer checks the standard 3×3 regions and maps the puzzle to the classic 9×9 grid. Tests import the published link, check the authored completion against each rule, and reject a cage total that conflicts with the clue.
+
+## 5×5 and 7×7 Irregular Thermometers
+
+The published [Irregular thermometer sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=00081I) by Aspartagcus includes 5×5 and 7×7 SudokuPad puzzles. The 5×5 source is an encoded SudokuPad F-Puzzles link; the 7×7 puzzle is published at [uama74jsoz](https://sudokupad.app/uama74jsoz). Both exports include irregular regions, ordered Thermometer paths, and the `disabledlogic: ["contradictions"]` field.
+
+The importer recognizes the pack's Thermometer wording and this known Disabled Logic value while rejecting other nonempty Disabled Logic settings. The regressions check exact regions and every ordered path through the direct 5×5 link and the 7×7 Worker route.
 
 ## Takeover notes
 

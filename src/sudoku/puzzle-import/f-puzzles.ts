@@ -21,7 +21,7 @@ const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[
 const FP_JIGSAW_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_JIGSAW_ANTI_KNIGHT_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? anti-?knight sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_FORTRESS_DESCRIPTION = /^Fortress rules apply: Digits in gr[ae]y cells have to be larger than digits in neighboring white cells\.$/i
-const FP_JIGSAW_THERMOMETER = /^(?:Digits along a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb)\.$/i
+const FP_JIGSAW_THERMOMETER = /^(?:Digits along a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb|Thermometer rules apply: The digits on a thermometer has to increase moving from the bulb to the tip)\.$/i
 const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adjacent|connected) cells may not sum to (\d{1,2})\.$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
@@ -1240,7 +1240,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       : size === 9 ? FPUZZLES_NINE_FIELDS : FPUZZLES_FIELDS
   for (const [key, value] of Object.entries(data)) {
     if (key === 'disabledlogic') {
-      if (size === 9 && fpDisabledLogic(value)) continue
+      if (fpDisabledLogic(value)) continue
       if (fortressCells && Array.isArray(value) && value.every(option => option === 'contradictions')) continue
       if (hasData(value)) throw new Error('This f-puzzles export has unsupported Disabled Logic settings.')
       continue
