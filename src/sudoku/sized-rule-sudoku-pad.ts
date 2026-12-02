@@ -772,7 +772,7 @@ export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[],
 }
 
 /** Import SudokuPad arrows whose rounded pill spans two or three ordered cells. */
-function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number) {
+function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number, expectedShortSide = .9, expectedLongInset = .1) {
   return overlays.flatMap((overlay, index) => {
     if (!record(overlay) || overlay.rounded !== true || typeof overlay.width !== 'number' ||
       typeof overlay.height !== 'number' || overlay.width === overlay.height) return []
@@ -790,7 +790,8 @@ function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number) {
     const longSide = horizontal ? (rotated ? overlay.height : overlay.width) : (rotated ? overlay.width : overlay.height)
     const shortSide = horizontal ? (rotated ? overlay.width : overlay.height) : (rotated ? overlay.height : overlay.width)
     const length = Math.round(longSide + .1)
-    if ((length !== 2 && length !== 3) || Math.abs(longSide - (length - .1)) > .06 || Math.abs(shortSide - .9) > .06) {
+    if ((length !== 2 && length !== 3) || Math.abs(longSide - (length - expectedLongInset)) > .06 ||
+      Math.abs(shortSide - expectedShortSide) > .06) {
       throw new Error('This SudokuPad export has an unsupported Pill Arrow capsule size.')
     }
     const [row, column] = overlay.center
@@ -856,6 +857,95 @@ export function readSudokuPadPillArrowGeometry(arrows: unknown, overlays: unknow
   if (usedCapsules.size !== capsules.length) throw new Error('A SudokuPad Pill Arrow capsule is missing its shaft.')
   const used = new Set(capsules.map(capsule => capsule.index))
   return { paths, unused: overlays.filter((_, index) => !used.has(index)) }
+}
+
+/** Import a pill arrow whose shaft also forms one German Whispers line. */
+export function readSudokuPadWhisperPillArrowGeometry(lines: unknown, arrows: unknown, underlays: unknown, size: number) {
+  if (!Array.isArray(lines) || lines.length !== 2 || !Array.isArray(underlays) || underlays.length !== 1 ||
+    !Array.isArray(arrows) || arrows.length !== 1) {
+    throw new Error('This SudokuPad German Whisper Arrow has incomplete geometry.')
+  }
+  const oval = underlays[0]
+  if (!record(oval) || Object.keys(oval).some(key =>
+    !['center', 'width', 'height', 'thickness', 'angle', 'rounded', 'backgroundColor', 'borderColor'].includes(key)) ||
+    typeof oval.backgroundColor !== 'string' || !['#fff', '#ffffff', '#ffffffff'].includes(oval.backgroundColor.toLowerCase()) ||
+    typeof oval.borderColor !== 'string' || !['#000', '#000000', '#000000ff'].includes(oval.borderColor.toLowerCase())) {
+    throw new Error('This SudokuPad German Whisper Arrow has an unsupported oval.')
+  }
+  const capsules = readSudokuPadPillArrowCapsules(underlays, size, .82, .18)
+  if (capsules.length !== 1 || capsules[0].cells.length !== 3) {
+    throw new Error('This SudokuPad German Whisper Arrow needs one three-cell oval.')
+  }
+  const linePaths = lines.filter((line): line is Record<string, unknown> =>
+    record(line) && Array.isArray(line.wayPoints))
+  const shaftLines = linePaths.filter(line => (line.wayPoints as unknown[]).length > 2)
+  const connectors = linePaths.filter(line => (line.wayPoints as unknown[]).length === 2)
+  const lineColor = '#67f067ff'
+  const supportedLine = (line: unknown) => record(line) &&
+    Object.keys(line).every(key => ['wayPoints', 'color', 'thickness'].includes(key)) &&
+    line.color === lineColor && typeof line.thickness === 'number' && line.thickness > 0
+  if (linePaths.length !== 2 || shaftLines.length !== 1 || connectors.length !== 1 ||
+    linePaths.some(line => !supportedLine(line))) {
+    throw new Error('This SudokuPad German Whisper Arrow has unsupported line artwork.')
+  }
+  const line = shaftLines[0]
+  const shaft = readPath(line.wayPoints, size, size ** 2)
+  if (shaft.length < 2 || new Set(shaft).size !== shaft.length ||
+    shaft.some(cell => capsules[0].cells.includes(cell))) {
+    throw new Error('This SudokuPad German Whisper Arrow has an invalid shaft.')
+  }
+  const adjacent = (first: number, second: number) =>
+    Math.abs(Math.floor(first / size) - Math.floor(second / size)) + Math.abs(first % size - second % size) === 1
+  const attachmentIndexes = capsules[0].cells.flatMap((cell, index) => adjacent(cell, shaft[0]) ? [index] : [])
+  if (attachmentIndexes.length !== 1) throw new Error('This SudokuPad German Whisper Arrow does not attach to its oval.')
+
+  const connector = connectors[0]
+  const connectorPoints = connector.wayPoints as [number, number][]
+  const firstPoint = (line.wayPoints as [number, number][])[0]
+  const connectorEnd = connectorPoints[1]
+  const attachedCell = capsules[0].cells[attachmentIndexes[0]]
+  const attachCenter: [number, number] = [Math.floor(attachedCell / size) + .5, attachedCell % size + .5]
+  const shaftStart: [number, number] = [Math.floor(shaft[0] / size) + .5, shaft[0] % size + .5]
+  const toPill = [attachCenter[0] - shaftStart[0], attachCenter[1] - shaftStart[1]]
+  const connectorVector = [connectorEnd[0] - shaftStart[0], connectorEnd[1] - shaftStart[1]]
+  const distanceSquared = toPill[0] ** 2 + toPill[1] ** 2
+  const distanceAlong = (connectorVector[0] * toPill[0] + connectorVector[1] * toPill[1]) / distanceSquared
+  const distanceAcross = Math.abs(connectorVector[0] * toPill[1] - connectorVector[1] * toPill[0])
+  if (Math.abs(connectorPoints[0][0] - firstPoint[0]) > .001 || Math.abs(connectorPoints[0][1] - firstPoint[1]) > .001 ||
+    !Number.isFinite(distanceAlong) || distanceAlong <= 0 || distanceAlong >= 1 || distanceAcross > .001) {
+    throw new Error('This SudokuPad German Whisper Arrow has an invalid oval connector.')
+  }
+
+  const arrow = arrows[0]
+  if (!record(arrow) || Object.keys(arrow).some(key => !['wayPoints', 'headLength', 'color', 'thickness'].includes(key)) ||
+    !Array.isArray(arrow.wayPoints) || arrow.wayPoints.length !== 2 || !arrow.wayPoints.every(isPoint) ||
+    arrow.color !== lineColor || typeof arrow.headLength !== 'number' || arrow.headLength <= 0 ||
+    typeof arrow.thickness !== 'number' || arrow.thickness <= 0) {
+    throw new Error('This SudokuPad German Whisper Arrow has an unsupported arrowhead.')
+  }
+  const [headBase, headTip] = arrow.wayPoints as [number, number][]
+  const lastCell = shaft.at(-1)!
+  const lastCenter: [number, number] = [Math.floor(lastCell / size) + .5, lastCell % size + .5]
+  const insideLastCell = ([row, column]: [number, number]) =>
+    Math.floor(row) === Math.floor(lastCell / size) && Math.floor(column) === lastCell % size
+  const lastLinePoints = line.wayPoints as [number, number][]
+  const finalSegment = [lastLinePoints.at(-1)![0] - lastLinePoints.at(-2)![0],
+    lastLinePoints.at(-1)![1] - lastLinePoints.at(-2)![1]]
+  const arrowSegment = [headTip[0] - headBase[0], headTip[1] - headBase[1]]
+  if (!insideLastCell(headBase) || !insideLastCell(headTip) ||
+    Math.abs(lastCenter[0] - lastLinePoints.at(-1)![0]) > .001 || Math.abs(lastCenter[1] - lastLinePoints.at(-1)![1]) > .001 ||
+    Math.abs(finalSegment[0] * arrowSegment[1] - finalSegment[1] * arrowSegment[0]) > .001 ||
+    finalSegment[0] * arrowSegment[0] + finalSegment[1] * arrowSegment[1] <= 0) {
+    throw new Error('This SudokuPad German Whisper Arrow has an invalid arrow direction.')
+  }
+  const pill = capsules[0].cells as [number, number, number]
+  const attachmentIndex = attachmentIndexes[0]
+  return {
+    line,
+    rule: { type: 'pill-arrow' as const, pill, cells: shaft,
+      ...(attachmentIndex === 0 && { fromHundreds: true }),
+      ...(attachmentIndex === 1 && { fromTens: true }) },
+  }
 }
 
 /** Import a source that mixes rounded pill heads with single-cell arrow bulbs. */

@@ -246,9 +246,10 @@ only when the export omits authored meaning or an identity such as its title.
   no-repeat cages. A native SudokuPad 6×6 source adds two differently colored
   Palindrome paths with shaded regions and Kropki dots. Other grid sizes and
   combinations still need source coverage.
-- F-Puzzles Arrow groups with two-cell circled sums now have a published 9×9
-  source. Three-cell circle totals and more mixed-rule combinations still need
-  source coverage.
+- F-Puzzles Arrow groups with two-cell circled sums and SudokuPad pill arrows
+  with three-cell oval totals now have published 9×9 sources. The latter source
+  combines its arrow with a German Whispers line. Other three-digit total
+  conventions and more mixed-rule combinations still need source coverage.
 - #662's 7TN4 tunnel thermometer now imports as four rising segments joined
   by three equal-digit pairs. The three descending decoys and ten door labels
   stay visible as source artwork, and Preview checks the published solution.
@@ -347,6 +348,12 @@ The published [Simply Arrows](https://sudokupad.app/1qsy5zo2ri) by Riccardo uses
 The source has one given and an authored solution. Each arrow head has one outgoing arrow. Three red shafts match the source note. The export stores 36 hidden cells in a `Foglight` cage and has 87 reveal triggers.
 
 The importer converts the hidden cells to the initial visible set. It checks each arrow path and Kropki pair against the published solution. The regression checks Worker import, save/reload, sharing, and fog data. Duplicate fog cells and changed arrow notes reject the import.
+
+## 9×9 SudokuPad German Whisper Arrow
+
+The published [German Whisper Arrow](https://sudokupad.app/moofxmkgtt) by Md88keys has one green line whose 35 cells form both a German Whispers path and an arrow shaft. A separate arrowhead sits at the shaft end. The arrow total is printed in a three-cell white oval joined to the shaft by a short green connector; the digits in the oval are excluded from both rules.
+
+The importer requires all three source text rules and the published line, connector, arrowhead, and oval geometry. The regression imports the published Worker route, checks the three-cell total and Whisper differences against the authored solution, and rejects an export with the explanatory oval note removed. [Logic Masters source](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000PFB)
 
 ## Takeover notes
 

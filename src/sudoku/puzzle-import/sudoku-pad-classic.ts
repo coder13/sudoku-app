@@ -1,7 +1,8 @@
 import type { VariantRule } from '../engine.ts'
 import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
-import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry,
+  readSudokuPadWhisperPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -245,6 +246,9 @@ const PRODUCT_ARROW_RULES = [
 const PILL_ARROW_RULES = [
   /^(?:The )?digits (?:along|on) (?:each )?arrows?(?: shaft)? (?:sum to|add to) (?:the )?(?:(?:two|three|2|3)-digit )?number (?:shown )?(?:in|inside) (?:the )?(?:attached )?pills?\.?$/i,
 ]
+const GERMAN_WHISPER_ARROW_RULE = /^Adjacent digits on the Green German Whisper Arrow have a difference of five or more\.?$/i
+const PILL_WHISPER_ARROW_RULE = /^The sum of the digits on the Green German Whisper Arrow equals? the three[- ]digit number in the attached oval\.?$/i
+const WHISPER_ARROW_OVAL_NOTE = /^Note: Digits in the oval are not on the arrow, and do not have to follow German Whisper rules\.?$/i
 const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb to the end\.?$/i
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
@@ -468,9 +472,12 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasDynamicFogDescription = false
   let hasGermanWhispersHeading = false
   let germanWhispersMinDifference: number | undefined
+  let hasGermanWhisperArrow = false
+  let hasPillWhisperArrowNote = false
   let hasAverageArrow = false
   let hasProductArrow = false
   let hasPillArrows = false
+  let hasPillWhisperArrow = false
   let hasMixedPillAndCircleArrows = false
   let hasOneArrowPerCircleNote = false
   for (const clause of clauses.slice(1)) {
@@ -487,6 +494,14 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     } else if (/^German Whispers:?$/i.test(clause) && !hasGermanWhispersHeading) {
       hasGermanWhispersHeading = true
       // The next clause contains the line rule and its minimum difference.
+    } else if (GERMAN_WHISPER_ARROW_RULE.test(clause) && !hasGermanWhisperArrow) {
+      hasGermanWhisperArrow = true
+      germanWhispersMinDifference = 5
+    } else if (PILL_WHISPER_ARROW_RULE.test(clause) && !hasPillArrows) {
+      hasPillArrows = true
+      hasPillWhisperArrow = true
+    } else if (WHISPER_ARROW_OVAL_NOTE.test(clause) && hasGermanWhisperArrow && hasPillWhisperArrow && !hasPillWhisperArrowNote) {
+      hasPillWhisperArrowNote = true
     } else if (germanWhispersDifference(clause) !== undefined && germanWhispersMinDifference === undefined) {
       germanWhispersMinDifference = germanWhispersDifference(clause)
     } else if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
@@ -536,6 +551,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
   }
+  if (hasGermanWhisperArrow !== hasPillWhisperArrow || hasGermanWhisperArrow !== hasPillWhisperArrowNote) {
+    return reject('This SudokuPad export has incomplete German Whisper Arrow rules.')
+  }
   if (hasMixedPillAndCircleArrows !== hasOneArrowPerCircleNote) {
     return reject('This SudokuPad export has inconsistent mixed arrow rules.')
   }
@@ -548,19 +566,26 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     return reject('This SudokuPad export has inconsistent dynamic fog rules and data.')
   }
   const fog = hasDynamicFog ? readSudokuPadFog(foglight, data.triggereffect) : undefined
-  if (hasGermanWhispersHeading !== (germanWhispersMinDifference !== undefined)) {
+  if (!hasPillWhisperArrow && hasGermanWhispersHeading !== (germanWhispersMinDifference !== undefined) ||
+    hasPillWhisperArrow && hasGermanWhispersHeading) {
     return reject('This SudokuPad export has inconsistent German Whispers rules and paths.')
   }
   let remainingOverlays = data.overlays
+  let remainingUnderlays = data.underlays
+  let whisperArrowLine: Record<string, unknown> | undefined
   if (hasColoredGroups) {
     rules.push({ type: 'colored-groups', clueCells: readColoredGroupCircles(remainingOverlays) })
     remainingOverlays = undefined
   }
   if (hasPillArrows) {
-    if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
+    if (hasPillWhisperArrow) {
+      const parsed = readSudokuPadWhisperPillArrowGeometry(data.lines, data.arrows, data.underlays, 9)
+      rules.push(parsed.rule)
+      whisperArrowLine = parsed.line
+      remainingUnderlays = undefined
+    } else if (!Array.isArray(data.overlays) || data.overlays.length > 256) {
       return reject('This SudokuPad Pill Arrow is missing its capsule.')
-    }
-    if (hasMixedPillAndCircleArrows) {
+    } else if (hasMixedPillAndCircleArrows) {
       if (!Array.isArray(data.arrows) || data.arrows.filter(arrow => record(arrow) && typeof arrow.color === 'string' &&
         arrow.color.toLowerCase() === '#f33d12ff').length !== 3) {
         return reject('This SudokuPad puzzle needs exactly three red arrows.')
@@ -632,11 +657,12 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     ))
   }
   else {
-    if (hasWindoku && Array.isArray(data.underlays) && data.underlays.length) readWindokuUnderlays(data.underlays)
-    else if (data.underlays !== undefined && (!Array.isArray(data.underlays) || data.underlays.length)) {
+    if (hasWindoku && Array.isArray(remainingUnderlays) && remainingUnderlays.length) readWindokuUnderlays(remainingUnderlays)
+    else if (remainingUnderlays !== undefined && (!Array.isArray(remainingUnderlays) || remainingUnderlays.length)) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
     }
-    if (germanWhispersMinDifference !== undefined) rules.push(...readGermanWhispers(data.lines, germanWhispersMinDifference))
+    if (germanWhispersMinDifference !== undefined) rules.push(...readGermanWhispers(
+      whisperArrowLine ? [whisperArrowLine] : data.lines, germanWhispersMinDifference))
     else if (hasXSudoku && Array.isArray(data.lines) && data.lines.length) readDiagonalLines(data.lines)
     else if (hasSameParityLines) rules.push(...readSameParityLines(data.lines))
     else if (data.lines !== undefined && (!Array.isArray(data.lines) || data.lines.length)) {
