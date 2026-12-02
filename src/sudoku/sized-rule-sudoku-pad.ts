@@ -556,7 +556,7 @@ function sudokuPadRuleClauses(text: string) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
   if (!lines.some(line => /^-{3,}/.test(line))) {
-    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|A digit in a circle|Digits on a PINK line|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
+    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|A digit in a circle|Digits on a PINK line|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
   }
@@ -649,7 +649,8 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
   }
 }
 
-export function readKropkiDots(overlays: unknown, size: number): SizedConstraintRule {
+export function readKropkiDots(overlays: unknown, size: number,
+  declaredColors: { white: boolean; black: boolean } = { white: true, black: true }): SizedConstraintRule {
   if (!Array.isArray(overlays) || !overlays.length || overlays.length > 4 * size * (size - 1)) {
     throw new Error('This SudokuPad export has invalid Kropki dots.')
   }
@@ -665,9 +666,13 @@ export function readKropkiDots(overlays: unknown, size: number): SizedConstraint
       throw new Error('This SudokuPad export has an unsupported dot.')
     }
     const color = typeof overlay.backgroundColor === 'string' ? overlay.backgroundColor.toLowerCase() : ''
-    const pairs = ['#fff', '#ffffff', '#ffffffff'].includes(color) ? consecutive
-      : ['#000', '#000000', '#000000ff'].includes(color) ? ratioTwo : undefined
-    if (!pairs) throw new Error('A Kropki dot must be white or black.')
+    const white = ['#fff', '#ffffff', '#ffffffff'].includes(color)
+    const black = ['#000', '#000000', '#000000ff'].includes(color)
+    if (!white && !black) throw new Error('A Kropki dot must be white or black.')
+    if (white && !declaredColors.white || black && !declaredColors.black) {
+      throw new Error('A Kropki dot does not match a declared color rule.')
+    }
+    const pairs = white ? consecutive : ratioTwo
     const [row, col] = overlay.center
     if (Number.isInteger(row) && Number.isInteger(col - .5)) {
       pairs.push([boardCell([row - .5, col], size, .5), boardCell([row + .5, col], size, .5)])
@@ -1249,7 +1254,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const authoredSizedBase = /^Normal (\d+)[x×](\d+) sudoku rules apply: In every row, column and (?:in )?(?:(\d+)[x×](\d+) )?every box the digits from 1 to (\d+) have to appear at ?least once\.$/i.exec(rulesText[0])
   const clauses = (zeroBase ? rulesText.filter(Boolean) : rulesText.slice(1))
     .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause))
-  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb)\.$/i
+  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
   const compactThermometer = /^THERMOMETER - Digits increase in value along a thermometer, starting from the bulb end\.(?: They don't have to be adjacent, for example 1-3-4 or 2-4 would be just fine\.)?$/i
   const slowThermometer = /^(?:Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease|Along SLOW thermometers, digits stay the same or increase as they move away from the bulb)\.$/i
   const renban = /^(?:Digits along a pink line form a set of non-repeating consecutive digits in any order|Renban: purple lines must contain a set of consecutive digits in any order|Digits on a PINK line must form a consecutive series but can appear in any order)\.$/i
@@ -1257,7 +1262,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const isRenban = (clause: string) => renban.test(clause) || compactRenban.test(clause)
   const isThermometer = (clause: string) => thermometer.test(clause) || compactThermometer.test(clause)
   const kropki = /^(?:Digits separated by a white dot are consecutive\. Digits separated by a black dot have a 1:2 ratio\. Not all dots are given|Digits separated by a small white dot are consecutive\. Digits separated by a black dot are in a 1:2 ratio|Kropki: digits separated by a black dot are in an 1:2 ratio \(i\.e\. one digit is double the other\); digits separated by a white dot are consecutive)\.$/i
-  const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+)$/i
+  const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+|A white dot indicates,? that the connected digits are consecutive\. Not all dots are necessarily given\.)$/i
   const blackKropki = /^(?:Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+|Black dots separate two digits where one is double the other\.)$/i
   const compactKropki = /^PARTIAL KROPKI - A white dot between two cells requires that the value in one cell is exactly 1 greater than the value of the other cell\. - A black dot between two cells requires that the value in one cell is exactly double the value of the other cell\.$/i
   const separateWhiteKropki = /^Digits separated by a white dot are consecutive\.?$/i
@@ -1270,6 +1275,11 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const separateBlackKropkiCount = clauses.filter(clause => separateBlackKropki.test(clause)).length
   const isKropki = (clause: string) => sourceBlackKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
     separateWhiteKropki.test(clause) || separateBlackKropki.test(clause) || separateWhiteCircleKropki.test(clause)
+  const isCombinedKropki = (clause: string) => kropki.test(clause) || compactKropki.test(clause)
+  const hasWhiteKropkiRule = clauses.some(clause => isCombinedKropki(clause) || whiteKropki.test(clause) ||
+    separateWhiteKropki.test(clause) || separateWhiteCircleKropki.test(clause))
+  const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
+    blackKropki.test(clause) || separateBlackKropki.test(clause))
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
   const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb|Arrows: the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?)\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
@@ -1736,7 +1746,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     rules.push(...parsed.rules)
     remainingOverlays = parsed.unused.length ? parsed.unused : undefined
   }
-  if (authoredKropki) rules.push(readKropkiDots(remainingOverlays, size))
+  if (authoredKropki) rules.push(readKropkiDots(remainingOverlays, size,
+    { white: hasWhiteKropkiRule, black: hasBlackKropkiRule }))
   else if (remainingOverlays !== undefined) throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
   if (bulbs.some((_, index) => !usedBulbs.has(index)) || authoredThermometers !== rules.some(rule => rule.type === 'thermometer') ||
     authoredSlowThermometers !== rules.some(rule => rule.type === 'slow-thermometer') ||
