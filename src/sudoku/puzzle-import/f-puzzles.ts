@@ -1,6 +1,7 @@
 import lzString from 'lz-string'
 import type { SizedConstraintRule, VariantRule } from '../engine.ts'
 import { gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from '../grid.ts'
+import { closedRegionSumCells } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
 import { MAX_DECODED_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, standardRegion } from './shared.ts'
 import { cloneCellColor, coloredCloneShapes, hasColoredCloneRuleset } from './f-puzzles-clone.ts'
@@ -36,6 +37,7 @@ const FP_KROPKI_WHITE = [
 ]
 const FP_KROPKI_BLACK = [
   /(?:digits|cells) separated by a black dot (?:have|must have) (?:a )?(?:ratio(?: of)? )?(?:1:2|2:1)(?: ratio)?\.?/ig,
+  /(?:digits|cells) separated by a black dot (?:are|must be) in (?:a )?(?:1:2|2:1)(?: ratio)?\.?/ig,
   /cells with ratio (?:1:2|2:1) are marked with a black dot\.?/ig,
   /across a black dot, one digit is double the other\.?/ig,
   /(?:digits|cells) on (?:a )?black dots? (?:are|must be) in (?:a )?(?:1:2|2:1)(?: ratio)?\.?/ig,
@@ -56,6 +58,10 @@ const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|e
 const FP_SIX_THERMOMETER_RULE = /Digits along the therm?ometers? must be in ascending order beginning at the bulb\.?/ig
 const FP_SIX_PALINDROME_RULE = /The\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+simple lines?\s+on\s+(?:the\s+)?grid\s+(?:is|are)\s+palindromes?(?:\s+and can be read the same in both directions)?\.?/ig
 const FP_SIX_X_SUM_RULE = /X-Sums:\s*clues outside the grid are X-Sums\. They represent the sum of the first X digits in the row or column where X is the first number along that row or column\.?/ig
+const FP_SIX_WHISPERS_RULE = /Neighboring digits along the green line differ by at least 3\.?/ig
+const FP_SIX_PARITY_LINE_RULE = /Digits along the red line alternate between even and odd\.?/ig
+const FP_SIX_ENTROPIC_LINE_RULE = /Any set of 3 consecutive cells along a yellow line must include a digit from \[12\], a digit from \[34\], and a digit from \[56\]\.?/ig
+const FP_SIX_REGION_SUM_RULE = /Box borders divide the blue line into segments with the same sum\.?/ig
 const FP_NINE_X_SUM_RULE = /(?:X-Sums:\s*clues outside the grid are X-Sums\. They represent the sum of the first X digits in the row or column where X is the first number along that row or column|A clue outside the grid gives the sum of the first X digits of that row or column from the direction of the clue, where X is the digit placed in the cell next to the clue)\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
@@ -281,6 +287,9 @@ function fpRulesetMissing(value: unknown) {
 
 function fpSixRuleset(value: unknown) {
   if (typeof value !== 'string') return
+  const normalized = value.trim()
+  const explicitSixBySixBase = /^Place the digits 1 through 6 once in each row, column, and 2x3 box\.\s*/i.exec(normalized)
+  if (explicitSixBySixBase) return { declarationsText: normalized.slice(explicitSixBySixBase[0].length), explicitStandardBoxes: true }
   if (/^(?:normal|standard)\s+irregular\b/i.test(value.trim())) return
   const match = /^(?:[-*•][ \t]*)?(?:normal|standard)(?: 6x6)?(?:\s+([\s\S]*?))?\s+sudoku rules apply[.!]?(?:\s*([\s\S]*))?$/i.exec(value.trim())
   if (!match) return
@@ -289,7 +298,7 @@ function fpSixRuleset(value: unknown) {
     /^\s*\(Place a digit in each cell such that each row, column, and outlined region contains each digit from 1\s*[-–]\s*6 exactly once\.\)\s*/i,
     '',
   )
-  return { declarationsText: cleanedDeclarations }
+  return { declarationsText: cleanedDeclarations, explicitStandardBoxes: false }
 }
 
 function fpSixDeclaredCount(value: string) {
@@ -388,6 +397,116 @@ function fpSixLineOverlays(value: unknown, size: number, palindromes: readonly n
     }
     seenPaths.add(key)
   }
+}
+
+function fpMergeSixRegionSumPaths(paths: readonly number[][]) {
+  const joined = paths.map(path => [...path])
+  let changed = true
+  while (changed) {
+    changed = false
+    outer: for (let first = 0; first < joined.length; first++) {
+      const a = joined[first]
+      if (a.length > 2 && a[0] === a.at(-1)) continue
+      for (let second = first + 1; second < joined.length; second++) {
+        const b = joined[second]
+        if (b.length > 2 && b[0] === b.at(-1)) continue
+        for (const left of [a, [...a].reverse()]) {
+          for (const right of [b, [...b].reverse()]) {
+            if (left.at(-1) !== right[0]) continue
+            joined[first] = [...left, ...right.slice(1)]
+            joined.splice(second, 1)
+            changed = true
+            break outer
+          }
+        }
+      }
+    }
+  }
+  const occupied = new Set<number>()
+  for (const path of joined) {
+    const closed = path.length > 2 && path[0] === path.at(-1)
+    const cells = closed ? path.slice(0, -1) : path
+    if (new Set(cells).size !== cells.length || cells.some(cell => {
+      if (occupied.has(cell)) return true
+      occupied.add(cell)
+      return false
+    })) throw new Error('This f-puzzles export has intersecting Region Sum paths.')
+  }
+  return joined
+}
+
+function fpSixColoredLines(
+  value: unknown,
+  declared: Readonly<Record<'whispers' | 'parity-line' | 'entropic' | 'region-sum', boolean>>,
+  grid: { size: 6; boxRows: 2; boxColumns: 3 } | { size: 6; boxRows: 3; boxColumns: 2 },
+) {
+  const lineTypes = new Map<string, 'whispers' | 'parity-line' | 'entropic' | 'region-sum'>([
+    ['#66ff66', 'whispers'],
+    ['#ff3333', 'parity-line'],
+    ['#eeee00', 'entropic'],
+    ['#7777ff', 'region-sum'],
+  ])
+  const rules: SizedConstraintRule[] = []
+  const otherLines: unknown[] = []
+  const regionSumPaths: number[][] = []
+  const counts = { whispers: 0, 'parity-line': 0, entropic: 0, 'region-sum': 0 }
+  if (value === undefined || value === null) value = []
+  if (!Array.isArray(value) || value.length > 128) {
+    throw new Error('This f-puzzles export has unsupported colored line clues.')
+  }
+  for (const overlay of value) {
+    if (!record(overlay)) throw new Error('This f-puzzles export has an invalid colored line.')
+    const color = typeof overlay.outlineC === 'string' ? overlay.outlineC.toLowerCase() : ''
+    const type = lineTypes.get(color)
+    if (!type) {
+      otherLines.push(overlay)
+      continue
+    }
+    if (Object.keys(overlay).some(key => !['lines', 'outlineC', 'width'].includes(key)) ||
+      overlay.width !== 0.3 || !Array.isArray(overlay.lines) || overlay.lines.length === 0 ||
+      overlay.lines.length > 128 - counts.whispers - counts['parity-line'] - counts.entropic - counts['region-sum']) {
+      throw new Error('This f-puzzles export has invalid colored line metadata.')
+    }
+    for (const path of overlay.lines) {
+      if (!Array.isArray(path) || path.length < (type === 'entropic' ? 3 : 2) ||
+        path.length > (type === 'region-sum' ? 37 : 36)) {
+        throw new Error('This f-puzzles export has an invalid colored line path.')
+      }
+      const cells = path.map(cell => fpCellIndex(cell, 6))
+      const closed = type === 'region-sum' && cells.length > 2 && cells[0] === cells.at(-1)
+      const uniqueCells = closed ? cells.slice(0, -1) : cells
+      if (new Set(uniqueCells).size !== uniqueCells.length || cells.some((cell, index) => {
+        if (index === 0) return false
+        const previous = cells[index - 1]
+        return Math.max(
+          Math.abs(Math.floor(cell / 6) - Math.floor(previous / 6)),
+          Math.abs(cell % 6 - previous % 6),
+        ) !== 1
+      })) {
+        throw new Error('This f-puzzles export has an invalid colored line path.')
+      }
+      counts[type]++
+      if (type === 'whispers') rules.push({ type, cells, minDifference: 3 })
+      else if (type === 'parity-line') rules.push({ type, cells })
+      else if (type === 'entropic') rules.push({ type, cells, groups: [[1, 2], [3, 4], [5, 6]] })
+      else regionSumPaths.push(cells)
+    }
+  }
+  for (const type of ['whispers', 'parity-line', 'entropic', 'region-sum'] as const) {
+    if (declared[type] !== (counts[type] > 0)) {
+      throw new Error('This f-puzzles export has colored line metadata that does not match its ruleset.')
+    }
+  }
+  for (const path of fpMergeSixRegionSumPaths(regionSumPaths)) {
+    const closed = path.length > 2 && path[0] === path.at(-1)
+    const cells = closed ? path.slice(0, -1) : path
+    if (new Set(cells.map(cell => gridRegionIndex(grid, cell))).size < 2) {
+      throw new Error('This f-puzzles Region Sum path does not cross a box border.')
+    }
+    const normalized = closedRegionSumCells(cells, [path], cell => gridRegionIndex(grid, cell))
+    rules.push({ type: 'region-sum', cells: normalized, ...(closed || normalized !== cells ? { segments: [path] } : {}) })
+  }
+  return { rules, otherLines }
 }
 
 function fpEightThermometerArtwork(lineValue: unknown, circleValue: unknown, size: number, paths: readonly number[][]) {
@@ -736,8 +855,12 @@ function fpRowColumnSum(data: Record<string, unknown>, clauses: readonly string[
 
 function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): ImportResult | undefined {
   const rulesetMissing = fpRulesetMissing(data.ruleset)
-  const sourceRuleset = rulesetMissing ? { declarationsText: '' } : fpSixRuleset(data.ruleset)
-  if (!sourceRuleset || !Array.isArray(data.grid) || data.grid.flat().some(cell => record(cell) && cell.region !== undefined)) return
+  const sourceRuleset = rulesetMissing ? { declarationsText: '', explicitStandardBoxes: false } : fpSixRuleset(data.ruleset)
+  const hasRegionMetadata = Array.isArray(data.grid) && data.grid.flat().some(cell => record(cell) && cell.region !== undefined)
+  if (!sourceRuleset || !Array.isArray(data.grid) || hasRegionMetadata && sourceRuleset.explicitStandardBoxes !== true) return
+  const grid = sourceRuleset.explicitStandardBoxes
+    ? { size: 6, boxRows: 3, boxColumns: 2 } as const
+    : { size: 6, boxRows: 2, boxColumns: 3 } as const
   if (rulesetMissing && Object.entries(data).some(([key, value]) =>
     hasData(value) && !FPUZZLES_SIX_NO_RULESET_FIELDS.has(key))) {
     throw new Error('This f-puzzles export has extra clues without rules text.')
@@ -754,7 +877,12 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const thermometerDeclarations = sourceRuleset.declarationsText.match(FP_SIX_THERMOMETER_RULE) ?? []
   const palindromeDeclarations = Array.from(sourceRuleset.declarationsText.matchAll(FP_SIX_PALINDROME_RULE))
   const xSumDeclarations = sourceRuleset.declarationsText.match(FP_SIX_X_SUM_RULE) ?? []
-  if (thermometerDeclarations.length > 1 || palindromeDeclarations.length > 1 || xSumDeclarations.length > 1) {
+  const whispersDeclarations = sourceRuleset.declarationsText.match(FP_SIX_WHISPERS_RULE) ?? []
+  const parityLineDeclarations = sourceRuleset.declarationsText.match(FP_SIX_PARITY_LINE_RULE) ?? []
+  const entropicLineDeclarations = sourceRuleset.declarationsText.match(FP_SIX_ENTROPIC_LINE_RULE) ?? []
+  const regionSumDeclarations = sourceRuleset.declarationsText.match(FP_SIX_REGION_SUM_RULE) ?? []
+  if (thermometerDeclarations.length > 1 || palindromeDeclarations.length > 1 || xSumDeclarations.length > 1 ||
+    whispersDeclarations.length > 1 || parityLineDeclarations.length > 1 || entropicLineDeclarations.length > 1 || regionSumDeclarations.length > 1) {
     throw new Error('This f-puzzles export contains repeated or invalid rules text.')
   }
   const thermometerDeclared = thermometerDeclarations.length === 1
@@ -766,6 +894,10 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
     .replace(FP_SIX_THERMOMETER_RULE, ' ')
     .replace(FP_SIX_PALINDROME_RULE, ' ')
     .replace(FP_SIX_X_SUM_RULE, ' ')
+    .replace(FP_SIX_WHISPERS_RULE, ' ')
+    .replace(FP_SIX_PARITY_LINE_RULE, ' ')
+    .replace(FP_SIX_ENTROPIC_LINE_RULE, ' ')
+    .replace(FP_SIX_REGION_SUM_RULE, ' ')
   const kropki = fpKropkiRuleset(remainder)
   if (!kropki) throw new Error('This f-puzzles export contains repeated or invalid Kropki rules text.')
   const parsedParity = fpParityDeclarations(kropki.remainder)
@@ -782,7 +914,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   if (declarations.some((rule, index) => !['arrows', 'anti-knight', 'anti-king', 'disjoint-groups', 'non-consecutive', 'clone'].includes(rule) || declarations.indexOf(rule) !== index)) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   }
-  const booleanRules = fpSizedBooleanRules(data, 6, 2, 3)
+  const booleanRules = fpSizedBooleanRules(data, 6, grid.boxRows, grid.boxColumns)
   const hasAntiKnight = data.antiknight === true
   const hasAntiKing = data.antiking === true
   const hasDisjointGroups = data.disjointgroups === true
@@ -793,10 +925,16 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const xSumClues = fpXSumTextClues(data, 6, xSumsDeclared, 0.5)
   const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, 6, 'thermometer') : []
   const palindromePaths = hasData(data.palindrome) ? fpLinePaths(data.palindrome, 6, 'palindrome') : []
+  const coloredLines = fpSixColoredLines(data.line, {
+    whispers: whispersDeclarations.length === 1,
+    'parity-line': parityLineDeclarations.length === 1,
+    entropic: entropicLineDeclarations.length === 1,
+    'region-sum': regionSumDeclarations.length === 1,
+  }, grid)
   if (thermometerDeclared !== Boolean(thermometerPaths.length) || palindromeDeclaredCount !== palindromePaths.length) {
     throw new Error('This f-puzzles export has line metadata that does not match its clues.')
   }
-  fpSixLineOverlays(data.line, 6, palindromePaths)
+  fpSixLineOverlays(coloredLines.otherLines, 6, palindromePaths)
   if (!rulesetMissing && (declarations.includes('anti-knight') && !hasAntiKnight ||
     declarations.includes('anti-king') && !hasAntiKing ||
     declarations.includes('disjoint-groups') && !hasDisjointGroups ||
@@ -812,6 +950,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   rules.push(...parity.rules)
   rules.push(...fpDotRules(data, 6, kropki))
   rules.push(...xSumClues)
+  rules.push(...coloredLines.rules)
   if (killerDeclared) rules.push(...fpSizedKillerCages(data, 6))
   if (noRepeatCagesDeclared) rules.push(...fpSixNoRepeatCages(data, 6))
   if (hasArrows) {
@@ -843,7 +982,6 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   for (const cells of thermometerPaths) rules.push({ type: 'thermometer', cells })
   for (const cells of palindromePaths) rules.push({ type: 'palindrome', cells })
 
-  const grid = { size: 6, boxRows: 2, boxColumns: 3 } as const
   if (!isSizedRuleList(rules, grid)) throw new Error('This f-puzzles export has invalid sized rules.')
   const solution = Array.isArray(data.solution) && data.solution.length === 36 &&
     data.solution.every(digit => /^[1-6]$/.test(String(digit)))
@@ -1295,9 +1433,21 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const irregularEight = explicitEightRegions !== undefined && !rectangularGridFromRegions(8, explicitEightRegions)
   const miniLabels = mini ? data.grid.flatMap((row, rowIndex) => Array.isArray(row) ? row.map((cell, columnIndex) =>
     record(cell) && cell.region !== undefined ? cell.region : Math.floor(rowIndex / 2) * 2 + Math.floor(columnIndex / 2)) : []) : []
-  const regularSix = size === 6 && (fpRulesetMissing(data.ruleset) ||
-    typeof data.ruleset === 'string' && fpSixRuleset(data.ruleset) !== undefined) &&
-    !data.grid.flat().some(cell => record(cell) && cell.region !== undefined)
+  const sixSourceRuleset = size === 6 && typeof data.ruleset === 'string' ? fpSixRuleset(data.ruleset) : undefined
+  const sixRegionValues = size === 6 ? data.grid.flatMap((row: unknown) =>
+    Array.isArray(row) ? row.map(cell => record(cell) ? cell.region : undefined) : []) : []
+  const hasSixRegionData = sixRegionValues.some(value => value !== undefined)
+  // The source writes 2 × 3 as box width × height; its region hints confirm three rows by two columns.
+  const sixBoxGrid = sixSourceRuleset?.explicitStandardBoxes
+    ? { size: 6, boxRows: 3, boxColumns: 2 } as const
+    : { size: 6, boxRows: 2, boxColumns: 3 } as const
+  const sixRegionValuesMatchBoxes = sixRegionValues.every((value, cell) =>
+    value === undefined || value === gridRegionIndex(sixBoxGrid, cell))
+  if (sixSourceRuleset?.explicitStandardBoxes && hasSixRegionData && !sixRegionValuesMatchBoxes) {
+    throw new Error('This f-puzzles export has region data that conflicts with its explicit 2 × 3 box rules.')
+  }
+  const regularSix = size === 6 && (fpRulesetMissing(data.ruleset) || sixSourceRuleset !== undefined) &&
+    (!hasSixRegionData || sixSourceRuleset?.explicitStandardBoxes === true && sixRegionValuesMatchBoxes)
   const fortressCells = isJigsawSize(size) && size !== 8 ? fpFortressCells(data, size) : undefined
   const defaultRowRegions = size === 3 || size === 5 || size === 7
   const jigsaw = defaultRowRegions || Boolean(fortressCells) || (size === 8 ? irregularEight
