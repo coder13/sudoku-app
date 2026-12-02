@@ -99,6 +99,27 @@ test('the published 6 × 6 F-Puzzles X-Sums link imports its source export', asy
   ])
 })
 
+test('the published SudokuPad 9 × 9 X-Sums link imports its F-Puzzles export', async ({ mock }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-nine-by-nine-xsums.json', import.meta.url), 'utf8'))
+  const endpoint = 'https://sudokupad.app/api/puzzle/84msmls60h'
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
+    requests.push(path)
+    if (path === endpoint) return new Response(fixture.sudokuPadCode)
+    if (path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const linked = await detectPuzzle(fixture.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.equal(linked.title, fixture.title)
+  assert.equal(linked.authoredSolution, fixture.puzzle.solution.join(''))
+  assert.equal(linked.variant?.puzzle.rules.length, 12)
+  assert.deepEqual(requests, ['/api/v1/import/sudokupad/84msmls60h', endpoint])
+})
+
 test('published SudokuPad paths keep the author namespace and decode a percent-encoded export once', async ({ mock }) => {
   const fetcher = mock.method(globalThis, 'fetch', async () => new Response('fpuzN4A%2FB%2BC%3D'))
   const result = await request('sudokupad/author-name/first-puzzle')

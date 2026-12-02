@@ -12,7 +12,7 @@ const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'sol
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
-  'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum'])
+  'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line'])
@@ -55,6 +55,7 @@ const FP_NINE_PALINDROME_RULE = /The (?:(\d+|one|two|three|four|five|six|seven|e
 const FP_SIX_THERMOMETER_RULE = /Digits along the therm?ometers? must be in ascending order beginning at the bulb\.?/ig
 const FP_SIX_PALINDROME_RULE = /The\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+simple lines?\s+on\s+(?:the\s+)?grid\s+(?:is|are)\s+palindromes?(?:\s+and can be read the same in both directions)?\.?/ig
 const FP_SIX_X_SUM_RULE = /X-Sums:\s*clues outside the grid are X-Sums\. They represent the sum of the first X digits in the row or column where X is the first number along that row or column\.?/ig
+const FP_NINE_X_SUM_RULE = /(?:X-Sums:\s*clues outside the grid are X-Sums\. They represent the sum of the first X digits in the row or column where X is the first number along that row or column|A clue outside the grid gives the sum of the first X digits of that row or column from the direction of the clue, where X is the digit placed in the cell next to the clue)\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
 const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?/ig
@@ -600,7 +601,7 @@ function fpLittleKillerClues(value: unknown, size: number): Extract<VariantRule,
   })
 }
 
-function fpSixXSumClues(data: Record<string, unknown>, size: number, declared: boolean): Extract<SizedConstraintRule, { type: 'x-sum' }>[] {
+function fpXSumTextClues(data: Record<string, unknown>, size: number, declared: boolean, textSize: number): Extract<SizedConstraintRule, { type: 'x-sum' }>[] {
   const present = hasData(data.text)
   if (declared !== present) throw new Error('This f-puzzles export has X-Sum rules that do not match its text clues.')
   if (!present) return []
@@ -611,7 +612,7 @@ function fpSixXSumClues(data: Record<string, unknown>, size: number, declared: b
   return data.text.map(clue => {
     if (!record(clue) || Object.keys(clue).length !== 4 ||
       Object.keys(clue).some(key => !['cells', 'value', 'fontC', 'size'].includes(key)) ||
-      !Array.isArray(clue.cells) || clue.cells.length !== 1 || clue.fontC !== '#000000' || clue.size !== 0.5) {
+      !Array.isArray(clue.cells) || clue.cells.length !== 1 || clue.fontC !== '#000000' || clue.size !== textSize) {
       throw new Error('This f-puzzles export has an unsupported X-Sum text clue.')
     }
     const { row, column } = fpOutsidePoint(clue.cells[0], size)
@@ -681,6 +682,20 @@ function fpFortressCells(data: Record<string, unknown>, size: number): number[] 
   return [...cells]
 }
 
+function fpSuccessMessage(data: Record<string, unknown>) {
+  if (data.successMessage !== undefined && typeof data.successMessage !== 'string') return false
+  if (!hasData(data.cage)) return true
+  return typeof data.successMessage === 'string' && Array.isArray(data.cage) && data.cage.every(cage =>
+    record(cage) && Object.keys(cage).length === 4 && cage.value === `msgcorrect: ${data.successMessage}` &&
+    cage.outlineC === '#ffffff00' && cage.fontC === '#ffffff00' &&
+    Array.isArray(cage.cells) && cage.cells.length === 1 && cage.cells[0] === 'R1C1')
+}
+
+function fpDisabledLogic(value: unknown) {
+  return value === undefined || Array.isArray(value) && value.length <= 1 &&
+    (value.length === 0 || value[0] === 'contradictions')
+}
+
 function fpJigsawMetadata(data: Record<string, unknown>, hasAntiSum: boolean) {
   if (data.highlightConflicts !== undefined && typeof data.highlightConflicts !== 'boolean') return false
   if (hasData(data.xv)) return false
@@ -688,11 +703,7 @@ function fpJigsawMetadata(data: Record<string, unknown>, hasAntiSum: boolean) {
     const flags = data.negative
     if (!(hasAntiSum && Array.isArray(data.xv) && Array.isArray(flags) && flags.length === 1 && flags[0] === 'xv')) return false
   }
-  if (!hasData(data.cage)) return true
-  return typeof data.successMessage === 'string' && Array.isArray(data.cage) && data.cage.every(cage =>
-    record(cage) && Object.keys(cage).length === 4 && cage.value === `msgcorrect: ${data.successMessage}` &&
-    cage.outlineC === '#ffffff00' && cage.fontC === '#ffffff00' &&
-    Array.isArray(cage.cells) && cage.cells.length === 1 && cage.cells[0] === 'R1C1')
+  return fpSuccessMessage(data)
 }
 
 function fpRowColumnSum(data: Record<string, unknown>, clauses: readonly string[], size: number): SizedConstraintRule | undefined {
@@ -769,7 +780,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const hasArrows = hasData(data.arrow)
   const hasKillerCages = hasData(data.killercage)
   const parity = requireParityMetadata(data, 6, parsedParity)
-  const xSumClues = fpSixXSumClues(data, 6, xSumsDeclared)
+  const xSumClues = fpXSumTextClues(data, 6, xSumsDeclared, 0.5)
   const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, 6, 'thermometer') : []
   const palindromePaths = hasData(data.palindrome) ? fpLinePaths(data.palindrome, 6, 'palindrome') : []
   if (thermometerDeclared !== Boolean(thermometerPaths.length) || palindromeDeclaredCount !== palindromePaths.length) {
@@ -920,17 +931,19 @@ function nineRuleset(value: unknown): {
   thermometersDeclared: boolean; minStep?: 2 | 3; arrowsDeclared: boolean; twoDigitArrowsDeclared: boolean
   palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
   oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean
-  quadruplesDeclared: boolean; killerDeclared: boolean; kropki: FPKropkiDeclarations
+  quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean; kropki: FPKropkiDeclarations
 } | undefined {
   if (value === undefined || value === null || value === '') {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
-      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
+      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
+      kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
   let text = value.replace(/\s+/g, ' ').trim().replace(/^In this Odd\/Even Sudoku,\s*/i, '')
   if (!text || PLAIN_RULES.test(text)) {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
-      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
+      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
+      kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   const descriptionIntro = FP_NINE_DESCRIPTION_INTRO.exec(text)
   const introducedRules = descriptionIntro?.[1] ?? ''
@@ -971,6 +984,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_KILLER_RULE, '').replace(FP_NINE_DESCRIPTION_KILLER_RULE, '')
   const antiKnightRules = remainder.match(FP_NINE_ANTI_KNIGHT_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
+  const xSumRules = remainder.match(FP_NINE_X_SUM_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_X_SUM_RULE, '')
   const parityDeclarations = fpParityDeclarations(remainder)
   if (!parityDeclarations) return
   if (parityHeaders.length > 1 || parityHeaders.length === 1 &&
@@ -988,7 +1003,7 @@ function nineRuleset(value: unknown): {
   const minStep = steps[0]
   if (steps.some(step => step !== minStep) || minStep !== undefined && minStep !== 2 && minStep !== 3 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
-    quadrupleRules.length > 1 || killerRules.length > 1 ||
+    quadrupleRules.length > 1 || killerRules.length > 1 || xSumRules.length > 1 ||
     antiKnightRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }), arrowsDeclared, twoDigitArrowsDeclared,
@@ -996,7 +1011,7 @@ function nineRuleset(value: unknown): {
     palindromesDeclared: palindromeDeclarations.length === 1,
     antiKnightDeclared: antiKnightRules.length === 1 || /Anti-Knight Sudoku/i.test(introducedRules),
     oddDeclared, evenDeclared, antiKropkiDeclared: antiKropkiRules.length === 1, quadruplesDeclared: quadrupleRules.length === 1,
-    killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), kropki }
+    killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), xSumsDeclared: xSumRules.length === 1, kropki }
 }
 
 function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[] {
@@ -1224,7 +1239,12 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     : regularSix ? FPUZZLES_SIX_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS
       : size === 9 ? FPUZZLES_NINE_FIELDS : FPUZZLES_FIELDS
   for (const [key, value] of Object.entries(data)) {
-    if (fortressCells && key === 'disabledlogic' && Array.isArray(value) && value.every(option => option === 'contradictions')) continue
+    if (key === 'disabledlogic') {
+      if (size === 9 && fpDisabledLogic(value)) continue
+      if (fortressCells && Array.isArray(value) && value.every(option => option === 'contradictions')) continue
+      if (hasData(value)) throw new Error('This f-puzzles export has unsupported Disabled Logic settings.')
+      continue
+    }
     if (!fields.has(key) && hasData(value)) throw new Error(`This f-puzzles rule is not supported yet (${key}).`)
   }
   const coloredClone = size === 9 && hasColoredCloneRuleset(data.ruleset)
@@ -1312,6 +1332,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     rules.push(...thermometers, ...parity.rules, ...fpDotRules(data, size, eightSourceRules))
   }
   if (size === 9) {
+    if (!fpSuccessMessage(data)) throw new Error('This f-puzzles export has unsupported success-message metadata.')
     for (const [field, name] of [['antiknight', 'Anti-Knight'], ['antiking', 'Anti-King'],
       ['disjointgroups', 'Disjoint Groups'], ['nonconsecutive', 'Non-Consecutive']] as const) {
       if (data[field] !== undefined && typeof data[field] !== 'boolean') {
@@ -1337,6 +1358,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const hasPillArrowData = arrowRules.some(rule => rule.type === 'pill-arrow')
     const palindromeRules = fpNinePalindromes(data.palindrome)
     const quadrupleRules = fpNineQuadruples(data.quadruple)
+    const xSumRules = fpXSumTextClues(data, size, nineSourceRules?.xSumsDeclared ?? false, 0.7)
     const { oddRules, evenRules } = fpParityData(data, size)
     const dotRules = fpDotRules(data, size, nineSourceRules?.kropki)
     const antiKropkiRules = fpAntiKropkiRules(data.circle, size, nineSourceRules?.antiKropkiDeclared ?? false)
@@ -1362,7 +1384,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       throw new Error('This f-puzzles export has rules that do not match its clues.')
     }
     rules.push(...thermometerRules, ...arrowRules, ...palindromeRules, ...quadrupleRules, ...oddRules, ...evenRules,
-      ...dotRules, ...antiKropkiRules)
+      ...dotRules, ...antiKropkiRules, ...xSumRules)
   }
   rules.push(...fpCloneRules(data, size))
   rules.push(...fpLittleKillerClues(data.littlekillersum, size))

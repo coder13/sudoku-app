@@ -85,6 +85,10 @@ const miniKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-m
 const nineByNineKillerSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-nine-by-nine-killer.json', import.meta.url), 'utf8')) as {
   source: string; sudokuPadSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
 }
+const nineByNineXSumSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-nine-by-nine-xsums.json', import.meta.url), 'utf8')) as {
+  source: string; sudokuPadSource: string; sudokuPadCode: string; title: string; author: string; code: string
+  puzzle: Record<string, unknown>
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -896,6 +900,63 @@ test('rejects 6 × 6 X-Sum text that does not match its rules and clues', async 
   await assert.rejects(detectPuzzle(JSON.stringify(invalidSum)), /invalid X-Sum clue/)
   const duplicateClue = { ...puzzle, text: [...text, text[0]] }
   await assert.rejects(detectPuzzle(JSON.stringify(duplicateClue)), /repeats an X-Sum text clue/)
+})
+
+test('imports the published 9 × 9 F-Puzzles X-Sums through JSON and encoded routes', async () => {
+  const source = nineByNineXSumSource
+  assert.match(source.source, /logic-masters\.de.*000F7W/)
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/84msmls60h/)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(source.code)!), source.puzzle)
+  assert.equal(source.sudokuPadCode, `fpuz${source.code}`)
+
+  const expectedRules = [
+    { type: 'x-sum', direction: 'east', cells: [0, 1, 2, 3, 4, 5, 6, 7, 8], sum: 15 },
+    { type: 'x-sum', direction: 'east', cells: [9, 10, 11, 12, 13, 14, 15, 16, 17], sum: 16 },
+    { type: 'x-sum', direction: 'east', cells: [18, 19, 20, 21, 22, 23, 24, 25, 26], sum: 20 },
+    { type: 'x-sum', direction: 'east', cells: [27, 28, 29, 30, 31, 32, 33, 34, 35], sum: 40 },
+    { type: 'x-sum', direction: 'south', cells: [5, 14, 23, 32, 41, 50, 59, 68, 77], sum: 22 },
+    { type: 'x-sum', direction: 'south', cells: [7, 16, 25, 34, 43, 52, 61, 70, 79], sum: 11 },
+    { type: 'x-sum', direction: 'west', cells: [53, 52, 51, 50, 49, 48, 47, 46, 45], sum: 25 },
+    { type: 'x-sum', direction: 'west', cells: [62, 61, 60, 59, 58, 57, 56, 55, 54], sum: 35 },
+    { type: 'x-sum', direction: 'west', cells: [71, 70, 69, 68, 67, 66, 65, 64, 63], sum: 37 },
+    { type: 'x-sum', direction: 'west', cells: [80, 79, 78, 77, 76, 75, 74, 73, 72], sum: 39 },
+    { type: 'x-sum', direction: 'north', cells: [75, 66, 57, 48, 39, 30, 21, 12, 3], sum: 14 },
+    { type: 'x-sum', direction: 'north', cells: [73, 64, 55, 46, 37, 28, 19, 10, 1], sum: 23 },
+  ]
+  const inputs = [
+    [JSON.stringify(source.puzzle), 'f-puzzles'],
+    [source.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(source.code)}`, 'f-puzzles'],
+    [source.sudokuPadCode, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(source.code)}`, 'SudokuPad'],
+  ] as const
+  for (const [input, format] of inputs) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, '0'.repeat(81))
+    assert.equal(imported.title, source.title)
+    assert.equal(imported.sizedAuthor, source.author)
+    assert.equal(imported.authoredSolution, '428175639376498512591236874745861923963752481812943765289614357134587296657329148')
+    assert.equal(imported.variant?.puzzle.rules.length, expectedRules.length)
+    assert.deepEqual(imported.variant?.puzzle.rules, expectedRules)
+  }
+})
+
+test('rejects 9 × 9 X-Sum text that does not match the declared rule', async () => {
+  const source = nineByNineXSumSource.puzzle
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, text: undefined })), /rules that do not match its text clues/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, ruleset: 'Normal sudoku rules apply.' })), /rules that do not match its text clues/)
+
+  const text = source.text as Array<Record<string, unknown>>
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, text: [{ ...text[0], fontC: '#ff0000' }, ...text.slice(1)] })),
+    /unsupported X-Sum text clue/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, text: [{ ...text[0], size: 0.5 }, ...text.slice(1)] })),
+    /unsupported X-Sum text clue/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, text: [{ ...text[0], cells: ['R1C1'] }, ...text.slice(1)] })),
+    /invalid outside clue cell/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, text: [{ ...text[0], value: '46' }, ...text.slice(1)] })),
+    /invalid X-Sum clue/)
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, text: [...text, text[0]] })), /repeats an X-Sum text clue/)
 })
 
 

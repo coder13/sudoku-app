@@ -83,6 +83,12 @@ only when the export omits authored meaning or an identity such as its title.
   [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006SB).
   It maps six outside text clues to complete row and column rays. Missing,
   malformed, duplicate, or mismatched X-Sum clues reject the import.
+- Imports the published 9×9 F-Puzzles X-Sums puzzle from
+  [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000F7W)
+  and the [SudokuPad link](https://sudokupad.app/84msmls60h). It maps all 12
+  outside text clues to complete row and column rays. Missing declarations,
+  malformed text, duplicate clues, and sums outside the valid range reject the
+  import.
 - Imports the published 6×6 Sudoku Coach [Crust](https://sudoku.coach/en/s/M6gG)
   export. It maps all 24 positioned outside totals to complete boxless row and
   column rays that stop at the first inferred region boundary, and preserves
@@ -184,6 +190,11 @@ only when the export omits authored meaning or an identity such as its title.
   raw JSON, compressed code, F-Puzzles `?load=` and `?id=` links, and SudokuPad
   `fpuz` links. Tests reject missing rules, missing clues, invalid clue cells,
   duplicate clues, and sums outside the 6×6 range.
+- The published 9×9 F-Puzzles X-Sums puzzle preserves all 12 clues through raw
+  JSON, compressed code, F-Puzzles `?load=` links, SudokuPad `fpuz` links, and
+  its published SudokuPad URL. Tests reject missing declarations, malformed
+  clues, duplicate clues, and invalid sums. The puzzle-import suite passes
+  67/67; the public import suite passes 33/33; `git diff --check` passes.
 - The published 4×4 Super Killer preserves all five cages through raw JSON,
   compressed code, F-Puzzles links, and its published SudokuPad URL. Tests
   reject missing cages, missing rules text, and cage sums outside the 4×4
