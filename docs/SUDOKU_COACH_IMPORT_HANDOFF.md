@@ -83,6 +83,11 @@ only when the export omits authored meaning or an identity such as its title.
   [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006SB).
   It maps six outside text clues to complete row and column rays. Missing,
   malformed, duplicate, or mismatched X-Sum clues reject the import.
+- Imports the published 6×6 Sudoku Coach [Crust](https://sudoku.coach/en/s/M6gG)
+  export. It maps all 24 positioned outside totals to complete boxless row and
+  column rays that stop at the first inferred region boundary, and preserves
+  the published completion. Altered clue layers do not match the reviewed
+  source fingerprint.
 - Imports Killer cages on Mini 4×4 grids when the source states the standard
   4×4 rules and explicitly declares the cage rule. The published [Super
   Killer](https://sudokupad.app/3g63968c7c) source preserves all five cages
@@ -106,12 +111,12 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
-- Tracks 130 preserved Coach source codes, including three explicit rejection
+- Tracks 131 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
 
 ## Verification
 
-- The Coach import/Preview suite covers 130 source codes, whole-import
+- The Coach import/Preview suite covers 131 source codes, whole-import
   rejection controls, public sharing/reopen paths, and unknown-field mutation
   checks. Its first full run found that 9J9J exhausted Preview's search limit
   and that the share Worker rejected its rule. The importer now provides the
@@ -120,6 +125,9 @@ only when the export omits authored meaning or an identity such as its title.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
 - The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
 - The published `jy5ta2n8p9` test checks all five Quadruple clues, both Thermometers, the diagonal Parity Line, and the authored completion. The solution passes sized-rule validation and survives save/reload and shared export.
+- The published 6×6 Coach Crust source imports from its copied code and short
+  link. Tests preserve all 24 totals, validate the authored completion as the
+  unique engine solution, and check public sharing and reopening.
 - Coach authored-layer tests cover Underpromotion rule import/share and the
   9J9J rule, outside-clue labels, and published completion. The Wasm-backed
   Knight Pair Relations practice test, Rust engine contract, TypeScript
