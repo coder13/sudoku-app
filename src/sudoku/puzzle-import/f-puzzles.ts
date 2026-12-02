@@ -699,6 +699,13 @@ function fpDisabledLogic(value: unknown) {
     value.every((option, index) => typeof option === 'string' && FP_DISABLED_LOGIC.has(option) && value.indexOf(option) === index)
 }
 
+const FP_TRUE_CANDIDATE_OPTIONS = new Set(['colored', 'logical'])
+
+function fpTrueCandidateOptions(value: unknown) {
+  return value === undefined || Array.isArray(value) && value.length <= FP_TRUE_CANDIDATE_OPTIONS.size &&
+    value.every((option, index) => typeof option === 'string' && FP_TRUE_CANDIDATE_OPTIONS.has(option) && value.indexOf(option) === index)
+}
+
 function fpJigsawMetadata(data: Record<string, unknown>, hasAntiSum: boolean) {
   if (data.highlightConflicts !== undefined && typeof data.highlightConflicts !== 'boolean') return false
   if (hasData(data.xv)) return false
@@ -1281,6 +1288,11 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       if (fpDisabledLogic(value)) continue
       if (fortressCells && Array.isArray(value) && value.every(option => option === 'contradictions')) continue
       if (hasData(value)) throw new Error('This f-puzzles export has unsupported Disabled Logic settings.')
+      continue
+    }
+    if (key === 'truecandidatesoptions') {
+      if (fpTrueCandidateOptions(value)) continue
+      if (hasData(value)) throw new Error('This f-puzzles export has unsupported True Candidates settings.')
       continue
     }
     if (!fields.has(key) && hasData(value)) throw new Error(`This f-puzzles rule is not supported yet (${key}).`)

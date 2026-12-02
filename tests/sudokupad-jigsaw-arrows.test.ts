@@ -170,4 +170,9 @@ test('accepts known Disabled Logic options and rejects an unknown option', async
     payload.disabledlogic = ['unsupported']
   })
   await assert.rejects(detectPuzzle(directUrl(unsupported)), /unsupported Disabled Logic settings/)
+
+  const unknownTrueCandidates = alter(code, payload => {
+    payload.truecandidatesoptions = ['unsupported']
+  })
+  await assert.rejects(detectPuzzle(directUrl(unknownTrueCandidates)), /unsupported True Candidates settings/)
 })
