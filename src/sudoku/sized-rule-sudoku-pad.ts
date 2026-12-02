@@ -1164,7 +1164,7 @@ export function readSudokuPadXSumDots(data: Record<string, unknown>) {
     authoredSolution: solution, authoredSolutionOnly: true as const }
 }
 
-export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
+export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportResult | undefined {
   const doubledClues = readDoubleTheCluesSudokuPad(data)
   if (doubledClues) return doubledClues
   const sharedLittleKiller = readSharedLittleKillerSudokuPad(data)
