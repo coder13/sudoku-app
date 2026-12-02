@@ -338,6 +338,12 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
     const remaining = new Set(activeBranches.map(branch => branch.choices[alternativeIndex]))
     if (remaining.size === 1 && remaining.size < rule.choices.length) {
       const selected = [...remaining][0]
+      if (rule.family === 'shared-little-killer-total') {
+        const total = rule.choices[selected].find(choice => choice.type === 'little-killer')
+        if (total?.type === 'little-killer') forcedInterpretations.push(`The shared Little Killer total must be ${total.sum}.`)
+        alternativeIndex++
+        continue
+      }
       const label = (index: number) => rule.choiceLabels?.[index] ?? `${rule.family} clue ${index + 1}`
       const clueName = (index: number) => label(index).replace(/^Double the /, '').replace(/^Double /, '')
       const excluded = rule.choices.map((_, index) => index).filter(index => index !== selected)
@@ -351,7 +357,7 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
   }
   const interpretationDescription = forcedInterpretations.length
     ? forcedInterpretations.join(' ')
-    : 'This move holds under every doubled-clue interpretation that remains possible.'
+    : 'This move holds under every remaining clue interpretation.'
   const interpretationReason = forcedInterpretations.length
     ? `${forcedInterpretations.join(' ')} Keep the move because it follows under each remaining interpretation.`
     : 'Keep the move because no remaining clue interpretation rules it out.'

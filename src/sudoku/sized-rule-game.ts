@@ -642,7 +642,9 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
   const group = 'regions' in grid ? 'region' : 'box'
   const clues = new Set<string>()
   for (const rule of rules) {
-    if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
+    if (rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total')
+      clues.add('Each Little Killer clue shows the sum of the digits along its arrow. All question marks show the same total.')
+    else if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
     else if (rule.type === 'extra-house') clues.add(`Place each digit from 1 to ${grid.size} once in each marked extra region.`)
     else if (rule.type === 'killer-cages') clues.add('Digits in a cage add to its printed total and cannot repeat.')
     else if (rule.type === 'product-cage') clues.add(`The digits in each shaded product cage multiply to ${rule.product}. Repeats are allowed when other rules permit them.`)
@@ -749,7 +751,8 @@ export function sizedRuleSections(grid: SizedGrid, rules: SizedRuleGame['rules']
   }]
   const byId = new Map(sections.map(section => [section.id, section]))
   for (const rule of rules) {
-    const title = sizedRuleTitle(rule.type)
+    const title = rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total'
+      ? 'Little Killer' : sizedRuleTitle(rule.type)
     const descriptions = sizedRuleDescriptions(grid, [rule]).slice(1)
     if (!descriptions.length) descriptions.push(`Follow the marked ${title.toLowerCase()} clues.`)
     const id = rule.type

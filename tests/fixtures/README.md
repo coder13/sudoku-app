@@ -10,6 +10,8 @@ These fixtures test the complete imported puzzle definition. They include author
 `sudokupad-simon.scl` preserves [Simon](https://sudokupad.app/t6j44ydzgr) by pieguy from [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000IRG). It keeps the source box layout, four colored line rules, two Kropki dots, and the authored completion.
 `sudokupad-6x6-quadruple-arrows-parity-thermometers.scl` preserves Gincal's [Double, Double, Toil and Trouble](https://sudokupad.app/xurpsi8h5e) from [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RFC). It keeps the 2 × 3 boxes, two arrows, one thermometer, two Parity Lines, and both Quadruple digit multisets. The regression validates the published solution.
 
+`sudokupad-6x6-quads-little-killers.scl` preserves Rail Man's [6x6 Quads and Little Killers](https://sudokupad.app/sg8fj7me1i). It keeps five Quadruple circles and three Little Killer clues that share an unknown total.
+
 `sudokupad-maximum-effort.scl` preserves Chris Napolitano's published [Maximum Effort](https://sudokupad.app/qs53ivj39n). It has six standard Arrows, three Double Arrows, four German Whispers paths and one three-cell Killer cage. The test imports the published link and checks the authored completion against every rule.
 
 `sudokupad-6x6-variant-pack-thermo.scl` preserves TVDK's published [6x6 Thermo](https://sudokupad.app/mitbe9yf43) from the [6x6 Variant Pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RIQ). It has six ordered thermometers and an authored solution.

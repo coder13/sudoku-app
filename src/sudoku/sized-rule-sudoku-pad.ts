@@ -5,6 +5,7 @@ import type { AmbiguousLineInterpretation, SizedConstraintRule, SizedDigitCountR
 import { CLASSIC_GRID, FIVE_BOXLESS_GRID, SIX_BOXLESS_GRID, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from './grid.ts'
 import { isSizedRuleList } from './sized-rule-game.ts'
 import { readDoubleTheCluesSudokuPad } from './sized-doubled-clues.ts'
+import { readSharedLittleKillerSudokuPad } from './sized-shared-little-killer.ts'
 import type { ImportResult } from './puzzle-import/types.ts'
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -1166,6 +1167,8 @@ export function readSudokuPadXSumDots(data: Record<string, unknown>) {
 export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const doubledClues = readDoubleTheCluesSudokuPad(data)
   if (doubledClues) return doubledClues
+  const sharedLittleKiller = readSharedLittleKillerSudokuPad(data, readQuadrupleOverlays)
+  if (sharedLittleKiller) return sharedLittleKiller
   const fields = ['id', 'metadata', 'cages', 'cellSize', 'cells', 'regions', 'lines', 'underlays', 'overlays', 'arrows']
   const { cells, metadata, regions, cages, lines, underlays, overlays, arrows } = data
   if (Object.keys(data).some(key => !fields.includes(key)) ||
