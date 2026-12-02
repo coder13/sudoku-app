@@ -1256,7 +1256,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const isKropki = (clause: string) => sourceBlackKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
     separateWhiteKropki.test(clause) || separateBlackKropki.test(clause) || separateWhiteCircleKropki.test(clause)
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
-  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb)\.$/i
+  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb|Arrows: the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?)\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
   const fallingRocks = /^Falling Rocks: Digits separated by grey rocks must sum to 5\.$/i
   const shadedNoRepeat = /^(?:Digits cannot repeat with a shaded region|Digits cannot repeat within a [a-z]+ shaded area)\.$/i

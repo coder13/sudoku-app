@@ -208,6 +208,8 @@ only when the export omits authored meaning or an identity such as its title.
   the corpus. The current PR generalizes the rectangular artwork handling.
 - #7 remains open: coverage is a reviewed corpus, not every Coach puzzle or
   every mixed-rule combination.
+- A published 4×4 SudokuPad Arrow source now covers two circle arrows, an
+  explicit repeat allowance, and an authored completion on a Mini grid.
 - #666 (Outside of the Box / 9J9J) has the exact public export and solution
   in `tests/fixtures/coach-outside-of-the-box-9J9J.json`. Its seven marked
   region cells and the question-mark clues at C2 and R7 form one rule. The
@@ -316,6 +318,12 @@ The importer matches each printed digit to its nearest circle and keeps one to f
 The published [Afternoon snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT8) by gUBBLOR is a 4×4 Sudoku with standard 2×2 boxes, three German Whispers paths, and one black Kropki dot. The paths require an adjacent difference of 2. The black dot marks a positive 2:1 pair, and the source says that not all dots are shown. SudokuPad publishes the puzzle at [0ofttjtwvv](https://sudokupad.app/0ofttjtwvv).
 
 The importer now recognizes the source's explicit 4×4 base, Whisper wording, and Kropki wording. Its regression checks all three paths, the dot pair, the authored solution, the published Worker route, save/reload, and shared export. This adds published Mini coverage for a mixed-rule puzzle; other sizes and combinations still need source coverage.
+
+## Mini 4×4 SudokuPad Morning snack
+
+The published [Morning snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT7) by gUBBLOR is a 4×4 SudokuPad puzzle with two circle arrows. Its rule text allows repeated digits along an arrow, and the export includes an authored completion. The ordered shafts are R2C2→R1C3 from the R3C1 circle and R3C3→R2C3 from the R4C4 circle.
+
+The importer recognizes the repeat allowance and checks both arrow sums against the completion. The regression imports the published link through the Worker and checks the 2×2 grid, both ordered shafts, and both totals. [SudokuPad source](https://sudokupad.app/0huzg1afm9)
 
 ## 8×8 SudokuPad Stalactites & Stalagmites
 
