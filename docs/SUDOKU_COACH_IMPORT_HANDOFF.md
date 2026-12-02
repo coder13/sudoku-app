@@ -131,6 +131,7 @@ only when the export omits authored meaning or an identity such as its title.
 - Four published 6×6 Variant Pack regressions import the Thermo, Renban, Arrow, and Region Sum Line links. They check 2×3 boxes, exact paths, givens, authored completions, and rule validity; all four focused tests pass.
 - The published German Whisper Arrow regression imports the source Worker route, checks the three-cell arrow sum and German Whisper differences against its authored solution, and rejects a missing explanatory oval rule. The Morning snack regression checks both repeat-allowed 4×4 arrows against the published completion and covers save/reload and shared export. Both focused test commands pass locally.
 - The published 4×4 slow SudokuPad regression checks the Worker route, one given, all six slow thermometer paths (including two pairs sharing bulbs), the authored completion, and rejection when the base rule is removed. The focused test passes locally.
+- The Day 3: Thermometers regression checks three strict Thermometers, two positive white Kropki dots, and the authored completion. It rejects an undeclared black dot.
 - The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
 - The published `jy5ta2n8p9` test checks all five Quadruple clues, both Thermometers, the diagonal Parity Line, and the authored completion. The solution passes sized-rule validation and survives save/reload and shared export.
 - The published 6×6 Coach Crust source imports from its copied code and short
@@ -337,6 +338,12 @@ The importer recognizes the repeat allowance and checks both arrow sums against 
 The published [4x4 slow sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000GAZ) by kierownik has one given, six slow thermometers, and an authored completion. Its rule text says digits 1–4 appear at least once in every row and column, and the export includes four 2×2 boxes. Two bulb cells each start a pair of thermometers.
 
 The importer keeps all six ordered paths and allows a bulb to start more than one slow thermometer. Tests check the published link, exact paths, authored completion, and rejection when the base rule is removed. [SudokuPad source](https://sudokupad.app/lfjhgr0z5v)
+
+## Mini 4×4 SudokuPad Day 3: Thermometers
+
+The published [Day 3: Thermometers](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000QDV) by SharpFox uses a 4 × 4 grid, three Thermometers, and two white Kropki dots. The source says that it does not give every possible dot. SudokuPad publishes it at [feu2753g2g](https://sudokupad.app/feu2753g2g).
+
+The importer reads each Thermometer from its bulb and checks both white dots against the authored completion. It rejects a black dot because the source declares only white dots. Tests cover the published Worker route, exact clue paths, the authored completion, and rejection of an undeclared black dot.
 
 ## 8×8 SudokuPad Stalactites & Stalagmites
 
