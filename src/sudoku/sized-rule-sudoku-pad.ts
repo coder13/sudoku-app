@@ -1225,6 +1225,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const plainBoxBase = /^Place the digits 1\s*[–-]\s*(\d+) in the grid so they each appear exactly once in every row, column and box\.$/i.exec(rulesText[0])
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
   const rowColumnBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1\s*[–-]\s*(\d+)(?: once each)? in every row and column\.?$/i.exec(rulesText[0])
+  const rowColumnAtLeastOnceBase = /^Normal (\d+)[x×](\d+) sudoku rules apply:\s*In every row and column the digits from 1 to (\d+) have to appear at ?least once\.$/i.exec(rulesText[0])
   const shortBase = /^(?:Normal|Standard) (\d+)[x×](\d+) sudoku rules apply\.$/i.exec(rulesText[0])
   const explicitNoRepeatBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1 through (\d+) in each empty cell\. Digits must not repeat within the same row, column, or box\.$/i.exec(rulesText[0])
   const semicolonBase = /^Normal (\d+)[x×](\d+) sudoku rules apply;$/i.exec(rulesText[0])
@@ -1416,6 +1417,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   const validBase = zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : irregularBase
     ? !!jigsaw && isJigsawGrid(jigsaw) : rowColumnBase
     ? rowColumnBase.slice(1, 4).every(part => Number(part) === size)
+    : rowColumnAtLeastOnceBase
+    ? rowColumnAtLeastOnceBase.slice(1, 4).every(part => Number(part) === size)
     : boxFirstBase
     ? [boxFirstBase[1], boxFirstBase[2], boxFirstBase[5]].every(value => Number(value) === size) &&
       matchesBoxDimensions(boxFirstBase[3], boxFirstBase[4])
@@ -1535,6 +1538,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
     }
     return { cell: boardCell(bulb.center, size, 0.5), color: bulb.backgroundColor }
   })
+  const usedBulbs = new Set<number>()
   let remainingOverlays = dualZipper || ambiguityZipper ? undefined : overlays
   let singleArrows: SizedConstraintRule[] = []
   if (authoredArrows) {
@@ -1651,7 +1655,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
       return matchesColor && (bulb.cell === path[0] || bulb.cell === path.at(-1)) ? [index] : []
     })
     if (matching.length === 1) {
-      const [bulb] = bulbs.splice(matching[0], 1)
+      const [bulbIndex] = matching
+      const bulb = bulbs[bulbIndex]!
+      usedBulbs.add(bulbIndex)
       rules.push({ type: authoredSlowThermometers ? 'slow-thermometer' : 'thermometer', cells: bulb.cell === path[0] ? path : path.reverse() })
     } else if (matching.length === 0 && mayBeRegionSum) {
       const unique = [...new Set(path)]
@@ -1700,7 +1706,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>) {
   }
   if (authoredKropki) rules.push(readKropkiDots(remainingOverlays, size))
   else if (remainingOverlays !== undefined) throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
-  if (bulbs.length || authoredThermometers !== rules.some(rule => rule.type === 'thermometer') ||
+  if (bulbs.some((_, index) => !usedBulbs.has(index)) || authoredThermometers !== rules.some(rule => rule.type === 'thermometer') ||
     authoredSlowThermometers !== rules.some(rule => rule.type === 'slow-thermometer') ||
     authoredWhispers !== rules.some(rule => rule.type === 'whispers') ||
     authoredXv !== rules.some(rule => rule.type === 'xv') || authoredSandwich !== rules.some(rule => rule.type === 'sandwich') ||

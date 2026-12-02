@@ -127,6 +127,7 @@ only when the export omits authored meaning or an identity such as its title.
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
 - The published German Whisper Arrow regression imports the source Worker route, checks the three-cell arrow sum and German Whisper differences against its authored solution, and rejects a missing explanatory oval rule. The Morning snack regression checks both repeat-allowed 4×4 arrows against the published completion and covers save/reload and shared export. Both focused test commands pass locally.
+- The published 4×4 slow SudokuPad regression checks the Worker route, one given, all six slow thermometer paths (including two pairs sharing bulbs), the authored completion, and rejection when the base rule is removed. The focused test passes locally.
 - The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
 - The published `jy5ta2n8p9` test checks all five Quadruple clues, both Thermometers, the diagonal Parity Line, and the authored completion. The solution passes sized-rule validation and survives save/reload and shared export.
 - The published 6×6 Coach Crust source imports from its copied code and short
@@ -327,6 +328,12 @@ The importer now recognizes the source's explicit 4×4 base, Whisper wording, an
 The published [Morning snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT7) by gUBBLOR is a 4×4 SudokuPad puzzle with two circle arrows. Its rule text allows repeated digits along an arrow, and the export includes an authored completion. The ordered shafts are R2C2→R1C3 from the R3C1 circle and R3C3→R2C3 from the R4C4 circle.
 
 The importer recognizes the repeat allowance and checks both arrow sums against the completion. The regression imports the published link through the Worker and checks the 2×2 grid, both ordered shafts, and both totals. [SudokuPad source](https://sudokupad.app/0huzg1afm9)
+
+## Mini 4×4 SudokuPad 4x4 slow sudoku
+
+The published [4x4 slow sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000GAZ) by kierownik has one given, six slow thermometers, and an authored completion. Its rule text says digits 1–4 appear at least once in every row and column, and the export includes four 2×2 boxes. Two bulb cells each start a pair of thermometers.
+
+The importer keeps all six ordered paths and allows a bulb to start more than one slow thermometer. Tests check the published link, exact paths, authored completion, and rejection when the base rule is removed. [SudokuPad source](https://sudokupad.app/lfjhgr0z5v)
 
 ## 8×8 SudokuPad Stalactites & Stalagmites
 
