@@ -44,6 +44,10 @@ export function fromSudokuPad(code: string): ImportResult {
       const ambiguousLines = readSudokuPadAmbiguousLines(data)
       if (ambiguousLines) return ambiguousLines
     }
+    if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
+      record(data.metadata) && typeof data.metadata.rules === 'string' && /\bDouble Arrows:/i.test(data.metadata.rules)) {
+      return { ...readSizedRuleSudokuPad(data) }
+    }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) {
       return readClassicSudokuPad(data)
     }

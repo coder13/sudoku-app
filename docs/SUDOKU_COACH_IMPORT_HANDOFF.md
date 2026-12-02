@@ -109,6 +109,7 @@ only when the export omits authored meaning or an identity such as its title.
   9×9 Coach preview now loads and has been visually checked against the
   published board.
 - Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
+- Imports the published SudokuPad [Maximum Effort](https://sudokupad.app/qs53ivj39n) source. It preserves six standard Arrows, three Double Arrows, four German Whispers paths, one three-cell Killer cage, and the authored completion.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
 - Tracks 132 preserved Coach source codes, including three explicit rejection
@@ -126,6 +127,7 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The Maximum Effort test imports the published link through the Worker. It checks each Arrow, Double Arrow, Whisper path, the Killer cage sum, and the authored completion. It rejects a cage total that conflicts with the source clue.
 - Four published 6×6 Variant Pack regressions import the Thermo, Renban, Arrow, and Region Sum Line links. They check 2×3 boxes, exact paths, givens, authored completions, and rule validity; all four focused tests pass.
 - The published German Whisper Arrow regression imports the source Worker route, checks the three-cell arrow sum and German Whisper differences against its authored solution, and rejects a missing explanatory oval rule. The Morning snack regression checks both repeat-allowed 4×4 arrows against the published completion and covers save/reload and shared export. Both focused test commands pass locally.
 - The published 4×4 slow SudokuPad regression checks the Worker route, one given, all six slow thermometer paths (including two pairs sharing bulbs), the authored completion, and rejection when the base rule is removed. The focused test passes locally.
@@ -379,6 +381,12 @@ The importer requires all three source text rules and the published line, connec
 TVDK's published [6×6 Variant Pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RIQ) links to four additional native SudokuPad puzzles: [Thermo](https://sudokupad.app/mitbe9yf43), [Renban](https://sudokupad.app/f3ownh9dic), [Arrow](https://sudokupad.app/68v1n4di20), and [Region Sum Line](https://sudokupad.app/2yastk3l6j). Each uses a regular 6×6 grid with 2×3 boxes and includes an authored completion.
 
 The regressions check every ordered path and validate each published completion against the imported rules. This extends native 6×6 coverage across four line families.
+
+## 9×9 SudokuPad Maximum Effort
+
+Chris Napolitano's published [Maximum Effort](https://sudokupad.app/qs53ivj39n) uses one 9×9 given, six standard Arrows, three Double Arrows, four German Whispers paths, and one three-cell Killer cage. The Killer cage sums to 7.
+
+The importer checks the standard 3×3 regions and maps the puzzle to the classic 9×9 grid. Tests import the published link, check the authored completion against each rule, and reject a cage total that conflicts with the clue.
 
 ## Takeover notes
 
