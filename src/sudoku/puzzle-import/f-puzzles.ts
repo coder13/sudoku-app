@@ -15,7 +15,7 @@ const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone',
 const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple', 'xv', 'line'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic',
-  'line', 'minimum', 'maximum', 'xv', 'negative'])
+  'line', 'minimum', 'maximum', 'xv', 'negative', 'betweenline'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line', 'extraregion'])
@@ -63,6 +63,7 @@ const FP_NINE_CLASSIC_BASE = /^classic sudoku rules apply\. every row, column an
 const FP_NINE_DESCRIPTION_INTRO = /^This is a puzzle with standard (Killer Sudoku and Anti-Knight Sudoku|Anti-Knight Sudoku and Killer Sudoku|Killer Sudoku|Anti-Knight Sudoku) rules\.\s*/i
 const FP_NINE_DESCRIPTION_BASE = /^Place a digit in each cell of the grid\. Each row, column, and outlined 3 by 3 box must contain each of the digits 1, \.{3}, 9 exactly once\.\s*/i
 const FP_NINE_THERMOMETER = /(?:Digits along thermometers? must increase, starting from the round bulb|Digits on a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb)\.?/ig
+const FP_NINE_BETWEEN_LINE_RULE = /(?:Between Lines?:\s*(?:Digits along a gr[ae]y line must be strictly between the digits in the attached circles|Digits along a line must have values strictly between (?:the )?values in the circles on the ends of that line|Digits along lines must be numerically between digits in (?:the )?circles at either end|Digits on each line must have a value between the digits in the circles at both ends of the line|Digits on a line connecting two circles must be strictly between the digits in those circles)|Normal Between Lines? rules apply)\.?/ig
 const FP_NINE_FAST_THERMOMETER = /(?:Also,?\s*)?Digits along thermometers? must increase by at least (\d+) at each step(?:\s+\([^)]*\))?\.?/ig
 const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along each thermometer)? must increase by at least (\d+) at each step\.?/ig
 const FP_NINE_ARROW_RULE = /(?:Arrows?:\s*)?(?:Numbers along (?:an )?arrows? must sum to the number shown in the circled cells|Digits along an arrow sum to the value in the corresponding circle|Digits along an arrow must add up to the total in the attached circle)\.?/ig
@@ -501,8 +502,8 @@ function fpSixDeclaredCount(value: string) {
   return count
 }
 
-function fpLinePaths(value: unknown, size: number, type: 'thermometer' | 'palindrome', allowDiagonalThermometers = false): number[][] {
-  const name = type === 'thermometer' ? 'thermometer' : 'Palindrome'
+function fpLinePaths(value: unknown, size: number, type: 'thermometer' | 'palindrome' | 'between', allowDiagonalThermometers = false): number[][] {
+  const name = type === 'thermometer' ? 'thermometer' : type === 'palindrome' ? 'Palindrome' : 'Between Line'
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid ' + name + ' clues.')
   const paths: number[][] = []
   for (const clue of value) {
@@ -511,7 +512,8 @@ function fpLinePaths(value: unknown, size: number, type: 'thermometer' | 'palind
       throw new Error('This f-puzzles export has invalid ' + name + ' clues.')
     }
     for (const path of clue.lines) {
-      if (paths.length >= 128 || !Array.isArray(path) || path.length < 2 || path.length > size ** 2) {
+      const minimumPathLength = type === 'between' ? 3 : 2
+      if (paths.length >= 128 || !Array.isArray(path) || path.length < minimumPathLength || path.length > size ** 2) {
         throw new Error('This f-puzzles export has an invalid ' + name + ' path.')
       }
       const cells = path.map(cell => fpCellIndex(cell, size))
@@ -1394,7 +1396,7 @@ function knownJigsawRuleset(text: string, size: number) {
 
 function nineRuleset(value: unknown): {
   thermometersDeclared: boolean; minStep?: 2 | 3; whispersMinDifference?: number; dutchWhispersMinDifference?: number
-  minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; arrowsDeclared: boolean; twoDigitArrowsDeclared: boolean
+  minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; betweenLinesDeclared: boolean; arrowsDeclared: boolean; twoDigitArrowsDeclared: boolean
   palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
   oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean
   quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean
@@ -1404,7 +1406,7 @@ function nineRuleset(value: unknown): {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
       xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
-      minimumMaximumDeclared: false, sameParityLineDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
+      minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
   let text = value.replace(/\s+/g, ' ').trim().replace(/^Happy New Year!\s*/i, '').replace(/^In this Odd\/Even Sudoku,\s*/i, '')
@@ -1412,7 +1414,7 @@ function nineRuleset(value: unknown): {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
       xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
-      minimumMaximumDeclared: false, sameParityLineDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
+      minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   const descriptionIntro = FP_NINE_DESCRIPTION_INTRO.exec(text)
   const introducedRules = descriptionIntro?.[1] ?? ''
@@ -1434,6 +1436,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_MINIMUM_MAXIMUM_RULE, '')
   const sameParityLineDeclarations = remainder.match(FP_NINE_SAME_PARITY_LINE_RULE) ?? []
   remainder = remainder.replace(FP_NINE_SAME_PARITY_LINE_RULE, '')
+  const betweenLineDeclarations = remainder.match(FP_NINE_BETWEEN_LINE_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_BETWEEN_LINE_RULE, '')
   const parityHeaders = remainder.match(FP_NINE_PARITY_HEADER) ?? []
   const parityHeaderRequiresBoth = /\bOdd,\s*Even:/i.test(remainder)
   remainder = remainder.replace(FP_NINE_PARITY_HEADER, ' ')
@@ -1494,7 +1498,7 @@ function nineRuleset(value: unknown): {
   if (steps.some(step => step !== minStep) || minStep !== undefined && minStep !== 2 && minStep !== 3 ||
     whisperDeclarations.length > 1 || whisperDeclarations.some(difference => !Number.isInteger(difference) || difference < 1 || difference > 8) ||
     dutchWhisperDeclarations.length > 1 || dutchWhisperDeclarations.some(difference => !Number.isInteger(difference) || difference < 1 || difference > 8) ||
-    minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 ||
+    minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 || betweenLineDeclarations.length > 1 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
     quadrupleRules.length > 1 || killerRules.length > 1 || xSumRules.length > 1 ||
     xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 ||
@@ -1504,6 +1508,7 @@ function nineRuleset(value: unknown): {
     ...(whisperDeclarations[0] !== undefined && { whispersMinDifference: whisperDeclarations[0] }), arrowsDeclared, twoDigitArrowsDeclared,
     ...(dutchWhisperDeclarations[0] !== undefined && { dutchWhispersMinDifference: dutchWhisperDeclarations[0] }),
     minimumMaximumDeclared: minimumMaximumDeclarations.length === 1, sameParityLineDeclared: sameParityLineDeclarations.length === 1,
+    betweenLinesDeclared: betweenLineDeclarations.length === 1,
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
     palindromesDeclared: palindromeDeclarations.length === 1,
     antiKnightDeclared: antiKnightRules.length === 1 || /Anti-Knight Sudoku/i.test(introducedRules),
@@ -1612,6 +1617,11 @@ function fpNineThermometers(value: unknown, globalMinStep?: 2 | 3): VariantRule[
     }
   }
   return rules
+}
+
+function fpNineBetweenLines(value: unknown): Extract<VariantRule, { type: 'between' }>[] {
+  if (!hasData(value)) return []
+  return fpLinePaths(value, 9, 'between').map(cells => ({ type: 'between', cells }))
 }
 
 function fpNineArrows(value: unknown): VariantRule[] {
@@ -2003,6 +2013,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const arrowRules = fpNineArrows(data.arrow)
     const hasPillArrowData = arrowRules.some(rule => rule.type === 'pill-arrow')
     const palindromeRules = fpNinePalindromes(data.palindrome)
+    const betweenRules = fpNineBetweenLines(data.betweenline)
     const quadrupleRules = fpNineQuadruples(data.quadruple)
     const xSumRules = fpXSumTextClues(data, size, nineSourceRules?.xSumsDeclared ?? false, 0.7)
     const xvRules = fpNineXV(data.xv, data.negative, size, {
@@ -2028,13 +2039,14 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       nineSourceRules?.quadruplesDeclared && !quadrupleRules.length ||
       hasData(data.quadruple) && !nineSourceRules?.quadruplesDeclared ||
       nineSourceRules?.killerDeclared && !hasData(data.killercage) ||
+      Boolean(nineSourceRules?.betweenLinesDeclared) !== Boolean(betweenRules.length) ||
       nineSourceRules?.antiKnightDeclared && data.antiknight !== true ||
       nineSourceRules?.oddDeclared && !oddRules.length ||
       nineSourceRules?.evenDeclared && !evenRules.length ||
       parityDeclared && (nineSourceRules?.oddDeclared !== Boolean(oddRules.length) || nineSourceRules?.evenDeclared !== Boolean(evenRules.length))) {
       throw new Error('This f-puzzles export has rules that do not match its clues.')
     }
-    rules.push(...styledLines.rules, ...minimumRules, ...maximumRules, ...thermometerRules, ...arrowRules, ...palindromeRules, ...quadrupleRules, ...oddRules, ...evenRules,
+    rules.push(...styledLines.rules, ...minimumRules, ...maximumRules, ...thermometerRules, ...arrowRules, ...palindromeRules, ...betweenRules, ...quadrupleRules, ...oddRules, ...evenRules,
       ...dotRules, ...antiKropkiRules, ...xSumRules, ...xvRules)
   }
   rules.push(...fpCloneRules(data, size))

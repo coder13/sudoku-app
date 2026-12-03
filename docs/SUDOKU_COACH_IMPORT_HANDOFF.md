@@ -280,6 +280,9 @@ only when the export omits authored meaning or an identity such as its title.
   sources now extend native SudokuPad coverage across those grid sizes. The
   published irregular Arrow pack now covers F-Puzzles Jigsaw sizes 3×3 through
   7×7.
+- Imports published 9×9 F-Puzzles Between Lines through raw JSON, compressed
+  code, F-Puzzles links, SudokuPad `fpuz` links, and its published short link.
+  It preserves all eight paths and validates the authored solution.
 - A published native 6×6 SudokuPad source adds custom-drawn arrows linked to
   Quadruple totals. The import checks six paths, preserves all 16 valid total
   assignments, and validates the authored solution.
@@ -370,6 +373,12 @@ The fixture preserves the F-Puzzles `?id=yxfutgzs` link and its encoded export. 
 The published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) by trivial171 combines standard 9×9 Sudoku, non-repeating sum cages, and Anti-Knight. Its F-Puzzles link is ?id=232cnf5s; SudokuPad publishes the same export at [yj5lbk20uw](https://sudokupad.app/yj5lbk20uw).
 
 The import reads the author's prose rules and checks them against the one given digit, eight cage sums, and Anti-Knight flag. The fixture covers raw JSON, compressed data, F-Puzzles ?load= and ?id= links, the SudokuPad fpuz route, and the published SudokuPad link. Missing cage or Anti-Knight clues reject the source.
+
+## 9×9 F-Puzzles Between Lines
+
+The published [Mounting Pressure](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000JNW) by Blashyrkh has one given, eight Between paths, and an authored solution. SudokuPad publishes the F-Puzzles export at [uazbkfjb2w](https://sudokupad.app/uazbkfjb2w).
+
+The importer preserves each endpoint and every cell along the paths. It checks the ruleset against the Between clues and validates the authored solution. The regression covers raw JSON, compressed code, F-Puzzles `?load=`, SudokuPad `fpuz` code, and the published link. It rejects missing rules, missing clues, invalid paths, and unsupported styling.
 
 ## 6×6 SudokuPad Quads and a Parity Line
 
