@@ -12,6 +12,7 @@ export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
+const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic', 'line'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
@@ -29,6 +30,7 @@ const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
 const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?|Kropki Dots:?|(?<!Anti[- ])Kropki:/ig
 const FP_KROPKI_WHITE = [
+  /(?:digits|cells) on either side of a white dot (?:are|must be) consecutive\.?/ig,
   /(?:digits|cells) linked with a white dot are consecutive\.?/ig,
   /(?:digits|cells) sep(?:a|e)rated (?:by|with) a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
   /(?:digits|cells) separated by a white dot (?:have|must have) (?:a )?difference of (?:1|one)\.?/ig,
@@ -78,6 +80,8 @@ const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules ap
 const FP_EIGHT_THERMOMETER_RULE = /(?:Thermos:\s*)?Digits on (?:a )?thermos? increase from the bulb to the tip\.?/ig
 const FP_EIGHT_KILLER_RULE = /Digits in (?:the )?cages? (?:must )?sum to (?:the )?cages? total\.?/ig
 const FP_EIGHT_COSMETIC_THERMO_RULE = /The colou?red thermos? are strictly for cosmetic purposes,? and do not affect the puzzle[!.]?/ig
+const FP_MINI_THERMOMETER_RULE = /Thermometers?:\s*Digits along a thermometer must strictly increase from the bulb end\.?/ig
+const FP_MINI_ARROW_RULE = /Arrows?:\s*Digits along an arrow sum to the number in the attached circle\.?\s*(?:Digits may repeat on an arrow if allowed by other rules\.?)?/ig
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
 
 function fpCellIndex(value: unknown, size = 9) {
@@ -268,20 +272,25 @@ function fpEightRuleset(value: unknown) {
 function fpMiniRuleset(value: unknown) {
   if (value === undefined || value === null || value === '') {
     const standard = fpStandardRuleset(value, MINI_GRID.size)
-    return standard && { ...standard, killerDeclared: false }
+    return standard && { ...standard, killerDeclared: false, thermometersDeclared: false, arrowsDeclared: false }
   }
   if (typeof value !== 'string') return
   const text = value.trim()
-  const base = /^(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
-    /^(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?(?:\s+|$)/i.exec(text)
+  const base = /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
+    /^(?:Sudoku:\s*)?(?:normal|standard)(?: 4\s*[×x]\s*4)? sudoku rules apply[.!]?(?:\s+|$)/i.exec(text)
   if (!base) return
   let remainder = text.slice(base[0].length)
   const killerDeclarations = remainder.match(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig) ?? []
   if (killerDeclarations.length > 1) return
   const killerDeclared = killerDeclarations.length === 1
   remainder = remainder.replace(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig, ' ')
+  const thermometerDeclarations = remainder.match(FP_MINI_THERMOMETER_RULE) ?? []
+  const arrowDeclarations = remainder.match(FP_MINI_ARROW_RULE) ?? []
+  if (thermometerDeclarations.length > 1 || arrowDeclarations.length > 1) return
+  remainder = remainder.replace(FP_MINI_THERMOMETER_RULE, ' ').replace(FP_MINI_ARROW_RULE, ' ')
   const standard = fpStandardRuleset(`Standard 4x4 sudoku rules apply. ${remainder}`, MINI_GRID.size)
-  return standard && { ...standard, killerDeclared }
+  return standard && { ...standard, killerDeclared,
+    thermometersDeclared: thermometerDeclarations.length === 1, arrowsDeclared: arrowDeclarations.length === 1 }
 }
 
 function fpRulesetMissing(value: unknown) {
@@ -1504,7 +1513,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const fields = fortressCells
     ? new Set([...FPUZZLES_JIGSAW_FIELDS, 'maximum', 'disabledlogic'])
     : regularSix ? FPUZZLES_SIX_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS
-      : size === 9 ? FPUZZLES_NINE_FIELDS : FPUZZLES_FIELDS
+      : size === 9 ? FPUZZLES_NINE_FIELDS : mini ? FPUZZLES_MINI_FIELDS : FPUZZLES_FIELDS
   for (const [key, value] of Object.entries(data)) {
     if (key === 'disabledlogic') {
       if (fpDisabledLogic(value)) continue
@@ -1585,12 +1594,27 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     if (killerDeclared !== hasData(data.killercage)) {
       throw new Error('This f-puzzles export has rule metadata that does not match its clues.')
     }
+    const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer') : []
+    const arrows = fpJigsawArrows(data.arrow, size)
+    if (!simpleSourceRules || !('arrowsDeclared' in simpleSourceRules) ||
+      simpleSourceRules.thermometersDeclared !== (thermometerPaths.length > 0) ||
+      simpleSourceRules.arrowsDeclared !== (arrows.length > 0)) {
+      throw new Error('This f-puzzles export has rules that do not match its Mini grid clues.')
+    }
     const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
     const rules = [...fpCloneRules(data, size), ...fpSizedBooleanRules(data, size, 2, 2), ...parity.rules,
-      ...fpDotRules(data, size, simpleSourceRules), ...fpSizedKillerCages(data, size)]
+      ...fpDotRules(data, size, simpleSourceRules),
+      ...thermometerPaths.map(cells => ({ type: 'thermometer' as const, cells })), ...arrows,
+      ...fpSizedKillerCages(data, size)]
     if (rules.length && !isSizedRuleList(rules, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid rules.')
-    if (rules.length) return { givens: digits.join(''), grid: MINI_GRID, sizedRules: rules }
-    return { givens: digits.join(''), grid: MINI_GRID }
+    const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''
+    const author = typeof data.author === 'string' ? data.author.trim().slice(0, 72) : ''
+    const authoredSolution = Array.isArray(data.solution) && data.solution.length === size ** 2 &&
+      data.solution.every(digit => /^[1-4]$/.test(String(digit))) ? data.solution.map(String).join('') : undefined
+    const metadata = { ...(title && { title }), ...(author && { sizedAuthor: author }),
+      ...(authoredSolution && { authoredSolution }) }
+    if (rules.length) return { ...metadata, givens: digits.join(''), grid: MINI_GRID, sizedRules: rules }
+    return { ...metadata, givens: digits.join(''), grid: MINI_GRID }
   }
   const rules: VariantRule[] = []
   if (eight) {
