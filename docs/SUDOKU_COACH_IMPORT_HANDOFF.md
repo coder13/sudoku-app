@@ -67,11 +67,12 @@ only when the export omits authored meaning or an identity such as its title.
   Kropki rules. The published 9×9 Classic Kropki Sudoku covers raw JSON,
   compressed codes, F-Puzzles links, and SudokuPad links. A published Mini
   4×4 F-Puzzles source adds both white and black dots; synthetic cases cover
-  regular 6×6, Jigsaw, and 8×8 grids. A published native 6×6 SudokuPad
-  Kropki puzzle also imports its empty grid, 2×3 boxes, and every white and
-  black dot through its `scl` code and published link. The source says not all
-  dots are given, so this import does not add a negative Kropki rule. Invalid
-  edges, duplicate dots, values, and mismatched rules text are rejected. The
+  regular 6×6, Jigsaw, and 8×8 grids. Published native 6×6 SudokuPad Kropki
+  sources import both standard 2×3 boxes and a boxless grid with shaded
+  regions. The latter also has a Quadruple and positive Kropki dots. The
+  boxless source says not all dots are given, so its import does not add a
+  negative Kropki rule. Invalid edges, duplicate dots, values, and mismatched
+  rules text are rejected. The
   F-Puzzles ID Worker follows TinyURL's deprecated preview only when its
   response marks the redirect as a preview. It bounds the HTML, reads its
   no-script meta refresh, and accepts only one F-Puzzles `load` value. Sources:
@@ -256,10 +257,10 @@ only when the export omits authored meaning or an identity such as its title.
   7×7. Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
   combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
-  a published 4×4 source plus synthetic schema cases. Published native 6×6
-  SudokuPad sources cover rectangular boxes and a boxless grid with shaded
-  no-repeat regions, a Quadruple, and positive Kropki dots. More F-Puzzles
-  sizes and mixed-rule combinations still need source coverage.
+  published 4×4 and 6×6 sources plus synthetic schema cases. Published native
+  6×6 SudokuPad sources also cover rectangular boxes and a boxless grid with
+  shaded no-repeat regions, a Quadruple, and positive Kropki dots. More
+  F-Puzzles sizes and mixed-rule combinations still need source coverage.
 - F-Puzzles Odd and Even markers import on the supported grid sizes. A
   published 6×6 Even Arrow puzzle now covers a mixed rule layout. Other
   cross-size combinations still need source coverage.
@@ -431,6 +432,12 @@ The importer recognizes the Arrow rules text, keeps each ordered shaft and circl
 The published [Beginner Series, Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000FIC) by SimplePurpleFrog uses standard 2×2 boxes, three white dots, and three black dots. Its F-Puzzles link is [yvquyxq9](https://f-puzzles.com/?id=yvquyxq9). The source says not all possible dots are given, although that note is missing from the F-Puzzles rules text, so the imported dots remain positive clues.
 
 The importer recognizes the source's standard-grid description, Kropki heading, and white/black-dot rules. The regression covers compressed code, F-Puzzles `?load=`, and the published `?id=` route through TinyURL's deprecated preview. It checks the six exact dot pairs and rejects the source when its black-dot rule declaration is removed.
+
+## 6×6 SudokuPad Kropki from an F-Puzzles export
+
+The published [Kropki made by 12-year-old](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TL3) source by pindsvin098 is published on SudokuPad as [9rrrldi5n2](https://sudokupad.app/9rrrldi5n2). Its F-Puzzles export has one given, nine white dots, four black dots, and an authored completion. The rules text says “Normal kropki 6x6 rules apply.”
+
+The importer reads that generic Kropki declaration as both standard dot types, keeps the default 2×3 boxes, and preserves all dot pairs and the authored completion. The regression imports the raw F-Puzzles code and the published SudokuPad link through the Worker, then checks the completion against the imported rules.
 
 ## Takeover notes
 

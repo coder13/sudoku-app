@@ -157,13 +157,15 @@ function fpKropkiRuleset(text: string): FPKropkiDeclarations | undefined {
   const header = strip(FP_KROPKI_HEADER)
   const whiteDeclared = FP_KROPKI_WHITE.map(strip).some(Boolean)
   const blackDeclared = FP_KROPKI_BLACK.map(strip).some(Boolean)
+  const genericKropki = header && !whiteDeclared && !blackDeclared
   let notAllDotsGivenCount = 0
   remainder = remainder.replace(FP_KROPKI_NOT_ALL_GIVEN, () => { notAllDotsGivenCount++; return ' ' })
   const notAllDotsGiven = notAllDotsGivenCount > 0
   const allDotsGiven = strip(FP_KROPKI_ALL_GIVEN)
   if (duplicate || notAllDotsGivenCount > 2 || notAllDotsGivenCount > 1 && !(whiteDeclared && blackDeclared) ||
     allDotsGiven && !whiteDeclared && !blackDeclared || notAllDotsGiven && !whiteDeclared && !blackDeclared) return
-  return { whiteDeclared, blackDeclared, allDotsGiven, hasRules: header || whiteDeclared || blackDeclared || allDotsGiven || notAllDotsGiven, remainder }
+  return { whiteDeclared: whiteDeclared || genericKropki, blackDeclared: blackDeclared || genericKropki,
+    allDotsGiven, hasRules: header || whiteDeclared || blackDeclared || allDotsGiven || notAllDotsGiven, remainder }
 }
 
 type FPDotRule = Extract<VariantRule, { type: 'kropki' | 'labeled-dots' }>
@@ -303,6 +305,9 @@ function fpRulesetMissing(value: unknown) {
 function fpSixRuleset(value: unknown) {
   if (typeof value !== 'string') return
   const normalized = value.trim()
+  if (/^(?:normal|standard)\s+(?:kropki(?:\s+6\s*[×x]\s*6)?|6\s*[×x]\s*6\s+kropki)\s+rules apply[.!]?$/i.test(normalized)) {
+    return { declarationsText: 'Kropki rules apply', explicitStandardBoxes: false }
+  }
   const explicitSixBySixBase = /^Place the digits 1 through 6 once in each row, column, and 2x3 box\.\s*/i.exec(normalized)
   if (explicitSixBySixBase) return { declarationsText: normalized.slice(explicitSixBySixBase[0].length), explicitStandardBoxes: true }
   if (/^(?:normal|standard)\s+irregular\b/i.test(value.trim())) return
