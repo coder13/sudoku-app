@@ -78,7 +78,7 @@ only when the export omits authored meaning or an identity such as its title.
   no-script meta refresh, and accepts only one F-Puzzles `load` value. Sources:
   [Classic Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=00050K),
   [Beginner Series, Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000FIC),
-  and the [6×6 Kropki Pairs source](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000RIQ). The
+  and the [6×6 Kropki Pairs source](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000RIQ). The published [Mini 4×4 SudokuPad source](https://sudokupad.app/mt0b2jsjl8) also covers both dot types with an authored completion. The
   F-Puzzles decoder mapping follows the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
 - The published native 9×9 SudokuPad Kropki source imports both white and black
   dots. Its “not all dots are given” rule keeps the imported pairs positive.
@@ -385,6 +385,12 @@ The importer preserves each endpoint and every cell along the paths. It checks t
 The published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) by Rail Man uses regular 2×3 boxes, five Quadruple circles, one red Parity Line, and two Thermometers. Four circles show three digits; the fifth shows four. The parity path contains diagonal steps. SudokuPad publishes the puzzle at [jy5ta2n8p9](https://sudokupad.app/jy5ta2n8p9).
 
 The importer matches each printed digit to its nearest circle and keeps one to four digits per clue. It accepts diagonal steps on Parity Lines and recognizes this source's rules text. The published-link test verifies every rule and the authored solution, then checks save/reload and shared export.
+
+## Mini 4×4 SudokuPad Kropki
+
+The published [Intro to Kropki Dots](https://sudokupad.app/mt0b2jsjl8) by Nash uses standard 2×2 boxes, three white dots, and three black dots. Its rules say not all dots are necessarily given, so the imported dots remain positive clues. The export includes an authored completion.
+
+The regression checks the raw `fpuz` export and the published SudokuPad Worker route. It verifies the six exact dot pairs, 4×4 grid, and authored solution.
 
 ## 5×5 F-Puzzles Quadruple, Kropki, and inequality
 
