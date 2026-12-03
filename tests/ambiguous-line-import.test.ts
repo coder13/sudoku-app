@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import worker from '../cloudflare/pages/_worker.js'
 import { enter } from '../src/sudoku/game.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
-import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
+import { prepareDetectedPuzzle, prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
 import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharing.ts'
 import { readGame } from '../src/sudoku/storage.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
@@ -107,7 +107,7 @@ test('imports the published Group Theory puzzle and keeps its three rule choices
   assert.ok(ambiguous.lines.every(line => line.exactly === 1 &&
     line.interpretations.join(',') === 'renban,whispers,region-sum'))
 
-  const preview = await prepareImportedPuzzle(groupTheoryCode, [], { deferRating: true })
+  const preview = await prepareDetectedPuzzle(imported, [], { deferRating: true })
   assert.deepEqual(preview.game.variant?.puzzle, imported.variant?.puzzle)
   assert.equal(preview.game.variant?.solution, groupTheorySolution)
   const played = enter(preview.game, [0], 'value', 5)
