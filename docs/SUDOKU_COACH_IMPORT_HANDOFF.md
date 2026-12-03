@@ -452,6 +452,12 @@ The published [Kropki award](https://logic-masters.de/Raetselportal/Raetsel/zeig
 
 The importer recognizes the split 9×9 base-rule description and combined white/black Kropki wording. Tests check raw `scl` code, the published Worker route, all 21 exact dot pairs, the authored solution, and rejection when the black-dot rule is missing.
 
+## 9×9 SudokuPad 9 Rules
+
+The published [9 Rules](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TCY) by alarark50 is available on SudokuPad at [vpw0lfarmq](https://sudokupad.app/vpw0lfarmq). It combines Minimum and Maximum cells, German Whispers with a minimum difference of 5, Dutch Whispers with a minimum difference of 4, Killer cages, positive white and black Kropki dots, two Arrows from one circle, Even cells, a Palindrome, and a Same Parity Line. Its F-Puzzles grid contains one given and a completed authored solution.
+
+The importer checks the exact Minimum and Maximum cell fields and matches each colored line style and ruleset declaration. It keeps the authored completion from the filled grid. Regression coverage includes raw JSON, compressed F-Puzzles code, F-Puzzles and SudokuPad fpuz links, the published Worker route, Preview, save/reload, sharing, and rejection of mismatched clues or artwork.
+
 ## Takeover notes
 
 This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-theory/sudoku-app`. That checkout has local changes and its `HEAD` does not match the PR branch. Do not stage, reset, or commit from it. Read each file from the current PR branch before editing, and use the GitHub integration with the expected branch SHA to publish follow-up commits. Leave unrelated local changes out of the PR.
