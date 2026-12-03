@@ -30,7 +30,6 @@ const request = (path: string, options?: RequestInit) =>
   worker.fetch(new Request('https://sudoku.example/api/v1/import/' + path, options), {}, {})
 
 test('imports the published 6×6 Coach Race track code and short link', async ({ mock }) => {
-  const endpoint = 'https://sudoku.coach/beapi/get-sudoku/' + source.sudoku_id
   let description = source.description
   const requests: string[] = []
   const publication = () => ({
@@ -48,7 +47,6 @@ test('imports the published 6×6 Coach Race track code and short link', async ({
     const url = String(input)
     requests.push(url)
     if (url === source.sourceUrl) return new Response(page())
-    if (url === endpoint) return Response.json(publication())
     if (url.startsWith('/api/v1/import/')) {
       return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), options), {}, {})
     }
@@ -80,8 +78,11 @@ test('imports the published 6×6 Coach Race track code and short link', async ({
     author: source.author ?? undefined,
   }, imported.grid, imported.givens)
   assert.ok(restored, 'the published completion satisfies all imported rules')
-  assert.ok(requests.includes(source.sourceUrl))
-  assert.ok(requests.includes(endpoint))
+  assert.deepEqual(requests, [
+    source.sourceUrl,
+    '/api/v1/import/sudoku-coach/' + source.sudoku_id,
+    source.sourceUrl,
+  ])
 
   description += '\nThe author adds another rule.'
   await assert.rejects(detectPuzzle(source.sourceUrl), /author instructions/)
