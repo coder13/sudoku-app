@@ -59,6 +59,9 @@ const sudokuPadIrregularKillerSource = JSON.parse(readFileSync(new URL('./fixtur
 const sudokuPadCascadeSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-cascade.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sudokuPadWallSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-wall.json', import.meta.url), 'utf8')) as {
+  sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
+}
 const sudokuPadIrregularKropkiQuadrupleSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-kropki.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -2062,6 +2065,52 @@ test('published 6×6 SudokuPad Cascade preserves its diagonal, cages, Kropki dot
 
   mock.method(globalThis, 'fetch', async (path: string) => {
     assert.equal(path, '/api/v1/import/sudokupad/a11h5icrc1')
+    return Response.json({ code: source.code })
+  })
+  const linked = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
+    { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
+})
+
+test('published 6×6 SudokuPad wall preserves its irregular regions, Anti-Knight, thermometer, and XV marks', async ({ mock }) => {
+  const source = sudokuPadWallSource
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/6ql4y81f8o/)
+  assert.match(source.puzzleSource, /logic-masters\.de.*000J73/)
+  const puzzle = JSON.parse(lzString.decompressFromBase64(source.code.slice(3))!)
+  assert.equal(puzzle.metadata.title, source.title)
+  assert.equal(puzzle.metadata.author, source.author)
+  assert.equal(puzzle.regions.length, 6)
+
+  const expectedGrid = {
+    size: 6,
+    regions: [
+      [0, 1, 2, 6, 7, 12], [8, 13, 14, 19, 20, 26], [3, 4, 5, 10, 11, 17],
+      [18, 24, 25, 30, 31, 32], [9, 15, 16, 21, 22, 27], [23, 28, 29, 33, 34, 35],
+    ],
+  }
+  const expectedRules = [
+    { type: 'anti-knight' },
+    { type: 'thermometer', cells: [33, 34, 29] },
+    { type: 'xv', five: { pairs: [[24, 30]] }, ten: { pairs: [[34, 35]] } },
+  ]
+  const direct = await detectPuzzle(source.code)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, source.title)
+  assert.equal(direct.sizedAuthor, source.author)
+  assert.equal(direct.givens, '000002000000000000000000000000000000')
+  assert.deepEqual(direct.grid, expectedGrid)
+  assert.deepEqual(direct.sizedRules, expectedRules)
+  assert.equal(direct.authoredSolution, puzzle.metadata.solution)
+  assert.equal(direct.authoredSolutionOnly, true)
+
+  const repack = (data: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(data))
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, regions: puzzle.regions.map((region: number[][], index: number) =>
+    index === 0 ? region.slice(1) : region) })))
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, metadata: { ...puzzle.metadata, antiknight: false } })))
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/6ql4y81f8o')
     return Response.json({ code: source.code })
   })
   const linked = await detectPuzzle(source.sudokuPadSource)

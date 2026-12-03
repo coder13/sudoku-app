@@ -560,6 +560,21 @@ function sudokuPadRuleClauses(text: string) {
     return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|A digit in a circle|Digits on a PINK line|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
+      .map(part => {
+        const sourceRule = /^-\s*(anti-knight|thermometers|xv)\s+(.+)$/i.exec(part)
+        if (!sourceRule) return part
+        const [, heading, wording] = sourceRule
+        if (heading.toLowerCase() === 'anti-knight' && /^digits separated by a knights move in chess must be different$/i.test(wording)) {
+          return "Anti-Knight: Cells separated by a chess knight's move cannot contain the same digit."
+        }
+        if (heading.toLowerCase() === 'thermometers' && /^digits on a thermometer must increase from the bulb to the tip$/i.test(wording)) {
+          return 'Along a thermometer, digits strictly increase starting from the bulb end.'
+        }
+        if (heading.toLowerCase() === 'xv' && /^digits separated by a v must sum to 5, and digits separated by an x must sum to 10$/i.test(wording)) {
+          return 'XV-Pairs: Cells joined by an X or V must sum to 10(X) or 5(V).'
+        }
+        return part
+      })
   }
   const clauses: string[] = []
   let current = ''
@@ -580,13 +595,14 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
   }
   const five: [number, number][] = [], ten: [number, number][] = [], sandwiches: SizedConstraintRule[] = []
   const unused: unknown[] = []
-  const shapeKeys = ['stroke', 'center', 'width', 'height', 'rounded', 'text', 'color', 'backgroundColor', 'borderColor', 'thickness', 'fs']
+  const shapeKeys = ['stroke', 'center', 'width', 'height', 'rounded', 'text', 'color', 'backgroundColor', 'borderColor', 'thickness', 'fs', 'fontSize']
   for (const overlay of overlays ?? []) {
     if (!record(overlay) || overlay.text !== 'X' && overlay.text !== 'x' && overlay.text !== 'V' && overlay.text !== 'v' && !Number.isInteger(overlay.text)) {
       unused.push(overlay)
       continue
     }
     if (!record(overlay) || Object.keys(overlay).some(key => !shapeKeys.includes(key)) ||
+      overlay.fontSize !== undefined && (typeof overlay.fontSize !== 'number' || !Number.isFinite(overlay.fontSize) || overlay.fontSize <= 0) ||
       typeof overlay.width !== 'number' || overlay.width <= 0 || typeof overlay.height !== 'number' ||
       overlay.width !== overlay.height || overlay.rounded !== true || !isPoint(overlay.center)) {
       throw new Error('This SudokuPad export has an unsupported clue marking.')
@@ -1358,8 +1374,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const irregularBase = /^Normal irregular sudoku rules apply\.$/i.test(rulesText[0])
   const irregularSizeBase = /^Normal (\d+)\s*[x×]\s*(\d+) irregular sudoku rules apply\.$/i.exec(rulesText[0])
   const irregularJigsawBase = irregularBase || Boolean(irregularSizeBase && Number(irregularSizeBase[1]) === size && Number(irregularSizeBase[2]) === size)
-  const irregularEight = size === 8 && labels.every(label => label >= 0) && !rectangularGridFromRegions(8, labels)
-  const jigsaw = (irregularJigsawBase || jigsawBase && Number(jigsawBase[2]) === size || irregularEight) && isJigsawSize(size) && labels.every(label => label >= 0)
+  const irregularRegions = (size === 6 || size === 8) && labels.every(label => label >= 0) && !rectangularGridFromRegions(size, labels)
+  const jigsaw = (irregularJigsawBase || jigsawBase && Number(jigsawBase[2]) === size || irregularRegions) && isJigsawSize(size) && labels.every(label => label >= 0)
     ? { size, regions: regionsFromMembership(labels, size) } : undefined
   const rowRegions = size === 5 && new Set(labels).size === size &&
     labels.every((region, cell) => region === labels[Math.floor(cell / size) * size])
@@ -1390,7 +1406,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
   const rowColumnBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1\s*[–-]\s*(\d+)(?: once each)? in every row and column\.?$/i.exec(rulesText[0])
   const rowColumnAtLeastOnceBase = /^Normal (\d+)[x×](\d+) sudoku rules apply:\s*In every row and column the digits from 1 to (\d+) have to appear at ?least once\.$/i.exec(rulesText[0])
-  const shortBase = /^(?:Normal|Standard) (\d+)[x×](\d+) sudoku rules apply\.$/i.exec(rulesText[0])
+  const shortBase = /^(?:Normal|Standard) (\d+)[x×](\d+) sudoku rules apply\.?$/i.exec(rulesText[0])
   const explicitNoRepeatBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1 through (\d+) in each empty cell\. Digits must not repeat within the same row, column, or box\.$/i.exec(rulesText[0])
   const semicolonBase = /^Normal (\d+)[x×](\d+) sudoku rules apply;$/i.exec(rulesText[0])
   const boxFirstBase = /^Normal (\d+)[x×](\d+) sudoku rules apply: every row, column and (\d+)[x×](\d+) box contains the digits 1[-–](\d+) exactly once each\.$/i.exec(rulesText[0])
