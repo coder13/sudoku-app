@@ -252,6 +252,8 @@ const WHISPER_ARROW_OVAL_NOTE = /^Note: Digits in the oval are not on the arrow,
 const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb to the end\.?$/i
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
+const KROPKI_BLACK_RULE = /^Kropki: Two digits separated by a black dot have a 1:2 ratio\.?$/i
+const KROPKI_PAIR_RULES = /^If two adjacent cells are separated by a white dot, the difference between their values must be exactly 1\.?\s*If two adjacent cells are separated by a black dot, one value must be exactly double the other\.?\s*Not all dots are given\.?$/i
 const FAST_THERMOMETER_RULE = /^Also,?\s*digits along thermometers? must increase by at least ([23]) at each step(?:\s+\([^)]*\))?\.?$/i
 const THERMOMETER_RULES = [
   THERMOMETER_RULE,
@@ -360,7 +362,11 @@ function normalizeClassicRuleHeadings(clauses: string[]) {
   for (let index = 0; index < clauses.length; index++) {
     const clause = clauses[index]
     const detail = clauses[index + 1]
-    if (index === 0 && clause === '🔲 Normal 9×9 sudoku rules apply:' &&
+    if (index === 0 && clause === 'Normal Sudoku rules apply:' &&
+      detail === 'Each row, column, and 3x3 box must contain the numbers 1-9 once.') {
+      normalized.push('Normal 9x9 sudoku rules apply.')
+      index++
+    } else if (index === 0 && clause === '🔲 Normal 9×9 sudoku rules apply:' &&
       detail === 'Place the digits 1–9 in every row, column, and 3×3 box.') {
       normalized.push('Normal 9x9 sudoku rules apply.')
       index++
@@ -371,6 +377,10 @@ function normalizeClassicRuleHeadings(clauses: string[]) {
     } else if (clause === '⚪ White Kropki dots:' &&
       /^A white dot between cells means the digits are consecutive\. Not all dots are shown\.$/i.test(detail ?? '')) {
       normalized.push('Kropki: Two digits separated by a white dot are consecutive.')
+      index++
+    } else if (/^Kropki rules?:?$/i.test(clause) && KROPKI_PAIR_RULES.test(detail ?? '')) {
+      normalized.push('Kropki: Two digits separated by a white dot are consecutive.')
+      normalized.push('Kropki: Two digits separated by a black dot have a 1:2 ratio.')
       index++
     } else if (clause === '🌫️ Dynamic Fog of War:' && isDynamicFogDescription(detail ?? '')) {
       normalized.push('Dynamic fog:', detail!)
@@ -460,6 +470,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasAntiKnight = false
   let hasDutchFlatmates = false
   let hasKropki = false
+  let hasBlackKropki = false
   let hasThermometers = false
   let hasSlowThermometers = false
   let hasFastThermometers = false
@@ -518,6 +529,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasDutchFlatmates = true
     } else if ((/^Digits separated by a white dot are consecutive\. All dots are given\.?$/i.test(clause) || KROPKI_RULE.test(clause)) && !hasKropki) {
       hasKropki = true
+    } else if (KROPKI_BLACK_RULE.test(clause) && !hasBlackKropki) {
+      hasBlackKropki = true
     } else if (BULBLESS_THERMOMETER_RULE.test(clause) && !hasBulblessThermometers) {
       hasBulblessThermometers = true
     } else if (THERMOMETER_RULES.some(pattern => pattern.test(clause)) && !hasThermometers) {
@@ -627,9 +640,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   ] })
   if (hasWindoku) rules.push(...WINDOKU_REGIONS.map(cells => ({ type: 'extra-house' as const, cells })))
   if (data['diagonal+'] === true) rules.push({ type: 'diagonal', diagonal: 'anti' }, { type: 'diagonal', diagonal: 'main' })
-  if (hasKropki) {
-    const dots = readKropkiDots(remainingOverlays, 9)
-    if (dots.type !== 'kropki' || !dots.consecutive?.pairs?.length || dots.ratioTwo?.pairs?.length) {
+  if (hasKropki || hasBlackKropki) {
+    const dots = readKropkiDots(remainingOverlays, 9, { white: hasKropki, black: hasBlackKropki })
+    if (dots.type !== 'kropki' || !dots.consecutive?.pairs?.length && !dots.ratioTwo?.pairs?.length) {
       return reject('This SudokuPad puzzle has unsupported Kropki dots.')
     }
     rules.push(dots)
@@ -670,7 +683,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     }
   }
   if (hasQuadruples) rules.push(...readQuadruples(remainingOverlays))
-  else if (!hasKropki && remainingOverlays !== undefined && (!Array.isArray(remainingOverlays) || remainingOverlays.length)) {
+  else if (!hasKropki && !hasBlackKropki && remainingOverlays !== undefined && (!Array.isArray(remainingOverlays) || remainingOverlays.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (!hasAverageArrow && !hasProductArrow && !hasPillArrows && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
