@@ -139,6 +139,8 @@ const reviewedCoachNotes = new Map([
   ['7hzU', '8c6d7c65ce35ea28fec297a68be7363fc37c08b5749febfd17a6d406c9333aaf'],
   // 9ZMr's note gives a solve-time estimate and points to a hint; its math rules are encoded.
   ['9ZMr', 'a4e5582d8a656cbd9e403f147cbe616891b06e719dc87aff0662309a56b04ca2'],
+  // 9uMo's note gives an estimate and points to optional hints; its constraints are encoded.
+  ['9uMo', 'cab03510363a0162666c2be85b438b8ac7a97e30f856546dbd2a07accdd0d937'],
 ])
 
 // Coach publishes the puzzle code and its author instructions separately.

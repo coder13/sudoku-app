@@ -253,6 +253,11 @@ only when the export omits authored meaning or an identity such as its title.
   the corpus. The current PR generalizes the rectangular artwork handling.
 - #7 remains open: coverage is a reviewed corpus, not every Coach puzzle or
   every mixed-rule combination.
+- The published 6×6 Coach [Race track](https://sudoku.coach/en/s/9uMo) now imports by
+  code and short link. It preserves two overlapping Renban paths and exact
+  difference clues 1, 2, and 3. The published completion satisfies all five
+  imported constraints. The Worker accepts only the exact estimate/hint note;
+  changed page text still rejects as author instructions.
 - A published 4×4 SudokuPad Arrow source now covers two circle arrows, an
   explicit repeat allowance, and an authored completion on a Mini grid.
 - #666 (Outside of the Box / 9J9J) has the exact public export and solution
