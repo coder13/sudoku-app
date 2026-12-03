@@ -280,6 +280,9 @@ only when the export omits authored meaning or an identity such as its title.
   sources now extend native SudokuPad coverage across those grid sizes. The
   published irregular Arrow pack now covers F-Puzzles Jigsaw sizes 3×3 through
   7×7.
+- A published native 6×6 SudokuPad source adds custom-drawn arrows linked to
+  Quadruple totals. The import checks six paths, preserves all 16 valid total
+  assignments, and validates the authored solution.
 - A published 8×8 SudokuPad [Rule Of Eight](https://sudokupad.app/5ktofhd5zt)
   source adds a regular 2×4 grid with Arrows, Thermometers, a Killer cage, and
   both Kropki dot colors. Tests cover the Worker route, authored completion,

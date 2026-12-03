@@ -343,6 +343,11 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
     const remaining = new Set(activeBranches.map(branch => branch.choices[alternativeIndex]))
     if (remaining.size === 1 && remaining.size < rule.choices.length) {
       const selected = [...remaining][0]
+      if (rule.family === 'quad-arrows') {
+        forcedInterpretations.push('The remaining Quad Arrow totals are the only assignment that fits the digits placed.')
+        alternativeIndex++
+        continue
+      }
       if (rule.family === 'shared-little-killer-total') {
         const total = rule.choices[selected].find(choice => choice.type === 'little-killer')
         if (total?.type === 'little-killer') forcedInterpretations.push(`The shared Little Killer total must be ${total.sum}.`)

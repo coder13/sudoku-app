@@ -9,6 +9,7 @@ import { mixedFixtures } from './helpers/mixed-fixtures.ts'
 import { coachCode as coach } from './helpers/coach-code.ts'
 import { jigsawMembership, MINI_GRID, SIX_BOXLESS_GRID } from '../src/sudoku/grid.ts'
 import { conflictsOf, EMPTY, enter, makeGame } from '../src/sudoku/game.ts'
+import { restoreSizedRuleGame, sizedRuleDescriptions, sizedRuleSections } from '../src/sudoku/sized-rule-game.ts'
 import { detectPuzzle, MAX_IMPORT_LENGTH } from '../src/sudoku/puzzle-import.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { MAX_DECODED_LENGTH } from '../src/sudoku/puzzle-import/shared.ts'
@@ -53,6 +54,7 @@ const kropkiSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-kropk
 const sudokuPadSixBySixKropkiSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-kropki.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sixBySixQuadArrowsCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quad-arrows.scl', import.meta.url), 'utf8').trim()
 const sudokuPadIrregularKillerSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-irregular-killer.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -2117,6 +2119,64 @@ test('published 6×6 SudokuPad wall preserves its irregular regions, Anti-Knight
   assert.equal(linked.format, 'SudokuPad')
   assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
     { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
+})
+
+test('published 6×6 SudokuPad Quad Arrows preserve their distinct Quad totals', async ({ mock }) => {
+  const source = sixBySixQuadArrowsCode
+  const puzzle = JSON.parse(lzString.decompressFromBase64(source.slice(3))!)
+  assert.equal(puzzle.metadata.title, '6x6 Quads and Arrows')
+  assert.equal(puzzle.metadata.author, 'Rail Man')
+  assert.equal(puzzle.lines.length, 10)
+  assert.equal(puzzle.overlays.length, 12)
+
+  const direct = await detectPuzzle(source)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, '6x6 Quads and Arrows')
+  assert.equal(direct.sizedAuthor, 'Rail Man')
+  assert.equal(direct.givens, '0'.repeat(36))
+  assert.deepEqual(direct.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(direct.sizedRules?.filter(rule => rule.type === 'quadruple'), [
+    { type: 'quadruple', topLeft: 13, digits: [5, 6] },
+    { type: 'quadruple', topLeft: 15, digits: [4, 5] },
+    { type: 'quadruple', topLeft: 4, digits: [4, 5] },
+    { type: 'quadruple', topLeft: 28, digits: [3, 4] },
+  ])
+  const alternative = direct.sizedRules?.find(rule => rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows')
+  assert.ok(alternative && alternative.type === 'constraint-alternatives')
+  assert.equal(alternative.choices.length, 16)
+  const cages = alternative.choices.map(choice => {
+    const rule = choice.find(item => item.type === 'killer-cages')
+    assert.ok(rule && rule.type === 'killer-cages' && rule.allowRepeats)
+    return rule.cages
+  })
+  assert.deepEqual(cages[0]?.map(cage => cage.cells), [[14, 8, 2], [19, 24], [16, 11], [21, 26], [4, 9], [34, 33]])
+  assert.deepEqual(new Set(cages.map(choice => choice.slice(0, 2).map(cage => cage.sum).join(','))), new Set(['5,6', '6,5']))
+  assert.deepEqual(new Set(cages.map(choice => choice.slice(2, 4).map(cage => cage.sum).join(','))), new Set(['4,5', '5,4']))
+  assert.deepEqual(new Set(cages.map(choice => choice[4]?.sum)), new Set([4, 5]))
+  assert.deepEqual(new Set(cages.map(choice => choice[5]?.sum)), new Set([3, 4]))
+  assert.equal(direct.authoredSolution, '413625562341251436346152124563635214')
+  assert.equal(direct.authoredSolutionOnly, true)
+  const solutionDigits = [...direct.authoredSolution!].map(Number)
+  assert.ok(cages.some(choice => choice.every(cage => cage.cells.reduce((sum, cell) => sum + solutionDigits[cell]!, 0) === cage.sum)))
+  assert.ok(restoreSizedRuleGame({ rules: direct.sizedRules!, solution: direct.authoredSolution! }, direct.grid!, direct.givens))
+  const description = "Each arrow's digits add to one of the digits in its Quadruple circle. Arrows from the same circle must have different totals. Digits may repeat along an arrow when other rules allow."
+  assert.ok(sizedRuleDescriptions(direct.grid!, direct.sizedRules!).includes(description))
+  assert.ok(sizedRuleSections(direct.grid!, direct.sizedRules!).some(section => section.title === 'Quadruple Arrows'))
+
+  const repack = (data: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(data))
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, lines: puzzle.lines.slice(1) })), /Quad Arrow lines/)
+  await assert.rejects(detectPuzzle(repack({ ...puzzle, metadata: { ...puzzle.metadata,
+    rules: puzzle.metadata.rules.replace(/If multiple arrows come from the same quad[^\n]+\n?/, '') } })), /cannot verify/)
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/refrke2tmt')
+    return Response.json({ code: source })
+  })
+  const linked = await detectPuzzle('https://sudokupad.app/refrke2tmt')
+  assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules,
+    authoredSolution: linked.authoredSolution }, { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules,
+    authoredSolution: direct.authoredSolution })
 })
 
 test('published 6×6 SudokuPad irregular Kropki Quadruple preserves every rule', async ({ mock }) => {
