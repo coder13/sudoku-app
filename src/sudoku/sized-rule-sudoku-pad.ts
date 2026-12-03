@@ -733,7 +733,8 @@ function readArrowCircles(overlays: unknown[]) {
       /^#fff[0-9a-f]$/.test(backgroundColor) && !backgroundColor.endsWith('0') ||
       /^#ffffff[0-9a-f]{2}$/.test(backgroundColor) && !backgroundColor.endsWith('00')
     if (!record(overlay) || Object.keys(overlay).some(key =>
-      !['center', 'width', 'height', 'thickness', 'angle', 'rounded', 'backgroundColor', 'borderColor'].includes(key)) ||
+      !['center', 'width', 'height', 'thickness', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'stroke'].includes(key)) ||
+      overlay.stroke !== undefined && overlay.stroke !== 'none' ||
       !isPoint(overlay.center) || !overlay.center.every(coordinate => Number.isInteger(coordinate - .5)) ||
       overlay.rounded !== true || typeof overlay.width !== 'number' || overlay.width !== overlay.height ||
       overlay.width <= 0 || overlay.width > 1 || typeof overlay.borderColor !== 'string' ||
@@ -1200,7 +1201,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     metadata.antiknight !== undefined && typeof metadata.antiknight !== 'boolean') {
     throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
   }
-  if (!Array.isArray(cells) || (cells.length !== 4 && cells.length !== 5 && cells.length !== CLASSIC_GRID.size && !isRectangularSize(cells.length)) ||
+  if (!Array.isArray(cells) || (cells.length !== 4 && cells.length !== 5 && cells.length !== CLASSIC_GRID.size && !isRectangularSize(cells.length) && !isJigsawSize(cells.length)) ||
     cells.some(row => !Array.isArray(row) || row.length !== cells.length)) {
     throw new Error('This SudokuPad export has an invalid grid.')
   }
@@ -1238,8 +1239,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const rulesText = sudokuPadRuleClauses(rulesInput)
   const jigsawBase = JIGSAW_BASE.exec(rulesText[0])
   const irregularBase = /^Normal irregular sudoku rules apply\.$/i.test(rulesText[0])
+  const irregularSizeBase = /^Normal (\d+)\s*[x×]\s*(\d+) irregular sudoku rules apply\.$/i.exec(rulesText[0])
+  const irregularJigsawBase = irregularBase || Boolean(irregularSizeBase && Number(irregularSizeBase[1]) === size && Number(irregularSizeBase[2]) === size)
   const irregularEight = size === 8 && labels.every(label => label >= 0) && !rectangularGridFromRegions(8, labels)
-  const jigsaw = (irregularBase || jigsawBase && Number(jigsawBase[2]) === size || irregularEight) && isJigsawSize(size) && labels.every(label => label >= 0)
+  const jigsaw = (irregularJigsawBase || jigsawBase && Number(jigsawBase[2]) === size || irregularEight) && isJigsawSize(size) && labels.every(label => label >= 0)
     ? { size, regions: regionsFromMembership(labels, size) } : undefined
   const rowRegions = size === 5 && new Set(labels).size === size &&
     labels.every((region, cell) => region === labels[Math.floor(cell / size) * size])
@@ -1306,7 +1309,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
-  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb|Arrows: the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows: Digits along an arrow's path sum to the value indicated on said arrow's circled cell)\.$/i
+  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb|Arrows: the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows: Digits along an arrow's path sum to the value indicated on said arrow's circled cell|Digits on an arrow sum to the digit in the attached circle\. Digits may repeat on an arrow if allowed by other rules)\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
   const fallingRocks = /^Falling Rocks: Digits separated by grey rocks must sum to 5\.$/i
   const shadedNoRepeat = /^(?:Digits cannot repeat with a shaded region|Digits cannot repeat within a [a-z]+ shaded area)\.$/i
@@ -1476,7 +1479,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     zeroRows === size && zeroColumns === size && zeroMaximum === size - 1 &&
     'boxRows' in grid && (zeroBoxRows === grid.boxColumns && zeroBoxColumns === grid.boxRows ||
       zeroBoxRows === grid.boxRows && zeroBoxColumns === grid.boxColumns)
-  const validBase = classicBase ? true : zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : irregularBase
+  const validBase = classicBase ? true : zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : irregularJigsawBase
     ? !!jigsaw && isJigsawGrid(jigsaw) : rowColumnBase
     ? rowColumnBase.slice(1, 4).every(part => Number(part) === size)
     : rowColumnAtLeastOnceBase

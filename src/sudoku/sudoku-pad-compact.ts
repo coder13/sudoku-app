@@ -111,7 +111,7 @@ function expand(value: unknown, aliases: Record<string, string>): unknown {
 
 export function normalizeCompactSudokuPad(value: unknown): unknown {
   if (!record(value) || !Object.hasOwn(value, 'ce')) return value
-  const data = expand(value, { ce: 'cells', re: 'regions', ca: 'cages', l: 'lines', u: 'underlays', o: 'overlays' }) as RecordValue
+  const data = expand(value, { ce: 'cells', re: 'regions', ca: 'cages', l: 'lines', u: 'underlays', o: 'overlays', a: 'arrows' }) as RecordValue
   if (Object.hasOwn(data, 'metadata')) {
     if (!record(data.metadata)) throw new Error('Invalid SudokuPad metadata.')
     data.metadata = expand(data.metadata, { t: 'title' })
@@ -132,6 +132,9 @@ export function normalizeCompactSudokuPad(value: unknown): unknown {
     data.metadata = { ...metadata }
   }
   if (Array.isArray(data.lines)) data.lines = data.lines.map(line => expand(line, { wp: 'wayPoints', c: 'color', th: 'thickness' }))
+  if (Array.isArray(data.arrows)) data.arrows = data.arrows.map(arrow => expand(arrow, {
+    wp: 'wayPoints', hl: 'headLength', c: 'color', th: 'thickness',
+  }))
   for (const layer of ['underlays', 'overlays']) {
     const entries = data[layer]
     if (Array.isArray(entries)) data[layer] = entries.map(entry => expand(entry, {
