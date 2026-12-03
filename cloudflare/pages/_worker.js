@@ -137,6 +137,8 @@ const reviewedCoachNotes = new Map([
   ['HCHW', '466fb79c06a194a1fe0134d57c30d96bd01c302aa6b88f64b539ce245a658136'],
   // This exact legend labels the two encoded line styles; it adds no rule.
   ['7hzU', '8c6d7c65ce35ea28fec297a68be7363fc37c08b5749febfd17a6d406c9333aaf'],
+  // 9ZMr's note gives a solve-time estimate and points to a hint; its math rules are encoded.
+  ['9ZMr', 'a4e5582d8a656cbd9e403f147cbe616891b06e719dc87aff0662309a56b04ca2'],
 ])
 
 // Coach publishes the puzzle code and its author instructions separately.

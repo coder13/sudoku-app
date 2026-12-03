@@ -131,6 +131,9 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports Sudoku Coach [3-line Puzzle](https://sudoku.coach/en/s/H8Fe). The
   German Whispers, Entropic, and Region Sum paths remain separate rules. Its
   reviewed export fingerprint supplies the published completion for Preview.
+- Imports Sudoku Coach [Modular Curtain](https://sudoku.coach/en/s/9ZMr). Its 36
+  encoded Difference markers each require an exact difference of 3. The Worker
+  recognizes the published time estimate and solving hint as context.
 
 ## Verification
 
@@ -141,6 +144,9 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The 9ZMr short-link regression resolves the published page through the Worker,
+  compares the full rule definition with pasted source code, checks all 36 exact
+  difference-3 markers, and validates the published completion.
 - The 8×8 Rule Of Eight regression imports its published link through the Worker. It checks all rules and the authored completion. The existing Wasm regression checks hints, solving, and shared export.
 - The Maximum Effort test imports the published link through the Worker. It checks each Arrow, Double Arrow, Whisper path, the Killer cage sum, and the authored completion. It rejects a cage total that conflicts with the source clue.
 - Four published 6×6 Variant Pack regressions import the Thermo, Renban, Arrow, and Region Sum Line links. They check 2×3 boxes, exact paths, givens, authored completions, and rule validity; all four focused tests pass.
@@ -477,6 +483,16 @@ The importer recognizes the split 9×9 base-rule description and combined white/
 The published [9 Rules](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TCY) by alarark50 is available on SudokuPad at [vpw0lfarmq](https://sudokupad.app/vpw0lfarmq). It combines Minimum and Maximum cells, German Whispers with a minimum difference of 5, Dutch Whispers with a minimum difference of 4, Killer cages, positive white and black Kropki dots, two Arrows from one circle, Even cells, a Palindrome, and a Same Parity Line. Its F-Puzzles grid contains one given and a completed authored solution.
 
 The importer checks the exact Minimum and Maximum cell fields and matches each colored line style and ruleset declaration. It keeps the authored completion from the filled grid. Regression coverage includes raw JSON, compressed F-Puzzles code, F-Puzzles and SudokuPad fpuz links, the published Worker route, Preview, save/reload, sharing, and rejection of mismatched clues or artwork.
+
+## 9×9 Sudoku Coach Modular Curtain
+
+Bluejay's [Modular Curtain](https://sudoku.coach/en/s/9ZMr) has 36 Difference
+markers. Each pair has an exact digit difference of 3. The source also has
+Modular Lines and a published completion.
+
+The Worker treats the published time estimate and solving hint as context.
+The regression compares the imported short link with the pasted code and checks
+the completion against every imported rule.
 
 ## Takeover notes
 
