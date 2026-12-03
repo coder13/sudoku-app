@@ -8,7 +8,7 @@ import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharin
 import { readGame } from '../src/sudoku/storage.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { readSizedRuleSudokuPad, readSudokuPadXSumDots } from '../src/sudoku/sized-rule-sudoku-pad.ts'
-import { restoreSizedRuleGame } from '../src/sudoku/sized-rule-game.ts'
+import { restoreSizedRuleGame, sizedRuleDescriptions, sizedRuleSections } from '../src/sudoku/sized-rule-game.ts'
 import { fogRevealPlacements, revealedFogCells } from '../src/sudoku/fog.ts'
 import { readClassicSudokuPad } from '../src/sudoku/puzzle-import/sudoku-pad-classic.ts'
 import { MemoryStorage } from './helpers/memory-storage.ts'
@@ -654,6 +654,62 @@ test('#439 parses the published 6 × 6 10K product cage and corner requirement',
     { type: 'product-cage', cells: [8, 10, 13, 14, 15, 16, 22, 26, 27, 28], product: 10_000, color: '#ffbfffff' },
     { type: 'digit-count', cells: [0, 5, 30, 35], digit: 3, minimum: 1 },
   ])
+})
+
+test('imports and shares the published SudokuPad Counting Circles puzzle', async ({ mock }) => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-clockwork-counting-circles.scl', import.meta.url), 'utf8').trim()
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/dwa3x2ld09')
+    return Response.json({ code })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/dwa3x2ld09')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Clockwork')
+  assert.equal(imported.sizedAuthor, 'shamShaman')
+  assert.equal(imported.givens, '000010000080000020000000000000000000700000003000090000008000200060001040000050000')
+  assert.equal(imported.authoredSolution, '623514897584379621971268354219436785745182963836795412158643279367921548492857136')
+  assert.deepEqual(imported.grid, { size: 9, boxRows: 3, boxColumns: 3 })
+
+  const rule = imported.sizedRules?.find(rule => rule.type === 'constraint-alternatives' && rule.family === 'counting-circles')
+  assert.ok(rule?.type === 'constraint-alternatives')
+  assert.equal(rule.choices.length, 23)
+  const circleMarks = rule.displayRules?.find(mark => mark.type === 'digit-restriction')
+  assert.ok(circleMarks?.type === 'digit-restriction')
+  assert.deepEqual(circleMarks, {
+    type: 'digit-restriction',
+    cells: [0, 4, 8, 25, 15, 11, 19, 36, 72, 55, 65, 80, 69, 61, 76, 37, 47, 48, 30, 32, 50, 33, 43],
+    digits: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    shape: 'circle',
+  })
+
+  const circleCounts = Array(9).fill(0) as number[]
+  for (const cell of circleMarks.cells) circleCounts[Number(imported.authoredSolution![cell]) - 1]++
+  const circleDigits = circleCounts.flatMap((count, index) => count ? [index + 1] : [])
+  assert.deepEqual(circleDigits, [1, 4, 5, 6, 7])
+  assert.deepEqual(circleCounts, [1, 0, 0, 4, 5, 6, 7, 0, 0])
+  const matchingBranches = rule.choices.filter(branch =>
+    branch.filter(choice => choice.type === 'digit-count').map(choice => choice.digit).sort((a, b) => a - b)
+      .every((digit, index) => digit === circleDigits[index]) &&
+    branch.filter(choice => choice.type === 'digit-count').length === circleDigits.length)
+  assert.equal(matchingBranches.length, 1)
+
+  const description = 'A digit in a circle indicates exactly how many circles contain that digit.'
+  assert.ok(sizedRuleDescriptions(imported.grid!, imported.sizedRules!).includes(description))
+  assert.equal(sizedRuleSections(imported.grid!, imported.sizedRules!).find(section => section.id === 'constraint-alternatives')?.title, 'Counting Circles')
+
+  const sized = restoreSizedRuleGame({ rules: imported.sizedRules!, solution: imported.authoredSolution! }, imported.grid!, imported.givens)
+  assert.ok(sized, 'the published solution satisfies one exact Counting Circles digit set')
+  assert.equal(restoreSizedRuleGame({ rules: [{ type: 'digit-count', cells: circleMarks.cells, digit: 2, minimum: 2, maximum: 2 }],
+    solution: imported.authoredSolution! }, imported.grid!, imported.givens), undefined,
+  'saved solutions must satisfy exact digit counts')
+  const game = makeGame('sudokupad-counting-circles', imported.title!, imported.givens, 'imported', Date.now(), imported.grid!)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(fetcher.mock.callCount(), 1)
 })
 
 test('#439 parses an exact zero-product cage on a zero-based grid', async () => {

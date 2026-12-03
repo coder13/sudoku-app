@@ -118,6 +118,48 @@ function readOddCellUnderlay(underlays: unknown, size: number) {
   return boardCell(underlays[0].center, size, .5)
 }
 
+function readCountingCircleOverlays(overlays: unknown, size: number) {
+  const fail = (): never => { throw new Error('The SudokuPad Counting Circles are missing or unsupported.') }
+  if (!Array.isArray(overlays) || !overlays.length || overlays.length > 256) return fail()
+  const cells: number[] = []
+  const unused: unknown[] = []
+  for (const overlay of overlays) {
+    if (!record(overlay) || overlay.width !== .85 && overlay.height !== .85) {
+      unused.push(overlay)
+      continue
+    }
+    if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'borderColor', 'rounded', 'fs', 'text'].includes(key)) ||
+      overlay.width !== .85 || overlay.height !== .85 || overlay.rounded !== true ||
+      typeof overlay.borderColor !== 'string' || !/^#[\da-f]{3,8}$/i.test(overlay.borderColor) ||
+      overlay.fs !== 12 || overlay.text !== '' || !Array.isArray(overlay.center) || overlay.center.length !== 2 ||
+      overlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value))) return fail()
+    cells.push(boardCell(overlay.center, size, .5))
+  }
+  if (!cells.length || new Set(cells).size !== cells.length) return fail()
+  return { cells, unused }
+}
+
+function countingCircleChoices(cells: readonly number[], size: number) {
+  const choices: SizedConstraintRule[][] = []
+  const digits: number[] = []
+  const visit = (digit: number, remaining: number) => {
+    if (remaining === 0) {
+      choices.push(digits.map(value => ({ type: 'digit-count', cells, digit: value, minimum: value, maximum: value })))
+      return
+    }
+    if (digit > size || remaining < 0) return
+    visit(digit + 1, remaining)
+    digits.push(digit)
+    visit(digit + 1, remaining - digit)
+    digits.pop()
+  }
+  visit(1, cells.length)
+  if (!choices.length || choices.length > 64) {
+    throw new Error('This SudokuPad Counting Circles puzzle has too many possible digit sets.')
+  }
+  return choices
+}
+
 function readShadedNoRepeatRegions(cages: unknown, underlays: unknown, size: number): SizedConstraintRule[] {
   const fail = (): never => { throw new Error('The SudokuPad shaded no-repeat regions do not match their shading.') }
   if (size !== 6 || !Array.isArray(cages) || cages.length !== 4 || !Array.isArray(underlays)) return fail()
@@ -1534,7 +1576,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     const match = cornerDigitStatement.exec(clause)
     return match ? [Number(match[1])] : []
   })
-  if (productStatements.length > 1 || cornerDigits.length > 1 || singleKillerDeclarations.length > 1 ||
+  const countingCircleStatement = /^A digit in a circle indicates exactly how many circles contain that digit\.$/i
+  const countingCircleCount = clauses.filter(clause => countingCircleStatement.test(clause)).length
+  const authoredCountingCircles = countingCircleCount === 1
+  if (productStatements.length > 1 || cornerDigits.length > 1 || countingCircleCount > 1 || singleKillerDeclarations.length > 1 ||
     zeroBase && cornerDigits.length > 0 ||
     productStatements.some(product => !Number.isSafeInteger(product) || product < (zeroBase ? 0 : 1)) ||
     singleKillerDeclarations.some(({ cells, sum }) => !Number.isInteger(cells) || cells < 1 || cells > size ||
@@ -1703,6 +1748,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
       !arrow.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
+      !countingCircleStatement.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
       !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !multiColorPalindrome.test(clause) &&
       !parityLine.test(clause) && !oddCellMarker.test(clause) &&
@@ -1803,10 +1849,19 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   })
   const usedBulbs = new Set<number>()
   let remainingOverlays = dualZipper || ambiguityZipper ? undefined : overlays
+  if (authoredCountingCircles) {
+    const parsed = readCountingCircleOverlays(remainingOverlays, size)
+    rules.push({ type: 'constraint-alternatives', family: 'counting-circles',
+      choices: countingCircleChoices(parsed.cells, size),
+      displayRules: [{ type: 'digit-restriction', cells: parsed.cells,
+        digits: Array.from({ length: size }, (_, index) => index + 1), shape: 'circle' }],
+    })
+    remainingOverlays = parsed.unused.length ? parsed.unused : undefined
+  }
   let singleArrows: SizedConstraintRule[] = []
   if (authoredArrows) {
-    if (!Array.isArray(overlays) || overlays.length > 256) throw new Error('This SudokuPad export has invalid arrow bulbs.')
-    const parsed = readArrows(arrows, overlays, size, zeroBase ? 2 * size - 1 : size)
+    if (!Array.isArray(remainingOverlays) || remainingOverlays.length > 256) throw new Error('This SudokuPad export has invalid arrow bulbs.')
+    const parsed = readArrows(arrows, remainingOverlays, size, zeroBase ? 2 * size - 1 : size)
     singleArrows = parsed.rules
     remainingOverlays = parsed.unused.length ? parsed.unused : undefined
   } else if (arrows !== undefined) throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
@@ -1976,6 +2031,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     authoredXv !== rules.some(rule => rule.type === 'xv') || authoredSandwich !== rules.some(rule => rule.type === 'sandwich') ||
     authoredCornerKropki !== rules.some(rule => rule.type === 'corner-kropki') ||
     authoredQuadruple !== rules.some(rule => rule.type === 'quadruple') ||
+    authoredCountingCircles !== rules.some(rule => rule.type === 'constraint-alternatives' && rule.family === 'counting-circles') ||
     authoredShadedRegions !== rules.some(rule => rule.type === 'extra-house') ||
     shadedNoRepeatCount > 1 || multiColorPalindromeCount > 1 || quadrupleCount > 1 ||
     authoredRenban !== rules.some(rule => rule.type === 'renban') ||

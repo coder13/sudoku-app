@@ -37,6 +37,7 @@ import zipperRegionSum from '../../tests/fixtures/zipper-region-sum.json'
 import doubledCluesCode from '../../tests/fixtures/sudokupad-double-clues.ctc?raw'
 import xSumTwinsWhiteDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-white-dots.scl?raw'
 import xSumTwinsBlackDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-black.scl?raw'
+import countingCirclesCode from '../../tests/fixtures/sudokupad-clockwork-counting-circles.scl?raw'
 import { lessonDiagram, lessonValues } from '../../src/sudoku/lesson-diagram'
 import { inProgress, lessonExamples, starter } from '../support/fixtures'
 import { LessonFrame, Width } from '../support/frames'
@@ -81,6 +82,24 @@ function BoardExample({
     appearance={{ authoredArtwork, showGuides, label }}
     interaction={{ selected, onCell, onAqreShade, onCellShade }}
   />
+}
+
+function CountingCirclesBoard() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    void detectPuzzle(countingCirclesCode.trim()).then(setPuzzle)
+  }, [])
+  if (!puzzle?.grid || !puzzle.sizedRules) return <p>Loading the published Counting Circles puzzle…</p>
+  return <div>
+    <p>A digit in a circle indicates exactly how many circles contain that digit.</p>
+    <BoardExample givens={puzzle.givens} values={puzzle.givens} grid={puzzle.grid} sizedRules={puzzle.sizedRules} />
+  </div>
+}
+
+export const CountingCircles: Story = { render: () => <CountingCirclesBoard /> }
+export const CountingCirclesNarrow: Story = {
+  render: () => <CountingCirclesBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 
 function KurodokoBoard() {

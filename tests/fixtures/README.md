@@ -1794,6 +1794,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudoku-pad-six-by-six-wall.json` preserves the published [wall](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000J73) puzzle. Its six irregular regions, one given, Anti-Knight rule, thermometer, two XV clues, and authored solution import through the `scl` code and published link. [SudokuPad source](https://sudokupad.app/6ql4y81f8o)
 
+`sudokupad-clockwork-counting-circles.scl` preserves the published [Clockwork](https://sudokupad.app/dwa3x2ld09) puzzle. Its 23 circles admit 23 digit sets. The regression checks the published route, the authored completion, save/reload, and shared export.
+
 `sudokupad-six-by-six-xv-sums-dynamic-fog.scl` preserves Sudoku Joker's published [6×6 XV Sums with Dynamic fog](https://sudokupad.app/uw0kj03bri) puzzle. Its single starting cell, 40 reveal triggers, complete XV markings, and authored solution survive import, play, save, and share.
 
 `f-puzzles-anti-knight-killer.json` preserves the published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) and its F-Puzzles and SudokuPad links. Its prose rules state classic Sudoku, non-repeating sum cages, and Anti-Knight; the published payload has one given and eight cages. The test covers raw JSON, compressed data, F-Puzzles `?load=` and `?id=` links, and the SudokuPad `fpuz` and published-link routes.

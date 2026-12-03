@@ -349,6 +349,13 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
         alternativeIndex++
         continue
       }
+      if (rule.family === 'counting-circles') {
+        const digits = rule.choices[selected].flatMap(choice => choice.type === 'digit-count' ? [choice.digit] : [])
+        forcedInterpretations.push(`The digits in the circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
+          'Each digit appears in as many circles as the digit says.')
+        alternativeIndex++
+        continue
+      }
       const label = (index: number) => rule.choiceLabels?.[index] ?? `${rule.family} clue ${index + 1}`
       const clueName = (index: number) => label(index).replace(/^Double the /, '').replace(/^Double /, '')
       const excluded = rule.choices.map((_, index) => index).filter(index => index !== selected)

@@ -59,7 +59,7 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
     if (rule.type === 'constraint-alternatives') {
       return Object.keys(rule).every(key => ['type', 'family', 'choices', 'choiceLabels', 'displayRules'].includes(key)) &&
         typeof rule.family === 'string' && /^[a-z][a-z0-9-]{0,31}$/i.test(rule.family) &&
-        Array.isArray(rule.choices) && rule.choices.length >= 2 && rule.choices.length <= 16 &&
+        Array.isArray(rule.choices) && rule.choices.length >= 1 && rule.choices.length <= 64 &&
         (rule.choiceLabels === undefined || Array.isArray(rule.choiceLabels) && rule.choiceLabels.length === rule.choices.length &&
           rule.choiceLabels.every((label: unknown) => typeof label === 'string' && !!label.trim() && label.length <= 96)) &&
         rule.choices.every((choice: unknown) => Array.isArray(choice) && choice.length > 0 && choice.length <= 128 &&
@@ -492,9 +492,11 @@ export async function verifySizedRulePuzzle({ grid, givens, rules, author, fog, 
       Array.from(givens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell])) {
       throw new Error('The authored solution conflicts with the puzzle’s rules.')
     }
-    const completion = await run({ type: 'sized-variant', operation: 'analyze', position:
-      sizedRulePosition(grid, { rules }, authoredSolution) })
-    if (completion !== 'unique') throw new Error('The authored solution conflicts with the puzzle’s rules.')
+    const completions = await runSizedRuleAlternatives({ type: 'sized-variant', operation: 'analyze', position:
+      sizedRulePosition(grid, { rules }, authoredSolution) }, run)
+    if (!completions.some(completion => completion === 'unique')) {
+      throw new Error('The authored solution conflicts with the puzzle’s rules.')
+    }
     return { rules, solution: authoredSolution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
   }
   const position = sizedRulePosition(grid, { rules }, givens)
@@ -540,6 +542,9 @@ export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRule
       if (new Set(gridDiagonalCells(grid.size, rule.diagonal).map(cell => solution[cell])).size !== grid.size) return
     } else if (rule.type === 'extra-house') {
       if (new Set(rule.cells.map(cell => solution[cell])).size !== grid.size) return
+    } else if (rule.type === 'digit-count') {
+      const count = rule.cells.filter(cell => digit(cell) === rule.digit).length
+      if (count < rule.minimum || count > (rule.maximum ?? rule.cells.length)) return
     } else if (rule.type === 'parity') {
       if (rule.cells.some(cell => digit(cell) % 2 !== (rule.parity === 'odd' ? 1 : 0))) return
     } else if (rule.type === 'parity-line') {
@@ -654,6 +659,8 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
   for (const rule of rules) {
     if (rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total')
       clues.add('Each Little Killer clue shows the sum of the digits along its arrow. All question marks show the same total.')
+    else if (rule.type === 'constraint-alternatives' && rule.family === 'counting-circles')
+      clues.add('A digit in a circle indicates exactly how many circles contain that digit.')
     else if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
     else if (rule.type === 'extra-house') clues.add(`Place each digit from 1 to ${grid.size} once in each marked extra region.`)
     else if (rule.type === 'killer-cages') clues.add(rule.allowRepeats
@@ -771,7 +778,8 @@ export function sizedRuleSections(grid: SizedGrid, rules: SizedRuleGame['rules']
   const byId = new Map(sections.map(section => [section.id, section]))
   for (const rule of rules) {
     const title = rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total'
-      ? 'Little Killer' : sizedRuleTitle(rule.type)
+      ? 'Little Killer' : rule.type === 'constraint-alternatives' && rule.family === 'counting-circles'
+        ? 'Counting Circles' : sizedRuleTitle(rule.type)
     const descriptions = sizedRuleDescriptions(grid, [rule]).slice(1)
     if (!descriptions.length) descriptions.push(`Follow the marked ${title.toLowerCase()} clues.`)
     const id = rule.type

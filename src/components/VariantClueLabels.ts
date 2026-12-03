@@ -58,7 +58,9 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
       for (const cell of rule.cells) labels[cell].add(`${odd ? 'odd circle' : 'even square'}, digit must be ${allowed}`)
     } else if (rule.type === 'digit-restriction') {
       const allowed = new Intl.ListFormat('en', { type: 'disjunction' }).format(rule.digits.map(String))
-      for (const cell of rule.cells) labels[cell].add(`${rule.shape} digit restriction, allowed ${allowed}`)
+      const countingCircle = rule.shape === 'circle' && rule.digits.length === size &&
+        [...rule.digits].sort((a, b) => a - b).every((digit, index) => digit === index + 1)
+      for (const cell of rule.cells) labels[cell].add(countingCircle ? 'counting circle' : `${rule.shape} digit restriction, allowed ${allowed}`)
     } else if (rule.type === 'zipper') {
       const centerCell = rule.cells.length % 2 ? rule.cells[Math.floor(rule.cells.length / 2)] : undefined
       const total = centerCell === undefined ? 'has the same total as the other pairs' : `adds up to ${at(centerCell)}`
