@@ -189,16 +189,20 @@ test('Mini Sudoku imports text and versioned links and rejects unsupported autho
   await assert.rejects(detectPuzzle(invalidShare), /unsupported rules or invalid algebraic cages/)
 })
 
-test('F-Puzzles Mini Quadruples preserve their digit sets through every import route', async () => {
+test('F-Puzzles Mini Quadruples preserve their digit sets with Odd clues through every import route', async () => {
   const givens = '0'.repeat(16)
   const source = {
     size: 4,
-    ruleset: 'Normal 4×4 Sudoku rules apply. Quadruples: Digits in corner circles must appear in the surrounding four cells.',
+    ruleset: 'Normal 4×4 Sudoku rules apply. Every cell with a grey circle in it must contain an odd digit. Quadruples: Digits in corner circles must appear in the surrounding four cells.',
     grid: Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ({}))),
+    odd: [{ cell: 'R1C4' }],
     quadruple: [{ cells: ['R1C1', 'R1C2', 'R2C1', 'R2C2'], values: [1, 2, 3, 4] }],
   }
   const code = lzString.compressToBase64(JSON.stringify(source))
-  const expected = [{ type: 'quadruple', topLeft: 0, digits: [1, 2, 3, 4] }]
+  const expected = [
+    { type: 'parity', parity: 'odd', cells: [3] },
+    { type: 'quadruple', topLeft: 0, digits: [1, 2, 3, 4] },
+  ]
   const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
     [JSON.stringify(source), 'f-puzzles'],
     [code, 'f-puzzles'],
