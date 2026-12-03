@@ -2,7 +2,7 @@ import { closedRegionSumCells } from './region-sum.ts'
 import { positionSymbol } from './digit-symbols.ts'
 import { readCornerKropki } from './corner-kropki.ts'
 import type { AmbiguousLineInterpretation, SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd, VariantPuzzle, VariantRule } from './engine.ts'
-import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from './grid.ts'
+import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, SIX_BOXLESS_GRID } from './grid.ts'
 import { isSizedRuleList } from './sized-rule-game.ts'
 import { readDoubleTheCluesSudokuPad } from './sized-doubled-clues.ts'
 import { readSharedLittleKillerSudokuPad } from './sized-shared-little-killer.ts'
@@ -1184,7 +1184,7 @@ function readDetachedRegionsOfSeven(data: Record<string, unknown>): ImportResult
     sourceRegions.some(region => !Array.isArray(region) || region.length !== 7)) {
     throw new Error('Detached Regions of Seven needs seven seven-cell regions.')
   }
-  const regions = sourceRegions.map(region => region.map(cell => boardCell(cell, 7)))
+  const regions = (sourceRegions as unknown[][]).map(region => region.map(cell => boardCell(cell, 7)))
   const grid = { size: 7 as const, regions, notation: 'zero-based' as const }
   if (!isJigsawGrid(grid, true)) throw new Error('Detached Regions of Seven has an invalid region layout.')
   const componentSizes = (region: readonly number[]) => {

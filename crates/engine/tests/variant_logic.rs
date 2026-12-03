@@ -28,6 +28,7 @@ fn crossing_cages() -> VariantPuzzle {
             },
         ],
         cover_grid: false,
+        allow_repeats: false,
     });
     puzzle
 }
@@ -91,6 +92,7 @@ fn cage_combinations_use_candidate_locations_and_keep_proofs_explicit() {
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     });
     let puzzle = puzzle.compile().unwrap();
     let mut removed = NO_REMOVALS;

@@ -210,10 +210,10 @@ export function isGridText(text: unknown, grid: PlayGrid): text is string {
 
 export function sizedClassicPosition(grid: SizedGrid, values: string): SizedClassicPosition {
   const layout = 'regions' in grid
-    ? { size: grid.size, regions: grid.regions, ...(grid.wrapAround && { wrapAround: true }) }
-    : 'notation' in grid
-      ? { size: grid.size, boxRows: grid.boxRows, boxColumns: grid.boxColumns }
-      : grid
+    ? { size: grid.size, regions: grid.regions, ...(grid.wrapAround === true ? { wrapAround: true as const } : {}) }
+    : 'noRegions' in grid
+      ? grid
+      : { size: grid.size, boxRows: grid.boxRows, boxColumns: grid.boxColumns }
   return { version: 2, grid: layout, digits: Array.from(values, positionDigit) }
 }
 

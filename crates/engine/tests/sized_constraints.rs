@@ -338,6 +338,7 @@ fn the_published_boxless_killer_uses_only_rows_columns_and_the_authored_cages() 
         &[Rule::KillerCages {
             cages,
             cover_grid: true,
+            allow_repeats: false,
         }],
     )
     .unwrap();
@@ -388,6 +389,7 @@ fn boxless_cages_and_extra_houses_use_all_sixteen_digits() {
                 },
             ],
             cover_grid: false,
+            allow_repeats: false,
         },
     ];
     let puzzle = SizedConstraintGrid::with_layout(layout, &rules).unwrap();

@@ -88,7 +88,12 @@ fn generated_x_jigsaw_killer_and_mixed_puzzles_support_the_playing_apis() {
                 assert_eq!(candidates[cell], 0);
             }
         }
-        if let Some(PuzzleRule::KillerCages { cages, cover_grid }) = output.puzzle.rules.last() {
+        if let Some(PuzzleRule::KillerCages {
+            cages,
+            cover_grid,
+            allow_repeats: false,
+        }) = output.puzzle.rules.last()
+        {
             assert!(*cover_grid);
             for cage in cages {
                 assert_eq!(cage.cells.len(), 3);
@@ -320,6 +325,7 @@ fn generated_clues_read_their_values_and_directions_from_the_sampled_solution() 
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     }));
     let rules = &result.puzzle.rules;
     assert!(

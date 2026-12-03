@@ -236,6 +236,7 @@ fn killer_support_assigns_digits_to_cells_and_excludes_repeats() {
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     });
     let compiled = puzzle.compile().unwrap();
     assert!(
@@ -300,6 +301,7 @@ fn jigsaw_and_killer_rules_combine_on_the_same_position() {
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     });
     let compiled = puzzle.compile().unwrap();
     assert_eq!(
@@ -723,6 +725,7 @@ fn structured_positions_round_trip_with_rules_entries_and_removals() {
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     });
     position.entries[40] = 5;
     position.eliminations[3] = 1;
