@@ -203,6 +203,11 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       Array.isArray(rule.cells) && rule.cells.length >= 3 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
       new Set(rule.cells).size === rule.cells.length
+    if (rule.type === 'nabner') return Object.keys(rule).every(key => ['type', 'cells', 'color'].includes(key)) &&
+      Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= Math.ceil(size / 2) &&
+      rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
+      new Set(rule.cells).size === rule.cells.length &&
+      (rule.color === undefined || typeof rule.color === 'string' && /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(rule.color))
     if (rule.type === 'line-assignments') {
       if (Object.keys(rule).length !== 3 || !Array.isArray(rule.paths) || !Array.isArray(rule.types) ||
         rule.paths.length !== rule.types.length || rule.types.length < 2 || rule.types.length > 3) return false
@@ -547,6 +552,9 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
     } else if (rule.type === 'renban') {
       const digits = rule.cells.map(cell => positionDigit(solution[cell]))
       if (new Set(digits).size !== digits.length || Math.max(...digits) - Math.min(...digits) !== digits.length - 1) return
+    } else if (rule.type === 'nabner') {
+      const digits = rule.cells.map(cell => positionDigit(solution[cell])).sort((a, b) => a - b)
+      if (digits.some((digit, index) => index > 0 && digit - digits[index - 1] < 2)) return
     } else if (rule.type === 'region-sum') {
       const totals = sizedRegionSumParts(rule, grid).map(part => part.reduce((total, cell) => total + digit(cell), 0))
       if (new Set(totals).size !== 1) return
@@ -659,6 +667,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
       ? 'Each pair of cells equally far from the Zipper center has a total equal to the center digit.'
       : 'Each pair of cells equally far from the Zipper center has the same total as every other pair.')
     else if (rule.type === 'renban') clues.add('The cells on each Renban line contain different consecutive digits in any order.')
+    else if (rule.type === 'nabner') clues.add('Any two digits on a Nabner line must differ by at least 2.')
     else if (rule.type === 'region-sum') clues.add(rule.groupByRegion
       ? `The digits on a Region Sum line have the same total in each ${group}. All cells in the same ${group} count together.`
       : `${group === 'region' ? 'Region' : 'Box'} borders split a Region Sum line into segments with the same total. If the line returns to a ${group}, that visit is a separate segment.`)
