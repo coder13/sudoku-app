@@ -107,3 +107,20 @@ test('imports the archived Group Theory export and keeps its three rule choices 
   const exported = parsePuzzleExport(puzzleExportText(played))
   assert.deepEqual(exported.variant, { id: 'mixed', puzzle: imported.variant?.puzzle })
 })
+
+test('imports the current Group Theory puzzle at its reused SudokuPad link', async ({ mock }) => {
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    requests.push(path)
+    assert.equal(path, '/api/v1/import/sudokupad/dwa3x2ld09')
+    return Response.json({ code: groupTheoryCode })
+  })
+
+  const linked = await detectPuzzle('https://sudokupad.app/dwa3x2ld09')
+  const archived = await detectPuzzle(groupTheoryCode)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.equal(linked.title, 'Photocopied Series #4: Group Theory')
+  assert.equal(linked.authoredSolution, groupTheorySolution)
+  assert.deepEqual(linked.variant, archived.variant)
+  assert.deepEqual(requests, ['/api/v1/import/sudokupad/dwa3x2ld09'])
+})
