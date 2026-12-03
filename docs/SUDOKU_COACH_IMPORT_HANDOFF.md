@@ -516,6 +516,30 @@ grid.
 The Worker regression compares the published link with the pasted code,
 checks every rule, and validates the completion against the imported puzzle.
 
+## Published colored Clone sources
+
+The published [Legs in a Snare](https://sudokupad.app/gdsmnii13o) by Bill
+Murphy and [Hello There](https://sudokupad.app/philip-newman/20260424-hello-there)
+by Philip Newman are preserved in `tests/fixtures/clone-murphy.json` and
+`tests/fixtures/clone-newman.json`. Both exports encode matching regions
+through colored cells and their Clone rules text. Newman’s export also has
+four unsummed cage outlines.
+
+The F-Puzzles importer checks that every colored shape has a matching copy
+with the same relative cells. It accepts an unsummed cage outline only when
+its cells exactly match one of those colored shapes. It keeps the colors,
+turns each matching position into an equality rule, and rejects mismatched
+outlines, custom rules, or incomplete copies. The regression checks both
+original exports as JSON and compressed codes, F-Puzzles `?load=` links,
+SudokuPad F-Puzzles links, and their published SudokuPad links. PDF controls
+provide independently checked Clone layouts and printed solutions.
+
+Official F-Puzzles 1.11.3 also supports typed Clone objects with parallel
+`cells` and `cloneCells` arrays. The importer handles those through raw and
+compressed exports and encoded links. These controls cover two published 9×9
+sources; they do not establish support for every Clone export. General
+short-link resolution and other native SudokuPad formats also remain open.
+
 ## Takeover notes
 
 This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-theory/sudoku-app`. That checkout has local changes and its `HEAD` does not match the PR branch. Do not stage, reset, or commit from it. Read each file from the current PR branch before editing, and use the GitHub integration with the expected branch SHA to publish follow-up commits. Leave unrelated local changes out of the PR.
