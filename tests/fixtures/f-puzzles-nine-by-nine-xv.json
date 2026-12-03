@@ -1,0 +1,281 @@
+{
+  "source": "https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000KTU",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=22rox8fx",
+  "sudokuPadSource": "https://sudokupad.app/75dcqbg1g9",
+  "title": "XV*4.0",
+  "author": "NurglesGift",
+  "code": "N4IgzglgXgpiBcBOANCALhNAbO8QA0A1AKgBYA6ABhFQEMBXNACwHsAnBEAOXrYHMcYAOIQAZmhog29QTAl4u7ALa0sAAjD0AJiwDW9NdMFraAB1NYAnuQA6AOwDCMLFjBqAxizt2Y7tDC01ACNLEzs1fDUlejA0DXolNTQWNQBGSltHZ1cPLx8/AODQ2nDCKJi4zUTktQBWTIBBFwiAcjcSwMI2kzYYNT4IADcYO0ynZs9vX39AkLDgrFp3XTUdOOjY4L6IcNo0+AAmQ1oMFkzJPjYILQQAbVvgAF9kJ5fn14/3r7eAXWQH76fN7AoFPP4AkGAqGQ8Gg6Fw37/BHIqGw+HomFIjEoxEQnEotGQokEv5SE4QFh3UDubJgO4gABKBwcqUkTIcBxAP3eIBpLjp8FujNqLLZADZRdzST4+OThvSAB6DLmoJVU3m0+kM1Ki1DajkqkCDVT0XAEEA8vmuLU62psnWkQ3GrCmzj4C0vDX8m0OAAc9ociCdJrN7stmsFjOZjr1DuDLrNhA91IjQoZAGYHDHGZn0/HXXgw56rQK07m2aQHHnSc6C+bw97IwyRZy9SLWTWQ27k17rU2JdmGQB2LP50M9kta30OO16kd2zsJ7sNvtpkdDtkjsVj5fF1OMyv+tt+neFif7jMODd6zP+xd1pMr0uMiXX4VX0/1veNtMSoN6iU71QWtxyfLU/03QNPyLFMf0ZRAoL1BCgKNLszzApsELfBlkM/R9v1XeCHG3JCZ2g884OHKs2WnatgLQr9YMIhlp1bRkR05e9Ewo5iELYliDS45duSAA=",
+  "puzzle": {
+    "size": 9,
+    "title": "XV*4.0",
+    "author": "NurglesGift",
+    "ruleset": "Normal sudoku rules apply.\nCells connected by an X must sum to 10.\nCells connected by an V must sum to 5.\nAll X's and V's are given.\nCell connected by an black dot must be in a 1:2 ratio.\n",
+    "grid": [
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "ratio": [
+      {
+        "cells": [
+          "R2C1",
+          "R2C2"
+        ]
+      },
+      {
+        "cells": [
+          "R5C1",
+          "R6C1"
+        ]
+      }
+    ],
+    "negative": [
+      "xv"
+    ],
+    "xv": [
+      {
+        "cells": [
+          "R1C1",
+          "R1C2"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R1C5",
+          "R1C4"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R1C8",
+          "R1C9"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R2C4",
+          "R1C4"
+        ],
+        "value": "V"
+      },
+      {
+        "cells": [
+          "R3C4",
+          "R3C3"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R3C3",
+          "R4C3"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R5C2",
+          "R5C1"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R6C4",
+          "R7C4"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R8C5",
+          "R7C5"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R7C7",
+          "R7C6"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R4C8",
+          "R5C8"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R3C7",
+          "R3C8"
+        ],
+        "value": "V"
+      },
+      {
+        "cells": [
+          "R6C7",
+          "R5C7"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R6C9",
+          "R6C8"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R6C9",
+          "R7C9"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R9C9",
+          "R9C8"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R9C7",
+          "R9C8"
+        ],
+        "value": "V"
+      },
+      {
+        "cells": [
+          "R9C6",
+          "R9C5"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R7C3",
+          "R8C3"
+        ],
+        "value": "X"
+      },
+      {
+        "cells": [
+          "R8C2",
+          "R7C2"
+        ],
+        "value": "V"
+      },
+      {
+        "cells": [
+          "R9C2",
+          "R8C2"
+        ],
+        "value": "X"
+      }
+    ]
+  }
+}

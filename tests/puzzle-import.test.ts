@@ -34,6 +34,13 @@ const arrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-arrows
 const twoDigitArrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-two-digit-arrows.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
 }
+const nineByNineXVSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-nine-by-nine-xv.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; author: string; code: string
+  puzzle: {
+    size: number; title: string; author: string; ruleset: string; grid: Array<Array<Record<string, unknown>>>
+    ratio: Array<{ cells: [string, string] }>; negative: string[]; xv: Array<{ cells: [string, string]; value: 'V' | 'X' }>
+  }
+}
 const sixBySixEvenArrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-even-arrow.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
 }
@@ -1482,6 +1489,63 @@ test('official F-Puzzles Palindrome lines import with Anti-Knight through all ro
     palindrome: [{ ...source.palindrome[0], lines: [...source.palindrome[0].lines, ...source.palindrome[1].lines] }],
   })), /invalid Palindrome/)
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, palindrome: [] })), /rules that do not match its clues/)
+})
+
+test('published F-Puzzles XV*4.0 preserves marked and negative XV rules through every route', async ({ mock }) => {
+  const source = nineByNineXVSource
+  const puzzle = source.puzzle
+  assert.match(source.source, /logic-masters\.de.*000KTU/)
+  assert.match(source.fPuzzlesSource, /f-puzzles\.com.*id=22rox8fx/)
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/75dcqbg1g9/)
+  assert.equal(source.title, puzzle.title)
+  assert.equal(source.author, puzzle.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(source.code)!), puzzle)
+  assert.equal(puzzle.size, 9)
+  assert.equal(puzzle.xv.length, 21)
+  assert.deepEqual(puzzle.negative, ['xv'])
+  assert.match(puzzle.ruleset, /All X's and V's are given\./)
+
+  const fivePairs = [[12, 3], [24, 25], [78, 79], [64, 55]]
+  const tenPairs = [[0, 1], [4, 3], [7, 8], [21, 20], [20, 29], [37, 36], [48, 57], [67, 58], [60, 59],
+    [34, 43], [51, 42], [53, 52], [53, 62], [80, 79], [77, 76], [56, 65], [73, 64]]
+  const expectedRules = [
+    { type: 'kropki', ratioTwo: { pairs: [[9, 10], [36, 45]] } },
+    { type: 'xv', five: { pairs: fivePairs, negative: true }, ten: { pairs: tenPairs, negative: true } },
+  ]
+  const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
+    [JSON.stringify(puzzle), 'f-puzzles'],
+    [source.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(source.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(source.code)}`, 'SudokuPad'],
+  ]
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, '0'.repeat(81))
+    assert.ok(imported.variant)
+    assert.deepEqual(imported.variant.puzzle.rules, expectedRules)
+  }
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    if (path === '/api/v1/import/f-puzzles/22rox8fx') return Response.json({ code: source.code })
+    if (path === '/api/v1/import/sudokupad/75dcqbg1g9') return Response.json({ code: `fpuz${source.code}` })
+    throw new Error(`Unexpected published import path: ${path}`)
+  })
+  const fPuzzlesPublished = await detectPuzzle(source.fPuzzlesSource)
+  assert.equal(fPuzzlesPublished.format, 'f-puzzles')
+  assert.deepEqual(fPuzzlesPublished.variant?.puzzle.rules, expectedRules)
+  const sudokuPadPublished = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(sudokuPadPublished.format, 'SudokuPad')
+  assert.deepEqual(sudokuPadPublished.variant?.puzzle.rules, expectedRules)
+
+  const missingNegative = { ...puzzle, negative: [] }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingNegative)), /rules that do not match its V\/X clues/)
+  const missingAllGiven = { ...puzzle, ruleset: puzzle.ruleset.replace("All X's and V's are given.", '') }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingAllGiven)), /rules that do not match its V\/X clues/)
+  const missingXvRule = { ...puzzle, ruleset: puzzle.ruleset.replace('Cells connected by an X must sum to 10.\n', '') }
+  await assert.rejects(detectPuzzle(JSON.stringify(missingXvRule)), /rules that do not match its V\/X clues/)
+  const invalidNegative = { ...puzzle, negative: ['xv', 'kropki'] }
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidNegative)), /unsupported negative rule settings/)
 })
 
 test('published F-Puzzles Quadruples preserve every clue through all import routes', async ({ mock }) => {

@@ -15,7 +15,7 @@ const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone',
 const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple', 'xv'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic',
-  'line', 'minimum', 'maximum'])
+  'line', 'minimum', 'maximum', 'xv', 'negative'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line', 'extraregion'])
@@ -45,6 +45,7 @@ const FP_KROPKI_WHITE = [
   /(?:digits|cells) on (?:a )?white dots? (?:are|must be) consecutive\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
+  /(?:a )?cell connected by an? black dot must be in a 1:2 ratio\.?/ig,
   /A black dot separates two digits such that one is twice the other\.?/ig,
   /(?:digits|cells) separated by a black dot contain digits in a ratio of 1 to 2\.?/ig,
   /(?:digits|cells) linked with a black dot have a ratio of (?:1:2|2:1)\.?/ig,
@@ -79,6 +80,9 @@ const FP_SIX_PARITY_LINE_RULE = /Digits along the red line alternate between eve
 const FP_SIX_ENTROPIC_LINE_RULE = /Any set of 3 consecutive cells along a yellow line must include a digit from \[12\], a digit from \[34\], and a digit from \[56\]\.?/ig
 const FP_SIX_REGION_SUM_RULE = /Box borders divide the blue line into segments with the same sum\.?/ig
 const FP_NINE_X_SUM_RULE = /(?:X-Sums:\s*clues outside the grid are X-Sums\. They represent the sum of the first X digits in the row or column where X is the first number along that row or column|A clue outside the grid gives the sum of the first X digits of that row or column from the direction of the clue, where X is the digit placed in the cell next to the clue)\.?/ig
+const FP_NINE_XV_TEN_RULE = /(?:Cells connected by an? X must sum to 10|Digits separated by an? X sum to 10)\.?/ig
+const FP_NINE_XV_FIVE_RULE = /(?:Cells connected by an? V must sum to 5|Digits separated by an? V sum to 5)\.?/ig
+const FP_NINE_XV_ALL_GIVEN_RULE = /All X(?:['’]s)? and V(?:['’]s)? are given\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
 const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?|Killer cages:\s*digits in each cage add up to the given number\.?|Killer Cages:\s*The digits in cages add up to the number in the upper left corner of the cage\.?/ig
@@ -383,6 +387,49 @@ function fpMiniXV(value: unknown, size: number): Extract<VariantRule, { type: 'x
   }
   if (!five.length && !ten.length) return []
   return [{ type: 'xv', ...(five.length && { five: { pairs: five } }), ...(ten.length && { ten: { pairs: ten } }) }]
+}
+
+function fpNineXV(value: unknown, negativeValue: unknown, size: number, declared: {
+  xvFiveDeclared: boolean; xvTenDeclared: boolean; xvAllGivenDeclared: boolean
+}): Extract<VariantRule, { type: 'xv' }>[] {
+  const negativeFlags = negativeValue === undefined || negativeValue === null ? [] : negativeValue
+  if (!Array.isArray(negativeFlags) || negativeFlags.length > 1 || negativeFlags.some(flag => flag !== 'xv')) {
+    throw new Error('This f-puzzles export has unsupported negative rule settings.')
+  }
+  const negative = negativeFlags.includes('xv')
+  const five: [number, number][] = []
+  const ten: [number, number][] = []
+  const seen = new Set<number>()
+  if (hasData(value)) {
+    if (!Array.isArray(value) || value.length > 2 * size * (size - 1)) {
+      throw new Error('This f-puzzles export has invalid V/X clues.')
+    }
+    for (const clue of value) {
+      if (!record(clue) || Object.keys(clue).some(key => key !== 'cells' && key !== 'value') ||
+        !Array.isArray(clue.cells) || clue.cells.length !== 2 || clue.value !== 'V' && clue.value !== 'X') {
+        throw new Error('This f-puzzles export has an invalid V/X clue.')
+      }
+      const cells = [fpCellIndex(clue.cells[0], size), fpCellIndex(clue.cells[1], size)] as [number, number]
+      const rowDistance = Math.abs(Math.floor(cells[0] / size) - Math.floor(cells[1] / size))
+      const columnDistance = Math.abs(cells[0] % size - cells[1] % size)
+      if (cells[0] === cells[1] || rowDistance + columnDistance !== 1) {
+        throw new Error('This f-puzzles export has a V/X clue outside neighboring cells.')
+      }
+      const key = Math.min(cells[0], cells[1]) * size ** 2 + Math.max(cells[0], cells[1])
+      if (seen.has(key)) throw new Error('This f-puzzles export repeats a V/X clue.')
+      seen.add(key)
+      ;(clue.value === 'V' ? five : ten).push(cells)
+    }
+  }
+  if (declared.xvFiveDeclared !== (five.length > 0) || declared.xvTenDeclared !== (ten.length > 0) ||
+    declared.xvAllGivenDeclared !== negative) {
+    throw new Error('This f-puzzles export has rules that do not match its V/X clues.')
+  }
+  if (!five.length && !ten.length && !negative) return []
+  return [{ type: 'xv',
+    ...((five.length || negative) && { five: { pairs: five, ...(negative && { negative: true }) } }),
+    ...((ten.length || negative) && { ten: { pairs: ten, ...(negative && { negative: true }) } }),
+  }]
 }
 
 function fpRulesetMissing(value: unknown) {
@@ -1316,11 +1363,13 @@ function nineRuleset(value: unknown): {
   minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; arrowsDeclared: boolean; twoDigitArrowsDeclared: boolean
   palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
   oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean
-  quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean; kropki: FPKropkiDeclarations
+  quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean
+  xvFiveDeclared: boolean; xvTenDeclared: boolean; xvAllGivenDeclared: boolean; kropki: FPKropkiDeclarations
 } | undefined {
   if (value === undefined || value === null || value === '') {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
+      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
@@ -1328,6 +1377,7 @@ function nineRuleset(value: unknown): {
   if (!text || PLAIN_RULES.test(text)) {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
+      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   const descriptionIntro = FP_NINE_DESCRIPTION_INTRO.exec(text)
@@ -1386,6 +1436,12 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
   const xSumRules = remainder.match(FP_NINE_X_SUM_RULE) ?? []
   remainder = remainder.replace(FP_NINE_X_SUM_RULE, '')
+  const xvTenRules = remainder.match(FP_NINE_XV_TEN_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_XV_TEN_RULE, '')
+  const xvFiveRules = remainder.match(FP_NINE_XV_FIVE_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_XV_FIVE_RULE, '')
+  const xvAllGivenRules = remainder.match(FP_NINE_XV_ALL_GIVEN_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_XV_ALL_GIVEN_RULE, '')
   const parityDeclarations = fpParityDeclarations(remainder)
   if (!parityDeclarations) return
   if (parityHeaders.length > 1 || parityHeaderRequiresBoth &&
@@ -1407,6 +1463,7 @@ function nineRuleset(value: unknown): {
     minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
     quadrupleRules.length > 1 || killerRules.length > 1 || xSumRules.length > 1 ||
+    xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 ||
     antiKnightRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }),
@@ -1417,7 +1474,9 @@ function nineRuleset(value: unknown): {
     palindromesDeclared: palindromeDeclarations.length === 1,
     antiKnightDeclared: antiKnightRules.length === 1 || /Anti-Knight Sudoku/i.test(introducedRules),
     oddDeclared, evenDeclared, antiKropkiDeclared: antiKropkiRules.length === 1, quadruplesDeclared: quadrupleRules.length === 1,
-    killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), xSumsDeclared: xSumRules.length === 1, kropki }
+    killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), xSumsDeclared: xSumRules.length === 1,
+    xvFiveDeclared: xvFiveRules.length === 1, xvTenDeclared: xvTenRules.length === 1,
+    xvAllGivenDeclared: xvAllGivenRules.length === 1, kropki }
 }
 
 function fpNineStyledLines(value: unknown, minDifferences: { german?: number; dutch?: number }) {
@@ -1907,6 +1966,11 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const palindromeRules = fpNinePalindromes(data.palindrome)
     const quadrupleRules = fpNineQuadruples(data.quadruple)
     const xSumRules = fpXSumTextClues(data, size, nineSourceRules?.xSumsDeclared ?? false, 0.7)
+    const xvRules = fpNineXV(data.xv, data.negative, size, {
+      xvFiveDeclared: nineSourceRules?.xvFiveDeclared ?? false,
+      xvTenDeclared: nineSourceRules?.xvTenDeclared ?? false,
+      xvAllGivenDeclared: nineSourceRules?.xvAllGivenDeclared ?? false,
+    })
     const { oddRules, evenRules } = fpParityData(data, size)
     const dotRules = fpDotRules(data, size, nineSourceRules?.kropki)
     const antiKropkiRules = fpAntiKropkiRules(data.circle, size, nineSourceRules?.antiKropkiDeclared ?? false)
@@ -1932,7 +1996,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       throw new Error('This f-puzzles export has rules that do not match its clues.')
     }
     rules.push(...styledLines.rules, ...minimumRules, ...maximumRules, ...thermometerRules, ...arrowRules, ...palindromeRules, ...quadrupleRules, ...oddRules, ...evenRules,
-      ...dotRules, ...antiKropkiRules, ...xSumRules)
+      ...dotRules, ...antiKropkiRules, ...xSumRules, ...xvRules)
   }
   rules.push(...fpCloneRules(data, size))
   rules.push(...fpLittleKillerClues(data.littlekillersum, size))
