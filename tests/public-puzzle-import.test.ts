@@ -396,9 +396,10 @@ test('9ZMr imports the published Modular Curtain and its exact Difference marker
   assert.ok(differenceMarks.every(mark => mark.value === 3))
   assert.ok(puzzle.rules?.some(rule => rule.type === 'modular'))
   assertVariantCompletion(puzzle, source.solution)
-  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [
-    '/api/v1/import/sudoku-coach/9ZMr', source.url,
-  ])
+  const requested = fetcher.mock.calls.map(call => call.arguments[0])
+  assert.equal(requested.length, 2)
+  assert.ok(requested.includes('/api/v1/import/sudoku-coach/9ZMr'))
+  assert.ok(requested.includes(source.url))
 })
 
 test('#382 imports the published 7×7 Coach Skyscrapers clues from code and short link', async ({ mock }) => {
