@@ -134,6 +134,9 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports Sudoku Coach [Modular Curtain](https://sudoku.coach/en/s/9ZMr). Its 36
   encoded Difference markers each require an exact difference of 3. The Worker
   recognizes the published time estimate and solving hint as context.
+- Imports Sudoku Coach [Modular Colouring](https://sudoku.coach/en/s/GYTv). It keeps
+  six Modular Lines, eight Consecutive Lines, seven Difference markers of 3,
+  one two-cell sum of 11, and the published completion.
 
 ## Verification
 
@@ -147,6 +150,10 @@ only when the export omits authored meaning or an identity such as its title.
 - The 9ZMr short-link regression resolves the published page through the Worker,
   compares the full rule definition with pasted source code, checks all 36 exact
   difference-3 markers, and validates the published completion.
+- The GYTv regression resolves the published page through the Worker and compares
+  its rules with the pasted code. It checks all six Modular Lines, eight
+  Consecutive Lines, seven Difference markers of 3, the total of 11, and the
+  published completion.
 - The 8×8 Rule Of Eight regression imports its published link through the Worker. It checks all rules and the authored completion. The existing Wasm regression checks hints, solving, and shared export.
 - The Maximum Effort test imports the published link through the Worker. It checks each Arrow, Double Arrow, Whisper path, the Killer cage sum, and the authored completion. It rejects a cage total that conflicts with the source clue.
 - Four published 6×6 Variant Pack regressions import the Thermo, Renban, Arrow, and Region Sum Line links. They check 2×3 boxes, exact paths, givens, authored completions, and rule validity; all four focused tests pass.
@@ -493,6 +500,16 @@ Modular Lines and a published completion.
 The Worker treats the published time estimate and solving hint as context.
 The regression compares the imported short link with the pasted code and checks
 the completion against every imported rule.
+
+## 9×9 Sudoku Coach Modular Colouring
+
+The published [Modular Colouring](https://sudoku.coach/en/s/GYTv) by cyboogie
+combines six Modular Lines, eight Consecutive Lines, seven Difference markers
+of 3, and one two-cell sum of 11. Its source fixture includes the completed
+grid.
+
+The Worker regression compares the published link with the pasted code,
+checks every rule, and validates the completion against the imported puzzle.
 
 ## Takeover notes
 

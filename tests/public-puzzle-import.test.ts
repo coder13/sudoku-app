@@ -402,6 +402,50 @@ test('9ZMr imports the published Modular Curtain and its exact Difference marker
   assert.ok(requested.includes(source.url))
 })
 
+test('GYTv imports the published Modular Colouring source with every encoded rule', async ({ mock }) => {
+  const { examples } = JSON.parse(readFileSync(new URL('./fixtures/modular-coach.json', import.meta.url), 'utf8')) as {
+    examples: { url: string; title: string; description: string; code: string; solution: string }[]
+  }
+  const source = examples.find(example => example.url.endsWith('/GYTv'))
+  assert.ok(source)
+  const page = '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: {
+    sudoku_id: 'GYTv', sudoku: source.code, name: source.title, blocked: false,
+    custom_constraints: false, description: source.description,
+  } }) + '</script>'
+  const fetcher = mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === source.url) return Promise.resolve(new Response(page))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const linked = await detectPuzzle(source.url)
+  const copiedCode = await detectPuzzle(source.code)
+  assert.equal(linked.format, 'Sudoku Coach')
+  assert.equal(linked.title, source.title)
+  assert.deepEqual(linked.variant?.puzzle, copiedCode.variant?.puzzle)
+  assert.ok(linked.variant?.puzzle)
+  const puzzle = linked.variant.puzzle
+  const inventory = (puzzle.rules ?? []).reduce<Record<string, number>>((counts, rule) => {
+    counts[rule.type] = (counts[rule.type] ?? 0) + 1
+    return counts
+  }, {})
+  assert.deepEqual(inventory, {
+    modular: 6, 'consecutive-run': 8, 'labeled-dots': 1, 'adjacent-total': 1,
+  })
+  const differenceMarks = (puzzle.rules ?? []).flatMap(rule =>
+    rule.type === 'labeled-dots' && rule.relation === 'difference' ? rule.marks : [])
+  assert.equal(differenceMarks.length, 7)
+  assert.ok(differenceMarks.every(mark => mark.value === 3))
+  assert.deepEqual((puzzle.rules ?? []).flatMap(rule => rule.type === 'adjacent-total' ? [rule.sum] : []), [11])
+  assertVariantCompletion(puzzle, source.solution)
+  const requested = fetcher.mock.calls.map(call => call.arguments[0])
+  assert.equal(requested.length, 2)
+  assert.ok(requested.includes('/api/v1/import/sudoku-coach/GYTv'))
+  assert.ok(requested.includes(source.url))
+})
+
 test('#382 imports the published 7×7 Coach Skyscrapers clues from code and short link', async ({ mock }) => {
   const source = JSON.parse(readFileSync(new URL('./fixtures/skyscrapers-coach-9W3o.json', import.meta.url), 'utf8')) as {
     metadata: { sudoku_id: string; sudoku: string; name: string; description: string; solution: string }
