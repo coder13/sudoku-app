@@ -141,6 +141,7 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The 8×8 Rule Of Eight regression imports its published link through the Worker. It checks all rules and the authored completion. The existing Wasm regression checks hints, solving, and shared export.
 - The Maximum Effort test imports the published link through the Worker. It checks each Arrow, Double Arrow, Whisper path, the Killer cage sum, and the authored completion. It rejects a cage total that conflicts with the source clue.
 - Four published 6×6 Variant Pack regressions import the Thermo, Renban, Arrow, and Region Sum Line links. They check 2×3 boxes, exact paths, givens, authored completions, and rule validity; all four focused tests pass.
 - The published German Whisper Arrow regression imports the source Worker route, checks the three-cell arrow sum and German Whisper differences against its authored solution, and rejects a missing explanatory oval rule. The Morning snack regression checks both repeat-allowed 4×4 arrows against the published completion and covers save/reload and shared export. Both focused test commands pass locally.
@@ -260,7 +261,12 @@ only when the export omits authored meaning or an identity such as its title.
   Kropki, and other mixed rules. Published 5×5 and 7×7 irregular Thermometer
   sources now extend native SudokuPad coverage across those grid sizes. The
   published irregular Arrow pack now covers F-Puzzles Jigsaw sizes 3×3 through
-  7×7. Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
+  7×7.
+- A published 8×8 SudokuPad [Rule Of Eight](https://sudokupad.app/5ktofhd5zt)
+  source adds a regular 2×4 grid with Arrows, Thermometers, a Killer cage, and
+  both Kropki dot colors. Tests cover the Worker route, authored completion,
+  hints, solving, and sharing.
+- Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
   combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
   published 4×4 and 6×6 sources plus synthetic schema cases. Published native
@@ -385,6 +391,12 @@ The importer reads each Thermometer from its bulb and checks both white dots aga
 The published [Stalactites & Stalagmites](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000UTX) by Skully571 also appears at [8gr2j6ejjr](https://sudokupad.app/8gr2j6ejjr). Its 8 × 8 grid uses 2 × 4 boxes, six Thermometers, four positive white Kropki dots, one positive black Kropki dot, and one Killer cage. Its colored line overlays match the Thermometer paths.
 
 The published export drops one slash from its compressed code. The decoder restores a slash only when the result has a valid F-Puzzles grid. The source repeats “not all dots are given” in its white-dot and black-dot rules, so the importer accepts one statement for each declared type. Tests check the rules, the authored solution, the published SudokuPad URL, save/reload, and sharing.
+
+## 8×8 SudokuPad Rule Of Eight
+
+The published [Rule Of Eight](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000SQR) by Duarte Carvalho is available at [5ktofhd5zt](https://sudokupad.app/5ktofhd5zt). It uses standard 2×4 boxes, four Arrows, four Thermometers, one Killer cage, and three positive Kropki pairs. The SCL export includes an authored completion.
+
+The source regression imports the published link through the Worker. It checks all rules and validates the completion. The existing Wasm regression checks hints, exact solving, and shared export.
 
 ## 8×8 SudokuPad Sixty-Four
 

@@ -43,6 +43,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-stalactites-stalagmites.fpuz` preserves Skully571's published [Stalactites & Stalagmites](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000UTX) and its SudokuPad link at [8gr2j6ejjr](https://sudokupad.app/8gr2j6ejjr). Its 8 × 8 grid has six Thermometers, four white Kropki dots, one black Kropki dot, and one Killer cage. The original compressed export is missing a slash. The test checks the repair, the authored solution, and the public link.
 
+`sized-sudokupad-rule-of-eight.json` preserves the published [Rule Of Eight](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000SQR) by Duarte Carvalho and its SudokuPad link at [5ktofhd5zt](https://sudokupad.app/5ktofhd5zt). It combines four Arrows, four Thermometers, one Killer cage, and three Kropki pairs on a regular 8 × 8 grid. Tests check the Worker route, all rules, the authored completion, hints, solving, and shared export.
+
 `sudokupad-mini-afternoon-snack.scl` preserves gUBBLOR's published [Afternoon snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TT8) and its SudokuPad link at [0ofttjtwvv](https://sudokupad.app/0ofttjtwvv). The 4×4 puzzle has three German Whispers paths with a minimum difference of 2 and one positive black Kropki dot. Since the source says not all dots are shown, unmarked pairs impose no rule.
 
 `sudokupad-4x4-warm-up.scl` preserves FireTruckFuel's published [The warm-up](https://sudokupad.app/i0rhb8e13a). The 4×4 puzzle has one Quadruple, two Parity lines, and two Renban lines. Its test checks the published solution and save/share round-trip.
