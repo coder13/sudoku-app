@@ -334,6 +334,57 @@ async function loadCoachCollectionPuzzle(collectionPath, id, signal) {
   return json({ code, coach })
 }
 
+function tinyUrlPreviewTarget(html) {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const attribute = name => {
+      const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))
+      return match?.[1] ?? match?.[2] ?? match?.[3]
+    }
+    if (attribute('http-equiv')?.toLowerCase() !== 'refresh') continue
+    const refresh = attribute('content')?.match(/^\s*\d+\s*;\s*url\s*=\s*(.*?)\s*$/i)
+    if (!refresh) continue
+    try { return new URL(refresh[1].replace(/&amp;/gi, '&')) } catch { return }
+  }
+}
+
+async function tinyUrlDeprecatedPreview(id, location, signal) {
+  let previewUrl
+  try { previewUrl = location ? new URL(location, 'https://tinyurl.com') : undefined } catch { /* Reject malformed redirects. */ }
+  if (!previewUrl || previewUrl.origin !== 'https://tinyurl.com' ||
+      previewUrl.pathname !== `/preview/deprecated/${id}` || previewUrl.search || previewUrl.hash) return
+
+  let response
+  try { response = await fetch(previewUrl.href, { redirect: 'manual', signal }) } catch {
+    throw new HttpError(502, 'Could not open the published puzzle.')
+  }
+  if (response.status !== 200 || response.headers.get('content-type')?.split(';', 1)[0] !== 'text/html') {
+    await response.body?.cancel()
+    throw new HttpError(502, 'The puzzle source is unavailable.')
+  }
+
+  const maxPreviewBytes = 64 * 1024
+  if (+response.headers.get('content-length') > maxPreviewBytes) {
+    await response.body?.cancel()
+    throw new HttpError(502, 'The puzzle source is unavailable.')
+  }
+  const reader = response.body?.getReader()
+  if (!reader) throw new HttpError(502, 'The puzzle source is unavailable.')
+  const decoder = new TextDecoder()
+  let html = '', size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > maxPreviewBytes) {
+      await reader.cancel()
+      throw new HttpError(502, 'The puzzle source is unavailable.')
+    }
+    html += decoder.decode(value, { stream: true })
+  }
+  html += decoder.decode()
+  return tinyUrlPreviewTarget(html)
+}
+
 async function resolveFPuzzlesId(id, signal) {
   let response
   try {
@@ -351,9 +402,14 @@ async function resolveFPuzzlesId(id, signal) {
   }
 
   const location = response.headers.get('Location')
+  const isDeprecatedPreview = response.headers.get('x-tinyurl-redirect-type') === 'preview'
   await response.body?.cancel()
   let target
   try { target = location ? new URL(location, 'https://tinyurl.com') : undefined } catch { /* Reject malformed redirects. */ }
+  if (isDeprecatedPreview && target?.origin === 'https://tinyurl.com' &&
+      target.pathname === `/preview/deprecated/${id}` && !target.search && !target.hash) {
+    target = await tinyUrlDeprecatedPreview(id, target.href, signal)
+  }
   if (!target || target.username || target.password ||
       !['https://f-puzzles.com', 'https://www.f-puzzles.com'].includes(target.origin) ||
       target.pathname !== '/' || target.hash || target.searchParams.size !== 1 ||

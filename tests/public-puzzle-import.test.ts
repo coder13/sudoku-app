@@ -50,6 +50,37 @@ test('F-Puzzles short IDs resolve only through a validated TinyURL redirect', as
   assert.equal((await request('f-puzzles/yxfutgzs')).status, 422)
 })
 
+test('F-Puzzles short IDs resolve TinyURL deprecated previews only to F-Puzzles exports', async ({ mock }) => {
+  const code = 'N4IgzglgXgpi+Bc/BO='
+  const shortUrl = 'https://tinyurl.com/yvquyxq9'
+  const previewUrl = 'https://tinyurl.com/preview/deprecated/yvquyxq9'
+  const destination = `https://www.f-puzzles.com/?load=${code}`
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url === shortUrl) return new Response(null, { status: 302, headers: {
+      Location: previewUrl, 'x-tinyurl-redirect-type': 'preview',
+    } })
+    if (url === previewUrl) return new Response(
+      `<noscript><meta http-equiv="refresh" content="0;url=${destination}"></noscript>`,
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const response = await request('f-puzzles/yvquyxq9')
+  assert.deepEqual(await response.json(), { code })
+  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [shortUrl, previewUrl])
+  assert.ok(fetcher.mock.calls.every(call => call.arguments[1]?.redirect === 'manual'))
+
+  fetcher.mock.mockImplementation(async (url: string) => {
+    if (url === shortUrl) return new Response(null, { status: 302, headers: {
+      Location: previewUrl, 'x-tinyurl-redirect-type': 'preview',
+    } })
+    return new Response(
+      '<noscript><meta http-equiv="refresh" content="0;url=https://attacker.example/?load=ABC"></noscript>',
+      { headers: { 'Content-Type': 'text/html' } })
+  })
+  assert.equal((await request('f-puzzles/yvquyxq9')).status, 502)
+})
+
 test('the published F-Puzzles ?id link imports its source export', async ({ mock }) => {
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-two-digit-arrows.json', import.meta.url), 'utf8'))
   const shortIdEndpoint = 'https://tinyurl.com/yxfutgzs'
