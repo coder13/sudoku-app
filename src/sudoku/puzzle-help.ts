@@ -1,4 +1,4 @@
-import { fogView, playVariantPuzzle } from './fog.ts'
+import { fogView, playVariantPuzzle, sizedFogView } from './fog.ts'
 import { solveFogPath } from './fog-solution.ts'
 import { EngineError, runEngine, type EngineRunner, type HintChoice, type HintChoices, type TechniqueCatalog, type VariantPosition } from './engine.ts'
 import { candidateCount, completeCandidateMasks, hintEliminations, valuesOf, type Game, type Position } from './game.ts'
@@ -102,7 +102,10 @@ export async function puzzleHints(game: Game, limit: 10 | 'all' = 10, technique?
   if (game.sized && game.grid) {
     const values = valuesOf(game)
     const eliminations = hintEliminations(values, completeCandidateMasks(game), game.position.eliminations, game.grid.size)
-    return visibleMiniHints(await sizedRuleHintChoices(game.sized, game.grid, values, eliminations, run), limit, technique)
+    const sized = game.sized.fog
+      ? { ...game.sized, rules: sizedFogView(game.grid, game.sized, game.position.entries, game.givens)?.sizedRules ?? game.sized.rules }
+      : game.sized
+    return visibleMiniHints(await sizedRuleHintChoices(sized, game.grid, values, eliminations, run), limit, technique)
   }
   if (game.algebraic && game.grid) {
     const values = valuesOf(game)

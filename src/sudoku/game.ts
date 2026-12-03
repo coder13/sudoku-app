@@ -1,7 +1,7 @@
 import { sizedQuadrupleState } from './sized-quadruple.ts'
 import { nonogramState } from './sized-nonogram.ts'
 import { skyscrapersState as sizedSkyscrapersState } from './sized-skyscrapers.ts'
-import { fogView, playVariantPuzzle } from './fog.ts'
+import { fogView, playVariantPuzzle, sizedFogView } from './fog.ts'
 import { linkedDoubleArrowCells, linkedDoubleArrowConflicts } from './sized-linked-double-arrow.ts'
 import { STARTER } from './formats.ts'
 import { sizedKillerState } from './sized-killer.ts'
@@ -252,8 +252,9 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
   algebraic?: Pick<AlgebraicGame, 'rules'>
   grid?: SizedGrid
-  sized?: Pick<SizedRuleGame, 'rules'>
+  sized?: Pick<SizedRuleGame, 'rules' | 'fog'>
   sizedRules?: SizedRuleGame['rules']
+  sizedFog?: SizedRuleGame['fog']
   twoWrongGivens?: TwoWrongGivens
 }): string {
   if (game.twoWrongGivens) {
@@ -275,7 +276,16 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
           } : rule,
     ))))].sort()
     const geometry = sizedGridIdentity(game.grid)
-    return `${geometry}:${game.givens}:${keys.join(',')}`
+    const fog = game.sized?.fog ?? game.sizedFog
+    const fogKey = fog ? JSON.stringify({
+      ...fog,
+      initialCells: [...fog.initialCells].sort((a, b) => a - b),
+      ...(fog.revealTriggers && { revealTriggers: fog.revealTriggers.map(trigger => ({
+        triggerCells: [...trigger.triggerCells].sort((a, b) => a - b),
+        revealCells: [...trigger.revealCells].sort((a, b) => a - b),
+      })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) }),
+    }) : ''
+    return `${geometry}:${game.givens}:${keys.join(',')}:${fogKey}`
   }
   if (game.algebraic) {
     const cages = game.algebraic.rules.map(({ cells, total }) =>
@@ -367,7 +377,8 @@ function gridValues(givens: string, entries: string): string {
 }
 
 export function visibleGivensOf(game: Game): string {
-  return fogView(game.variant, game.position.entries)?.puzzle.givens ?? game.givens
+  return fogView(game.variant, game.position.entries)?.givens ??
+    (game.grid && game.sized ? sizedFogView(game.grid, game.sized, game.position.entries, game.givens)?.givens : undefined) ?? game.givens
 }
 
 export function valuesOf(game: Game): string {
@@ -1069,14 +1080,17 @@ export function enter(game: Game, selection: number[], mode: Mode, digit: number
       const currentPuzzle = playVariantPuzzle(game.variant, entries)
       const puzzle = currentPuzzle && options.variantRules ? puzzleForVariantTools(currentPuzzle, options.variantRules) : currentPuzzle
       const grid = game.grid ?? CLASSIC_GRID
-      const sizedRules = game.sized?.rules
+      const sizedRules = game.grid && game.sized?.fog
+        ? sizedFogView(game.grid, game.sized, entries, game.givens)?.sizedRules ?? game.sized.rules
+        : game.sized?.rules
       const values = gridValues(puzzle?.givens ?? givens, entries)
       const ruleMasks = placedRuleState(puzzle, values, grid, sizedRules)?.allowed
+      const fullMask = (1 << grid.size) - 1
       center = center.slice()
       corner = corner.slice()
       for (let i = 0; i < center.length; i++) {
         if (!(center[i] | corner[i])) continue
-        let allowed = ruleMasks?.[i] ?? 511
+        let allowed = ruleMasks?.[i] ?? fullMask
         for (const cell of editable) {
           const removed = (peer(cell, i, puzzle, grid, sizedRules) ? bit : 0) |
             variantDigitExclusions(puzzle, cell, i, value) | sizedDigitExclusions(sizedRules, cell, i, value, grid.size, gridValueOffset(grid))
@@ -1180,9 +1194,11 @@ export function replaceCandidates(game: Game, masks: readonly number[], options:
 
 export function completeCandidateMasks(game: Game): number[] | null {
   const values = valuesOf(game)
-  const fog = fogView(game.variant, game.position.entries)
+  const fog = fogView(game.variant, game.position.entries) ??
+    (game.grid && game.sized ? sizedFogView(game.grid, game.sized, game.position.entries, game.givens) : undefined)
+  const fullMask = (1 << (game.grid ?? CLASSIC_GRID).size) - 1
   const masks = game.position.center.map((mask, cell) => fog && !fog.cells.has(cell)
-    ? 0x1ff : mask | game.position.corner[cell])
+    ? fullMask : mask | game.position.corner[cell])
   return [...values].every((digit, cell) => digit !== '0' || masks[cell] !== 0) ? masks : null
 }
 

@@ -6,6 +6,7 @@ import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, i
 import { isSizedRuleList } from './sized-rule-game.ts'
 import { readDoubleTheCluesSudokuPad } from './sized-doubled-clues.ts'
 import { readSharedLittleKillerSudokuPad } from './sized-shared-little-killer.ts'
+import type { FogDefinition } from './fog.ts'
 import type { ImportResult } from './puzzle-import/types.ts'
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -44,6 +45,39 @@ function boardCell(value: unknown, size: number, offset = 0) {
     throw new Error('This SudokuPad puzzle has a clue outside its grid.')
   }
   return (value[0] - offset) * size + value[1] - offset
+}
+
+function readFogCellReferences(value: unknown, size: number) {
+  if (typeof value !== 'string' || !value.length) throw new Error('This SudokuPad dynamic fog has an invalid cell reference.')
+  const references = value.match(/r\d+c\d+/gi)
+  if (!references || references.join('') !== value) throw new Error('This SudokuPad dynamic fog has an invalid cell reference.')
+  const cells = references.map(reference => boardCell([Number(reference.slice(1, reference.indexOf('c'))) - 1,
+    Number(reference.slice(reference.indexOf('c') + 1)) - 1], size))
+  if (new Set(cells).size !== cells.length) throw new Error('This SudokuPad dynamic fog repeats a cell reference.')
+  return cells
+}
+
+function readSudokuPadFog(foglight: unknown, triggereffect: unknown, size: number): FogDefinition {
+  if (!Array.isArray(foglight) || !foglight.length || foglight.length > size ** 2 ||
+    !Array.isArray(triggereffect) || !triggereffect.length || triggereffect.length > 256) {
+    throw new Error('This SudokuPad dynamic fog is missing its starting cells or reveal triggers.')
+  }
+  const initialCells = foglight.map(cell => boardCell(cell, size))
+  if (new Set(initialCells).size !== initialCells.length) throw new Error('This SudokuPad dynamic fog repeats a starting cell.')
+  const revealTriggers = triggereffect.map(item => {
+    if (!record(item) || Object.keys(item).some(key => key !== 'trigger' && key !== 'effect') ||
+      !record(item.trigger) || Object.keys(item.trigger).some(key => key !== 'type' && key !== 'cell') ||
+      item.trigger.type !== 'cellvalue' || !record(item.effect) ||
+      Object.keys(item.effect).some(key => key !== 'type' && key !== 'cells' && key !== 'ce') ||
+      item.effect.type !== 'foglight' || item.effect.cells !== undefined && item.effect.ce !== undefined) {
+      throw new Error('This SudokuPad export has an unsupported fog trigger or effect.')
+    }
+    return {
+      triggerCells: readFogCellReferences(item.trigger.cell, size),
+      revealCells: readFogCellReferences(item.effect.cells ?? item.effect.ce, size),
+    }
+  })
+  return { initialCells, revealTriggers }
 }
 
 function readProductCage(cages: unknown, size: number, expectedProduct: number): SizedProductCageRule {
@@ -561,6 +595,9 @@ function sudokuPadRuleClauses(text: string) {
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
       .map(part => {
+        if (/^XV rule applies: Two digits connected by an X sum to 10, and two digits connected by a V sum to 5\. All possible XV markings are given\.$/i.test(part)) {
+          return 'XV-Pairs: Cells joined by an X or V must sum to 10(X) or 5(V). All possible XV markings are given.'
+        }
         const sourceRule = /^-\s*(anti-knight|thermometers|xv)\s+(.+)$/i.exec(part)
         if (!sourceRule) return part
         const [, heading, wording] = sourceRule
@@ -589,13 +626,14 @@ function sudokuPadRuleClauses(text: string) {
   return clauses
 }
 
-function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean) {
+function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean, negativeXv: boolean) {
   if (overlays !== undefined && (!Array.isArray(overlays) || overlays.length > 4 * size * (size - 1) + 4 * size)) {
     throw new Error('This SudokuPad export has invalid outside or XV clues.')
   }
   const five: [number, number][] = [], ten: [number, number][] = [], sandwiches: SizedConstraintRule[] = []
   const unused: unknown[] = []
-  const shapeKeys = ['stroke', 'center', 'width', 'height', 'rounded', 'text', 'color', 'backgroundColor', 'borderColor', 'thickness', 'fs', 'fontSize']
+  const shapeKeys = ['stroke', 'stroke-width', 'stroke-linejoin', 'center', 'width', 'height', 'rounded', 'text', 'color',
+    'backgroundColor', 'borderColor', 'thickness', 'fs', 'fontSize']
   for (const overlay of overlays ?? []) {
     if (!record(overlay) || overlay.text !== 'X' && overlay.text !== 'x' && overlay.text !== 'V' && overlay.text !== 'v' && !Number.isInteger(overlay.text)) {
       unused.push(overlay)
@@ -603,6 +641,9 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
     }
     if (!record(overlay) || Object.keys(overlay).some(key => !shapeKeys.includes(key)) ||
       overlay.fontSize !== undefined && (typeof overlay.fontSize !== 'number' || !Number.isFinite(overlay.fontSize) || overlay.fontSize <= 0) ||
+      overlay['stroke-width'] !== undefined && (typeof overlay['stroke-width'] !== 'number' || !Number.isFinite(overlay['stroke-width']) || overlay['stroke-width'] <= 0) ||
+      overlay['stroke-linejoin'] !== undefined && overlay['stroke-linejoin'] !== 'round' &&
+        overlay['stroke-linejoin'] !== 'bevel' && overlay['stroke-linejoin'] !== 'miter' ||
       typeof overlay.width !== 'number' || overlay.width <= 0 || typeof overlay.height !== 'number' ||
       overlay.width !== overlay.height || overlay.rounded !== true || !isPoint(overlay.center)) {
       throw new Error('This SudokuPad export has an unsupported clue marking.')
@@ -659,7 +700,9 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
   if (authoredSandwich && !sandwiches.length) throw new Error('The SudokuPad sandwich clue is missing.')
   return {
     rules: [
-      ...(five.length || ten.length ? [{ type: 'xv', ...(five.length && { five: { pairs: five } }), ...(ten.length && { ten: { pairs: ten } }) } as SizedConstraintRule] : []),
+      ...(five.length || ten.length || negativeXv ? [{ type: 'xv',
+        ...((five.length || negativeXv) && { five: { pairs: five, ...(negativeXv && { negative: true }) } }),
+        ...((ten.length || negativeXv) && { ten: { pairs: ten, ...(negativeXv && { negative: true }) } }) } as SizedConstraintRule] : []),
       ...sandwiches,
     ],
     unused: unused.length ? unused : undefined,
@@ -1324,7 +1367,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       authoredSolutionOnly: true as const,
     }
   }
-  const fields = ['id', 'metadata', 'cages', 'cellSize', 'cells', 'regions', 'lines', 'underlays', 'overlays', 'arrows']
+  const fields = ['id', 'metadata', 'cages', 'cellSize', 'cells', 'regions', 'lines', 'underlays', 'overlays', 'arrows',
+    'foglight', 'triggereffect']
   const { cells, metadata, regions, cages, lines, underlays, overlays, arrows } = data
   if (Object.keys(data).some(key => !fields.includes(key)) ||
     data.cellSize !== undefined && (typeof data.cellSize !== 'number' || !Number.isFinite(data.cellSize) || data.cellSize <= 0) ||
@@ -1370,6 +1414,15 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   }
   const rulesInput = zeroBase ? sourceRules.slice(zeroBase[0].length) : sourceRules
   const rulesText = sudokuPadRuleClauses(rulesInput)
+  const dynamicFogRule = /^Dynamic fog: Correct digits will clear fog in that cell and may clear the fog in other cells too\.$/i
+  const dynamicFogCount = rulesText.filter(clause => dynamicFogRule.test(clause)).length
+  const hasDynamicFog = dynamicFogCount === 1
+  const hasFogData = data.foglight !== undefined || data.triggereffect !== undefined
+  if (dynamicFogCount > 1 || hasDynamicFog !== hasFogData || hasFogData &&
+    (data.foglight === undefined || data.triggereffect === undefined)) {
+    throw new Error('This SudokuPad export has inconsistent dynamic fog rules and data.')
+  }
+  const sizedFog = hasDynamicFog ? readSudokuPadFog(data.foglight, data.triggereffect, size) : undefined
   const jigsawBase = JIGSAW_BASE.exec(rulesText[0])
   const irregularBase = /^Normal irregular sudoku rules apply\.$/i.test(rulesText[0])
   const irregularSizeBase = /^Normal (\d+)\s*[x×]\s*(\d+) irregular sudoku rules apply\.$/i.exec(rulesText[0])
@@ -1400,6 +1453,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   // SudokuPad's generic lines and circles are drawing primitives. The rules
   // text identifies what they mean, and the bulb determines direction.
   const base = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once each)? in every row, column,? and (\d+)[x×](\d+) box\.?$/i.exec(rulesText[0])
+  const eachBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const normalBoxBase = /^Normal (\d+)[x×](\d+) sudoku: Place the digits 1\s*[–-]\s*(\d+) in every row, column, and box\.$/i.exec(rulesText[0])
   const classicBase = grid === CLASSIC_GRID && /^Normal sudoku rules apply\.$/i.test(rulesText[0])
   const plainBoxBase = /^Place the digits 1\s*[–-]\s*(\d+) in the grid so they each appear exactly once in every row, column and box\.$/i.exec(rulesText[0])
@@ -1589,7 +1643,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const authoredWhispers = whispersClauses.length > 0
   const authoredPalindrome = authoredMultiColorPalindrome || clauses.some(clause => palindrome.test(clause))
   const authoredParityLine = clauses.some(clause => parityLine.test(clause))
-  const xv = /^XV-Pairs: Cells joined by an X or V must sum to 10\(X\) or 5\(V\)\.$/i
+  const xv = /^XV-Pairs: Cells joined by an X or V must sum to 10\(X\) or 5\(V\)\.(?: All possible XV markings are given\.)?$/i
+  const negativeXv = clauses.some(clause => xv.test(clause) && /All possible XV markings are given\.$/i.test(clause))
   const authoredXv = clauses.some(clause => xv.test(clause))
   const sandwich = /^Sandwich sum: (?:Digits between 1 and (\d+) in the indicated row or column must sum to the indicated value|Clues on the edge of the grid show the sum of the digits sandwiched between the 1 and the (\d+) in that row or column)\.$/i
   const authoredSandwich = clauses.some(clause => {
@@ -1620,6 +1675,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     : boxFirstBase
     ? [boxFirstBase[1], boxFirstBase[2], boxFirstBase[5]].every(value => Number(value) === size) &&
       matchesBoxDimensions(boxFirstBase[3], boxFirstBase[4])
+    : eachBoxBase
+    ? [eachBoxBase[1], eachBoxBase[2], eachBoxBase[3]].every(value => Number(value) === size) &&
+      matchesBoxDimensions(eachBoxBase[4], eachBoxBase[5])
     : base
     ? base.slice(1, 4).every(part => Number(part) === size) &&
       matchesBoxDimensions(base[4], base[5])
@@ -1642,7 +1700,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     (separateWhiteKropkiCount > 0) !== (separateBlackKropkiCount > 0) ||
     killerNoRepeatCount > 1 || killerSumsCount > 1 || (killerNoRepeatCount > 0) !== (killerSumsCount > 0) ||
     oddCellMarkerCount > 1 ||
-    clauses.some(clause => !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
+    clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
       !arrow.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
@@ -1893,7 +1951,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     remainingOverlays = unused.length ? unused : undefined
   }
   if (authoredXv || authoredSandwich) {
-    const parsed = readXvAndSandwichOverlays(remainingOverlays, size, authoredXv, authoredSandwich)
+    const parsed = readXvAndSandwichOverlays(remainingOverlays, size, authoredXv, authoredSandwich, negativeXv)
     rules.push(...parsed.rules)
     remainingOverlays = parsed.unused
   }
@@ -1950,7 +2008,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   // Validate the published completion against every imported rule; avoid an
   // expensive uniqueness search when a sparse authored puzzle includes it.
   return {
-    grid, givens, sizedRules: rules,
+    grid, givens, sizedRules: rules, ...(sizedFog && { sizedFog }),
     title: typeof title === 'string' ? title.trim().slice(0, 72) || undefined : undefined,
     sizedAuthor: typeof author === 'string' ? author.trim().slice(0, 72) || undefined : undefined,
     authoredSolution: solution,

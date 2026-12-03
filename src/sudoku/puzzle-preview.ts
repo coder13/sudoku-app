@@ -36,7 +36,7 @@ export type PuzzlePreview = {
 
 export type PhotoProgress = { entries: string; candidates?: readonly number[] }
 
-export function findImportedPuzzle(games: readonly Game[], imported: Pick<ImportedPuzzle, 'givens' | 'variant' | 'algebraic' | 'grid' | 'sizedRules' | 'givenCellColors' | 'authoredArtwork' | 'roll' | 'deconstruction'>) {
+export function findImportedPuzzle(games: readonly Game[], imported: Pick<ImportedPuzzle, 'givens' | 'variant' | 'algebraic' | 'grid' | 'sizedRules' | 'sizedFog' | 'givenCellColors' | 'authoredArtwork' | 'roll' | 'deconstruction'>) {
   const identity = puzzleIdentity(imported)
   return games.find(game => game.source !== 'draft' && puzzleIdentity(game) === identity &&
     sameImportedCellColors(game.givenCellColors, imported.givenCellColors) &&
@@ -140,7 +140,8 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
     }
   }
   const { givens, variant, format, title, collection, sharedPuzzleId, grid, algebraic, sizedRules, sizedAuthor, roll, deconstruction,
-    authoredSolution, authoredSolutionOnly, progress, whispersGuide, givenCellColors, authoredArtwork, twoWrongGivens } = imported
+    authoredSolution, authoredSolutionOnly, progress, whispersGuide, givenCellColors, authoredArtwork, twoWrongGivens,
+    sizedFog } = imported
   const existing = twoWrongGivens ? undefined : findImportedPuzzle(games, imported)
   if (roll) {
     const puzzle = readRollCode(roll.code)
@@ -197,7 +198,8 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
   }
   if (grid && ('regions' in grid || grid.size !== 4 || sizedRules?.length)) {
     if (!sizedRules) throw new Error('This puzzle is missing its rule list.')
-    game.sized = await verifySizedRulePuzzle({ grid, givens, rules: sizedRules, author: sizedAuthor, authoredSolution, authoredSolutionOnly })
+    game.sized = await verifySizedRulePuzzle({ grid, givens, rules: sizedRules, author: sizedAuthor, fog: sizedFog,
+      authoredSolution, authoredSolutionOnly })
     if (progress) {
       game = markSolveUntimed({
         ...game, position: { ...game.position, ...progress },

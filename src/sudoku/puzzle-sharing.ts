@@ -1,5 +1,6 @@
 import { isCollectionReference, type CollectionReference } from './collection-reference.ts'
 import type { Game } from './game.ts'
+import { isFogDefinition, type FogDefinition } from './fog.ts'
 import { CLASSIC_GRID, isGridText, isSizedGrid, type SizedGrid } from './grid.ts'
 import { isSizedRuleAuthor, isSizedRuleList, type SizedRuleGame } from './sized-rule-game.ts'
 import { isAlgebraicCageList, type AlgebraicCage } from './algebraic-cages.ts'
@@ -21,6 +22,7 @@ export type SharedPuzzleDefinition = {
   deconstruction?: { code: string }
   grid?: SizedGrid
   sizedRules?: SizedRuleGame['rules']
+  sizedFog?: FogDefinition
   sizedAuthor?: string
   algebraic?: { rules: readonly AlgebraicCage[] } | { sudokuPad: string }
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
@@ -35,6 +37,7 @@ export type SharedPuzzleDefinition = {
 type SharedPuzzlePayload = SharedPuzzleDefinition & {
   sixRules?: SharedPuzzleDefinition['sizedRules']
   sixAuthor?: string
+  sixFog?: SharedPuzzleDefinition['sizedFog']
 }
 
 export function isSharedPuzzleId(value: unknown): value is string {
@@ -70,6 +73,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   const shades = game.position.shades ?? '0'.repeat(game.givens.length)
   const hasShadeProgress = hasShadeRule && /[12]/.test(shades)
   const hasProgress = isChaosConstruction && (/[1-9]/.test(game.position.entries) || Object.keys(game.position.regionEdges ?? {}).length > 0)
+  const hasSizedFogProgress = Boolean(game.grid && game.sized?.fog && /[1-9]/.test(game.position.entries))
   const hasKillerNonogramProgress = hasKillerNonogram && (/[1-9]/.test(game.position.entries) || hasShadeProgress)
   const progress = hasKillerNonogramProgress ? {
     entries: game.position.entries,
@@ -79,7 +83,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   } : hasProgress ? {
     entries: game.position.entries,
     ...(game.position.regionEdges && { regionEdges: game.position.regionEdges }),
-  } : undefined
+  } : hasSizedFogProgress ? { entries: game.position.entries } : undefined
   return {
     version: 1, title: game.title, givens: game.givens, grid: game.grid,
     variant: variant && { id: variant.id, puzzle: { ...variant.puzzle, givens: game.givens }, ...(variant.fog && { fog: variant.fog }) },
@@ -91,8 +95,10 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     ...(progress && { progress }),
     ...(algebraic && { algebraic }),
     ...(game.sized && (game.grid?.size === 6 && 'boxRows' in game.grid
-      ? { sixRules: game.sized.rules, ...(game.sized.author && { sixAuthor: game.sized.author }) }
-      : { sizedRules: game.sized.rules, ...(game.sized.author && { sizedAuthor: game.sized.author }) })),
+      ? { sixRules: game.sized.rules, ...(game.sized.author && { sixAuthor: game.sized.author }),
+        ...(game.sized.fog && { sixFog: game.sized.fog }) }
+      : { sizedRules: game.sized.rules, ...(game.sized.author && { sizedAuthor: game.sized.author }),
+        ...(game.sized.fog && { sizedFog: game.sized.fog }) })),
   }
 }
 
@@ -157,12 +163,12 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
   const data = value as Partial<SharedPuzzlePayload>
   const allowedKeys = [
     'version', 'title', 'givens', 'roll', 'deconstruction', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
-    'sizedRules', 'sizedAuthor', 'whispersGuide', 'givenCellColors', 'authoredArtwork', 'twoWrongGivens',
+    'sixFog', 'sizedRules', 'sizedAuthor', 'sizedFog', 'whispersGuide', 'givenCellColors', 'authoredArtwork', 'twoWrongGivens',
     'progress',
     ...(source === 'export' ? ['format'] : []),
   ]
   if (Object.keys(data).some(key => !allowedKeys.includes(key))) throw new Error(unsupported)
-  const { version, title, givens, roll, deconstruction, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide,
+  const { version, title, givens, roll, deconstruction, variant, collection, grid, algebraic, sixRules, sixAuthor, sixFog, sizedFog: regularFog, whispersGuide,
     givenCellColors, authoredArtwork, twoWrongGivens, progress } = data
   if (deconstruction !== undefined) {
     const code = deconstruction && typeof deconstruction === 'object' && !Array.isArray(deconstruction) &&
@@ -193,19 +199,22 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     }
     return { version, title, givens, roll: { code } }
   }
-  const legacy = sixRules !== undefined || sixAuthor !== undefined
+  const legacy = sixRules !== undefined || sixAuthor !== undefined || sixFog !== undefined
   const sizedRules = legacy ? sixRules : data.sizedRules
   const sizedAuthor = legacy ? sixAuthor : data.sizedAuthor
+  const sizedFog = legacy ? sixFog : regularFog
   if (version !== 1 || typeof title !== 'string' || !title.trim() || title.length > 72 ||
     (grid !== undefined && (!isSizedGrid(grid) || variant !== undefined)) || !isGridText(givens, grid ?? CLASSIC_GRID) ||
     (algebraic !== undefined && (grid?.size !== 4 || !validSharedAlgebraic(algebraic))) ||
-    (legacy && (grid?.size !== 6 || data.sizedRules !== undefined || data.sizedAuthor !== undefined)) ||
+    (legacy && (grid?.size !== 6 || data.sizedRules !== undefined || data.sizedAuthor !== undefined || data.sizedFog !== undefined)) ||
     (grid && (grid.size !== 4 || 'regions' in grid) && sizedRules === undefined) ||
     (sizedRules !== undefined && (!grid || algebraic !== undefined || !isSizedRuleList(sizedRules, grid) ||
       (grid.size === 4 && !('regions' in grid) && !sizedRules.length))) ||
     (sizedAuthor !== undefined && (!sizedRules || !isSizedRuleAuthor(sizedAuthor))) ||
+    (sizedFog !== undefined && (!grid || !sizedRules || !isFogDefinition(sizedFog, grid.size))) ||
     (progress !== undefined && !validSharedProgress(progress, givens, grid,
-      Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')), variant)) ||
+      Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')), variant,
+      Boolean(sizedFog))) ||
     (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog']) || !isPuzzleVariantId(variant.id) ||
       !isPlayablePuzzle(variant.id, variant.puzzle, variant.fog) || variant.puzzle.givens !== givens)) ||
     (whispersGuide !== undefined && (whispersGuide !== true || variant?.id !== 'whispers' || !whispersLinkCounts(variant.puzzle))) ||
@@ -219,13 +228,13 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     (collection !== undefined && !isCollectionReference(collection))) {
     throw new Error(unsupported)
   }
-  return { version, title, givens, variant, collection, grid, sizedRules, sizedAuthor,
+  return { version, title, givens, variant, collection, grid, sizedRules, sizedAuthor, ...(sizedFog && { sizedFog }),
     ...(algebraic && { algebraic }), ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }),
     ...(authoredArtwork && { authoredArtwork }), ...(twoWrongGivens && { twoWrongGivens }), ...(progress && { progress }) }
 }
 
 function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, chaos: boolean,
-  variant: SharedPuzzleDefinition['variant']): value is NonNullable<SharedPuzzleDefinition['progress']> {
+  variant: SharedPuzzleDefinition['variant'], sizedFog: boolean): value is NonNullable<SharedPuzzleDefinition['progress']> {
   const rules = variant?.puzzle?.rules
   const kurodokoRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'kurodoko' }> =>
     Boolean(rule && typeof rule === 'object' && rule.type === 'kurodoko' && Array.isArray(rule.clueCells))) : []
@@ -253,6 +262,12 @@ function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | u
       typeof shades !== 'string' || !/^[012]{81}$/.test(shades) || !/[12]/.test(shades) ||
       kurodokoRules.length === 1 && kurodokoRules[0].clueCells.some(cell => shades[cell] === '2')) return false
     return true
+  }
+  if (sizedFog && grid && value && typeof value === 'object' && !Array.isArray(value)) {
+    const progress = value as Record<string, unknown>
+    const entries = progress.entries
+    return hasOnlyKeys(progress, ['entries']) && isGridText(entries, grid) && /[1-9]/.test(entries) &&
+      [...entries].every((digit, cell) => givens[cell] === '0' || digit === '0')
   }
   if (!chaos || grid?.size !== 6 || !('noRegions' in grid) || !value || typeof value !== 'object' || Array.isArray(value)) return false
   const progress = value as Record<string, unknown>

@@ -1,4 +1,3 @@
-import { fogView } from '../sudoku/fog'
 import { Button, IconButton } from './Button'
 import {
   cloneElement,
@@ -352,6 +351,7 @@ export function Worktable({
     generatedWithAuto,
     nonUnique,
     fog,
+    sizedRules: visibleSizedRules,
     visibleGivens,
     start,
     values,
@@ -650,7 +650,7 @@ export function Worktable({
   })
   const draftCages = game.position.draftCages
   const cages = algebraic?.rules ?? draftCages
-  const sizedRules = sized?.rules ?? game.position.draftSizedRules
+  const sizedRules = visibleSizedRules ?? game.position.draftSizedRules
   const sizedName = cages ? ALGEBRAIC_CAGES_NAME : grid ? sizedGridName(grid) : MINI_NAME
   const { markHintVisible, markSolutionVisible } = usePlayRatingEvents({
     puzzle: { id, givens, variant, gridPuzzle: Boolean(grid), completed },
@@ -719,14 +719,14 @@ export function Worktable({
     selectedDigits: highlightedDigitMask,
     grid: grid ?? CLASSIC_GRID,
     puzzle,
-    sizedRules: game.sized?.rules,
+    sizedRules,
     hidden: hintVisualsActive,
   })
   const { active: alsHighlightActive, annotations: alsAnnotations } = alsHighlight
   const autoGenerateCandidates = advancedModes.autoGenerateCandidates && !draft && !solved && needsInitialCandidates(game)
   const hasSingles = useMemo(
-    () => !draft && !solved && Boolean(toolMasks && singleFromCandidates(values, toolMasks, eliminations, singlesPuzzle, grid, sized?.rules)),
-    [draft, solved, toolMasks, values, eliminations, singlesPuzzle, grid, sized]
+    () => !draft && !solved && Boolean(toolMasks && singleFromCandidates(values, toolMasks, eliminations, singlesPuzzle, grid, sizedRules)),
+    [draft, solved, toolMasks, values, eliminations, singlesPuzzle, grid, sizedRules]
   )
   const needsSinglesCheck = !grid && !generatedWithAuto && difficulty !== 'easy'
   const offerSingles =
@@ -978,6 +978,8 @@ export function Worktable({
     selectedStep: solutionView?.step ?? 0,
     previewing,
     variant,
+    sized,
+    givens,
     grid,
     gridSize,
     cellReferenceStyle,
@@ -1142,8 +1144,8 @@ export function Worktable({
   }
 
   const subsetContext = useMemo<SubsetContext>(() => ({
-    values, masks: toolMasks, grid: grid ?? CLASSIC_GRID, puzzle, sizedRules: sized?.rules, visibleCells: fog?.cells,
-  }), [values, toolMasks, grid, puzzle, sized?.rules, fog?.cells])
+    values, masks: toolMasks, grid: grid ?? CLASSIC_GRID, puzzle, sizedRules, visibleCells: fog?.cells,
+  }), [values, toolMasks, grid, puzzle, sizedRules, fog?.cells])
   const subsetsPanelVisible = mobile ? activeToolPanel === 'subsets'
     : advancedWorkspace ? showRightPanel && desktopSubsetsVisible : activeDesktopTab?.id === 'subsets'
   const subsets = usePlaySubsets({
@@ -2680,7 +2682,7 @@ export function Worktable({
         ...boardContent,
         fog: solutionFog,
         givens,
-        values: previewPosition ? lessonValues(previewPosition) : (solutionFog?.puzzle.givens ?? givens),
+        values: previewPosition ? lessonValues(previewPosition) : (solutionFog?.givens ?? givens),
         candidates: previewPosition?.candidates,
       }}
       appearance={{

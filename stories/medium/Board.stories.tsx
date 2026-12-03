@@ -1205,6 +1205,8 @@ export const FogFragments: Story = {
       fog: {
         entries: fogEntries,
         cells: fogCells,
+        givens: fogPuzzle.givens,
+        size: 9,
         puzzle: projectFogPuzzle(fogPuzzle, fogCells),
       },
       givens: fogPuzzle.givens,

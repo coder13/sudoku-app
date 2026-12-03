@@ -5,7 +5,7 @@ import { addSinglesAssistance } from '../../sudoku/player-rating'
 import { canApplyPuzzleResult } from '../../sudoku/puzzle-revision'
 import { observeTechniqueActions } from '../../sudoku/technique-history'
 import { conflictsOf, fillEntries, isSolved, onlyCandidate, valuesOf, type Game } from '../../sudoku/game'
-import { playVariantPuzzle } from '../../sudoku/fog'
+import { playVariantPuzzle, sizedFogView } from '../../sudoku/fog'
 import { playCandidates } from '../../sudoku/variant-play'
 import { runEngine, type EngineRunner } from '../../sudoku/engine'
 
@@ -45,7 +45,10 @@ export function usePlayNakedSingles({
     abort.current = null
     const entered = valuesOf(origin)
     const puzzle = playVariantPuzzle(origin.variant, origin.position.entries)
-    if (isSolved(origin) || conflictsOf(entered, puzzle, origin.grid, origin.sized?.rules).size) return
+    const sizedRules = (entries: string) => origin.grid && origin.sized?.fog
+      ? sizedFogView(origin.grid, origin.sized, entries, origin.givens)?.sizedRules ?? origin.sized.rules
+      : origin.sized?.rules
+    if (isSolved(origin) || conflictsOf(entered, puzzle, origin.grid, sizedRules(origin.position.entries)).size) return
 
     const controller = new AbortController()
     abort.current = controller
@@ -63,7 +66,7 @@ export function usePlayNakedSingles({
       const result = [...entered]
       for (const { place } of placements) result[place.cell] = String(place.digit)
       const filled = result.join('')
-      if (conflictsOf(filled, puzzle, origin.grid, origin.sized?.rules).size) return
+      if (conflictsOf(filled, puzzle, origin.grid, sizedRules(result.join(''))).size) return
 
       updateLatest.current(current => {
         if (!canApplyPuzzleResult(origin, current)) return current

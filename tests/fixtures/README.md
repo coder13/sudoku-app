@@ -1794,6 +1794,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudoku-pad-six-by-six-wall.json` preserves the published [wall](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000J73) puzzle. Its six irregular regions, one given, Anti-Knight rule, thermometer, two XV clues, and authored solution import through the `scl` code and published link. [SudokuPad source](https://sudokupad.app/6ql4y81f8o)
 
+`sudokupad-six-by-six-xv-sums-dynamic-fog.scl` preserves Sudoku Joker's published [6×6 XV Sums with Dynamic fog](https://sudokupad.app/uw0kj03bri) puzzle. Its single starting cell, 40 reveal triggers, complete XV markings, and authored solution survive import, play, save, and share.
+
 `f-puzzles-anti-knight-killer.json` preserves the published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) and its F-Puzzles and SudokuPad links. Its prose rules state classic Sudoku, non-repeating sum cages, and Anti-Knight; the published payload has one given and eight cages. The test covers raw JSON, compressed data, F-Puzzles `?load=` and `?id=` links, and the SudokuPad `fpuz` and published-link routes.
 
 `sudokupad-6x6-quads-parity-line.scl` preserves Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) source. The 2×3 grid has five Quadruple circles with three or four printed digits each, one red Parity Line with diagonal steps, two Thermometers, and an authored solution. Tests import the published [SudokuPad link](https://sudokupad.app/jy5ta2n8p9), verify its solution, and check save and share round trips.

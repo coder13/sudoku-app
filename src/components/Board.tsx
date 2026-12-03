@@ -202,7 +202,7 @@ export function Board(props: BoardProps) {
     givenCellColors,
     grid: sizedGrid,
     algebraicCages,
-    sizedRules,
+    sizedRules: fullSizedRules,
     givens: fullGivens,
     values: fullValues,
     position,
@@ -298,8 +298,9 @@ export function Board(props: BoardProps) {
   const slotsAcross = Math.ceil(Math.sqrt(gridSize))
   const boxRows = 'boxRows' in grid ? grid.boxRows : Math.ceil(gridSize / slotsAcross)
   const boxColumns = 'boxColumns' in grid ? grid.boxColumns : slotsAcross
-  const variantPuzzle = fog?.puzzle ?? fullPuzzle
-  const givens = fog?.puzzle.givens ?? fullGivens
+  const variantPuzzle = fog && 'puzzle' in fog ? fog.puzzle : fullPuzzle
+  const givens = fog?.givens ?? fullGivens
+  const sizedRules = fog && 'sizedRules' in fog ? fog.sizedRules : fullSizedRules
   const values = fullValues
   const variantRules = variantPuzzle?.rules
   const hasAqre = variantRules?.some(rule => rule.type === 'aqre') ?? false
@@ -309,7 +310,7 @@ export function Board(props: BoardProps) {
   const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups || hasKillerNonogram
   const onShade = onCellShade ?? onAqreShade
   const cellShades = savedCellShades ?? aqreShades
-  const clipCells = fog && fog.cells.size < 81 ? fog.cells : undefined
+  const clipCells = fog && fog.cells.size < gridSize ** 2 ? fog.cells : undefined
   const drawingRules = useMemo(() => {
     let rules = variantRules
     if (clipCells && fullPuzzle?.rules) {

@@ -5,6 +5,7 @@ import type { Position } from '../game.ts'
 import type { SizedGrid } from '../grid.ts'
 import type { ImportedCellColors } from '../imported-colors.ts'
 import type { SizedRuleGame } from '../sized-rule-game.ts'
+import type { FogDefinition } from '../fog.ts'
 import type { VariantGame } from '../variants.ts'
 import type { FutoshikiEntry } from '../../futoshiki/catalog.ts'
 import type { CalcudokuEntry } from '../../calcudoku/catalog.ts'
@@ -19,6 +20,7 @@ export type ImportResult = {
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
   grid?: SizedGrid
   sizedRules?: SizedRuleGame['rules']
+  sizedFog?: FogDefinition
   sizedAuthor?: string
   authoredSolution?: string
   authoredSolutionOnly?: true

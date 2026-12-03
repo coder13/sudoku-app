@@ -14,9 +14,10 @@ import { validation } from './puzzle-validation.ts'
 import { validRowEquation } from './row-equation.ts'
 import { FRACTIONAL_REGIONS_DESCRIPTION, validFractionalRegions } from './fractional-regions.ts'
 import type { VariantRuleSection } from './variants.ts'
+import { isFogDefinition, type FogDefinition } from './fog.ts'
 
-export type SizedRuleDefinition = { grid: SizedGrid; givens: string; rules: readonly SizedConstraintRule[]; author?: string; authoredSolution?: string; authoredSolutionOnly?: true }
-export type SizedRuleGame = Pick<SizedRuleDefinition, 'rules' | 'author'> & { solution: string }
+export type SizedRuleDefinition = { grid: SizedGrid; givens: string; rules: readonly SizedConstraintRule[]; author?: string; fog?: FogDefinition; authoredSolution?: string; authoredSolutionOnly?: true }
+export type SizedRuleGame = Pick<SizedRuleDefinition, 'rules' | 'author' | 'fog'> & { solution: string }
 
 export function isSizedRuleAuthor(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 72
@@ -482,8 +483,10 @@ export function sizedRuleSourceIndex(rules: SizedRuleGame['rules'], engineIndex:
   throw new RangeError('The sized engine returned an unknown rule index.')
 }
 
-export async function verifySizedRulePuzzle({ grid, givens, rules, author, authoredSolution, authoredSolutionOnly }: SizedRuleDefinition, run: EngineRunner = runEngine): Promise<SizedRuleGame> {
-  if (!isSizedRuleList(rules, grid)) throw new Error('This grid has invalid or unsupported rules.')
+export async function verifySizedRulePuzzle({ grid, givens, rules, author, fog, authoredSolution, authoredSolutionOnly }: SizedRuleDefinition, run: EngineRunner = runEngine): Promise<SizedRuleGame> {
+  if (!isSizedRuleList(rules, grid) || fog !== undefined && !isFogDefinition(fog, grid.size)) {
+    throw new Error('This grid has invalid or unsupported rules.')
+  }
   if (authoredSolutionOnly && authoredSolution !== undefined) {
     if (!isGridText(authoredSolution, grid) || authoredSolution.includes('0') ||
       Array.from(givens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell])) {
@@ -492,7 +495,7 @@ export async function verifySizedRulePuzzle({ grid, givens, rules, author, autho
     const completion = await run({ type: 'sized-variant', operation: 'analyze', position:
       sizedRulePosition(grid, { rules }, authoredSolution) })
     if (completion !== 'unique') throw new Error('The authored solution conflicts with the puzzle’s rules.')
-    return { rules, solution: authoredSolution, ...(isSizedRuleAuthor(author) && { author }) }
+    return { rules, solution: authoredSolution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
   }
   const position = sizedRulePosition(grid, { rules }, givens)
   const results = await runSizedRuleAlternatives({ type: 'sized-variant', operation: 'solve-unique', position }, run)
@@ -510,18 +513,19 @@ export async function verifySizedRulePuzzle({ grid, givens, rules, author, autho
   if (authoredSolution !== undefined && solution !== authoredSolution) {
     throw new Error('The authored solution conflicts with the puzzle’s rules.')
   }
-  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }) }
+  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
 }
 
-export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame, grid: SizedGrid, givens: string): SizedRuleGame | undefined {
+export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRuleGame, grid: SizedGrid, givens: string): SizedRuleGame | undefined {
   const valueOffset = gridValueOffset(grid)
   const digit = (cell: number) => positionDigit(solution[cell]) - valueOffset
-  if (!isSizedRuleList(rules, grid) || (grid.size === 4 && !('regions' in grid) && !rules.length) || !isGridText(solution, grid) || solution.includes('0') ||
+  if (!isSizedRuleList(rules, grid) || fog !== undefined && !isFogDefinition(fog, grid.size) ||
+    (grid.size === 4 && !('regions' in grid) && !rules.length) || !isGridText(solution, grid) || solution.includes('0') ||
     Array.from(givens).some((digit, cell) => digit !== '0' && digit !== solution[cell]) ||
     conflictsOf(solution, undefined, grid).size) return
   for (const rule of rules) {
     if (rule.type === 'constraint-alternatives') {
-      if (!rule.choices.some(choice => restoreSizedRuleGame({ rules: choice, solution, author }, grid, givens))) return
+      if (!rule.choices.some(choice => restoreSizedRuleGame({ rules: choice, solution, author, fog }, grid, givens))) return
     } else if (rule.type === 'sum-modulo') {
       const sum = rule.cells.reduce((total, cell) => total + digit(cell), 0)
       if (sum % rule.modulus !== rule.remainder) return
@@ -641,7 +645,7 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
         kropkiDigitExclusions(rules, cell, other, digit, size, valueOffset) & 1 << (positionDigit(solution[other]) - 1))) return
     }
   }
-  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }) }
+  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
 }
 
 export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rules']) {

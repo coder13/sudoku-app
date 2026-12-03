@@ -1,4 +1,4 @@
-import { playVariantPuzzle } from './fog.ts'
+import { playVariantPuzzle, sizedFogView } from './fog.ts'
 import { activeRenbanCells, puzzleForVariantTools, type VariantToolId } from './variants.ts'
 import { currentDifficulty, difficultyIndex } from './difficulty.ts'
 import { EngineError, runEngine, type Difficulty, type EngineRunner, type TechniqueCatalog, type VariantClueLayout, type VariantGenerationRequest, type VariantPosition, type VariantPuzzle } from './engine.ts'
@@ -191,7 +191,12 @@ export function variantPosition(
 }
 
 export async function playCandidates(game: Game, run: EngineRunner = runEngine, variantRules?: readonly VariantToolId[]) {
-  if (game.sized && game.grid) return sizedRuleCandidates(game.sized, game.grid, valuesOf(game), game.position.eliminations, run)
+  if (game.sized && game.grid) {
+    const rules = game.sized.fog
+      ? sizedFogView(game.grid, game.sized, game.position.entries, game.givens)?.sizedRules ?? game.sized.rules
+      : game.sized.rules
+    return sizedRuleCandidates({ ...game.sized, rules }, game.grid, valuesOf(game), game.position.eliminations, run)
+  }
   if (game.algebraic) return algebraicCandidates(game.algebraic, valuesOf(game), game.position.eliminations, run)
   if (game.grid) return miniCandidates(valuesOf(game), game.position.eliminations, run)
   if (!game.variant) return run({ type: 'notes', values: valuesOf(game) })

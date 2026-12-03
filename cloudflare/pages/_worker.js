@@ -794,9 +794,6 @@ const cell = integer(0, 80)
 const cells = list(cell, 1, 81)
 const uniqueCells = (minimum, maximum) => value =>
   list(cell, minimum, maximum)(value) && new Set(value).size === value.length
-const fogRevealTriggers = list(trigger => fields(trigger, {
-  triggerCells: uniqueCells(1, 81), revealCells: uniqueCells(1, 81),
-}), 1, 256)
 const clueColor = value => typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
 const cellColor = value => typeof value === 'string' && (clueColor(value) ||
   /^(?:(?:white|grey|lime|blue|purple|red|green|yellow|orange|cyan|magenta)(?:Heavy)?|error)$/.test(value))
@@ -1135,16 +1132,23 @@ const rule = value => {
 const variantRules = (value, givenText) => list(rule, 0)(value) && value.filter(rule => rule.type === 'lettered-quadruples').length <= 1 &&
   value.filter(rule => rule.type === 'kurodoko').length <= 1 &&
   value.filter(rule => rule.type === 'kurodoko').every(rule => rule.clueCells.every(cell => givenText[cell] !== '0'))
-const fogDefinition = (value, id) => id === 'mixed' && fields(value, { initialCells: uniqueCells(1, 81) }, {
-  cellColors,
-  revealTriggers: fogRevealTriggers,
+const fogCellList = (size, minimum, maximum) => value => {
+  const cell = integer(0, size ** 2 - 1)
+  return list(cell, minimum, maximum)(value) && new Set(value).size === value.length
+}
+const fogCellColors = size => value => cellColors(value) && Object.keys(value).every(cell => Number(cell) < size ** 2)
+const fogDefinition = (value, size) => fields(value, { initialCells: fogCellList(size, 1, size ** 2) }, {
+  cellColors: fogCellColors(size),
+  revealTriggers: list(trigger => fields(trigger, {
+    triggerCells: fogCellList(size, 1, size ** 2), revealCells: fogCellList(size, 1, size ** 2),
+  }), 1, 256),
 })
 const variant = (value, grid) => fields(value, {
   id: id => typeof id === 'string' && (['jigsaw', 'windoku', 'mixed'].includes(id) || Object.hasOwn(ruleFields, id)),
   puzzle: puzzle => fields(puzzle, { version: oneOf(1), givens: oneOf(grid) }, {
     regions, rules: rules => variantRules(rules, puzzle.givens), extendedLogic: boolean,
   }),
-}, { fog: fog => fogDefinition(fog, value.id) })
+}, { fog: fog => fogDefinition(fog, 9) })
 const collection = value => fields(value, {
   collectionId: id => typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id),
   puzzleId: id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id),
@@ -1214,6 +1218,14 @@ function validChaosProgress(progress, data) {
   return true
 }
 
+function validSizedFogProgress(progress, data) {
+  const grid = data.grid
+  const fog = data.sizedFog ?? data.sixFog
+  if (!sizedGrid(grid) || !fogDefinition(fog, grid.size) ||
+    !fields(progress, { entries: value => givens(value, grid.size) }) || !/[1-9]/.test(progress.entries)) return false
+  return [...progress.entries].every((digit, cell) => data.givens[cell] === '0' || digit === '0')
+}
+
 function validKurodokoProgress(progress, data) {
   const rules = data.variant?.puzzle?.rules
   const kurodokoRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'kurodoko') : []
@@ -1263,16 +1275,18 @@ async function sharePuzzle(request, db, path) {
     }, { grid: sizedGrid, algebraic: value => data.grid?.size === 4 && algebraic(value),
       sixRules: value => data.grid?.size === 6 && rectangularGrid(data.grid) && sizedRules(value, data.grid) && !Object.hasOwn(data, 'sizedRules'),
       sixAuthor: value => Object.hasOwn(data, 'sixRules') && ruleAuthor(value),
+      sixFog: value => Object.hasOwn(data, 'sixRules') && data.grid?.size === 6 && fogDefinition(value, 6) && !Object.hasOwn(data, 'sizedFog'),
       sizedRules: value => sizedGrid(data.grid) &&
         !Object.hasOwn(data, 'algebraic') && sizedRules(value, data.grid),
       sizedAuthor: value => Object.hasOwn(data, 'sizedRules') && ruleAuthor(value),
+      sizedFog: value => Object.hasOwn(data, 'sizedRules') && sizedGrid(data.grid) && fogDefinition(value, data.grid.size) && !Object.hasOwn(data, 'sixFog'),
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => (data.grid === undefined
         ? data.variant?.fog === undefined
         : data.grid.size === 9) && authoredArtwork(value),
       twoWrongGivens: value => validTwoWrongGivens(value, data),
-      progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data),
+      progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data) || validSizedFogProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
       !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))
     if (!valid) {
