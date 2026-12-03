@@ -1205,7 +1205,7 @@ function readDetachedRegionsOfSeven(data: Record<string, unknown>): ImportResult
   }
   const components = regions.map(componentSizes)
   if (components.filter(sizes => sizes.length === 1 && sizes[0] === 7).length !== 1 ||
-    components.filter(sizes => sizes.length === 2 && sizes[0] === 2 && sizes[1] === 5).length !== 6) {
+    components.filter(sizes => sizes.length === 2).length !== 6) {
     throw new Error('Detached Regions of Seven has an unsupported region connection pattern.')
   }
   if (!Array.isArray(sourceCages) || sourceCages.length !== 7) {
