@@ -12,7 +12,7 @@ export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
-const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow'])
+const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic',
   'line', 'minimum', 'maximum'])
@@ -285,7 +285,7 @@ function fpEightRuleset(value: unknown) {
 function fpMiniRuleset(value: unknown) {
   if (value === undefined || value === null || value === '') {
     const standard = fpStandardRuleset(value, MINI_GRID.size)
-    return standard && { ...standard, killerDeclared: false, thermometersDeclared: false, arrowsDeclared: false }
+    return standard && { ...standard, killerDeclared: false, thermometersDeclared: false, arrowsDeclared: false, quadruplesDeclared: false }
   }
   if (typeof value !== 'string') return
   const text = value.trim()
@@ -300,11 +300,14 @@ function fpMiniRuleset(value: unknown) {
   remainder = remainder.replace(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig, ' ')
   const thermometerDeclarations = remainder.match(FP_MINI_THERMOMETER_RULE) ?? []
   const arrowDeclarations = remainder.match(FP_MINI_ARROW_RULE) ?? []
-  if (thermometerDeclarations.length > 1 || arrowDeclarations.length > 1) return
+  const quadrupleDeclarations = remainder.match(FP_NINE_QUADRUPLE_RULE) ?? []
+  if (thermometerDeclarations.length > 1 || arrowDeclarations.length > 1 || quadrupleDeclarations.length > 1) return
   remainder = remainder.replace(FP_MINI_THERMOMETER_RULE, ' ').replace(FP_MINI_ARROW_RULE, ' ')
+    .replace(FP_NINE_QUADRUPLE_RULE, ' ')
   const standard = fpStandardRuleset(`Standard 4x4 sudoku rules apply. ${remainder}`, MINI_GRID.size)
   return standard && { ...standard, killerDeclared,
-    thermometersDeclared: thermometerDeclarations.length === 1, arrowsDeclared: arrowDeclarations.length === 1 }
+    thermometersDeclared: thermometerDeclarations.length === 1, arrowsDeclared: arrowDeclarations.length === 1,
+    quadruplesDeclared: quadrupleDeclarations.length === 1 }
 }
 
 function fpRulesetMissing(value: unknown) {
@@ -1736,15 +1739,17 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     }
     const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer') : []
     const arrows = fpJigsawArrows(data.arrow, size)
+    const quadruples = fpJigsawQuadruples(data.quadruple, size)
     if (!simpleSourceRules || !('arrowsDeclared' in simpleSourceRules) ||
       simpleSourceRules.thermometersDeclared !== (thermometerPaths.length > 0) ||
-      simpleSourceRules.arrowsDeclared !== (arrows.length > 0)) {
+      simpleSourceRules.arrowsDeclared !== (arrows.length > 0) ||
+      simpleSourceRules.quadruplesDeclared !== (quadruples.length > 0)) {
       throw new Error('This f-puzzles export has rules that do not match its Mini grid clues.')
     }
     const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
     const rules = [...fpCloneRules(data, size), ...fpSizedBooleanRules(data, size, 2, 2), ...parity.rules,
       ...fpDotRules(data, size, simpleSourceRules),
-      ...thermometerPaths.map(cells => ({ type: 'thermometer' as const, cells })), ...arrows,
+      ...thermometerPaths.map(cells => ({ type: 'thermometer' as const, cells })), ...arrows, ...quadruples,
       ...fpSizedKillerCages(data, size)]
     if (rules.length && !isSizedRuleList(rules, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid rules.')
     const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''

@@ -189,6 +189,44 @@ test('Mini Sudoku imports text and versioned links and rejects unsupported autho
   await assert.rejects(detectPuzzle(invalidShare), /unsupported rules or invalid algebraic cages/)
 })
 
+test('F-Puzzles Mini Quadruples preserve their digit sets through every import route', async () => {
+  const givens = '0'.repeat(16)
+  const source = {
+    size: 4,
+    ruleset: 'Normal 4×4 Sudoku rules apply. Quadruples: Digits in corner circles must appear in the surrounding four cells.',
+    grid: Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ({}))),
+    quadruple: [{ cells: ['R1C1', 'R1C2', 'R2C1', 'R2C2'], values: [1, 2, 3, 4] }],
+  }
+  const code = lzString.compressToBase64(JSON.stringify(source))
+  const expected = [{ type: 'quadruple', topLeft: 0, digits: [1, 2, 3, 4] }]
+  const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
+    [JSON.stringify(source), 'f-puzzles'],
+    [code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(code)}`, 'SudokuPad'],
+  ]
+
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, givens)
+    assert.equal(imported.grid?.size, 4)
+    assert.deepEqual(imported.sizedRules, expected)
+  }
+
+  const invalidCells = structuredClone(source)
+  invalidCells.quadruple[0].cells = ['R1C1', 'R1C2', 'R2C1', 'R3C1']
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidCells)), /does not touch four surrounding cells/)
+
+  const invalidDigit = structuredClone(source)
+  invalidDigit.quadruple[0].values[0] = 5
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidDigit)), /invalid Quadruple digit/)
+
+  const missingRule = structuredClone(source)
+  missingRule.ruleset = 'Normal 4×4 Sudoku rules apply.'
+  await assert.rejects(detectPuzzle(JSON.stringify(missingRule)), /rules that do not match its Mini grid clues/)
+})
+
 test('imports fixed 4 × 4 Jigsaw regions from Coach and f-puzzles while retaining Mini Sudoku', async () => {
   const membership = [0, 0, 0, 1, 2, 2, 0, 1, 2, 3, 3, 1, 2, 3, 3, 1]
   const givens = '0000000000000000'
