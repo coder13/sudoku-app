@@ -65,13 +65,18 @@ only when the export omits authored meaning or an identity such as its title.
   and black dots become consecutive and 2:1 ratio rules; numbered dots keep
   their values. Recognized “all possible dots are given” text becomes negative
   Kropki rules. The published 9×9 Classic Kropki Sudoku covers raw JSON,
-  compressed codes, F-Puzzles links, and SudokuPad links. Synthetic cases cover
-  Mini, regular 6×6, Jigsaw, and 8×8 grids. A published native 6×6 SudokuPad
+  compressed codes, F-Puzzles links, and SudokuPad links. A published Mini
+  4×4 F-Puzzles source adds both white and black dots; synthetic cases cover
+  regular 6×6, Jigsaw, and 8×8 grids. A published native 6×6 SudokuPad
   Kropki puzzle also imports its empty grid, 2×3 boxes, and every white and
   black dot through its `scl` code and published link. The source says not all
   dots are given, so this import does not add a negative Kropki rule. Invalid
-  edges, duplicate dots, values, and mismatched rules text are rejected. Sources:
-  [Classic Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=00050K)
+  edges, duplicate dots, values, and mismatched rules text are rejected. The
+  F-Puzzles ID Worker follows TinyURL's deprecated preview only when its
+  response marks the redirect as a preview. It bounds the HTML, reads its
+  no-script meta refresh, and accepts only one F-Puzzles `load` value. Sources:
+  [Classic Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=00050K),
+  [Beginner Series, Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000FIC),
   and the [6×6 Kropki Pairs source](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000RIQ). The
   F-Puzzles decoder mapping follows the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
 - Imports Killer cages on standard 6×6 grids when the rules text declares
@@ -251,10 +256,10 @@ only when the export omits authored meaning or an identity such as its title.
   7×7. Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
   combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
-  synthetic schema cases. Published native 6×6 SudokuPad sources now cover
-  rectangular boxes and a boxless grid with shaded no-repeat regions, a
-  Quadruple, and positive Kropki dots. More F-Puzzles sizes and mixed-rule
-  combinations still need source coverage.
+  a published 4×4 source plus synthetic schema cases. Published native 6×6
+  SudokuPad sources cover rectangular boxes and a boxless grid with shaded
+  no-repeat regions, a Quadruple, and positive Kropki dots. More F-Puzzles
+  sizes and mixed-rule combinations still need source coverage.
 - F-Puzzles Odd and Even markers import on the supported grid sizes. A
   published 6×6 Even Arrow puzzle now covers a mixed rule layout. Other
   cross-size combinations still need source coverage.
@@ -420,6 +425,12 @@ The importer recognizes the pack's Thermometer wording and known Disabled Logic 
 Aspartagcus's published [Irregular arrow sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0007ZG) contains five irregular SudokuPad/F-Puzzles puzzles. Each uses the same rule: digits on each arrow shaft sum to the digit in its circle. The 7×7 puzzle has two shafts from one circle.
 
 The importer recognizes the Arrow rules text, keeps each ordered shaft and circle, validates adjacency and path geometry, and requires the clue metadata to match the rules. Tests check the exact regions and paths for 3×3 through 7×7, including the published short-link Worker routes. The parser also accepts the published F-Puzzles solver settings and rejects unknown settings.
+
+## 4×4 F-Puzzles Kropki source
+
+The published [Beginner Series, Kropki Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000FIC) by SimplePurpleFrog uses standard 2×2 boxes, three white dots, and three black dots. Its F-Puzzles link is [yvquyxq9](https://f-puzzles.com/?id=yvquyxq9). The source says not all possible dots are given, although that note is missing from the F-Puzzles rules text, so the imported dots remain positive clues.
+
+The importer recognizes the source's standard-grid description, Kropki heading, and white/black-dot rules. The regression covers compressed code, F-Puzzles `?load=`, and the published `?id=` route through TinyURL's deprecated preview. It checks the six exact dot pairs and rejects the source when its black-dot rule declaration is removed.
 
 ## Takeover notes
 

@@ -28,8 +28,9 @@ const FP_JIGSAW_ARROW = /^Arrow rules apply: The digits on an arrow sum to the v
 const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adjacent|connected) cells may not sum to (\d{1,2})\.$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
-const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?|Kropki Dots:?|(?<!Anti[- ])Kropki:/ig
+const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?|Kropki Dots?(?: Rules?)?:?|(?<!Anti[- ])Kropki:/ig
 const FP_KROPKI_WHITE = [
+  /(?:digits|cells) separated by a white dot contain consecutive digits\.?/ig,
   /(?:digits|cells) on either side of a white dot (?:are|must be) consecutive\.?/ig,
   /(?:digits|cells) linked with a white dot are consecutive\.?/ig,
   /(?:digits|cells) sep(?:a|e)rated (?:by|with) a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
@@ -39,6 +40,7 @@ const FP_KROPKI_WHITE = [
   /(?:digits|cells) on (?:a )?white dots? (?:are|must be) consecutive\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
+  /(?:digits|cells) separated by a black dot contain digits in a ratio of 1 to 2\.?/ig,
   /(?:digits|cells) linked with a black dot have a ratio of (?:1:2|2:1)\.?/ig,
   /(?:digits|cells) separated by a black dot (?:have|must have) (?:a )?(?:ratio(?: of)? )?(?:1:2|2:1)(?: ratio)?\.?/ig,
   /(?:digits|cells) separated by a black dot (?:are|must be) in (?:a )?(?:1:2|2:1)(?: ratio)?\.?/ig,
@@ -277,6 +279,7 @@ function fpMiniRuleset(value: unknown) {
   if (typeof value !== 'string') return
   const text = value.trim()
   const base = /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
+    /^(?:each|every) row,?\s*column,?\s*and\s*2\s*[×x]\s*2 box contains the digits? 1 (?:to|through) 4 once each\.\s*/i.exec(text) ??
     /^(?:Sudoku:\s*)?(?:normal|standard)(?: 4\s*[×x]\s*4)? sudoku rules apply[.!]?(?:\s+|$)/i.exec(text)
   if (!base) return
   let remainder = text.slice(base[0].length)
