@@ -12,7 +12,7 @@ export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
-const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple'])
+const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple', 'xv'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic',
   'line', 'minimum', 'maximum'])
@@ -94,6 +94,8 @@ const FP_EIGHT_COSMETIC_THERMO_RULE = /The colou?red thermos? are strictly for c
 const FP_EIGHT_DISJOINT_GROUPS_RULE = /Disjoint Groups:\s*Cells that appear in the same position relative to their default regions must not contain the same number\.?/ig
 const FP_MINI_THERMOMETER_RULE = /Thermometers?:\s*Digits along a thermometer must strictly increase from the bulb end\.?/ig
 const FP_MINI_ARROW_RULE = /Arrows?:\s*Digits along an arrow sum to the number in the attached circle\.?\s*(?:Digits may repeat on an arrow if allowed by other rules\.?)?/ig
+const FP_MINI_QUADRUPLE_RULE = /Digits in the circle clues must appear at least once in the surrounding four cells\.?/ig
+const FP_MINI_XV_RULE = /Digits separated by a V sum to 5\.?\s*(?:Not all V clues are necessarily given\.?)?/ig
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
 
 function fpCellIndex(value: unknown, size = 9) {
@@ -327,11 +329,13 @@ function fpEightExtraRegions(value: unknown, size: number): Extract<VariantRule,
 function fpMiniRuleset(value: unknown) {
   if (value === undefined || value === null || value === '') {
     const standard = fpStandardRuleset(value, MINI_GRID.size)
-    return standard && { ...standard, killerDeclared: false, thermometersDeclared: false, arrowsDeclared: false, quadruplesDeclared: false }
+    return standard && { ...standard, killerDeclared: false, thermometersDeclared: false, arrowsDeclared: false,
+      quadruplesDeclared: false, xvDeclared: false }
   }
   if (typeof value !== 'string') return
   const text = value.trim()
-  const base = /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
+  const base = /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*Place the digits? 1[-–]4 in every row, column, and box\.?\s*/i.exec(text) ??
+    /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
     /^(?:each|every) row,?\s*column,?\s*and\s*2\s*[×x]\s*2 box contains the digits? 1 (?:to|through) 4 once each\.\s*/i.exec(text) ??
     /^(?:Sudoku:\s*)?(?:normal|standard)(?: 4\s*[×x]\s*4)? sudoku rules apply[.!]?(?:\s+|$)/i.exec(text)
   if (!base) return
@@ -342,14 +346,43 @@ function fpMiniRuleset(value: unknown) {
   remainder = remainder.replace(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig, ' ')
   const thermometerDeclarations = remainder.match(FP_MINI_THERMOMETER_RULE) ?? []
   const arrowDeclarations = remainder.match(FP_MINI_ARROW_RULE) ?? []
-  const quadrupleDeclarations = remainder.match(FP_NINE_QUADRUPLE_RULE) ?? []
-  if (thermometerDeclarations.length > 1 || arrowDeclarations.length > 1 || quadrupleDeclarations.length > 1) return
+  const quadrupleDeclarations = [...(remainder.match(FP_NINE_QUADRUPLE_RULE) ?? []), ...(remainder.match(FP_MINI_QUADRUPLE_RULE) ?? [])]
+  const xvDeclarations = remainder.match(FP_MINI_XV_RULE) ?? []
+  if (thermometerDeclarations.length > 1 || arrowDeclarations.length > 1 || quadrupleDeclarations.length > 1 || xvDeclarations.length > 1) return
   remainder = remainder.replace(FP_MINI_THERMOMETER_RULE, ' ').replace(FP_MINI_ARROW_RULE, ' ')
-    .replace(FP_NINE_QUADRUPLE_RULE, ' ')
+    .replace(FP_NINE_QUADRUPLE_RULE, ' ').replace(FP_MINI_QUADRUPLE_RULE, ' ').replace(FP_MINI_XV_RULE, ' ')
   const standard = fpStandardRuleset(`Standard 4x4 sudoku rules apply. ${remainder}`, MINI_GRID.size)
   return standard && { ...standard, killerDeclared,
     thermometersDeclared: thermometerDeclarations.length === 1, arrowsDeclared: arrowDeclarations.length === 1,
-    quadruplesDeclared: quadrupleDeclarations.length === 1 }
+    quadruplesDeclared: quadrupleDeclarations.length === 1, xvDeclared: xvDeclarations.length === 1 }
+}
+
+function fpMiniXV(value: unknown, size: number): Extract<VariantRule, { type: 'xv' }>[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > 2 * size * (size - 1)) {
+    throw new Error('This 4 × 4 f-puzzles export has invalid V/X clues.')
+  }
+  const five: [number, number][] = []
+  const ten: [number, number][] = []
+  const seen = new Set<number>()
+  for (const clue of value) {
+    if (!record(clue) || Object.keys(clue).some(key => key !== 'cells' && key !== 'value') ||
+      !Array.isArray(clue.cells) || clue.cells.length !== 2 || clue.value !== 'V' && clue.value !== 'X') {
+      throw new Error('This 4 × 4 f-puzzles export has an invalid V/X clue.')
+    }
+    const cells = [fpCellIndex(clue.cells[0], size), fpCellIndex(clue.cells[1], size)] as [number, number]
+    const rowDistance = Math.abs(Math.floor(cells[0] / size) - Math.floor(cells[1] / size))
+    const columnDistance = Math.abs(cells[0] % size - cells[1] % size)
+    if (cells[0] === cells[1] || rowDistance + columnDistance !== 1) {
+      throw new Error('This 4 × 4 f-puzzles export has a V/X clue outside neighboring cells.')
+    }
+    const key = Math.min(cells[0], cells[1]) * size ** 2 + Math.max(cells[0], cells[1])
+    if (seen.has(key)) throw new Error('This 4 × 4 f-puzzles export repeats a V/X clue.')
+    seen.add(key)
+    ;(clue.value === 'V' ? five : ten).push(cells)
+  }
+  if (!five.length && !ten.length) return []
+  return [{ type: 'xv', ...(five.length && { five: { pairs: five } }), ...(ten.length && { ten: { pairs: ten } }) }]
 }
 
 function fpRulesetMissing(value: unknown) {
@@ -1782,16 +1815,18 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer') : []
     const arrows = fpJigsawArrows(data.arrow, size)
     const quadruples = fpJigsawQuadruples(data.quadruple, size)
+    const xvRules = fpMiniXV(data.xv, size)
     if (!simpleSourceRules || !('arrowsDeclared' in simpleSourceRules) ||
       simpleSourceRules.thermometersDeclared !== (thermometerPaths.length > 0) ||
       simpleSourceRules.arrowsDeclared !== (arrows.length > 0) ||
-      simpleSourceRules.quadruplesDeclared !== (quadruples.length > 0)) {
+      simpleSourceRules.quadruplesDeclared !== (quadruples.length > 0) ||
+      simpleSourceRules.xvDeclared !== (xvRules.length > 0)) {
       throw new Error('This f-puzzles export has rules that do not match its Mini grid clues.')
     }
     const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
     const rules = [...fpCloneRules(data, size), ...fpSizedBooleanRules(data, size, 2, 2), ...parity.rules,
       ...fpDotRules(data, size, simpleSourceRules),
-      ...thermometerPaths.map(cells => ({ type: 'thermometer' as const, cells })), ...arrows, ...quadruples,
+      ...thermometerPaths.map(cells => ({ type: 'thermometer' as const, cells })), ...arrows, ...quadruples, ...xvRules,
       ...fpSizedKillerCages(data, size)]
     if (rules.length && !isSizedRuleList(rules, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid rules.')
     const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''

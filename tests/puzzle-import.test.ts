@@ -98,6 +98,15 @@ const eightByEightSwitchboardSource = JSON.parse(readFileSync(new URL('./fixture
     difference: Array<{ cells: [string, string]; value: string | number }>; solution: Array<string | number>
   }
 }
+const miniQuadVSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-mini-quad-v.json', import.meta.url), 'utf8')) as {
+  source: string; sudokuPadSource: string; title: string; author: string; code: string
+  puzzle: {
+    size: number; title: string; author: string; ruleset: string
+    grid: Array<Array<{ given?: boolean; value?: string | number }>>
+    quadruple: Array<{ cells: string[]; values: number[] }>
+    xv: Array<{ cells: [string, string]; value: string }>
+  }
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -237,6 +246,56 @@ test('F-Puzzles Mini Quadruples preserve their digit sets with Odd clues through
 
   const missingRule = structuredClone(source)
   missingRule.ruleset = 'Normal 4×4 Sudoku rules apply.'
+  await assert.rejects(detectPuzzle(JSON.stringify(missingRule)), /rules that do not match its Mini grid clues/)
+})
+
+test('published Mini Quad V preserves Quadruple and V clues through every import route', async t => {
+  const source = miniQuadVSource
+  const puzzle = source.puzzle
+  assert.match(source.source, /logic-masters\.de.*000OMK/)
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/607raquxii/)
+  assert.equal(source.title, puzzle.title)
+  assert.equal(source.author, puzzle.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(source.code)!), puzzle)
+
+  const givens = puzzle.grid.flatMap(row => row.map(cell => cell.given ? String(cell.value) : '0')).join('')
+  const expectedRules = [
+    { type: 'quadruple', topLeft: 4, digits: [4] },
+    { type: 'quadruple', topLeft: 9, digits: [4] },
+    { type: 'xv', five: { pairs: [[7, 3]] } },
+  ]
+  const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
+    [JSON.stringify(puzzle), 'f-puzzles'],
+    [source.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(source.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(source.code)}`, 'SudokuPad'],
+  ]
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, givens)
+    assert.deepEqual(imported.grid, MINI_GRID)
+    assert.deepEqual(imported.sizedRules, expectedRules)
+  }
+
+  t.mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/607raquxii')
+    return Response.json({ code: `fpuz${source.code}` })
+  })
+  const published = await detectPuzzle(source.sudokuPadSource)
+  assert.equal(published.givens, givens)
+  assert.deepEqual(published.sizedRules, expectedRules)
+
+  const nonAdjacent = structuredClone(puzzle)
+  nonAdjacent.xv[0].cells = ['R1C1', 'R4C4']
+  await assert.rejects(detectPuzzle(JSON.stringify(nonAdjacent)), /outside neighboring cells/)
+
+  const missingV = structuredClone(puzzle)
+  missingV.xv = []
+  await assert.rejects(detectPuzzle(JSON.stringify(missingV)), /rules that do not match its Mini grid clues/)
+
+  const missingRule = structuredClone(puzzle)
+  missingRule.ruleset = missingRule.ruleset.replace(/Digits separated by a V[^\n]*/, '')
   await assert.rejects(detectPuzzle(JSON.stringify(missingRule)), /rules that do not match its Mini grid clues/)
 })
 
