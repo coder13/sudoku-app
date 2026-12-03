@@ -1831,3 +1831,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 `f-puzzles-nine-rules.json` preserves alarark50's published [9 Rules](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000TCY) export at [vpw0lfarmq](https://sudokupad.app/vpw0lfarmq). It combines Minimum and Maximum cells, German and Dutch Whispers, two Arrows, Killer cages, Kropki dots, Even cells, a Palindrome, and a Same Parity Line. Tests cover JSON, compressed code, F-Puzzles links, the SudokuPad `fpuz` route, the published Worker route, and the authored completion.
 
 `sudoku-coach-6x6-race-track-9uMo.json` preserves the published [6×6 Race track](https://sudoku.coach/en/s/9uMo) source. It has two overlapping Renban lines and difference clues 1, 2, and 3. The regression imports the code and short link, verifies the published completion against the decoded rules, accepts the exact solve-time/hint note, and rejects changed prose.
+
+
+## Irregular Kropki pack
+
+The five `sudokupad-irregular-kropki-*.fpuz` fixtures preserve [Aspartagcus’s published pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?code=2022&id=000832&loesung=L%C3%B6sungscode+absenden&print=true&submit_loesung=L%C3%B6sungscode+absenden). The tests import its 3 × 3 through 5 × 5 direct links and its 6 × 6 and 7 × 7 SudokuPad links. They check each region and both dot layers.

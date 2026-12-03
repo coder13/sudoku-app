@@ -31,8 +31,9 @@ const FP_JIGSAW_INEQUALITY = /^The greater than symbol indicates which cell cont
 const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adjacent|connected) cells may not sum to (\d{1,2})\.$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
-const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?|Kropki Dots?(?: Rules?)?:?|(?<!Anti[- ])Kropki:/ig
+const FP_KROPKI_HEADER = /(?:Classic )?Kropki(?: pair)? rules apply:?|Kropki Dots?(?: Rules?)?:?|(?<!Anti[- ])Kropki:/ig
 const FP_KROPKI_WHITE = [
+  /digits separated by a white dot are consecutive\.?/ig,
   /cells separated by a white dot must be consecutive\.?/ig,
   /A white dot separates two digits that are consecutive\.?/ig,
   /(?:digits|cells) separated by a white dot contain consecutive digits\.?/ig,
@@ -45,6 +46,7 @@ const FP_KROPKI_WHITE = [
   /(?:digits|cells) on (?:a )?white dots? (?:are|must be) consecutive\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
+  /digits separated by a black dot have the ratio 1:2\.?/ig,
   /(?:a )?cell connected by an? black dot must be in a 1:2 ratio\.?/ig,
   /A black dot separates two digits such that one is twice the other\.?/ig,
   /(?:digits|cells) separated by a black dot contain digits in a ratio of 1 to 2\.?/ig,
@@ -1387,7 +1389,7 @@ function knownJigsawRuleset(text: string, size: number) {
     const parityClause = parity && (parity.oddDeclared || parity.evenDeclared) &&
       !parity.remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
     const kropki = fpKropkiRuleset(clause)
-    const kropkiClause = kropki?.hasRules && !kropki.remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
+    const kropkiClause = kropki?.hasRules && !kropki.remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()*\-–—]/g, '')
     return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_DOTS.test(clause) || kropkiClause || FP_ROW_COLUMN_SUM.test(clause) ||
       FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined || parityClause ||
       FP_JIGSAW_QUADRUPLE.test(clause) || FP_JIGSAW_INEQUALITY.test(clause)
