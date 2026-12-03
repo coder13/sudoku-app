@@ -1,6 +1,6 @@
 import lzString from 'lz-string'
 import type { SizedConstraintRule, VariantRule } from '../engine.ts'
-import { gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from '../grid.ts'
+import { gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from '../grid.ts'
 import { closedRegionSumCells } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
 import { MAX_DECODED_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, standardRegion } from './shared.ts'
@@ -19,7 +19,7 @@ const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antikin
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line', 'extraregion'])
-const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'arrow', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even', 'quadruple', 'text'])
+const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'arrow', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even', 'quadruple', 'text', 'killercage', 'line', 'circle'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
 const FP_JIGSAW_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_JIGSAW_ANTI_KNIGHT_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? anti-?knight sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
@@ -29,8 +29,12 @@ const FP_JIGSAW_ARROW = /^Arrow rules apply: The digits on an arrow sum to the v
 const FP_JIGSAW_QUADRUPLE = /^Quadruple:\s*each of the numbers in the white circles must appear at least once in the four surrounding cells\.?$/i
 const FP_JIGSAW_INEQUALITY = /^The greater than symbol indicates which cell contains the greater digit\.?$/i
 const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adjacent|connected) cells may not sum to (\d{1,2})\.$/i
+const FP_JIGSAW_NO_SUM = /^No(\d{1,2})\s*[-:]\s*Orthogonally connected cells may not sum to (\d{1,2})\.?$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
+const FP_JIGSAW_KILLER = /^Killer Cages?\s*[-:]\s*Digits may not repeat and must sum to the given total\.?$/i
+const FP_JIGSAW_WHISPERS = /^Whispers?\s*[-:]\s*Adjacent cells must differ by at least (\d+)\.?$/i
+const FP_JIGSAW_ODD_CIRCLE = /^Circle\s*[-:]\s*This must be an odd digit\.?$/i
 const FP_KROPKI_HEADER = /(?:Classic )?Kropki(?: pair)? rules apply:?|Kropki Dots?(?: Rules?)?:?|(?<!Anti[- ])Kropki:/ig
 const FP_KROPKI_WHITE = [
   /digits separated by a white dot are consecutive\.?/ig,
@@ -971,9 +975,67 @@ function fpCloneRules(data: Record<string, unknown>, size: number): Extract<Vari
 
 function antiSumFromClause(clause: string, size: number) {
   const match = FP_ANTI_SUM.exec(clause.trim())
-  if (!match) return
-  const sum = Number(match[2])
-  if (sum >= 2 && sum <= 2 * size && (match[1] === undefined || Number(match[1]) === sum)) return sum
+  if (match) {
+    const sum = Number(match[2])
+    if (sum >= 2 && sum <= 2 * size && (match[1] === undefined || Number(match[1]) === sum)) return sum
+  }
+  const noSum = FP_JIGSAW_NO_SUM.exec(clause.trim())
+  if (noSum) {
+    const sum = Number(noSum[2])
+    if (Number(noSum[1]) === sum && sum >= 2 && sum <= 2 * size) return sum
+  }
+}
+
+function fpJigsawWhispers(value: unknown, size: number, minDifference: number | undefined): SizedConstraintRule[] {
+  if (!hasData(value)) return []
+  if (minDifference === undefined || !Number.isInteger(minDifference) || minDifference < 1 || minDifference >= size) {
+    throw new Error('This f-puzzles export has Whisper lines that do not match its ruleset.')
+  }
+  if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid Whisper lines.')
+  const rules: SizedConstraintRule[] = []
+  for (const overlay of value) {
+    if (!record(overlay) || Object.keys(overlay).some(key => !['lines', 'outlineC', 'width'].includes(key)) ||
+      typeof overlay.outlineC !== 'string' || !/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(overlay.outlineC) ||
+      typeof overlay.width !== 'number' || !Number.isFinite(overlay.width) || overlay.width <= 0 || overlay.width > 2 ||
+      !Array.isArray(overlay.lines) || !overlay.lines.length || overlay.lines.length > 128 - rules.length) {
+      throw new Error('This f-puzzles export has unsupported Whisper line styling.')
+    }
+    for (const path of overlay.lines) {
+      if (!Array.isArray(path) || path.length < 2 || path.length > size ** 2) {
+        throw new Error('This f-puzzles export has an invalid Whisper path.')
+      }
+      const cells = path.map(cell => fpCellIndex(cell, size))
+      if (new Set(cells).size !== cells.length || cells.some((cell, index) =>
+        index > 0 && !gridCellsShareEdgeOrCorner(cells[index - 1], cell, size))) {
+        throw new Error('This f-puzzles export has an invalid Whisper path.')
+      }
+      rules.push({ type: 'whispers', cells, minDifference })
+    }
+  }
+  return rules
+}
+
+function fpJigsawOddCircles(value: unknown, size: number, declared: boolean): SizedConstraintRule[] {
+  if (!hasData(value)) {
+    if (declared) throw new Error('This f-puzzles export has Odd Circle rules that do not match its clues.')
+    return []
+  }
+  if (!declared) throw new Error('This f-puzzles export has circle clues without matching Odd Circle rules.')
+  if (!Array.isArray(value) || value.length > size ** 2) throw new Error('This f-puzzles export has invalid Odd Circle clues.')
+  const cells: number[] = []
+  for (const circle of value) {
+    if (!record(circle) || Object.keys(circle).some(key =>
+      !['cells', 'baseC', 'outlineC', 'fontC', 'width', 'height'].includes(key)) ||
+      !Array.isArray(circle.cells) || circle.cells.length !== 1 ||
+      ['baseC', 'outlineC', 'fontC'].some(key => circle[key] !== undefined && typeof circle[key] !== 'string') ||
+      ['width', 'height'].some(key => circle[key] !== undefined &&
+        (typeof circle[key] !== 'number' || !Number.isFinite(circle[key]) || circle[key] <= 0))) {
+      throw new Error('This f-puzzles export has an invalid Odd Circle clue.')
+    }
+    cells.push(fpCellIndex(circle.cells[0], size))
+  }
+  if (new Set(cells).size !== cells.length) throw new Error('This f-puzzles export repeats an Odd Circle clue.')
+  return [{ type: 'parity', cells, parity: 'odd' }]
 }
 
 function fpFortressCells(data: Record<string, unknown>, size: number): number[] | undefined {
@@ -1308,6 +1370,23 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
   const kropkiClauses = clauses.filter(clause => fpKropkiRuleset(clause)?.hasRules)
   const kropkiDeclarations = fpKropkiRuleset(kropkiClauses.join(' ')) ?? FP_NO_KROPKI_DECLARATIONS
   const rules: SizedConstraintRule[] = []
+  const killerDeclarations = clauses.filter(clause => FP_JIGSAW_KILLER.test(clause))
+  const killerRules = fpSizedKillerCages(data, size)
+  if (killerDeclarations.length > 1 || Boolean(killerDeclarations.length) !== Boolean(killerRules.length)) {
+    throw new Error('This f-puzzles export has Killer rules that do not match its cages.')
+  }
+  const whisperDeclarations = clauses.flatMap(clause => {
+    const match = FP_JIGSAW_WHISPERS.exec(clause)
+    return match ? [Number(match[1])] : []
+  })
+  if (whisperDeclarations.length > 1) throw new Error('This f-puzzles export has repeated Whisper rules text.')
+  const whispers = fpJigsawWhispers(data.line, size, whisperDeclarations[0])
+  if (Boolean(whisperDeclarations.length) !== Boolean(whispers.length)) {
+    throw new Error('This f-puzzles export has Whisper rules that do not match its clues.')
+  }
+  const circleDeclarations = clauses.filter(clause => FP_JIGSAW_ODD_CIRCLE.test(clause))
+  if (circleDeclarations.length > 1) throw new Error('This f-puzzles export has repeated Odd Circle rules text.')
+  const oddCircles = fpJigsawOddCircles(data.circle, size, circleDeclarations.length === 1)
   const quadrupleDeclarations = clauses.filter(clause => FP_JIGSAW_QUADRUPLE.test(clause))
   const inequalityDeclarations = clauses.filter(clause => FP_JIGSAW_INEQUALITY.test(clause))
   const quadruples = fpJigsawQuadruples(data.quadruple, size)
@@ -1317,6 +1396,7 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
     throw new Error('This f-puzzles export has rules that do not match its Quadruple and inequality clues.')
   }
   rules.push(...quadruples, ...inequalities)
+  rules.push(...killerRules, ...whispers, ...oddCircles)
   const arrowDeclarations = clauses.filter(clause => FP_JIGSAW_ARROW.test(clause))
   if (arrowDeclarations.length > 1 || Boolean(arrowDeclarations.length) !== hasData(data.arrow)) {
     throw new Error('This f-puzzles export has Arrow metadata that does not match its ruleset.')
@@ -1365,8 +1445,10 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
   }
   const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''
   const author = typeof data.author === 'string' ? data.author.trim().slice(0, 72) : ''
-  const authoredSolution = Array.isArray(data.solution) && data.solution.every(digit => Number.isInteger(digit) && digit >= 1 && digit <= size)
-    ? data.solution.join('') : undefined
+  const authoredSolution = Array.isArray(data.solution) && data.solution.every(digit =>
+    (typeof digit === 'number' && Number.isInteger(digit) || typeof digit === 'string' && /^[1-8]$/.test(digit)) &&
+    Number(digit) >= 1 && Number(digit) <= size)
+    ? data.solution.map(String).join('') : undefined
   return { givens, grid, sizedRules: rules, ...(title && { title }), ...(author && { sizedAuthor: author }),
     ...(authoredSolution?.length === size ** 2 && { authoredSolution }) }
 }
@@ -1375,8 +1457,8 @@ function jigsawRuleClauses(text: unknown) {
   const source = typeof text === 'string'
     ? text.trim().replace(/\n\s*Inspired by https:\/\/logic-masters\.de\/Raetselportal\/Raetsel\/zeigen\.php\?id=\w+\s*$/i, '')
     : ''
-  return source ? source.split(/\n\s*\n|\n(?=\s*-\s)/)
-    .map(line => line.trim().replace(/^[❶❷❸❹❺❻❼❽❾❿]\s*/, '').replace(/^-\s+/, '').replace(/\s+/g, ' ')) : []
+  return source ? source.split(/\n\s*\n|\n(?=\s*(?:-\s|🎲))/u)
+    .map(line => line.trim().replace(/^[❶❷❸❹❺❻❼❽❾❿]\s*/, '').replace(/^🎲\s*/u, '').replace(/^-\s+/, '').replace(/\s+/g, ' ')) : []
 }
 
 function knownJigsawRuleset(text: string, size: number) {
@@ -1384,14 +1466,16 @@ function knownJigsawRuleset(text: string, size: number) {
   const match = FP_JIGSAW_BASE.exec(base) ?? FP_JIGSAW_ANTI_KNIGHT_BASE.exec(base)
   const sizes = match?.slice(1).filter(value => value !== undefined)
   const standardFive = size === 5 && /^(?:normal|standard) 5\s*[×x]\s*5 sudoku rules apply[.!]?$/i.test(base)
-  return (standardFive || !!sizes?.length && sizes.every(value => Number(value) === size)) && clauses.every(clause => {
+  const standardSeven = size === 7 && /^(?:normal|standard)\s*\(7\s*[×x]\s*7\)\s+sudoku rules apply[.!]?$/i.test(base)
+  return (standardFive || standardSeven || !!sizes?.length && sizes.every(value => Number(value) === size)) && clauses.every(clause => {
     const parity = fpParityDeclarations(clause)
     const parityClause = parity && (parity.oddDeclared || parity.evenDeclared) &&
       !parity.remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
     const kropki = fpKropkiRuleset(clause)
     const kropkiClause = kropki?.hasRules && !kropki.remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()*\-–—]/g, '')
     return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_DOTS.test(clause) || kropkiClause || FP_ROW_COLUMN_SUM.test(clause) ||
-      FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined || parityClause ||
+      FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined || FP_JIGSAW_KILLER.test(clause) ||
+      FP_JIGSAW_WHISPERS.test(clause) || FP_JIGSAW_ODD_CIRCLE.test(clause) || parityClause ||
       FP_JIGSAW_QUADRUPLE.test(clause) || FP_JIGSAW_INEQUALITY.test(clause)
   })
 }
