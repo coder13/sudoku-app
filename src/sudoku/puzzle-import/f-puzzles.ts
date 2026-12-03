@@ -27,7 +27,7 @@ const FP_JIGSAW_ARROW = /^Arrow rules apply: The digits on an arrow sum to the v
 const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adjacent|connected) cells may not sum to (\d{1,2})\.$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
-const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?|Kropki Dots:?|\bKropki:/ig
+const FP_KROPKI_HEADER = /(?:Classic )?Kropki rules apply:?|Kropki Dots:?|(?<!Anti[- ])Kropki:/ig
 const FP_KROPKI_WHITE = [
   /(?:digits|cells) linked with a white dot are consecutive\.?/ig,
   /(?:digits|cells) sep(?:a|e)rated (?:by|with) a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
