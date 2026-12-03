@@ -1273,6 +1273,7 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
   const empty = { rules: [] as VariantRule[], germanWhispers: false, dutchWhispers: false, sameParityLine: false }
   if (!hasData(value)) return empty
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid colored lines.')
+  const germanWhispersOnly = minDifferences.german !== undefined && minDifferences.dutch === undefined
   const styles: Record<string, { width: number; type: 'german' | 'dutch' | 'same-parity' }> = {
     '#90fc6c': { width: 0.4, type: 'german' },
     '#66ff66': { width: 0.3, type: 'german' },
@@ -1287,11 +1288,15 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
     if (!record(overlay) || Object.keys(overlay).some(key => !['lines', 'outlineC', 'width'].includes(key)) ||
       !style || overlay.width !== style.width || !Array.isArray(overlay.lines) || !overlay.lines.length ||
       result.rules.length + overlay.lines.length > 128) {
-      throw new Error('This f-puzzles export has unsupported colored line styling.')
+      throw new Error(germanWhispersOnly
+        ? 'This f-puzzles export has unsupported German Whispers line styling.'
+        : 'This f-puzzles export has unsupported colored line styling.')
     }
     for (const path of overlay.lines) {
       if (!Array.isArray(path) || path.length < 2 || path.length > 81) {
-        throw new Error('This f-puzzles export has an invalid colored line path.')
+        throw new Error(germanWhispersOnly && style.type === 'german'
+          ? 'This f-puzzles export has an invalid German Whispers path.'
+          : 'This f-puzzles export has an invalid colored line path.')
       }
       const cells = path.map(cell => fpCellIndex(cell, 9))
       if (new Set(cells).size !== cells.length || cells.some((cell, index) => {
@@ -1302,14 +1307,16 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
           Math.abs(cell % 9 - previous % 9),
         ) !== 1
       })) {
-        throw new Error('This f-puzzles export has an invalid colored line path.')
+        throw new Error(germanWhispersOnly && style.type === 'german'
+          ? 'This f-puzzles export has an invalid German Whispers path.'
+          : 'This f-puzzles export has an invalid colored line path.')
       }
       if (style.type === 'german') {
-        if (minDifferences.german === undefined) throw new Error('This f-puzzles export has German Whispers lines without matching rules.')
+        if (minDifferences.german === undefined) throw new Error('This f-puzzles export has German Whispers rules that do not match its clues.')
         result.germanWhispers = true
         result.rules.push({ type: 'whispers', cells, minDifference: minDifferences.german })
       } else if (style.type === 'dutch') {
-        if (minDifferences.dutch === undefined) throw new Error('This f-puzzles export has Dutch Whispers lines without matching rules.')
+        if (minDifferences.dutch === undefined) throw new Error('This f-puzzles export has Dutch Whispers rules that do not match its clues.')
         result.dutchWhispers = true
         result.rules.push({ type: 'whispers', cells, minDifference: minDifferences.dutch })
       } else {
@@ -1713,9 +1720,15 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       german: nineSourceRules?.whispersMinDifference,
       dutch: nineSourceRules?.dutchWhispersMinDifference,
     })
-    if ((nineSourceRules?.whispersMinDifference !== undefined) !== styledLines.germanWhispers ||
-      (nineSourceRules?.dutchWhispersMinDifference !== undefined) !== styledLines.dutchWhispers ||
-      Boolean(nineSourceRules?.sameParityLineDeclared) !== styledLines.sameParityLine) {
+    const germanWhispersMismatch = (nineSourceRules?.whispersMinDifference !== undefined) !== styledLines.germanWhispers
+    const dutchWhispersMismatch = (nineSourceRules?.dutchWhispersMinDifference !== undefined) !== styledLines.dutchWhispers
+    if (germanWhispersMismatch) {
+      throw new Error('This f-puzzles export has German Whispers rules that do not match its clues.')
+    }
+    if (dutchWhispersMismatch) {
+      throw new Error('This f-puzzles export has Dutch Whispers rules that do not match its clues.')
+    }
+    if (Boolean(nineSourceRules?.sameParityLineDeclared) !== styledLines.sameParityLine) {
       throw new Error('This f-puzzles export has colored line rules that do not match its clues.')
     }
     const minimumRules = fpNineMinimumMaximum(data.minimum, 'minimum')
@@ -1809,7 +1822,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     data.solution.every(digit => /^[1-9]$/.test(String(digit)))
     ? data.solution.map(String).join('') : undefined
   const gridSolution = size === 9 && data.grid.flat().every(cell =>
-    record(cell) && /^[1-9]$/.test(String(cell.value)))
+    record(cell) && /^[1-9]$/.test(String(cell.value)) && Object.keys(cell).every(key => key === 'value' || key === 'given'))
     ? data.grid.flatMap(row => row.map((cell: Record<string, unknown>) => String(cell.value))).join('')
     : undefined
   const authoredSolution = solutionField ?? gridSolution
