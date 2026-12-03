@@ -89,6 +89,15 @@ const nineByNineXSumSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzl
   source: string; sudokuPadSource: string; sudokuPadCode: string; title: string; author: string; code: string
   puzzle: Record<string, unknown>
 }
+const eightByEightSwitchboardSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-eight-by-eight-switchboard.json', import.meta.url), 'utf8')) as {
+  source: string; sudokuPadSource: string; fPuzzlesSource: string; title: string; author: string; code: string
+  puzzle: {
+    size: number; title: string; author: string; ruleset: string; disjointgroups: boolean
+    grid: Array<Array<{ given?: boolean; value?: string | number; region?: number }>>
+    extraregion: Array<{ cells: string[] }>; thermometer: Array<{ lines: string[][] }>
+    difference: Array<{ cells: [string, string]; value: string | number }>; solution: Array<string | number>
+  }
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -1632,6 +1641,99 @@ test('F-Puzzles 9×9 boolean rules preserve Anti-Knight, Anti-King, Disjoint Gro
   for (const field of ['antiknight', 'antiking', 'disjointgroups', 'nonconsecutive']) {
     await assert.rejects(detectPuzzle(JSON.stringify({ ...source, [field]: 1 })), /invalid .* flag/)
   }
+})
+
+test('published 8×8 Switchboard preserves extra regions, diagonal thermometers, labeled dots, and Disjoint Groups', async ({ mock }) => {
+  const source = eightByEightSwitchboardSource
+  const puzzle = source.puzzle
+  assert.match(source.source, /logic-masters\.de.*000B9Q/)
+  assert.match(source.fPuzzlesSource, /f-puzzles\.com.*id=2frn5mnr/)
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/5cslppeuft/)
+  assert.equal(source.title, puzzle.title)
+  assert.equal(source.author, puzzle.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(source.code)!), puzzle)
+  assert.equal(puzzle.size, 8)
+  assert.equal(puzzle.extraregion.length, 4)
+  assert.equal(puzzle.thermometer.length, 6)
+  assert.equal(puzzle.difference.length, 4)
+  assert.equal(puzzle.disjointgroups, true)
+  assert.equal(puzzle.solution.length, 64)
+
+  const cellIndex = (reference: string) => {
+    const match = /^R(\d+)C(\d+)$/.exec(reference)
+    assert.ok(match)
+    return (Number(match[1]) - 1) * 8 + Number(match[2]) - 1
+  }
+  const thermometers = puzzle.thermometer.flatMap(clue => clue.lines).map(cells => ({
+    type: 'thermometer', cells: cells.map(cellIndex),
+  }))
+  const labeledDots = [{
+    type: 'labeled-dots', relation: 'difference',
+    marks: puzzle.difference.map(clue => ({ cells: clue.cells.map(cellIndex), value: Number(clue.value) })),
+  }]
+  const extraRegions = puzzle.extraregion.map(region => ({ type: 'extra-house', cells: region.cells.map(cellIndex) }))
+  const disjointGroups = Array.from({ length: 8 }, (_, position) => ({
+    type: 'extra-house',
+    cells: Array.from({ length: 8 }, (_, box) => {
+      const row = Math.floor(box / 2) * 2 + Math.floor(position / 4)
+      const column = box % 2 * 4 + position % 4
+      return row * 8 + column
+    }),
+  }))
+  const expectedRules = [...thermometers, ...labeledDots, ...extraRegions, ...disjointGroups]
+  const givens = puzzle.grid.flatMap(row => row.map(cell => cell.given ? String(cell.value) : '0')).join('')
+  const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
+    [JSON.stringify(puzzle), 'f-puzzles'],
+    [source.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(source.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(source.code)}`, 'SudokuPad'],
+  ]
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, givens)
+    assert.equal(imported.grid?.size, 8)
+    assert.equal(imported.grid?.boxRows, 2)
+    assert.equal(imported.grid?.boxColumns, 4)
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.authoredSolution, puzzle.solution.map(String).join(''))
+  }
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    if (path === '/api/v1/import/f-puzzles/2frn5mnr') return Response.json({ code: source.code })
+    if (path === '/api/v1/import/sudokupad/5cslppeuft') return Response.json({ code: `fpuz${source.code}` })
+    assert.fail('unexpected source request: ' + path)
+  })
+  for (const url of [source.fPuzzlesSource, source.sudokuPadSource]) {
+    const imported = await detectPuzzle(url)
+    assert.equal(imported.givens, givens)
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.authoredSolution, puzzle.solution.map(String).join(''))
+  }
+
+  const shortExtraRegion = structuredClone(puzzle)
+  shortExtraRegion.extraregion[0].cells.pop()
+  await assert.rejects(detectPuzzle(JSON.stringify(shortExtraRegion)), /extra region without eight distinct cells/)
+
+  const repeatedExtraRegion = structuredClone(puzzle)
+  repeatedExtraRegion.extraregion[1].cells = [...repeatedExtraRegion.extraregion[0].cells]
+  await assert.rejects(detectPuzzle(JSON.stringify(repeatedExtraRegion)), /repeats an extra region/)
+
+  const wrongExtraRegionCount = structuredClone(puzzle)
+  wrongExtraRegionCount.ruleset = wrongExtraRegionCount.ruleset.replace('4 extra regions', '3 extra regions')
+  await assert.rejects(detectPuzzle(JSON.stringify(wrongExtraRegionCount)), /rules that do not match its clues/)
+
+  const missingDotClues = structuredClone(puzzle)
+  missingDotClues.difference = []
+  await assert.rejects(detectPuzzle(JSON.stringify(missingDotClues)), /labeled dots that do not match its ruleset/)
+
+  const missingDisjointFlag = structuredClone(puzzle)
+  missingDisjointFlag.disjointgroups = false
+  await assert.rejects(detectPuzzle(JSON.stringify(missingDisjointFlag)), /Disjoint Groups that do not match its ruleset/)
+
+  const invalidThermometer = structuredClone(puzzle)
+  invalidThermometer.thermometer[1].lines[0][3] = 'R4C6'
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidThermometer)), /invalid thermometer path/)
 })
 
 test('published 6×6 F-Puzzles Even Arrow preserves all five shafts', async () => {

@@ -1,0 +1,310 @@
+{
+  "source": "https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000B9Q",
+  "sudokuPadSource": "https://sudokupad.app/5cslppeuft",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=2frn5mnr",
+  "title": "8x8 Switchboard",
+  "author": "Renjestoo",
+  "code": "N4IgzglgXgpiBcAOANCALhNAbO8SIA9EACAZQHdMBjACwCMB7AQwCcATEVJgVzRoZYIQAJRgA7AFYwwaBg04gW3HGBhohAWmKESpbmwYBrbsWHLpxJgAcrWAJ4AdMVtEBzCAzFh4xACo0YYjYIdzQwYiomMQByNGIWGCsYJjiIMWI+QIAWYhgCNBYmeJh3TzAnLX8YFgBbBmjvYgAREMxwmiYAN0DZYhkWCCpsOwiGbjE47itiADMWBhqMgOI6ZToK5oYwnwA5bhq6avC04nIaTECDMOI04Mi0HuXgmZnq8SpAw7RyGHElwIATBEYFgsOVnM0IGAJAw0nEAOLzKaNADCILBSxSlhsyRYN3SmT6TBqgSsDEgGE8xSwKQg3QyDH+EDxbBgMx4WDiCVKXmINW4MmIYi2owmTBOhLAxMCYn2h0EqFcAw48AA2qrgABfZBanXa3UG/VGgC6yA1Rr1lsNVs1pvNNod1q1dqdFtdepdbq9jttZvd/pNfu9AY9QZ94edppAwWhsImSrGVjACAK3BgqDyBVYJQ8YgQGpAH1BybVIgAjCiAMwKYQVrI1isAVgbKIAbDWAVWOyj66hhJ3m33O+3jfrC+iS6qRJWu32Z73pyjB4v232srOROuF8J18ud22QKOdePi/mRI2N8IL9uL3uL6uRK3L0/t0+90+R2Oi2Cz8IAOyXgB24AXuAEPsIiCXpB26QXukGflGmS1AsajVPmoBYGk0j5lO/YomWNYzgRa74TWF7EeeKIAjWT7UcaR4YVhk64TOiA1uubF9henGbiif6EXxh4MSAmFiNhaq4Re/F9k+0mPiiPH/oJfaQYpAFsfRY6ieJ6rlqRfYVtRQ5UQJdHCdpzF6XJeHWZ2ikVhp5lMThIgAUZIiQe5SkURBpGaVGzyvAkYgfOhJ4/qWtZLi2I6oJ0TBYGmQjVl+E6/ru7EHlG8WJbgIApce36TpRd5ZXFCVJXgBWgEVv6wTW8GHuVuVCO2vrgAwiWUnmpbudWqAPnJFELsuPHDQoo0KH1CiDQo/UgLNqDuSNChjQoK2oGtqDzYtIDubt02oJNqDjUdq0KKdC0KHJh0gENc0TedS3rTNT17S9A3XRdD1naOQA=",
+  "puzzle": {
+    "size": 8,
+    "title": "8x8 Switchboard",
+    "author": "Renjestoo",
+    "ruleset": "- 8x8 Sudoku Rules apply\n- Regions: The digits can't repeat in the 4 extra regions\n- Thermo's: Digits have to strictly count up from the bulb\n- Dots: Numbers in white dots indicate the difference between the 2 cells\n- Disjoint Groups: Cells that appear in the same position relative to their default regions must not contain the same number",
+    "grid": [
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "disjointgroups": true,
+    "extraregion": [
+      {
+        "cells": [
+          "R1C3",
+          "R1C4",
+          "R1C5",
+          "R1C6",
+          "R2C3",
+          "R2C4",
+          "R2C5",
+          "R2C6"
+        ]
+      },
+      {
+        "cells": [
+          "R3C3",
+          "R3C4",
+          "R3C5",
+          "R3C6",
+          "R4C3",
+          "R4C4",
+          "R4C5",
+          "R4C6"
+        ]
+      },
+      {
+        "cells": [
+          "R5C3",
+          "R5C4",
+          "R5C5",
+          "R5C6",
+          "R6C3",
+          "R6C4",
+          "R6C5",
+          "R6C6"
+        ]
+      },
+      {
+        "cells": [
+          "R7C3",
+          "R7C4",
+          "R7C5",
+          "R7C6",
+          "R8C3",
+          "R8C4",
+          "R8C5",
+          "R8C6"
+        ]
+      }
+    ],
+    "thermometer": [
+      {
+        "lines": [
+          [
+            "R2C1",
+            "R3C1",
+            "R4C1",
+            "R5C1",
+            "R5C2",
+            "R6C2"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R3C8",
+            "R4C8",
+            "R5C8",
+            "R4C7",
+            "R3C7"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R5C7",
+            "R6C7",
+            "R6C8",
+            "R7C7",
+            "R8C8",
+            "R7C8"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R1C1",
+            "R1C2",
+            "R2C2",
+            "R3C2"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R1C7",
+            "R2C7",
+            "R2C8",
+            "R1C8"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R7C2",
+            "R8C2",
+            "R7C1",
+            "R8C1"
+          ]
+        ]
+      }
+    ],
+    "difference": [
+      {
+        "cells": [
+          "R1C5",
+          "R1C6"
+        ],
+        "value": "3"
+      },
+      {
+        "cells": [
+          "R4C5",
+          "R4C6"
+        ],
+        "value": "3"
+      },
+      {
+        "cells": [
+          "R5C5",
+          "R5C6"
+        ],
+        "value": "3"
+      },
+      {
+        "cells": [
+          "R8C5",
+          "R8C6"
+        ],
+        "value": "6"
+      }
+    ],
+    "solution": [
+      "2",
+      "3",
+      "6",
+      "7",
+      "1",
+      "4",
+      "5",
+      "8",
+      "1",
+      "4",
+      "5",
+      "8",
+      "2",
+      "3",
+      "6",
+      "7",
+      "3",
+      "6",
+      "7",
+      "2",
+      "4",
+      "5",
+      "8",
+      "1",
+      "4",
+      "5",
+      "8",
+      "1",
+      "3",
+      "6",
+      "7",
+      "2",
+      "6",
+      "7",
+      "2",
+      "3",
+      "5",
+      "8",
+      "1",
+      "4",
+      "5",
+      "8",
+      "1",
+      "4",
+      "6",
+      "7",
+      "2",
+      "3",
+      "7",
+      "1",
+      "3",
+      "5",
+      "8",
+      "2",
+      "4",
+      "6",
+      "8",
+      "2",
+      "4",
+      "6",
+      "7",
+      "1",
+      "3",
+      "5"
+    ]
+  }
+}

@@ -18,7 +18,7 @@ const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antikin
   'line', 'minimum', 'maximum'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
-const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line'])
+const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line', 'extraregion'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'arrow', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even', 'quadruple', 'text'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
 const FP_JIGSAW_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
@@ -88,9 +88,10 @@ const FP_NINE_EVEN_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?sq
 const FP_NINE_PARITY_HEADER = /\b(?:Odd,\s*Even|Even\/Odd):\s*/ig
 const FP_NINE_ANTI_KROPKI_RULE = /Anti[- ]Kropki:\s*(?:digits?|numbers?) between (?:a )?red dots? (?:cannot|must not|can't) be consecutive\b[.!]?/ig
 const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules apply[.!]?\s*$/i
-const FP_EIGHT_THERMOMETER_RULE = /(?:Thermos:\s*)?Digits on (?:a )?thermos? increase from the bulb to the tip\.?/ig
+const FP_EIGHT_THERMOMETER_RULE = /(?:(?:Thermos?:|Thermo's:)\s*)?Digits (?:on (?:a )?thermos? increase from the bulb to the tip|have to strictly count up from the bulb)\.?/ig
 const FP_EIGHT_KILLER_RULE = /Digits in (?:the )?cages? (?:must )?sum to (?:the )?cages? total\.?/ig
 const FP_EIGHT_COSMETIC_THERMO_RULE = /The colou?red thermos? are strictly for cosmetic purposes,? and do not affect the puzzle[!.]?/ig
+const FP_EIGHT_DISJOINT_GROUPS_RULE = /Disjoint Groups:\s*Cells that appear in the same position relative to their default regions must not contain the same number\.?/ig
 const FP_MINI_THERMOMETER_RULE = /Thermometers?:\s*Digits along a thermometer must strictly increase from the bulb end\.?/ig
 const FP_MINI_ARROW_RULE = /Arrows?:\s*Digits along an arrow sum to the number in the attached circle\.?\s*(?:Digits may repeat on an arrow if allowed by other rules\.?)?/ig
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
@@ -258,17 +259,30 @@ function fpEightRuleset(value: unknown) {
   const noDeclarations = {
     oddDeclared: false, evenDeclared: false, ...FP_NO_KROPKI_DECLARATIONS,
     thermometersDeclared: false, killerDeclared: false, standardBaseDeclared: false,
+    extraRegionCount: undefined as number | undefined, labeledDifferenceDeclared: false, disjointGroupsDeclared: false,
   }
   if (value === undefined || value === null || value === '') return noDeclarations
   if (typeof value !== 'string') return
-  const base = /^\s*(?:normal|standard)(?:\s+8\s*[×x]\s*8)? sudoku rules apply[.!]?\s*/i.exec(value)
+  const normalized = value.replace(/\r\n?/g, '\n').replace(/^[ \t]*[-*•][ \t]*/gm, '')
+  const base = /^\s*(?:(?:normal|standard)(?:\s+8\s*[×x]\s*8)?|8\s*[×x]\s*8) sudoku rules apply[.!]?\s*/i.exec(normalized)
   if (!base) return
-  const declarationsText = value.slice(base[0].length).replace(/^\s*\d+[.)]\s*/gm, ' ')
+  const declarationsText = normalized.slice(base[0].length).replace(/^\s*\d+[.)]\s*/gm, ' ')
   const parity = fpParityDeclarations(declarationsText)
   if (!parity) return
-  const kropki = fpKropkiRuleset(parity.remainder)
+  let remainder = parity.remainder
+  const regionCounts: number[] = []
+  remainder = remainder.replace(/Regions?:\s*(?:The )?digits (?:can't|cannot|must not) repeat in the (\d+) extra regions?\.?/ig,
+    (_match, count: string) => { regionCounts.push(Number(count)); return ' ' })
+  if (regionCounts.length > 1 || regionCounts.some(count => !Number.isInteger(count) || count < 1 || count > 8)) return
+  const extraRegionCount = regionCounts[0]
+  let labeledDifferenceDeclared = false
+  let labeledDifferenceCount = 0
+  remainder = remainder.replace(/Dots?:\s*Numbers in white dots indicate the difference between (?:the )?2 cells\.?/ig,
+    () => { labeledDifferenceCount++; labeledDifferenceDeclared = true; return ' ' })
+  if (labeledDifferenceCount > 1) return
+  const kropki = fpKropkiRuleset(remainder)
   if (!kropki) return
-  let remainder = kropki.remainder
+  remainder = kropki.remainder
   const strip = (pattern: RegExp) => {
     let count = 0
     remainder = remainder.replace(pattern, () => { count++; return ' ' })
@@ -277,9 +291,37 @@ function fpEightRuleset(value: unknown) {
   const thermometersDeclared = strip(FP_EIGHT_THERMOMETER_RULE)
   const killerDeclared = strip(FP_EIGHT_KILLER_RULE)
   const cosmeticThermos = strip(FP_EIGHT_COSMETIC_THERMO_RULE)
-  if (thermometersDeclared > 1 || killerDeclared > 1 || cosmeticThermos > 1 ||
+  const disjointGroups = strip(FP_EIGHT_DISJOINT_GROUPS_RULE)
+  if (thermometersDeclared > 1 || killerDeclared > 1 || cosmeticThermos > 1 || disjointGroups > 1 ||
     remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')) return
-  return { ...parity, ...kropki, thermometersDeclared: thermometersDeclared === 1, killerDeclared: killerDeclared === 1, standardBaseDeclared: true }
+  if (labeledDifferenceDeclared && kropki.whiteDeclared) return
+  return { ...parity, ...kropki,
+    whiteDeclared: kropki.whiteDeclared || labeledDifferenceDeclared,
+    hasRules: kropki.hasRules || labeledDifferenceDeclared,
+    thermometersDeclared: thermometersDeclared === 1, killerDeclared: killerDeclared === 1,
+    standardBaseDeclared: true, extraRegionCount, labeledDifferenceDeclared,
+    disjointGroupsDeclared: disjointGroups === 1 }
+}
+
+function fpEightExtraRegions(value: unknown, size: number): Extract<VariantRule, { type: 'extra-house' }>[] {
+  if (!hasData(value)) return []
+  if (!Array.isArray(value) || value.length > size) {
+    throw new Error('This 8 × 8 f-puzzles export has invalid extra regions.')
+  }
+  const seen = new Set<string>()
+  return value.map(region => {
+    if (!record(region) || Object.keys(region).some(key => key !== 'cells') || !Array.isArray(region.cells)) {
+      throw new Error('This 8 × 8 f-puzzles export has an invalid extra region.')
+    }
+    const cells = region.cells.map(cell => fpCellIndex(cell, size))
+    if (cells.length !== size || new Set(cells).size !== size) {
+      throw new Error('This 8 × 8 f-puzzles export has an extra region without eight distinct cells.')
+    }
+    const key = [...cells].sort((left, right) => left - right).join(',')
+    if (seen.has(key)) throw new Error('This 8 × 8 f-puzzles export repeats an extra region.')
+    seen.add(key)
+    return { type: 'extra-house', cells }
+  })
 }
 
 function fpMiniRuleset(value: unknown) {
@@ -345,7 +387,7 @@ function fpSixDeclaredCount(value: string) {
   return count
 }
 
-function fpLinePaths(value: unknown, size: number, type: 'thermometer' | 'palindrome'): number[][] {
+function fpLinePaths(value: unknown, size: number, type: 'thermometer' | 'palindrome', allowDiagonalThermometers = false): number[][] {
   const name = type === 'thermometer' ? 'thermometer' : 'Palindrome'
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid ' + name + ' clues.')
   const paths: number[][] = []
@@ -364,7 +406,7 @@ function fpLinePaths(value: unknown, size: number, type: 'thermometer' | 'palind
         const previous = cells[index - 1]
         const rowDistance = Math.abs(Math.floor(cell / size) - Math.floor(previous / size))
         const columnDistance = Math.abs(cell % size - previous % size)
-        return type === 'thermometer'
+        return type === 'thermometer' && !allowDiagonalThermometers
           ? rowDistance + columnDistance !== 1
           : Math.max(rowDistance, columnDistance) !== 1
       })) {
@@ -560,7 +602,7 @@ function fpEightThermometerArtwork(lineValue: unknown, circleValue: unknown, siz
         !Array.isArray(overlay.lines) || overlay.lines.length !== 1) {
         throw new Error('This 8 × 8 f-puzzles export has unsupported line artwork.')
       }
-      const overlayPaths = fpLinePaths([{ lines: overlay.lines }], size, 'thermometer')
+      const overlayPaths = fpLinePaths([{ lines: overlay.lines }], size, 'thermometer', true)
       const key = canonicalPath(overlayPaths[0])
       if (!knownPaths.has(key) || seenPaths.has(key)) {
         throw new Error('This 8 × 8 f-puzzles export has line artwork that does not match a thermometer.')
@@ -1763,15 +1805,23 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   }
   const rules: VariantRule[] = []
   if (eight) {
-    const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer') : []
+    const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer', true) : []
+    const extraRegions = fpEightExtraRegions(data.extraregion, size)
     if (!eightSourceRules || eightSourceRules.thermometersDeclared !== Boolean(thermometerPaths.length) ||
-      eightSourceRules.killerDeclared !== hasData(data.killercage)) {
+      eightSourceRules.killerDeclared !== hasData(data.killercage) ||
+      eightSourceRules.standardBaseDeclared && eightSourceRules.extraRegionCount !== undefined &&
+        eightSourceRules.extraRegionCount !== extraRegions.length) {
       throw new Error('This 8 × 8 f-puzzles export has rules that do not match its clues.')
     }
     fpEightThermometerArtwork(data.line, data.circle, size, thermometerPaths)
     const thermometers = thermometerPaths.map(cells => ({ type: 'thermometer' as const, cells }))
     const parity = requireParityMetadata(data, size, eightSourceRules)
-    rules.push(...thermometers, ...parity.rules, ...fpDotRules(data, size, eightSourceRules))
+    const dotRules = fpDotRules(data, size, eightSourceRules)
+    if (eightSourceRules.labeledDifferenceDeclared && (!Array.isArray(data.difference) || !data.difference.length ||
+      data.difference.some(clue => !record(clue) || !Object.hasOwn(clue, 'value')))) {
+      throw new Error('This 8 × 8 f-puzzles export has labeled dots that do not match its ruleset.')
+    }
+    rules.push(...thermometers, ...parity.rules, ...dotRules, ...extraRegions)
   }
   if (size === 9) {
     if (!fpSuccessMessage(data)) throw new Error('This f-puzzles export has unsupported success-message metadata.')
@@ -1883,13 +1933,20 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       : undefined
     const grid = rectangularGridFromRegions(8, explicitRegions ?? defaultRegions ?? [])
     if (!grid) throw new Error('This 8 × 8 puzzle has an invalid box layout.')
-    rules.push(...fpSizedBooleanRules(data, 8, grid.boxRows, grid.boxColumns))
+    const booleanRules = fpSizedBooleanRules(data, 8, grid.boxRows, grid.boxColumns)
+    if (eightSourceRules?.disjointGroupsDeclared && data.disjointgroups !== true) {
+      throw new Error('This 8 × 8 f-puzzles export has Disjoint Groups that do not match its ruleset.')
+    }
+    rules.push(...booleanRules)
     if (!isSizedRuleList(rules, grid)) throw new Error('This 8 × 8 f-puzzles puzzle contains invalid rules.')
     const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''
     const author = typeof data.author === 'string' ? data.author.trim().slice(0, 72) : ''
+    const solutionField = Array.isArray(data.solution) && data.solution.length === size ** 2 &&
+      data.solution.every(digit => /^[1-8]$/.test(String(digit))) ? data.solution.map(String).join('') : undefined
     const solutionCells = data.grid.flat() as unknown[]
-    const authoredSolution = solutionCells.every(cell => record(cell) && /^[1-9]$/.test(String(cell.value)) && Number(cell.value) <= 8)
+    const gridSolution = solutionCells.every(cell => record(cell) && /^[1-8]$/.test(String(cell.value)))
       ? solutionCells.map(cell => String((cell as Record<string, unknown>).value)).join('') : undefined
+    const authoredSolution = solutionField ?? gridSolution
     return { givens: digits.join(''), grid, sizedRules: rules, ...(title && { title }), ...(author && { sizedAuthor: author }),
       ...(authoredSolution && { authoredSolution }) }
   }
