@@ -72,7 +72,7 @@ test('imports 9 Rules from its published SudokuPad URL and keeps the completion 
   context.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     requests.push(url)
-    if (url === 'https://sudokupad.app/api/puzzle/vpw0lfarmq') return new Response(`scl${fixture.code.slice(4)}`)
+    if (url === 'https://sudokupad.app/api/puzzle/vpw0lfarmq') return new Response(fixture.code)
     return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), init), {}, {})
   })
 
@@ -107,5 +107,5 @@ test('rejects 9 Rules exports when a rule declaration and clue artwork disagree'
   await assert.rejects(detectPuzzle(JSON.stringify({
     ...source,
     ruleset: (source.ruleset as string).replace('Same Parity Line: Digits along the turquoise line share the same parity.', ''),
-  })), /custom rules text/)
+  })), /colored line rules that do not match its clues/)
 })
