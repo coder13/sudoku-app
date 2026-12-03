@@ -1907,8 +1907,9 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     }
     const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer') : []
     const arrows = fpJigsawArrows(data.arrow, size)
-    const whisperDifference = simpleSourceRules && 'whispersMinDifference' in simpleSourceRules
+    const declaredWhisperDifference = simpleSourceRules && 'whispersMinDifference' in simpleSourceRules
       ? simpleSourceRules.whispersMinDifference : undefined
+    const whisperDifference = typeof declaredWhisperDifference === 'number' ? declaredWhisperDifference : undefined
     const whispers = fpMiniWhispers(data.line, whisperDifference)
     const quadruples = fpJigsawQuadruples(data.quadruple, size)
     const xvRules = fpMiniXV(data.xv, size)
