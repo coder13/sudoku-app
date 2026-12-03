@@ -13,6 +13,7 @@ pub(super) struct CompiledCage {
     pub cells: Vec<usize>,
     pub mask: u128,
     pub sum: u16,
+    allow_repeats: bool,
     // The source rule and cage within it, for evidence and replay.
     pub reference: [usize; 2],
     combinations: Vec<u16>,
@@ -34,6 +35,7 @@ impl CompiledVariant {
         rule_index: usize,
         cage_index: usize,
         occupied: &mut u128,
+        allow_repeats: bool,
     ) -> Result<(), VariantDefinitionError> {
         let index = self.cages.len();
         if cage.cells.is_empty() || cage.cells.len() > 81 {
@@ -63,15 +65,26 @@ impl CompiledVariant {
             return Err(VariantDefinitionError::InvalidCage(index));
         }
         let mask = cell_mask(&cells).ok_or(VariantDefinitionError::InvalidCage(index))?;
-        let combinations: Vec<_> = digit_sets(cells.len(), cage.sum).collect();
-        if combinations.is_empty() {
-            return Err(VariantDefinitionError::InvalidCageSum(index));
+        let combinations: Vec<_> = if allow_repeats {
+            if !(cells.len() as u16..=9 * cells.len() as u16).contains(&cage.sum) {
+                return Err(VariantDefinitionError::InvalidCageSum(index));
+            }
+            Vec::new()
+        } else {
+            let combinations: Vec<_> = digit_sets(cells.len(), cage.sum).collect();
+            if combinations.is_empty() {
+                return Err(VariantDefinitionError::InvalidCageSum(index));
+            }
+            combinations
+        };
+        if !allow_repeats {
+            self.add_peers(mask);
         }
-        self.add_peers(mask);
         self.cages.push(CompiledCage {
             cells,
             mask,
             sum: cage.sum,
+            allow_repeats,
             reference: [rule_index, cage_index],
             combinations,
         });
@@ -152,6 +165,18 @@ impl CageHouseSum {
 
 impl CompiledCage {
     pub(super) fn permits_placements(&self, board: &Board) -> bool {
+        if self.allow_repeats {
+            let mut sum = 0u16;
+            let mut empty = 0u16;
+            for &cell in &self.cells {
+                if board[cell] == 0 {
+                    empty += 1;
+                } else {
+                    sum += u16::from(board[cell]);
+                }
+            }
+            return sum + empty <= self.sum && sum + 9 * empty >= self.sum;
+        }
         let fixed = self.cells.iter().fold(0, |mask, &cell| match board[cell] {
             0 => mask,
             digit => mask | digit_bit(digit),
@@ -160,10 +185,20 @@ impl CompiledCage {
     }
 
     pub(super) fn support(&self, domains: &[u16]) -> [u16; 9] {
-        self.support_with_placed_digits(domains, 0)
+        self.support_with_placed_digits(domains, 0, 0)
     }
 
-    fn support_with_placed_digits(&self, domains: &[u16], fixed: u16) -> [u16; 9] {
+    fn support_with_placed_digits(&self, domains: &[u16], fixed: u16, fixed_sum: u16) -> [u16; 9] {
+        if self.allow_repeats {
+            let mut support = [0; 9];
+            let Some(target) = self.sum.checked_sub(fixed_sum) else {
+                return support;
+            };
+            if target < 128 {
+                sum_support(domains, 1 << target, &mut support[..domains.len()]);
+            }
+            return support;
+        }
         distinct_support(
             domains,
             self.combinations
@@ -178,6 +213,7 @@ impl CompiledCage {
         let mut candidates = [0; 9];
         let mut open = [0; 9];
         let mut fixed = 0;
+        let mut fixed_sum = 0;
         let mut len = 0;
         for &cell in &self.cells {
             let digit = position.board[cell];
@@ -187,13 +223,14 @@ impl CompiledCage {
                 len += 1;
             } else {
                 fixed |= digit_bit(digit);
+                fixed_sum += u16::from(digit);
             }
         }
         if len == 0 {
             return;
         }
 
-        let support = self.support_with_placed_digits(&candidates[..len], fixed);
+        let support = self.support_with_placed_digits(&candidates[..len], fixed, fixed_sum);
         for (index, &cell) in open[..len].iter().enumerate() {
             position.masks[cell] &= support[index];
         }

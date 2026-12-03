@@ -1803,3 +1803,5 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 `sudokupad-9x9-2026-whispers-killer-kropki.fpuz` records DocLogic's published [2026](https://sudokupad.app/2tudariabx) SudokuPad export. It has five German Whispers paths with a minimum difference of 5, six Killer cages, two white and two black Kropki dots, and the author's completion. The regression imports the published SudokuPad route, checks every clue, and validates the completion in Import Preview.
 
 `sudokupad-7x7-just-3-arrows.scl` preserves Adem Jaziri's published 7×7 irregular [Just 3 arrows](https://www.youtube.com/watch?v=8EJ9KCtLpdM) puzzle. The regression checks its irregular regions, three Arrow paths, and authored solution through SudokuPad's compact SCL format.
+
+`sudokupad-detached-regions-seven.scl` preserves Md88keys' published [Detached Regions of Seven](https://sudokupad.app/okh6idt7fe). Its 7×7 board uses zero-based digits, one connected region, six regions split into 2-cell and 5-cell groups, repeatable sum-5 cages, one X, and a negative V rule. The regression checks the published Worker route, authored solution, save, reload, and shared export.

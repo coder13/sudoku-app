@@ -133,9 +133,19 @@ impl VariantPuzzle {
                         .map_err(|_| VariantDefinitionError::InvalidHouse(house))?;
                     compiled.add_house(house, cells)?;
                 }
-                PuzzleRule::KillerCages { cages, cover_grid } => {
+                PuzzleRule::KillerCages {
+                    cages,
+                    cover_grid,
+                    allow_repeats,
+                } => {
                     for (cage_index, cage) in cages.iter().enumerate() {
-                        compiled.add_cage(cage, index, cage_index, &mut occupied_cages)?;
+                        compiled.add_cage(
+                            cage,
+                            index,
+                            cage_index,
+                            &mut occupied_cages,
+                            *allow_repeats,
+                        )?;
                     }
                     if *cover_grid
                         && cages.iter().map(|cage| cage.cells.len()).sum::<usize>() != CELLS
@@ -157,7 +167,7 @@ impl VariantPuzzle {
                     )
                     .map_err(|_| VariantDefinitionError::InvalidRule(index))?;
                     for (cage_index, cage) in cages.iter().enumerate() {
-                        compiled.add_cage(cage, index, cage_index, &mut occupied_cages)?;
+                        compiled.add_cage(cage, index, cage_index, &mut occupied_cages, false)?;
                     }
                 }
                 PuzzleRule::AlternativeCages { cages } => {

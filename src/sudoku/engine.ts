@@ -46,7 +46,7 @@ export type VariantRule =
   | { type: 'distinct-cells'; cells: readonly number[]; color?: string }
   | { type: 'consecutive-run'; cells: readonly number[]; color?: string; fromBulb?: boolean }
   | { type: 'inside-grid'; rows: readonly (readonly number[])[] }
-  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean }
+  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean; allowRepeats?: true }
   | { type: 'killer-nonogram'; rows: readonly (readonly number[])[]; columns: readonly (readonly number[])[]; cellValues: string; shadedCells: readonly number[] }
   | { type: 'alternative-cages'; cages: readonly { cells: readonly number[]; sums: readonly [number, number] }[] }
   | { type: 'magic-square'; cells: readonly number[] }
@@ -271,7 +271,7 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'entropic'; cells: readonly number[]; groups: readonly (readonly number[])[] }
   | SizedDifferenceRule | SizedLabeledDotsRule | SizedLinkedDoubleArrow | SizedXSumDot | SizedCornerKropkiRule | SizedNonogramRule | SizedSkyscrapersRule
   | SizedProductCageRule | SizedDigitCountRule | SizedConstraintAlternativesRule | SizedSumModuloRule | SizedOutsideTextRule
-  | { type: 'anti-sum'; sum: number }
+  | { type: 'anti-sum'; sum: number; except?: readonly (readonly [number, number])[] }
   | { type: 'row-column-sum'; pairs: readonly (readonly [number, number])[]; requireUnmarked?: boolean }
   | { type: 'row-equation'; cells: readonly number[]; operators: readonly EquationOperator[] }
   | { type: 'fractional-regions'; pieces: readonly { quarters: readonly number[]; color: string }[] }

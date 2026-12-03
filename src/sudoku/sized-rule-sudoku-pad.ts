@@ -2,7 +2,7 @@ import { closedRegionSumCells } from './region-sum.ts'
 import { positionSymbol } from './digit-symbols.ts'
 import { readCornerKropki } from './corner-kropki.ts'
 import type { AmbiguousLineInterpretation, SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd, VariantPuzzle, VariantRule } from './engine.ts'
-import { CLASSIC_GRID, FIVE_BOXLESS_GRID, SIX_BOXLESS_GRID, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from './grid.ts'
+import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from './grid.ts'
 import { isSizedRuleList } from './sized-rule-game.ts'
 import { readDoubleTheCluesSudokuPad } from './sized-doubled-clues.ts'
 import { readSharedLittleKillerSudokuPad } from './sized-shared-little-killer.ts'
@@ -1165,7 +1165,124 @@ export function readSudokuPadXSumDots(data: Record<string, unknown>) {
     authoredSolution: solution, authoredSolutionOnly: true as const }
 }
 
+function readDetachedRegionsOfSeven(data: Record<string, unknown>): ImportResult | undefined {
+  const metadata = record(data.metadata) ? data.metadata : undefined
+  if (metadata?.title !== 'Detached Regions of Seven') return
+  const expectedRules = 'Place the digits 0-6 once in every row, column, and seven-cell region. Only one marked region has seven orthoganally connected cells. The six remaining regions are split into two orthogonally connected groups of cells (a 2 cell group paired with 5 cell group etc). Digits in a cage may repeat, and sum to 5. X: Orthogonally adjacent pairs of cells that sum to 10 are marked with an X. Negative constraint: All X clues are given. V: Orthogonally adjacent pairs of cells that sum to 5 are marked with a V, except for pairs of cells that live within the same cage. Negative constraint: All V clues (outside of cages or on cage boundaries) are given.'
+  const fields = ['id', 'metadata', 'cages', 'cells', 'regions', 'overlays']
+  if (Object.keys(data).some(key => !fields.includes(key)) || typeof data.id !== 'string' || !data.id ||
+    Object.keys(metadata).some(key => !['source', 'title', 'author', 'rules', 'solution'].includes(key)) ||
+    metadata.author !== 'Md88keys' || typeof metadata.rules !== 'string' || metadata.rules.replace(/\s+/g, ' ').trim() !== expectedRules) {
+    throw new Error('This SudokuPad puzzle has unsupported Detached Regions of Seven metadata.')
+  }
+  const { cells: sourceCells, regions: sourceRegions, cages: sourceCages, overlays } = data
+  if (!Array.isArray(sourceCells) || sourceCells.length !== 7 ||
+    sourceCells.some(row => !Array.isArray(row) || row.length !== 7 || row.some(cell => !record(cell) || Object.keys(cell).length))) {
+    throw new Error('Detached Regions of Seven needs a blank 7 × 7 grid.')
+  }
+  if (!Array.isArray(sourceRegions) || sourceRegions.length !== 7 ||
+    sourceRegions.some(region => !Array.isArray(region) || region.length !== 7)) {
+    throw new Error('Detached Regions of Seven needs seven seven-cell regions.')
+  }
+  const regions = sourceRegions.map(region => region.map(cell => boardCell(cell, 7)))
+  const grid = { size: 7 as const, regions, notation: 'zero-based' as const }
+  if (!isJigsawGrid(grid, true)) throw new Error('Detached Regions of Seven has an invalid region layout.')
+  const componentSizes = (region: readonly number[]) => {
+    const remaining = new Set(region)
+    const sizes: number[] = []
+    while (remaining.size) {
+      const queue = [remaining.values().next().value as number]
+      remaining.delete(queue[0])
+      for (let index = 0; index < queue.length; index++) {
+        for (const cell of [...remaining]) if (gridCellsShareEdge(queue[index], cell, 7)) {
+          remaining.delete(cell)
+          queue.push(cell)
+        }
+      }
+      sizes.push(queue.length)
+    }
+    return sizes.sort((a, b) => a - b)
+  }
+  const components = regions.map(componentSizes)
+  if (components.filter(sizes => sizes.length === 1 && sizes[0] === 7).length !== 1 ||
+    components.filter(sizes => sizes.length === 2 && sizes[0] === 2 && sizes[1] === 5).length !== 6) {
+    throw new Error('Detached Regions of Seven has an unsupported region connection pattern.')
+  }
+  if (!Array.isArray(sourceCages) || sourceCages.length !== 7) {
+    throw new Error('Detached Regions of Seven needs seven sum cages.')
+  }
+  const used = new Set<number>()
+  const cages = sourceCages.map(cage => {
+    if (!record(cage) || Object.keys(cage).length !== 1 || !Array.isArray(cage.cells) ||
+      cage.cells.length < 1 || cage.cells.length > 7) {
+      throw new Error('Detached Regions of Seven has an unsupported sum cage.')
+    }
+    const cells = cage.cells.map(cell => boardCell(cell, 7))
+    if (new Set(cells).size !== cells.length || cells.some(cell => used.has(cell))) {
+      throw new Error('Detached Regions of Seven has overlapping sum cages.')
+    }
+    cells.forEach(cell => used.add(cell))
+    return { cells, sum: 5 }
+  })
+  if (!Array.isArray(overlays) || overlays.length !== 1 || !record(overlays[0]) ||
+    Object.keys(overlays[0]).length !== 8 ||
+    Object.keys(overlays[0]).some(key => !['center', 'width', 'height', 'stroke', 'text', 'fontSize', 'rounded', 'backgroundColor'].includes(key)) ||
+    !Array.isArray(overlays[0].center) || overlays[0].center.length !== 2 ||
+    overlays[0].center[0] !== 6.5 || overlays[0].center[1] !== 1 || overlays[0].width !== .35 ||
+    overlays[0].height !== .35 || overlays[0].stroke !== '#000000' || overlays[0].text !== 'X' ||
+    overlays[0].fontSize !== 14 || overlays[0].rounded !== true || overlays[0].backgroundColor !== '#FFFFFF') {
+    throw new Error('Detached Regions of Seven must keep its single X clue.')
+  }
+  const xPair: [number, number] = [6 * 7, 6 * 7 + 1]
+  const exceptionKeys = new Set<string>()
+  const except: [number, number][] = []
+  for (const cage of cages) for (let first = 0; first < cage.cells.length; first++) {
+    for (let second = first + 1; second < cage.cells.length; second++) {
+      const a = cage.cells[first], b = cage.cells[second]
+      if (!gridCellsShareEdge(a, b, 7)) continue
+      const pair: [number, number] = a < b ? [a, b] : [b, a]
+      const key = `${pair[0]}:${pair[1]}`
+      if (!exceptionKeys.has(key)) {
+        exceptionKeys.add(key)
+        except.push(pair)
+      }
+    }
+  }
+  const rawSolution = metadata.solution
+  if (typeof rawSolution !== 'string' || !/^[0-6]{49}$/.test(rawSolution)) {
+    throw new Error('Detached Regions of Seven has an invalid authored solution.')
+  }
+  const values = [...rawSolution].map(Number)
+  const hasDigitsOnce = (positions: readonly number[]) => new Set(positions.map(cell => values[cell])).size === 7
+  if (Array.from({ length: 7 }, (_, row) => Array.from({ length: 7 }, (_, column) => row * 7 + column)).some(row => !hasDigitsOnce(row)) ||
+    Array.from({ length: 7 }, (_, column) => Array.from({ length: 7 }, (_, row) => row * 7 + column)).some(column => !hasDigitsOnce(column)) ||
+    regions.some(region => !hasDigitsOnce(region)) || cages.some(cage => cage.cells.reduce((sum, cell) => sum + values[cell], 0) !== cage.sum) ||
+    values[xPair[0]] + values[xPair[1]] !== 10) {
+    throw new Error('Detached Regions of Seven’s authored solution conflicts with its rules.')
+  }
+  const exceptSet = new Set(except.map(([a, b]) => a * 49 + b))
+  for (let cell = 0; cell < 49; cell++) for (const other of [cell % 7 < 6 ? cell + 1 : -1, cell < 42 ? cell + 7 : -1]) {
+    if (other >= 0 && !exceptSet.has(cell * 49 + other) && values[cell] + values[other] === 5) {
+      throw new Error('Detached Regions of Seven’s authored solution conflicts with its negative V rule.')
+    }
+  }
+  const rules: SizedConstraintRule[] = [
+    { type: 'killer-cages', cages, allowRepeats: true },
+    { type: 'xv', ten: { pairs: [xPair], negative: true } },
+    { type: 'anti-sum', sum: 5, except },
+  ]
+  if (!isSizedRuleList(rules, grid)) throw new Error('Detached Regions of Seven has unsupported constraints.')
+  return {
+    givens: '0'.repeat(49), grid, sizedRules: rules,
+    title: 'Detached Regions of Seven', sizedAuthor: 'Md88keys',
+    authoredSolution: [...rawSolution].map(digit => String(Number(digit) + 1)).join(''),
+    authoredSolutionOnly: true,
+  }
+}
+
 export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportResult {
+  const detachedRegions = readDetachedRegionsOfSeven(data)
+  if (detachedRegions) return detachedRegions
   const doubledClues = readDoubleTheCluesSudokuPad(data)
   if (doubledClues) return doubledClues
   const sharedLittleKiller = readSharedLittleKillerSudokuPad(data)

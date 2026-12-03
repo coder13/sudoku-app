@@ -1885,6 +1885,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(8, &[41, 50])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -1894,6 +1895,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(12, &[27, 36, 45])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -1903,6 +1905,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(25, &[66, 67, 58, 59])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
         ],
@@ -2684,6 +2687,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                         cage(13, &[42, 43]),
                     ],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -2693,6 +2697,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(20, &[17, 26, 35, 44]), cage(24, &[53, 62, 71, 80])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -2707,6 +2712,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                         cage(9, &[17, 26]),
                     ],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
         ],

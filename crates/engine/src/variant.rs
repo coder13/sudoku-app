@@ -464,6 +464,9 @@ rules! {
         /// Require all cells to belong to a cage.
         #[cfg_attr(feature = "wasm-api", serde(default))]
         cover_grid: bool,
+        /// Allow digits to repeat within each cage.
+        #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+        allow_repeats: bool,
     }
     /// Derive distinct-digit Killer cages from a uniquely solved shading Nonogram.
     KillerNonogram => "killer-nonogram" {
@@ -988,6 +991,7 @@ impl VariantPuzzle {
             rules: vec![PuzzleRule::KillerCages {
                 cages,
                 cover_grid: true,
+                allow_repeats: false,
             }],
             ..Self::classic(givens)
         }

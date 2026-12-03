@@ -313,6 +313,7 @@ pub enum SizedConstraint {
     KillerCages {
         cages: Vec<crate::variant::KillerCage>,
         cover_grid: bool,
+        allow_repeats: bool,
     },
     RegionSum {
         cells: Vec<usize>,
@@ -355,6 +356,7 @@ pub enum SizedConstraint {
     },
     AntiSum {
         sum: u8,
+        except: Vec<[usize; 2]>,
     },
     RowColumnSum {
         pairs: Vec<[usize; 2]>,
@@ -887,10 +889,17 @@ impl SizedConstraintGrid {
                 SizedConstraint::KillerCages {
                     cages: authored,
                     cover_grid,
+                    allow_repeats,
                 } => {
                     cages.resize_with(index + 1, Vec::new);
                     for cage in authored {
-                        cages[index].push(Cage::compile(&layout, cage, &mut occupied)?);
+                        cages[index].push(Cage::compile(
+                            &layout,
+                            cage,
+                            &mut occupied,
+                            *allow_repeats,
+                            value_offset,
+                        )?);
                     }
                     if authored.is_empty()
                         || *cover_grid

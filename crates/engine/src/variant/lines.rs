@@ -484,6 +484,7 @@ mod ambiguous_line_tests {
                     ignored_cells: None,
                 }],
                 cover_grid: false,
+                allow_repeats: false,
             },
         ];
         let compiled = puzzle.compile().unwrap();

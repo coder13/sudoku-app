@@ -261,7 +261,7 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
         (rule.maximum === undefined || Number.isInteger(rule.maximum) &&
           rule.maximum >= rule.minimum && rule.maximum <= rule.cells.length)
     }
-    if (rule.type === 'killer-cages') return validSizedKillerRule(rule, size, occupiedCages)
+    if (rule.type === 'killer-cages') return validSizedKillerRule(rule, size, occupiedCages, gridValueOffset(grid))
     if (rule.type === 'quadruple') return validSizedQuadruple(rule, size)
     if (rule.type === 'nonogram') return validNonogramRule(rule, size)
     if (rule.type === 'skyscrapers') return validSizedSkyscrapersRule(rule, size)
@@ -291,8 +291,13 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       gridCellsShareEdge(rule.less, rule.greater, size)
     if (rule.type === 'anti-sum') {
       const valueOffset = gridValueOffset(grid)
-      return Object.keys(rule).length === 2 && Number.isInteger(rule.sum) &&
-        rule.sum >= 2 * (1 - valueOffset) && rule.sum <= 2 * (size - valueOffset)
+      return Object.keys(rule).every(key => ['type', 'sum', 'except'].includes(key)) && Number.isInteger(rule.sum) &&
+        rule.sum >= 2 * (1 - valueOffset) && rule.sum <= 2 * (size - valueOffset) &&
+        (rule.except === undefined || Array.isArray(rule.except) && rule.except.length <= 2 * size * (size - 1) &&
+          rule.except.every((pair: unknown) => Array.isArray(pair) && pair.length === 2 &&
+            pair.every(cell => Number.isInteger(cell) && cell >= 0 && cell < size ** 2) &&
+            pair[0] !== pair[1] && gridCellsShareEdge(pair[0], pair[1], size)) &&
+          new Set(rule.except.map(([a, b]: [number, number]) => Math.min(a, b) * size ** 2 + Math.max(a, b))).size === rule.except.length)
     }
     if (rule.type === 'row-column-sum') {
       return Object.keys(rule).every(key => key === 'type' || key === 'pairs' || key === 'requireUnmarked') &&
@@ -571,10 +576,11 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
       if (total(rule.cells) !== total(ends)) return
     } else if (rule.type === 'anti-sum') {
       const { size } = grid
+      const except = new Set(rule.except?.map(([a, b]) => Math.min(a, b) * size ** 2 + Math.max(a, b)) ?? [])
       for (let cell = 0; cell < size ** 2; cell++) {
         const value = digit(cell)
-        if (cell % size < size - 1 && value + digit(cell + 1) === rule.sum ||
-          cell < size * (size - 1) && value + digit(cell + size) === rule.sum) return
+        if (cell % size < size - 1 && !except.has(cell * size ** 2 + cell + 1) && value + digit(cell + 1) === rule.sum ||
+          cell < size * (size - 1) && !except.has(cell * size ** 2 + cell + size) && value + digit(cell + size) === rule.sum) return
       }
     } else if (rule.type === 'row-column-sum') {
       const { size } = grid
@@ -625,7 +631,7 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
   }
   if (nonogramState(rules, solution, grid.size)?.conflicts.size) return
   if (skyscrapersState(rules, solution, grid.size)?.conflicts.size) return
-  if (sizedKillerState(rules, solution, grid.size)?.conflicts.size || sizedQuadrupleState(rules, solution, grid.size)?.conflicts.size) return
+  if (sizedKillerState(rules, solution, grid.size, gridValueOffset(grid))?.conflicts.size || sizedQuadrupleState(rules, solution, grid.size)?.conflicts.size) return
   if (rules.some(rule => rule.type === 'kropki' || rule.type === 'labeled-dots')) {
     const { size } = grid
     for (let cell = 0; cell < size ** 2; cell++) {
@@ -646,7 +652,9 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
       clues.add('Each Little Killer clue shows the sum of the digits along its arrow. All question marks show the same total.')
     else if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
     else if (rule.type === 'extra-house') clues.add(`Place each digit from 1 to ${grid.size} once in each marked extra region.`)
-    else if (rule.type === 'killer-cages') clues.add('Digits in a cage add to its printed total and cannot repeat.')
+    else if (rule.type === 'killer-cages') clues.add(rule.allowRepeats
+      ? 'Digits in each cage add to its printed total. Repeats are allowed.'
+      : 'Digits in a cage add to its printed total and cannot repeat.')
     else if (rule.type === 'product-cage') clues.add(`The digits in each shaded product cage multiply to ${rule.product}. Repeats are allowed when other rules permit them.`)
     else if (rule.type === 'digit-count') {
       const corners = [0, grid.size - 1, grid.size * (grid.size - 1), grid.size ** 2 - 1].sort((a, b) => a - b)
@@ -675,7 +683,14 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
       clues.add('Across a horizontal diamond, the digits add to their row number. Across a vertical diamond, they add to their column number.')
       if (rule.requireUnmarked) clues.add('At least one edge without a diamond must also have digits that add to its row or column number.')
     }
-    else if (rule.type === 'anti-sum') clues.add(`Digits in cells that share an edge cannot add to ${rule.sum}.`)
+    else if (rule.type === 'anti-sum') {
+      const cages = rules.filter(candidate => candidate.type === 'killer-cages')
+      const sameCageExceptions = !!rule.except?.length && rule.except.every(([a, b]) =>
+        cages.some(candidate => candidate.cages.some(cage => cage.cells.includes(a) && cage.cells.includes(b))))
+      clues.add(rule.except?.length
+        ? `Digits in cells that share an edge cannot add to ${rule.sum}, except for ${sameCageExceptions ? 'pairs within the same cage' : 'the excepted pairs'}.`
+        : `Digits in cells that share an edge cannot add to ${rule.sum}.`)
+    }
     else if (rule.type === 'crust') clues.add('Each row and column forms part of one inferred region. Outside totals add digits up to the first region boundary; an edge count gives how many region boundaries the line crosses before its total ends.')
     else if (rule.type === 'chaos-construction') clues.add('In Chaos Construction: Seven, each connected region contains 1–6 once each. Two orthogonally adjacent cells belong to different regions exactly when their digits add to 7; otherwise they must share a region.')
     else if (rule.type === 'difference') clues.add('The number on each Difference marker gives the exact difference between its two digits.')
