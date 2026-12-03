@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import lzString from 'lz-string'
 import worker from '../cloudflare/pages/_worker.js'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { restoreSizedRuleGame } from '../src/sudoku/sized-rule-game.ts'
@@ -54,4 +55,20 @@ test('imports the published Mini Kropki SudokuPad puzzle', async ({ mock }) => {
     '/api/v1/import/sudokupad/mt0b2jsjl8',
     'https://sudokupad.app/api/puzzle/mt0b2jsjl8',
   ])
+})
+
+test('rejects the Mini Kropki export when a declared dot rule is missing', async () => {
+  const decoded = lzString.decompressFromBase64(fixture.code.slice(4))
+  assert.ok(decoded)
+  const puzzle = JSON.parse(decoded) as { ruleset: string; [key: string]: unknown }
+  const withoutBlackDotRule = puzzle.ruleset.replace(
+    'Cells separated by a black dot have a 1:2 ratio.',
+    '',
+  )
+  assert.notEqual(withoutBlackDotRule, puzzle.ruleset)
+
+  await assert.rejects(
+    detectPuzzle(JSON.stringify({ ...puzzle, ruleset: withoutBlackDotRule })),
+    /Kropki dots that do not match its ruleset/,
+  )
 })

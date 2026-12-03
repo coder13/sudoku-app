@@ -390,7 +390,7 @@ The importer matches each printed digit to its nearest circle and keeps one to f
 
 The published [Intro to Kropki Dots](https://sudokupad.app/mt0b2jsjl8) by Nash uses standard 2×2 boxes, three white dots, and three black dots. Its rules say not all dots are necessarily given, so the imported dots remain positive clues. The export includes an authored completion.
 
-The regression checks the raw `fpuz` export and the published SudokuPad Worker route. It verifies the six exact dot pairs, 4×4 grid, and authored solution.
+The importer recognizes the source's base-grid wording and its note that not all dots are necessarily given, so the dots remain positive clues. The regression checks the raw `fpuz` export and the published SudokuPad Worker route. It verifies the six exact dot pairs, 4×4 grid, and authored solution.
 
 ## 5×5 F-Puzzles Quadruple, Kropki, and inequality
 

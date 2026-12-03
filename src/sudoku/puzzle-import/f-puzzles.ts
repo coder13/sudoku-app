@@ -61,7 +61,7 @@ const FP_KROPKI_BLACK = [
   /across a black dot, one digit is double the other\.?/ig,
   /(?:digits|cells) on (?:a )?black dots? (?:are|must be) in (?:a )?(?:1:2|2:1)(?: ratio)?\.?/ig,
 ]
-const FP_KROPKI_NOT_ALL_GIVEN = /not all (?:possible )?(?:white and black )?dots are given\.?|there is no negative constraint,\s*<<but>>\s*the total number of dots would be \d+ if all possible dots were given\.?/ig
+const FP_KROPKI_NOT_ALL_GIVEN = /not all (?:possible )?(?:white and black )?dots are (?:necessarily )?given\.?|there is no negative constraint,\s*<<but>>\s*the total number of dots would be \d+ if all possible dots were given\.?/ig
 const FP_KROPKI_ALL_GIVEN = /all (?:possible )?(?:white and black )?dots are given\.?/ig
 const FP_ROW_COLUMN_SUM = /^Diamond-Sum: Digits in cells horizontally connected by a diamond sum to their row index\. Digits in cells vertically connected by a diamond sum to their column index\.(?: (Not all diamonds are given\.))?$/i
 const FP_NINE_BASE = /^(?:normal|standard)(?: 9\s*[×x]\s*9)? sudoku rules apply(?:,\s*place the digits 1-9 in each row, column, and box)?[.!]?\s*/i
@@ -347,6 +347,7 @@ function fpMiniRuleset(value: unknown) {
   if (typeof value !== 'string') return
   const text = value.trim()
   const base = /^(?:Sudoku:\s*)?(?:normal|standard) sudoku rules apply:\s*place the digits? 1[-–]4 once each in every row, column, and 2\s*[×x]\s*2 box\.?\s*/i.exec(text) ??
+    /^(?:Sudoku:\s*)?(?:normal|standard) sudoku rules apply[.!]\s*The digits? 1 (?:to|through) 4 must be placed in each row, column,? and 2\s*[×x]\s*2 box without repetition\.\s*/i.exec(text) ??
     /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*Place the digits? 1[-–]4 in every row, column, and box\.?\s*/i.exec(text) ??
     /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
     /^(?:each|every) row,?\s*column,?\s*and\s*2\s*[×x]\s*2 box contains the digits? 1 (?:to|through) 4 once each\.\s*/i.exec(text) ??
