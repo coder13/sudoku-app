@@ -8,7 +8,11 @@ const fixture = (size: number) => readFileSync(
   'utf8',
 ).trim()
 
-const sources = [
+type Source = {
+  size: number; code: string; id?: string; regions: number[][]; white: number[][]; black: number[][]
+}
+
+const sources: Source[] = [
   {
     size: 3,
     code: fixture(3),
