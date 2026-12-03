@@ -12,7 +12,7 @@ export const FP_CODE = /^fpuz(?:zles)?/i
 const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
-const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple', 'xv'])
+const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple', 'xv', 'line'])
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic',
   'line', 'minimum', 'maximum', 'xv', 'negative'])
@@ -97,7 +97,8 @@ const FP_EIGHT_KILLER_RULE = /Digits in (?:the )?cages? (?:must )?sum to (?:the 
 const FP_EIGHT_COSMETIC_THERMO_RULE = /The colou?red thermos? are strictly for cosmetic purposes,? and do not affect the puzzle[!.]?/ig
 const FP_EIGHT_DISJOINT_GROUPS_RULE = /Disjoint Groups:\s*Cells that appear in the same position relative to their default regions must not contain the same number\.?/ig
 const FP_MINI_THERMOMETER_RULE = /Thermometers?:\s*Digits along a thermometer must strictly increase from the bulb end\.?/ig
-const FP_MINI_ARROW_RULE = /Arrows?:\s*Digits along an arrow sum to the number in the attached circle\.?\s*(?:Digits may repeat on an arrow if allowed by other rules\.?)?/ig
+const FP_MINI_ARROW_RULE = /(?:Arrows?:\s*Digits along an arrow sum to the number in the attached circle\.?\s*(?:Digits may repeat on an arrow if allowed by other rules\.?)?|Arrow:\s*the digit in a circle equals the sum of the digits along its attached arrow\.?)/ig
+const FP_MINI_WHISPERS_RULE = /Whisper:\s*adjacent digits along a green line differ by at least (\d+)\.?/ig
 const FP_MINI_QUADRUPLE_RULE = /Digits in the circle clues must appear at least once in the surrounding four cells\.?/ig
 const FP_MINI_XV_RULE = /Digits separated by a V sum to 5\.?\s*(?:Not all V clues are necessarily given\.?)?/ig
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
@@ -334,11 +335,12 @@ function fpMiniRuleset(value: unknown) {
   if (value === undefined || value === null || value === '') {
     const standard = fpStandardRuleset(value, MINI_GRID.size)
     return standard && { ...standard, killerDeclared: false, thermometersDeclared: false, arrowsDeclared: false,
-      quadruplesDeclared: false, xvDeclared: false }
+      whispersDeclared: false, quadruplesDeclared: false, xvDeclared: false }
   }
   if (typeof value !== 'string') return
   const text = value.trim()
-  const base = /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*Place the digits? 1[-–]4 in every row, column, and box\.?\s*/i.exec(text) ??
+  const base = /^(?:Sudoku:\s*)?(?:normal|standard) sudoku rules apply:\s*place the digits? 1[-–]4 once each in every row, column, and 2\s*[×x]\s*2 box\.?\s*/i.exec(text) ??
+    /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*Place the digits? 1[-–]4 in every row, column, and box\.?\s*/i.exec(text) ??
     /^(?:Sudoku:\s*)?(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply:\s*The digits 1 through 4 appear in every row, column, and 2x2 box\.\s*/i.exec(text) ??
     /^(?:each|every) row,?\s*column,?\s*and\s*2\s*[×x]\s*2 box contains the digits? 1 (?:to|through) 4 once each\.\s*/i.exec(text) ??
     /^(?:Sudoku:\s*)?(?:normal|standard)(?: 4\s*[×x]\s*4)? sudoku rules apply[.!]?(?:\s+|$)/i.exec(text)
@@ -350,15 +352,47 @@ function fpMiniRuleset(value: unknown) {
   remainder = remainder.replace(/Cages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.?/ig, ' ')
   const thermometerDeclarations = remainder.match(FP_MINI_THERMOMETER_RULE) ?? []
   const arrowDeclarations = remainder.match(FP_MINI_ARROW_RULE) ?? []
+  const whispersDeclarations = Array.from(remainder.matchAll(FP_MINI_WHISPERS_RULE), match => Number(match[1]))
   const quadrupleDeclarations = [...(remainder.match(FP_NINE_QUADRUPLE_RULE) ?? []), ...(remainder.match(FP_MINI_QUADRUPLE_RULE) ?? [])]
   const xvDeclarations = remainder.match(FP_MINI_XV_RULE) ?? []
-  if (thermometerDeclarations.length > 1 || arrowDeclarations.length > 1 || quadrupleDeclarations.length > 1 || xvDeclarations.length > 1) return
+  if (thermometerDeclarations.length > 1 || arrowDeclarations.length > 1 || whispersDeclarations.length > 1 ||
+    whispersDeclarations.some(difference => difference < 1 || difference > 3) || quadrupleDeclarations.length > 1 || xvDeclarations.length > 1) return
   remainder = remainder.replace(FP_MINI_THERMOMETER_RULE, ' ').replace(FP_MINI_ARROW_RULE, ' ')
+    .replace(FP_MINI_WHISPERS_RULE, ' ')
     .replace(FP_NINE_QUADRUPLE_RULE, ' ').replace(FP_MINI_QUADRUPLE_RULE, ' ').replace(FP_MINI_XV_RULE, ' ')
   const standard = fpStandardRuleset(`Standard 4x4 sudoku rules apply. ${remainder}`, MINI_GRID.size)
   return standard && { ...standard, killerDeclared,
     thermometersDeclared: thermometerDeclarations.length === 1, arrowsDeclared: arrowDeclarations.length === 1,
+    whispersDeclared: whispersDeclarations.length === 1, whispersMinDifference: whispersDeclarations[0],
     quadruplesDeclared: quadrupleDeclarations.length === 1, xvDeclared: xvDeclarations.length === 1 }
+}
+
+function fpMiniWhispers(value: unknown, minDifference: number | undefined): Extract<VariantRule, { type: 'whispers' }>[] {
+  if (!hasData(value)) return []
+  if (minDifference === undefined || !Number.isInteger(minDifference) || minDifference < 1 || minDifference > 3) {
+    throw new Error('This Mini f-puzzles export has Whisper lines that do not match its ruleset.')
+  }
+  if (!Array.isArray(value) || value.length > 128) throw new Error('This Mini f-puzzles export has invalid Whisper lines.')
+  const rules: Extract<VariantRule, { type: 'whispers' }>[] = []
+  for (const overlay of value) {
+    if (!record(overlay) || Object.keys(overlay).some(key => !['lines', 'outlineC', 'width'].includes(key)) ||
+      typeof overlay.outlineC !== 'string' || overlay.outlineC.toLowerCase() !== '#67e067' || overlay.width !== 0.25 ||
+      !Array.isArray(overlay.lines) || !overlay.lines.length || overlay.lines.length > 128 - rules.length) {
+      throw new Error('This Mini f-puzzles export has unsupported Whisper line styling.')
+    }
+    for (const path of overlay.lines) {
+      if (!Array.isArray(path) || path.length < 2 || path.length > 16) {
+        throw new Error('This Mini f-puzzles export has an invalid Whisper path.')
+      }
+      const cells = path.map(cell => fpCellIndex(cell, MINI_GRID.size))
+      if (new Set(cells).size !== cells.length || cells.some((cell, index) => index > 0 &&
+        Math.max(Math.abs(Math.floor(cell / 4) - Math.floor(cells[index - 1] / 4)), Math.abs(cell % 4 - cells[index - 1] % 4)) !== 1)) {
+        throw new Error('This Mini f-puzzles export has an invalid Whisper path.')
+      }
+      rules.push({ type: 'whispers', cells, minDifference })
+    }
+  }
+  return rules
 }
 
 function fpMiniXV(value: unknown, size: number): Extract<VariantRule, { type: 'xv' }>[] {
@@ -1873,18 +1907,22 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     }
     const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer') : []
     const arrows = fpJigsawArrows(data.arrow, size)
+    const whisperDifference = simpleSourceRules && 'whispersMinDifference' in simpleSourceRules
+      ? simpleSourceRules.whispersMinDifference : undefined
+    const whispers = fpMiniWhispers(data.line, whisperDifference)
     const quadruples = fpJigsawQuadruples(data.quadruple, size)
     const xvRules = fpMiniXV(data.xv, size)
     if (!simpleSourceRules || !('arrowsDeclared' in simpleSourceRules) ||
       simpleSourceRules.thermometersDeclared !== (thermometerPaths.length > 0) ||
       simpleSourceRules.arrowsDeclared !== (arrows.length > 0) ||
+      !('whispersDeclared' in simpleSourceRules) || simpleSourceRules.whispersDeclared !== (whispers.length > 0) ||
       simpleSourceRules.quadruplesDeclared !== (quadruples.length > 0) ||
       simpleSourceRules.xvDeclared !== (xvRules.length > 0)) {
       throw new Error('This f-puzzles export has rules that do not match its Mini grid clues.')
     }
     const parity = requireParityMetadata(data, size, simpleSourceRules ?? { oddDeclared: false, evenDeclared: false })
     const rules = [...fpCloneRules(data, size), ...fpSizedBooleanRules(data, size, 2, 2), ...parity.rules,
-      ...fpDotRules(data, size, simpleSourceRules),
+      ...fpDotRules(data, size, simpleSourceRules), ...whispers,
       ...thermometerPaths.map(cells => ({ type: 'thermometer' as const, cells })), ...arrows, ...quadruples, ...xvRules,
       ...fpSizedKillerCages(data, size)]
     if (rules.length && !isSizedRuleList(rules, MINI_GRID)) throw new Error('This 4 × 4 f-puzzles grid has invalid rules.')

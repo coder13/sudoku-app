@@ -119,6 +119,16 @@ const miniQuadVSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-mi
     xv: Array<{ cells: [string, string]; value: string }>
   }
 }
+const miniArrowWhisperSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-mini-arrow-whisper.json', import.meta.url), 'utf8')) as {
+  source: string; sudokuPadSource: string; title: string; author: string; code: string
+  puzzle: {
+    size: number; title: string; author: string; ruleset: string
+    grid: Array<Array<Record<string, unknown>>>
+    line: Array<{ lines: string[][]; outlineC: string; width: number }>
+    arrow: Array<{ cells: string[]; lines: string[][] }>
+    solution: number[]
+  }
+}
 
 test('detects existing formats and compact Classic links', async () => {
   const inputs = [
@@ -309,6 +319,55 @@ test('published Mini Quad V preserves Quadruple and V clues through every import
   const missingRule = structuredClone(puzzle)
   missingRule.ruleset = missingRule.ruleset.replace(/Digits separated by a V[^\n]*/, '')
   await assert.rejects(detectPuzzle(JSON.stringify(missingRule)), /rules that do not match its Mini grid clues/)
+})
+
+test('published Mini Arrow Whisper imports its green line and both arrows through every route', async () => {
+  const source = miniArrowWhisperSource
+  const puzzle = source.puzzle
+  assert.match(source.source, /reddit\.com\/r\/sudoku\/comments\/1u3m2fl/)
+  assert.match(source.sudokuPadSource, /^https:\/\/sudokupad\.app\/fpuz/)
+  assert.equal(source.title, puzzle.title)
+  assert.equal(source.author, puzzle.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(source.code)!), puzzle)
+
+  const solution = puzzle.solution.join('')
+  const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
+    [JSON.stringify(puzzle), 'f-puzzles'],
+    [source.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(source.code)}`, 'f-puzzles'],
+    [source.sudokuPadSource, 'SudokuPad'],
+  ]
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.title, source.title)
+    assert.equal(imported.sizedAuthor, source.author)
+    assert.equal(imported.givens, '0'.repeat(16))
+    assert.deepEqual(imported.grid, MINI_GRID)
+    assert.equal(imported.authoredSolution, solution)
+    assert.deepEqual(imported.sizedRules, [
+      { type: 'whispers', cells: [11, 6, 5, 9], minDifference: 2 },
+      { type: 'arrow', circle: 5, cells: [10] },
+      { type: 'arrow', circle: 13, cells: [14, 9] },
+    ])
+    assert.ok(restoreSizedRuleGame({ rules: imported.sizedRules!, solution }, MINI_GRID, imported.givens))
+  }
+
+  const missingLine = structuredClone(puzzle)
+  missingLine.line = []
+  await assert.rejects(detectPuzzle(JSON.stringify(missingLine)), /rules that do not match its Mini grid clues/)
+
+  const missingRule = structuredClone(puzzle)
+  missingRule.ruleset = missingRule.ruleset.replace(/\nWhisper:[^\n]*/, '')
+  await assert.rejects(detectPuzzle(JSON.stringify(missingRule)), /Whisper lines that do not match its ruleset/)
+
+  const invalidStyle = structuredClone(puzzle)
+  invalidStyle.line[0].outlineC = '#00ff00'
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidStyle)), /unsupported Whisper line styling/)
+
+  const invalidPath = structuredClone(puzzle)
+  invalidPath.line[0].lines[0] = ['R1C1', 'R4C4']
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidPath)), /invalid Whisper path/)
 })
 
 test('imports fixed 4 × 4 Jigsaw regions from Coach and f-puzzles while retaining Mini Sudoku', async () => {

@@ -395,6 +395,12 @@ The published [Morning snack](https://logic-masters.de/Raetselportal/Raetsel/zei
 
 The importer recognizes the repeat allowance and checks both arrow sums against the completion. The regression imports the published link through the Worker and checks the 2×2 grid, both ordered shafts, and both totals. [SudokuPad source](https://sudokupad.app/0huzg1afm9)
 
+## Mini 4×4 SudokuPad Arrow Whisper
+
+The published [arrow-whisper June 12th 2026](https://sudokupad.app/fpuzN4IgzglgXgpiBcAWANCA5gJwgEwQbT1AxjQgHsA7BABgF9kiTyr46GRjTKEBGexriz4BdZIQ5NurfhME0ZnZrwWShtUeMVSATCrnxd7LSwDMepfDMaBFwzZ3mpZo6oRXRIAC4RPAGzjwIACGGBhkAO4AtOEAFhBgAA4wGAAEAFIArhQwKTzanjEp2tTaAGwgqEEZBWQYCCAx2AkVHBn%2BYDCe9QBytQC2Qb4pYBnYZADWGSkYbTBgKUEJCb4AnvApy0EAxjkFOdgQpJ7zPIDIBIgplDspMNuFEBQ3AG7JK9MRyClbZL4ZfRSfIIUbBFADr2hSACMyAAPAB0AB0KABBUIRdZ7FIHI4pB4LL4QDBbfw3ACOGUG80xIz6lwAZilMdifPNBpQ0LjjgtPJ47jAQSEwuFERQAOpxRLJdZBbAAK22MAonixhxZC187PxmBgipSvge%2BwgdLpyShbyCyv8QTAyu0cJaYB%2B1QseB4yG0yBMyBQXpQbo9HrdPu9nvdyB4Hn12XwoCjc3weBAACUTABhRAtJPaVMmTPZ7SZtMF4QeMjVOOp%2BoAYlKAHYAKLUOstcI4Ao0OHaACs6kqaPCMZAO18vjA%2BGT%2BZAkYNY%2FgBAnqYLqBTOanwhkw9H46TiEXU9Qcdn853e%2BXu9zy6La%2FUtCAA%3D%3D) combines two Arrow shafts with a green Whisper line whose neighboring digits differ by at least 2.
+
+The Mini importer keeps the exact line path and both arrow shafts, checks the published completion against all three rules, and rejects missing rule text or unsupported line styling. The regression covers raw JSON, compressed F-Puzzles code, the F-Puzzles `?load=` route, and the SudokuPad link.
+
 ## Mini 4×4 SudokuPad 4x4 slow sudoku
 
 The published [4x4 slow sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000GAZ) by kierownik has one given, six slow thermometers, and an authored completion. Its rule text says digits 1–4 appear at least once in every row and column, and the export includes four 2×2 boxes. Two bulb cells each start a pair of thermometers.
