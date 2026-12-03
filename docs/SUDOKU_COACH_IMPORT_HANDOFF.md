@@ -271,9 +271,11 @@ only when the export omits authored meaning or an identity such as its title.
 - F-Puzzles Odd and Even markers import on the supported grid sizes. A
   published 6×6 Even Arrow puzzle now covers a mixed rule layout. Other
   cross-size combinations still need source coverage.
-- F-Puzzles Quadruple has published source coverage on 9×9. A native 6×6
-  SudokuPad source now covers the rule with shaded no-repeat regions and Kropki
-  dots. Other grid sizes and combinations still need source coverage.
+- F-Puzzles Quadruple has published source coverage on 9×9 and 5×5. The 5×5
+  source combines two Quadruples with six positive Kropki dots and an inequality.
+  Native 6×6 SudokuPad sources cover shaded no-repeat regions with Kropki dots,
+  plus a regular grid with Parity Line and Thermometers. Other sizes and
+  combinations still need source coverage.
 - F-Puzzles Killer cages have source coverage on Mini 4×4, regular 6×6, and
   standard 9×9. A published 9×9 Anti-Knight Killer source now covers their
   combination. Other sizes and mixed-rule combinations still need source
@@ -347,6 +349,12 @@ The import reads the author's prose rules and checks them against the one given 
 The published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) by Rail Man uses regular 2×3 boxes, five Quadruple circles, one red Parity Line, and two Thermometers. Four circles show three digits; the fifth shows four. The parity path contains diagonal steps. SudokuPad publishes the puzzle at [jy5ta2n8p9](https://sudokupad.app/jy5ta2n8p9).
 
 The importer matches each printed digit to its nearest circle and keeps one to four digits per clue. It accepts diagonal steps on Parity Lines and recognizes this source's rules text. The published-link test verifies every rule and the authored solution, then checks save/reload and shared export.
+
+## 5×5 F-Puzzles Quadruple, Kropki, and inequality
+
+The published [Yes it Does. This Does with 20](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000651) by tsc is available on F-Puzzles as [yjp9zvv7](https://f-puzzles.com/?id=yjp9zvv7). Its 5×5 grid has five row regions, two Quadruple clues, six positive white Kropki dots, and one vertical inequality. The rules state that unmarked dots have no negative meaning.
+
+The fixture preserves the compressed export. Tests cover the direct code, the F-Puzzles `?load=` route, and the published `?id=` route through the Worker and TinyURL preview. They check the clue geometry and rules text, and reject missing or misdirected inequality clues. The source has no authored completion.
 
 ## Mini SudokuPad German Whispers and Kropki
 
