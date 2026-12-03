@@ -1836,3 +1836,7 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 ## Irregular Kropki pack
 
 The five `sudokupad-irregular-kropki-*.fpuz` fixtures preserve [Aspartagcus’s published pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?code=2022&id=000832&loesung=L%C3%B6sungscode+absenden&print=true&submit_loesung=L%C3%B6sungscode+absenden). The tests import its 3 × 3 through 5 × 5 direct links and its 6 × 6 and 7 × 7 SudokuPad links. They check each region and both dot layers.
+
+## 7×7 SudokuPad Whisper Killer No7
+
+`sudokupad-whisper-killer-no7.fpuz` preserves Tinker Troy’s [Whisper Killer No7](https://sudokupad.app/vis5st1q5m). It has seven irregular regions, two Killer cages, three Whispers, an odd circle, and the No7 rule. The test checks JSON, compressed codes, F-Puzzles links, SudokuPad F-Puzzles links, the published link, and the authored solution.
