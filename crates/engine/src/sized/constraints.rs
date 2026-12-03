@@ -10,6 +10,7 @@ mod killer;
 mod line_assignments;
 mod linked_double_arrow;
 mod little_killer;
+mod nabner;
 mod nonogram;
 mod pairs;
 mod quadruple;
@@ -42,6 +43,7 @@ pub use self::line_assignments::SizedLineType;
 use self::linked_double_arrow::LinkedDoubleArrow;
 pub use self::linked_double_arrow::SizedSumEnd;
 use self::little_killer::LittleKiller;
+use self::nabner::NabnerLine;
 
 fn product_cage_support(
     cells: &[usize],
@@ -325,6 +327,9 @@ pub enum SizedConstraint {
     Renban {
         cells: Vec<usize>,
     },
+    Nabner {
+        cells: Vec<usize>,
+    },
     Kropki {
         consecutive: MarkedPairs,
         ratio_two: MarkedPairs,
@@ -559,6 +564,7 @@ pub struct SizedConstraintGrid {
     thermometers: Vec<(Vec<usize>, bool)>,
     between_lines: Vec<Vec<usize>>,
     renbans: Vec<Vec<usize>>,
+    nabner_lines: Vec<Option<NabnerLine>>,
     arrows: Vec<Option<Arrow>>,
     double_arrows: Vec<Option<DoubleArrow>>,
     region_sums: Vec<Option<RegionSum>>,
@@ -696,6 +702,7 @@ impl SizedConstraintGrid {
         let mut row_equations = Vec::new();
         let mut fractional_regions = Vec::new();
         let mut little_killers = Vec::new();
+        let mut nabner_lines = Vec::new();
         let mut row_equation_tables = RowEquationTables::default();
         let mut row_column_sums = Vec::new();
         let mut sandwiches = Vec::new();
@@ -995,6 +1002,10 @@ impl SizedConstraintGrid {
                     }
                     renbans.push(cells.clone());
                 }
+                SizedConstraint::Nabner { cells } => {
+                    nabner_lines.resize_with(index + 1, || None);
+                    nabner_lines[index] = Some(NabnerLine::compile(size, cells)?);
+                }
                 SizedConstraint::GlobalEntropy { groups } => {
                     let groups = entropy_group_masks(size, groups)?;
                     let mut windows = Vec::new();
@@ -1118,6 +1129,7 @@ impl SizedConstraintGrid {
             thermometers,
             between_lines,
             renbans,
+            nabner_lines,
             arrows,
             double_arrows,
             region_sums,
@@ -1293,6 +1305,13 @@ impl SizedConstraintGrid {
             }
             for cells in &self.renbans {
                 for (&cell, &mask) in cells.iter().zip(&self.renban_masks(cells, candidates)) {
+                    changed |= candidates[cell] != mask;
+                    candidates[cell] = mask;
+                }
+            }
+            for line in self.nabner_lines.iter().flatten() {
+                let Some(support) = line.support(candidates) else { return false };
+                for (&cell, mask) in line.cells.iter().zip(support) {
                     changed |= candidates[cell] != mask;
                     candidates[cell] = mask;
                 }
@@ -1967,6 +1986,12 @@ impl SizedConstraintGrid {
                         eliminations_for(cell, candidates[cell] & !mask, &mut actions);
                     }
                 }
+                SizedConstraint::Nabner { cells } => {
+                    let support = self.nabner_lines[rule].as_ref()?.support(&domains)?;
+                    for (&cell, mask) in cells.iter().zip(support) {
+                        eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                    }
+                }
                 SizedConstraint::GlobalEntropy { .. } => {
                     let (groups, windows) = self.global_entropy[rule].as_ref()?;
                     for cells in windows {
@@ -2525,6 +2550,9 @@ impl SizedConstraintGrid {
                 SizedConstraint::Renban { cells } => {
                     self.renban_masks(cells, &domains)[..cells.len()].contains(&0)
                 }
+                SizedConstraint::Nabner { .. } => {
+                    self.nabner_lines[rule].as_ref()?.support(&domains).is_none()
+                }
                 SizedConstraint::GlobalEntropy { .. } => {
                     let (groups, windows) = self.global_entropy[rule].as_ref()?;
                     windows.iter().any(|cells| {
@@ -2757,6 +2785,7 @@ impl SizedConstraintGrid {
                     || (u16::BITS - used.leading_zeros() - used.trailing_zeros()) as usize
                         <= cells.len()
             })
+            && self.nabner_lines.iter().flatten().all(|line| line.permits(digits))
             && self
                 .arrows
                 .iter()
