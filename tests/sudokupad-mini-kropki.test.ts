@@ -22,8 +22,8 @@ const expectedRules = [{
   ratioTwo: { pairs: [[12, 8], [8, 9], [6, 5]] },
 }]
 
-function assertImported(imported: Awaited<ReturnType<typeof detectPuzzle>>) {
-  assert.equal(imported.format, 'SudokuPad')
+function assertImported(imported: Awaited<ReturnType<typeof detectPuzzle>>, format: 'SudokuPad' | 'f-puzzles' = 'SudokuPad') {
+  assert.equal(imported.format, format)
   assert.equal(imported.title, fixture.title)
   assert.equal(imported.sizedAuthor, fixture.author)
   assert.equal(imported.givens, '0'.repeat(16))
@@ -40,7 +40,7 @@ function assertImported(imported: Awaited<ReturnType<typeof detectPuzzle>>) {
 
 test('imports the published Mini Kropki SudokuPad puzzle', async ({ mock }) => {
   assert.match(fixture.sudokuPadSource, /sudokupad\.app\/mt0b2jsjl8/)
-  assertImported(await detectPuzzle(fixture.code))
+  assertImported(await detectPuzzle(fixture.code), 'f-puzzles')
 
   const requests: string[] = []
   mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
