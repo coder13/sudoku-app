@@ -2,12 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import lzString from 'lz-string'
-import { conflictsOf } from '../src/sudoku/game.ts'
+import { conflictsOf, enter, makeGame, redo, undo } from '../src/sudoku/game.ts'
 import { runEngine } from '../src/sudoku/engine.ts'
 import { sizedDigitExclusions } from '../src/sudoku/grid.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import { prepareSharedPuzzle } from '../src/sudoku/puzzle-preview.ts'
+import { publishSharedPuzzle } from '../src/sudoku/puzzle-sharing.ts'
 import { isSizedRuleList, sizedRulePosition, verifySizedRulePuzzle } from '../src/sudoku/sized-rule-game.ts'
 import { sizedRuleHintChoices, sizedRuleSolutionTrace } from '../src/sudoku/sized-rule-play.ts'
+import { readGame } from '../src/sudoku/storage.ts'
+import { syncDatabase } from './helpers/sync-database.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
 
 const { url, code } = JSON.parse(readFileSync(new URL('./fixtures/sized-nabner.json', import.meta.url), 'utf8'))
@@ -19,33 +23,50 @@ const encode = (data: object) => 'fpuz' + lzString.compressToBase64(JSON.stringi
 useWasmWorker()
 
 test('the published Nabner SudokuPad link imports every gold line and solves with the full rule', async ({ mock }) => {
-  const fetch = mock.method(globalThis, 'fetch', async () => Response.json({ code }))
-  const imported = await detectPuzzle(url)
-  mock.restoreAll()
+  const { sqlite, fetcher } = syncDatabase()
+  try {
+    const fetch = mock.method(globalThis, 'fetch', async () => Response.json({ code }))
+    const imported = await detectPuzzle(url)
+    mock.restoreAll()
 
-  assert.equal(fetch.mock.calls[0].arguments[0], '/api/v1/import/sudokupad/dtjn17n3so')
-  assert.equal(imported.title, "Nabner's Journeyman")
-  assert.equal(imported.sizedAuthor, 'Dicalfalous')
-  assert.equal(imported.authoredSolution, answer)
-  assert.equal(imported.givens, '000004000060000500000000000000200000')
-  assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
-  assert.deepEqual(imported.sizedRules, paths.map(cells => ({ type: 'nabner', cells, color: '#C9C883' })))
+    assert.equal(fetch.mock.calls[0].arguments[0], '/api/v1/import/sudokupad/dtjn17n3so')
+    assert.equal(imported.title, "Nabner's Journeyman")
+    assert.equal(imported.sizedAuthor, 'Dicalfalous')
+    assert.equal(imported.authoredSolution, answer)
+    assert.equal(imported.givens, '000004000060000500000000000000200000')
+    assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+    assert.deepEqual(imported.sizedRules, paths.map(cells => ({ type: 'nabner', cells, color: '#C9C883' })))
 
-  const { grid, givens, sizedRules: rules } = imported
-  assert.ok(grid && rules)
-  assert.equal(isSizedRuleList(rules, grid), true)
-  const puzzle = await verifySizedRulePuzzle({ grid, givens, rules })
-  assert.equal(puzzle.solution, answer)
-  assert.equal(await runEngine({ type: 'sized-variant', operation: 'analyze', position: sizedRulePosition(grid, { rules }, givens) }), 'unique')
-  assert.equal(sizedDigitExclusions(rules, 30, 18, 2, 6), 0b111)
-  assert.equal(conflictsOf(givens.slice(0, 18) + '3' + givens.slice(19), undefined, grid, rules).has(30), true)
-  assert.equal(conflictsOf(givens.slice(0, 18) + '4' + givens.slice(19), undefined, grid, rules).size, 0)
+    const { grid, givens, sizedRules: rules } = imported
+    assert.ok(grid && rules)
+    assert.equal(isSizedRuleList(rules, grid), true)
+    const puzzle = await verifySizedRulePuzzle({ grid, givens, rules })
+    assert.equal(puzzle.solution, answer)
+    assert.equal(await runEngine({ type: 'sized-variant', operation: 'analyze', position: sizedRulePosition(grid, { rules }, givens) }), 'unique')
+    assert.equal(sizedDigitExclusions(rules, 30, 18, 2, 6), 0b111)
+    assert.equal(conflictsOf(givens.slice(0, 18) + '3' + givens.slice(19), undefined, grid, rules).has(30), true)
+    assert.equal(conflictsOf(givens.slice(0, 18) + '4' + givens.slice(19), undefined, grid, rules).size, 0)
 
-  const hints = await sizedRuleHintChoices(puzzle, grid, givens)
-  assert.ok(hints?.choices.some(choice => choice.technique === 'sized-nabner'))
-  const trace = await sizedRuleSolutionTrace(puzzle, grid, givens)
-  assert.equal(trace.status, 'solved')
-  assert.equal(trace.board, answer)
+    const hints = await sizedRuleHintChoices(puzzle, grid, givens)
+    assert.ok(hints?.choices.some(choice => choice.technique === 'sized-nabner'))
+    const trace = await sizedRuleSolutionTrace(puzzle, grid, givens)
+    assert.equal(trace.status, 'solved')
+    assert.equal(trace.board, answer)
+
+    const game = { ...makeGame('nabner-journeyman', imported.title ?? '', givens, 'imported', 0, grid), sized: puzzle }
+    const progressed = enter(game, [18], 'value', 4)
+    assert.equal(undo(progressed).position.entries, game.position.entries)
+    assert.equal(redo(undo(progressed)).position.entries, progressed.position.entries)
+    assert.deepEqual(readGame(progressed.id, JSON.stringify(progressed))?.sized, puzzle)
+
+    mock.method(globalThis, 'fetch', (path: string | URL | Request, options?: RequestInit) =>
+      fetcher(new URL(String(path), 'https://sudoku.test').href, options))
+    const shared = await prepareSharedPuzzle(await publishSharedPuzzle(progressed), [], new AbortController().signal)
+    assert.deepEqual(shared.game.sized, puzzle)
+  } finally {
+    mock.restoreAll()
+    sqlite.close()
+  }
 })
 
 test('a 6 × 6 source can combine Nabner lines with black Kropki dots', async () => {
