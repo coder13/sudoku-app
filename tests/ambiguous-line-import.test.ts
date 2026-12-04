@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import worker from '../cloudflare/pages/_worker.js'
 import { enter } from '../src/sudoku/game.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { prepareDetectedPuzzle, prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
@@ -110,10 +111,14 @@ test('imports the archived Group Theory export and keeps its three rule choices 
 
 test('imports the current Group Theory puzzle at its reused SudokuPad link', async ({ mock }) => {
   const requests: string[] = []
-  mock.method(globalThis, 'fetch', async (path: string) => {
-    requests.push(path)
-    assert.equal(path, '/api/v1/import/sudokupad/dwa3x2ld09')
-    return Response.json({ code: groupTheoryCode })
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (url === '/api/v1/import/sudokupad/dwa3x2ld09') {
+      return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), options), {}, {})
+    }
+    if (url === 'https://sudokupad.app/api/puzzle/dwa3x2ld09') return new Response(groupTheoryCode)
+    return new Response('Not found.', { status: 404 })
   })
 
   const linked = await detectPuzzle('https://sudokupad.app/dwa3x2ld09')
@@ -122,5 +127,8 @@ test('imports the current Group Theory puzzle at its reused SudokuPad link', asy
   assert.equal(linked.title, 'Photocopied Series #4: Group Theory')
   assert.equal(linked.authoredSolution, groupTheorySolution)
   assert.deepEqual(linked.variant, archived.variant)
-  assert.deepEqual(requests, ['/api/v1/import/sudokupad/dwa3x2ld09'])
+  assert.deepEqual(requests, [
+    '/api/v1/import/sudokupad/dwa3x2ld09',
+    'https://sudokupad.app/api/puzzle/dwa3x2ld09',
+  ])
 })
