@@ -241,9 +241,12 @@ test('legacy SCv4 Romeo and Juliet opens through its Sudoku Coach short link', a
     assert.equal(linked.title, source.title)
     assert.ok(linked.variant)
     assert.deepEqual(linked.variant.puzzle, pasted.variant?.puzzle)
-    assert.equal(linked.variant.solution, source.solution)
     assert.deepEqual(linked.givenCellColors, pasted.givenCellColors)
-    assertVariantCompletion(linked.variant.puzzle, source.solution)
+
+    const preview = await prepareImportedPuzzle(source.url)
+    assert.deepEqual(preview.game.variant?.puzzle, linked.variant.puzzle)
+    assert.equal(preview.game.variant?.solution, source.solution)
+    assertVariantCompletion(preview.game.variant!.puzzle, source.solution)
   } finally { sqlite.close() }
 })
 
