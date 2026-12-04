@@ -290,6 +290,9 @@ only when the export omits authored meaning or an identity such as its title.
   source adds a regular 2×4 grid with Arrows, Thermometers, a Killer cage, and
   both Kropki dot colors. Tests cover the Worker route, authored completion,
   hints, solving, and sharing.
+- The published 6×6 SudokuPad Wall source now has a regression for its
+  irregular regions, given, Anti-Knight rule, thermometer, two XV clues,
+  and authored completion through SCL and its published link.
 - Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
   combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
@@ -349,6 +352,12 @@ The importer checks each region against its shaded cell tiles, border strips, an
 The published [6x6 Irregular Killer](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003YH) by logopolys has six irregular regions, seven no-repeat cages, and an authored solution. SudokuPad publishes it at [flaxt1c8jt](https://sudokupad.app/flaxt1c8jt).
 
 The importer accepts the source's “Normal irregular sudoku rules apply” declaration only when the encoded regions form a complete valid 6×6 Jigsaw. It requires both separate cage statements for no-repeat and cage sums, then checks all seven totals. Tests cover the source code and published link, and reject incomplete regions or either missing cage statement.
+
+## 6×6 SudokuPad Wall
+
+The published [Wall](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000J73) by lunatism has six irregular regions, a given at R1C6, Anti-Knight, one thermometer, and one X plus one V clue. The export includes its authored completion. SudokuPad publishes it at [6ql4y81f8o](https://sudokupad.app/6ql4y81f8o).
+
+The regression checks the complete region layout, given, each rule, the published link, and the completion against all imported rules.
 
 ## 6×6 SudokuPad Cascade
 
