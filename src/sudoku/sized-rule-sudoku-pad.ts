@@ -1703,7 +1703,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const blackKropki = /^(?:Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+|Black dots separate two digits where one is double the other\.|Black Kropki: Digits separated by a black dot indicate one digit is double the other\. Not all possible dots are shown\.)$/i
   const compactKropki = /^PARTIAL KROPKI - A white dot between two cells requires that the value in one cell is exactly 1 greater than the value of the other cell\. - A black dot between two cells requires that the value in one cell is exactly double the value of the other cell\.$/i
   const nonConsecutive = /^Non[- ]?Consecutive\s*:\s*Cells that are orthogonally adjacent cannot contain consecutive digits\.?$/i
-  const separateWhiteKropki = /^Digits separated by a white dot are consecutive\.?$/i
+  const separateWhiteKropki = /^Digits separated by a (?:small )?white dot are consecutive\.?$/i
   const zipperZipperWhiteKropki = /^Digits on a white dot are consecutive\.$/i
   const separateBlackKropki = /^Digits separated by a black dot (?:are in|have) a 1:2 ratio\.?$/i
   const separateWhiteCircleKropki = /^Cells separated by a white dot are consecutive\.?$/i
