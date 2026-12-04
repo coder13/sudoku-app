@@ -69,10 +69,14 @@ test('imports F-Puzzles fog fields and cage markers on standard and sized grids'
   assert.deepEqual([...nine.variant!.fog!.initialCells].sort((a, b) => a - b),
     [0, 10, 11, 12, 19, 20, 21, 28, 29, 30, 31, 32, 39, 40, 41, 48, 49, 50, 80])
 
-  const decoded = fpDecompressedPuzzle(code.replace(/^fpuz/i, ''))
-  assert.ok(decoded)
-  const eightSource = JSON.parse(decoded) as Record<string, unknown>
-  eightSource.fogofwar = ['R1C1']
+  const eightSource: Record<string, unknown> = {
+    size: 8,
+    ruleset: 'Normal 8x8 sudoku rules apply.',
+    grid: Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) => ({
+      region: Math.floor(row / 2) * 2 + Math.floor(column / 4),
+    }))),
+    fogofwar: ['R1C1'],
+  }
   const eight = await detectPuzzle(JSON.stringify(eightSource))
   assert.equal(eight.grid?.size, 8)
   assert.deepEqual(eight.sizedFog?.initialCells, [0, 1, 8, 9])
