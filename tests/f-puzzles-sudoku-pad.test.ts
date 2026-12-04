@@ -61,13 +61,13 @@ test('imports F-Puzzles fog fields and cage markers on standard and sized grids'
     fogofwar: ['R5C5'],
     foglight: ['R1C1', 'R9C9'],
     cage: [
-      { cells: ['R3C3'], value: 'FOW' },
+      { cells: ['R3C3'], value: 'FOW', fillC: '#ffffff' },
       { cells: ['R2C2'], value: 'FOGLIGHT' },
     ],
   }))
   assert.equal(nine.variant?.id, 'mixed')
   assert.deepEqual([...nine.variant!.fog!.initialCells].sort((a, b) => a - b),
-    [0, 1, 2, 9, 10, 11, 18, 19, 20, 30, 31, 32, 39, 40, 41, 48, 49, 50, 80])
+    [0, 10, 11, 12, 19, 20, 21, 28, 29, 30, 31, 32, 39, 40, 41, 48, 49, 50, 80])
 
   const decoded = fpDecompressedPuzzle(code.replace(/^fpuz/i, ''))
   assert.ok(decoded)
