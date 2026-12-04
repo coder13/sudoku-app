@@ -40,6 +40,10 @@ only when the export omits authored meaning or an identity such as its title.
   fixture covers raw JSON, compressed codes, F-Puzzles links, and SudokuPad
   F-Puzzles links. The same fields now map to 4×4 Mini, regular 6×6, and 8×8
   box layouts; synthetic cases cover those sizes through all four routes.
+- Imports Meggen033's published 9×9 F-Puzzles [Disjointages](https://sudokupad.app/fr428k48l7).
+  It keeps nine Disjoint Groups, eleven Killer cages, seven white Kropki dots,
+  two black Kropki dots, and the authored completion. The importer recognizes
+  this source's rule wording and checks it against the encoded clues.
 - Imports official 9×9 F-Puzzles Arrow clues from raw JSON, compressed codes,
   F-Puzzles links, and SudokuPad links. One circled sum can have multiple
   shaft paths. The importer validates each path and checks that the rules text
@@ -147,6 +151,7 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The `Disjointages` regression imports its published link through the Worker, checks all nine Disjoint Groups, eleven Killer cages, and nine positive Kropki dots, and validates the authored completion against every rule.
 - The 9ZMr short-link regression resolves the published page through the Worker,
   compares the full rule definition with pasted source code, checks all 36 exact
   difference-3 markers, and validates the published completion.
@@ -162,6 +167,7 @@ only when the export omits authored meaning or an identity such as its title.
 - The Day 3: Thermometers regression checks three strict Thermometers, two positive white Kropki dots, and the authored completion. It rejects an undeclared black dot.
 - The Dynamic Fog source tests cover 83 triggers, all 13 German Whispers paths, chained reveal behavior, share/reopen, and preview/play. The focused SudokuPad suite passes 33/33; `npm run check` and the targeted Dynamic Fog Wasm test pass.
 - The published `jy5ta2n8p9` test checks all five Quadruple clues, both Thermometers, the diagonal Parity Line, and the authored completion. The solution passes sized-rule validation and survives save/reload and shared export.
+
 - The published 6×6 Coach Crust source imports from its copied code and short
   link. Tests preserve all 24 totals, validate the authored completion as the
   unique engine solution, and check public sharing and reopening.
@@ -590,6 +596,27 @@ Official F-Puzzles 1.11.3 also supports typed Clone objects with parallel
 compressed exports and encoded links. These controls cover two published 9×9
 sources; they do not establish support for every Clone export. General
 short-link resolution and other native SudokuPad formats also remain open.
+
+## Published Disjointages
+
+Meggen033's published [Disjointages](https://sudokupad.app/fr428k48l7) uses
+standard 9×9 Sudoku rules with Disjoint Groups, no-repeat Killer cages, and
+positive white and black Kropki dots. Its F-Puzzles rules use the phrases
+“Disjoint Set” and “sum to the clue in the top left.” The importer recognizes
+these declarations and checks the Disjoint Set flag before preserving the
+nine groups and all marked clues.
+
+The fixture preserves the live SudokuPad F-Puzzles export. The regression
+imports it directly and through the published Worker route, then checks the
+authored solution against rows, columns, boxes, Disjoint Groups, cages, and
+Kropki dots.
+
+Local checks pass: the source test (1/1), puzzle-import suite (74/74), current
+Group Theory link regression (1/1), F-Puzzles XV suite (2/2), Classic Kropki
+suite (3/3), and `git diff --check`. `npm run check` passes the catalog and
+collections steps, then TypeScript reports missing generated files:
+`src/sudoku/generated/classic-generation-techniques.json` and
+`src/sudoku/generated/lesson-aliases.json`.
 
 ## Takeover notes
 

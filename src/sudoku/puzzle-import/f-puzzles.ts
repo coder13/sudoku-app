@@ -37,6 +37,7 @@ const FP_JIGSAW_WHISPERS = /^Whispers?\s*[-:]\s*Adjacent cells must differ by at
 const FP_JIGSAW_ODD_CIRCLE = /^Circle\s*[-:]\s*This must be an odd digit\.?$/i
 const FP_KROPKI_HEADER = /(?:Classic )?Kropki(?: pair)? rules apply:?|Kropki Dots?(?: Rules?)?:?|(?<!Anti[- ])Kropki:/ig
 const FP_KROPKI_WHITE = [
+  /A white dot between cells indicates cells with consecutive values\.?/ig,
   /digits separated by a white dot are consecutive\.?/ig,
   /cells separated by a white dot must be consecutive\.?/ig,
   /A white dot separates two digits that are consecutive\.?/ig,
@@ -50,6 +51,7 @@ const FP_KROPKI_WHITE = [
   /(?:digits|cells) on (?:a )?white dots? (?:are|must be) consecutive\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
+  /A black dot between cells indicates cell values with a 2:1 ratio\.?/ig,
   /digits separated by a black dot have the ratio 1:2\.?/ig,
   /(?:a )?cell connected by an? black dot must be in a 1:2 ratio\.?/ig,
   /A black dot separates two digits such that one is twice the other\.?/ig,
@@ -92,7 +94,8 @@ const FP_NINE_XV_FIVE_RULE = /(?:Cells connected by an? V must sum to 5|Digits s
 const FP_NINE_XV_ALL_GIVEN_RULE = /All X(?:['’]s)? and V(?:['’]s)? are given\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
-const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?|Killer cages:\s*digits in each cage add up to the given number\.?|Killer Cages:\s*The digits in cages add up to the number in the upper left corner of the cage\.?/ig
+const FP_NINE_DISJOINT_GROUPS_RULE = /Disjoint (?:Set|Groups):\s*Cells in the same relative position in different boxes cannot contain the same digits\.?/ig
+const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?|Digits in a cage do not repeat and sum to the clue in the top left\.?|Killer cages:\s*digits in each cage add up to the given number\.?|Killer Cages:\s*The digits in cages add up to the number in the upper left corner of the cage\.?/ig
 const FP_NINE_DESCRIPTION_KILLER_RULE = /In the grid, there are some cages surrounded by dashed lines\. The digits within a cage must sum to the number written in the upper-left corner of the cage\. Digits may not repeat within a cage\./ig
 const FP_NINE_ODD_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?circle(?: in it)? must contain an odd digit|cells? in (?:gray|grey) circles? must contain odd digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?circles? must contain odd digits?|(?:digits?|numbers?) in (?:a )?(?:gray|grey) circles? (?:are|must be|have to be) odd\b|(?:digits?|numbers?) in (?:gray|grey) circles? (?:must be|have to be) odd\b|(?:every|each|one|a) (?:gray|grey )?circle cell must (?:contain|be) (?:an? )?odd digits?|(?:every|each|one|a) (?:gray|grey )?circle cell (?:has to be|must be) odd\b/ig
 const FP_NINE_EVEN_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?square(?: in it)? must contain an even digit|cells? in (?:gray|grey) squares? must contain even digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?squares? must contain even digits?|(?:digits?|numbers?) in (?:a )?cell with (?:a )?(?:gray|grey) square (?:are|must be|have to be) even\b|(?:digits?|numbers?) in (?:a )?(?:gray|grey) squares? (?:are|must be|have to be) even\b|(?:digits?|numbers?) in (?:gray|grey) squares? (?:must be|have to be) even\b|(?:every|each|one|a) (?:gray|grey )?square cell must (?:contain|be) (?:an? )?even digits?|(?:every|each|one|a) (?:gray|grey )?square cell (?:has to be|must be) even\b/ig
@@ -1485,21 +1488,22 @@ function nineRuleset(value: unknown): {
   thermometersDeclared: boolean; minStep?: 2 | 3; whispersMinDifference?: number; dutchWhispersMinDifference?: number
   minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; betweenLinesDeclared: boolean; arrowsDeclared: boolean; twoDigitArrowsDeclared: boolean
   palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
-  oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean
+  oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean; disjointGroupsDeclared: boolean
   quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean
   xvFiveDeclared: boolean; xvTenDeclared: boolean; xvAllGivenDeclared: boolean; kropki: FPKropkiDeclarations
 } | undefined {
   if (value === undefined || value === null || value === '') {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
-      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
+      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
       xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
-  let text = value.replace(/\s+/g, ' ').trim().replace(/^Happy New Year!\s*/i, '').replace(/^In this Odd\/Even Sudoku,\s*/i, '')
+  let text = value.replace(/\r\n?/g, '\n').replace(/^[ \t]*(?:[•*]|-|\d+[.)])[ \t]*/gm, '')
+    .replace(/\s+/g, ' ').trim().replace(/^Happy New Year!\s*/i, '').replace(/^In this Odd\/Even Sudoku,\s*/i, '')
   if (!text || PLAIN_RULES.test(text)) {
     return { thermometersDeclared: false, arrowsDeclared: false, twoDigitArrowsDeclared: false, palindromesDeclared: false, antiKnightDeclared: false,
-      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
+      oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
       xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
@@ -1559,6 +1563,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_KILLER_RULE, '').replace(FP_NINE_DESCRIPTION_KILLER_RULE, '')
   const antiKnightRules = remainder.match(FP_NINE_ANTI_KNIGHT_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
+  const disjointGroupsRules = remainder.match(FP_NINE_DISJOINT_GROUPS_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_DISJOINT_GROUPS_RULE, '')
   const xSumRules = remainder.match(FP_NINE_X_SUM_RULE) ?? []
   remainder = remainder.replace(FP_NINE_X_SUM_RULE, '')
   const xvTenRules = remainder.match(FP_NINE_XV_TEN_RULE) ?? []
@@ -1589,7 +1595,7 @@ function nineRuleset(value: unknown): {
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
     quadrupleRules.length > 1 || killerRules.length > 1 || xSumRules.length > 1 ||
     xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 ||
-    antiKnightRules.length > 1 ||
+    antiKnightRules.length > 1 || disjointGroupsRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }),
     ...(whisperDeclarations[0] !== undefined && { whispersMinDifference: whisperDeclarations[0] }), arrowsDeclared, twoDigitArrowsDeclared,
@@ -1599,6 +1605,7 @@ function nineRuleset(value: unknown): {
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
     palindromesDeclared: palindromeDeclarations.length === 1,
     antiKnightDeclared: antiKnightRules.length === 1 || /Anti-Knight Sudoku/i.test(introducedRules),
+    disjointGroupsDeclared: disjointGroupsRules.length === 1,
     oddDeclared, evenDeclared, antiKropkiDeclared: antiKropkiRules.length === 1, quadruplesDeclared: quadrupleRules.length === 1,
     killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), xSumsDeclared: xSumRules.length === 1,
     xvFiveDeclared: xvFiveRules.length === 1, xvTenDeclared: xvTenRules.length === 1,
@@ -2126,6 +2133,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       nineSourceRules?.quadruplesDeclared && !quadrupleRules.length ||
       hasData(data.quadruple) && !nineSourceRules?.quadruplesDeclared ||
       nineSourceRules?.killerDeclared && !hasData(data.killercage) ||
+      nineSourceRules?.disjointGroupsDeclared && data.disjointgroups !== true ||
       Boolean(nineSourceRules?.betweenLinesDeclared) !== Boolean(betweenRules.length) ||
       nineSourceRules?.antiKnightDeclared && data.antiknight !== true ||
       nineSourceRules?.oddDeclared && !oddRules.length ||
