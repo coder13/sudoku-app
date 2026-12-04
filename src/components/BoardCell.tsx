@@ -74,6 +74,7 @@ export type BoardCellContent = {
   importedCandidateColors?: Record<number, string>
   colorShades?: readonly number[]
   importedColors?: readonly string[]
+  doublerMark?: 'not-doubler' | 'doubler'
 }
 
 export type BoardCellAppearance = {
@@ -160,7 +161,7 @@ function sameCellProps(previous: CellProps, next: CellProps) {
 // keep the renderer extensible while shallow comparison still skips unchanged cells.
 export const BoardCell = memo(function BoardCell({ geometry, content, appearance, interaction }: CellProps) {
   const {
-    value, fixed, fogged, center, corner, centerMask, gridMask, displayedGridMask,
+    value, fixed, fogged, center, corner, centerMask, gridMask, displayedGridMask, doublerMark,
     digitSlots, annotatedSlots, candidateColors, importedCandidateColors, colorShades, importedColors,
   } = content
   const {
@@ -254,6 +255,7 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
     !value && centerCandidates.length ? `center candidates ${centerCandidates.join(' ')}` : '',
     colorShades?.length ? `Cell colors ${colorShades.map(shade => COLORS[shade - 1].toLowerCase()).join(', ')}` : '',
     !color && importedColors?.length && `Cell colors ${importedColors.map(importedColorLabel).join(', ')}`,
+    doublerMark === 'doubler' ? 'Doubler' : doublerMark === 'not-doubler' ? 'not a Doubler' : '',
     regionAtCell !== undefined && `region ${regionAtCell + 1}`,
     cellAnnotation?.label,
     ...(setMarkers ? new Set(setMarkers.map(marker => marker.label)) : []),
@@ -288,6 +290,7 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
   const classes = [
     'cell', canSelectLinkCandidate ? 'chain-cell-target' : '', fixed ? 'given' : 'entry', related ? 'peer' : '', matching ? 'matching' : '',
     cellHighlight, countHighlighted ? 'candidate-count-match' : '', cellShade && `cell-${cellShade}`,
+    doublerMark && `cell-${doublerMark}`,
     shadeLabels === 'light-dark' && cellShade === 'shaded' ? 'cell-kurodoko-dark' : '',
     color ? `colored${colorShades && colorShades.length > 1 ? ' player-multi-colors' : ''}`
       : importedColors && (!hasAnnotationFill || annotationsOnTop) ? 'colored imported-colors' : '',
@@ -403,6 +406,7 @@ export const BoardCell = memo(function BoardCell({ geometry, content, appearance
     } : undefined}
     onDoubleClick={onCellDoubleClick && ((event) => onCellDoubleClick(index, event))}>
     {shadeCandidateMask !== undefined && shadeCandidateMask !== 0 && <span className={`shade-candidate-marker shade-candidate-${shadeCandidateMask}`} aria-hidden="true" />}
+    {doublerMark && <span className="cell-doubler-mark" aria-hidden="true">{doublerMark === 'doubler' ? 'D' : '×'}</span>}
     {setStyle && <span className="cell-set-tint" aria-hidden="true" style={setStyle} />}
     {cellAnnotation?.referenceHighlight && !setStyle && <span className="cell-reference-wash" aria-hidden="true" />}
     {!fogged && geometry.regionPieceLabel && <span className="jigsaw-region-label" aria-hidden="true">{geometry.regionPieceLabel}</span>}

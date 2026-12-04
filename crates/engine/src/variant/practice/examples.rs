@@ -60,6 +60,7 @@ pub(super) fn pattern_overlay_jigsaw() -> VariantPosition {
         entries,
         eliminations,
         shades: [0; 81],
+        doubler_marks: [0; 81],
     }
 }
 

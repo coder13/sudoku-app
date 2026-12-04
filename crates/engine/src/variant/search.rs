@@ -21,6 +21,8 @@ pub(super) struct SearchPosition {
     pub board: Board,
     pub masks: [u16; CELLS],
     pub shades: Board,
+    /// Bit domains: 1 = not a Doubler, 2 = a Doubler, 3 = either.
+    pub doubler_domains: Board,
 }
 
 #[derive(Clone, Copy)]
@@ -76,6 +78,37 @@ impl CompiledVariant {
                         // An exhausted budget cannot prove a candidate false.
                         break 'cells;
                     }
+                }
+            }
+        }
+        Ok(supported)
+    }
+
+    /// Return candidates while honoring player cell colors and Doubler marks.
+    pub fn candidates_with_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        doubler_marks: &Board,
+        max_nodes: u32,
+    ) -> Result<[u16; CELLS], VariantPositionError> {
+        let mut position = self.prepare_with_doubler_marks(entries, eliminations, doubler_marks)?;
+        position.shades = *shades;
+        if self.doubler_houses.is_empty() {
+            return self.candidates_with_shades(entries, eliminations, shades, max_nodes);
+        }
+
+        let mode = SearchMode::Verify(&[]);
+        let mut remaining = max_nodes;
+        let mut supported = position.masks;
+        'cells: for cell in 0..CELLS {
+            for digit in digits(position.masks[cell]) {
+                let child = self.propagate_placement_with_mode(&position, cell, digit, mode);
+                match self.search(child, 1, &mut remaining, &mut |_| {}, mode, &mut digits) {
+                    Some(0) => supported[cell] &= !digit_bit(digit),
+                    Some(_) => {}
+                    None => break 'cells,
                 }
             }
         }
@@ -145,11 +178,24 @@ impl CompiledVariant {
         shades: &Board,
         max_nodes: u32,
     ) -> Result<Analysis, VariantPositionError> {
+        self.analyze_with_marks(entries, eliminations, shades, &[0; CELLS], max_nodes)
+    }
+
+    /// Count solutions while honoring cell colors and Doubler marks.
+    pub fn analyze_with_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        doubler_marks: &Board,
+        max_nodes: u32,
+    ) -> Result<Analysis, VariantPositionError> {
         let renban_sums: Vec<_> = contained_joins(self).collect();
         self.analyze_with_mode(
             entries,
             eliminations,
             shades,
+            doubler_marks,
             max_nodes,
             SearchMode::Verify(&renban_sums),
             &mut |_| {},
@@ -176,12 +222,25 @@ impl CompiledVariant {
         shades: &Board,
         max_nodes: u32,
     ) -> Result<Board, VariantPositionError> {
+        self.solve_unique_with_marks(entries, eliminations, shades, &[0; CELLS], max_nodes)
+    }
+
+    /// Return a unique completion while honoring cell colors and Doubler marks.
+    pub fn solve_unique_with_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        doubler_marks: &Board,
+        max_nodes: u32,
+    ) -> Result<Board, VariantPositionError> {
         let mut solution = None;
         let renban_sums: Vec<_> = contained_joins(self).collect();
         let analysis = self.analyze_with_mode(
             entries,
             eliminations,
             shades,
+            doubler_marks,
             max_nodes,
             SearchMode::Verify(&renban_sums),
             &mut |board| {
@@ -207,6 +266,7 @@ impl CompiledVariant {
             entries,
             eliminations,
             &[0; CELLS],
+            &[0; CELLS],
             max_nodes,
             SearchMode::PreserveTraversal,
             &mut |_| {},
@@ -218,11 +278,18 @@ impl CompiledVariant {
         entries: &Board,
         eliminations: &[u16; CELLS],
         shades: &Board,
+        doubler_marks: &Board,
         mut max_nodes: u32,
         mode: SearchMode<'_>,
         receive: &mut impl FnMut(Board),
     ) -> Result<Analysis, VariantPositionError> {
-        let mut position = match self.prepare_search(entries, eliminations, max_nodes, mode) {
+        let mut position = match self.prepare_search_with_marks(
+            entries,
+            eliminations,
+            doubler_marks,
+            max_nodes,
+            mode,
+        ) {
             Ok(position) => position,
             Err(VariantPositionError::Puzzle(analysis)) => return Ok(analysis),
             Err(error) => return Err(error),
@@ -243,6 +310,7 @@ impl CompiledVariant {
         let joins: Vec<_> = contained_joins(self).collect();
         let status = self
             .analyze_with_mode(
+                &[0; CELLS],
                 &[0; CELLS],
                 &[0; CELLS],
                 &[0; CELLS],
@@ -283,6 +351,18 @@ impl CompiledVariant {
         shades: &Board,
         max_nodes: u32,
     ) -> Result<Board, VariantPositionError> {
+        self.solve_with_marks(entries, eliminations, shades, &[0; CELLS], max_nodes)
+    }
+
+    /// Find one completion while honoring cell colors and Doubler marks.
+    pub fn solve_with_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        doubler_marks: &Board,
+        max_nodes: u32,
+    ) -> Result<Board, VariantPositionError> {
         if self.quadruples.is_empty()
             && !self.lines.iter().any(|line| line.supports_distinct_sums())
         {
@@ -290,6 +370,7 @@ impl CompiledVariant {
                 entries,
                 eliminations,
                 shades,
+                doubler_marks,
                 max_nodes,
                 SearchMode::PropagateHouses,
                 digits,
@@ -299,6 +380,7 @@ impl CompiledVariant {
             entries,
             eliminations,
             shades,
+            doubler_marks,
             max_nodes,
             SearchMode::Verify(&[]),
             digits,
@@ -314,6 +396,7 @@ impl CompiledVariant {
         self.complete_with_shades(
             entries,
             eliminations,
+            &[0; CELLS],
             &[0; CELLS],
             max_nodes,
             SearchMode::PropagateHouses,
@@ -346,11 +429,25 @@ impl CompiledVariant {
         max_nodes: u32,
         seed: u32,
     ) -> Result<Board, VariantPositionError> {
+        self.solve_seeded_with_marks(entries, eliminations, shades, &[0; CELLS], max_nodes, seed)
+    }
+
+    /// Find one completion in seeded order while honoring both mark layers.
+    pub fn solve_seeded_with_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        shades: &Board,
+        doubler_marks: &Board,
+        max_nodes: u32,
+        seed: u32,
+    ) -> Result<Board, VariantPositionError> {
         let mut random = Random::from_seed(seed);
         self.complete_with_shades(
             entries,
             eliminations,
             shades,
+            doubler_marks,
             max_nodes,
             SearchMode::PreserveTraversal,
             |mask| {
@@ -371,11 +468,13 @@ impl CompiledVariant {
         entries: &Board,
         eliminations: &[u16; CELLS],
         shades: &Board,
+        doubler_marks: &Board,
         mut max_nodes: u32,
         mode: SearchMode<'_>,
         mut order: impl FnMut(u16) -> D,
     ) -> Result<Board, VariantPositionError> {
-        let mut position = self.prepare_search(entries, eliminations, max_nodes, mode)?;
+        let mut position =
+            self.prepare_search_with_marks(entries, eliminations, doubler_marks, max_nodes, mode)?;
         position.shades = *shades;
         let mut solution = None;
         match self.search(
@@ -418,7 +517,18 @@ impl CompiledVariant {
         max_nodes: u32,
         mode: SearchMode<'_>,
     ) -> Result<SearchPosition, VariantPositionError> {
-        let mut position = self.prepare(entries, eliminations)?;
+        self.prepare_search_with_marks(entries, eliminations, &[0; CELLS], max_nodes, mode)
+    }
+
+    fn prepare_search_with_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        doubler_marks: &Board,
+        max_nodes: u32,
+        mode: SearchMode<'_>,
+    ) -> Result<SearchPosition, VariantPositionError> {
+        let mut position = self.prepare_with_doubler_marks(entries, eliminations, doubler_marks)?;
         if max_nodes > 0
             && matches!(mode, SearchMode::Verify(_))
             && !self.quadruples.is_empty()
@@ -437,6 +547,36 @@ impl CompiledVariant {
         entries: &Board,
         eliminations: &[u16; CELLS],
     ) -> Result<SearchPosition, VariantPositionError> {
+        self.prepare_with_doubler_marks(entries, eliminations, &[0; CELLS])
+    }
+
+    pub(super) fn prepare_with_doubler_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        doubler_marks: &Board,
+    ) -> Result<SearchPosition, VariantPositionError> {
+        if doubler_marks.iter().any(|&mark| mark > 2)
+            || self.doubler_houses.is_empty() && doubler_marks.iter().any(|&mark| mark != 0)
+        {
+            return Err(VariantPositionError::Puzzle(Analysis::Conflict));
+        }
+        for &house_index in &self.doubler_houses {
+            let house = &self.houses[house_index];
+            let selected = house
+                .cells
+                .iter()
+                .filter(|&&cell| doubler_marks[cell] == 2)
+                .count();
+            let available = house
+                .cells
+                .iter()
+                .filter(|&&cell| doubler_marks[cell] != 1)
+                .count();
+            if selected > 1 || available == 0 {
+                return Err(VariantPositionError::Puzzle(Analysis::Conflict));
+            }
+        }
         if let Some(cell) = eliminations.iter().position(|&mask| mask & !DIGITS != 0) {
             return Err(VariantPositionError::InvalidEliminations(cell));
         }
@@ -466,7 +606,9 @@ impl CompiledVariant {
             }
         }
         for cage in &self.cages {
-            if !cage.permits_placements(&board) {
+            if !(!self.doubler_houses.is_empty() && cage.doubler_weighted)
+                && !cage.permits_placements(&board)
+            {
                 return Err(VariantPositionError::Puzzle(Analysis::Conflict));
             }
         }
@@ -534,8 +676,20 @@ impl CompiledVariant {
             board,
             masks,
             shades: [0; CELLS],
+            doubler_domains: if self.doubler_houses.is_empty() {
+                [0; CELLS]
+            } else {
+                doubler_marks.map(|mark| match mark {
+                    1 => 1,
+                    2 => 2,
+                    _ => 3,
+                })
+            },
         };
         self.restrict_domains(&mut position, SearchMode::PreserveTraversal);
+        if !self.doubler_houses.is_empty() && position.doubler_domains.contains(&0) {
+            return Err(VariantPositionError::Puzzle(Analysis::Conflict));
+        }
         if self.sandwich_regions.iter().any(|rule| {
             cells_in(rule.mask()).all(|cell| board[cell] != 0) && !rule.permits_complete(&board)
         }) {
@@ -567,6 +721,29 @@ impl CompiledVariant {
             && !self.restrict_search_houses(&mut position, mode)
         {
             return Some(0);
+        }
+        if self.doubler_houses.len() == 27 {
+            if position.doubler_domains.contains(&0) {
+                return Some(0);
+            }
+            if let Some(cells) = self.doubler_branch_cells(&position) {
+                let mut count = 0;
+                for selected in cells {
+                    let mut child = position.clone();
+                    // Every row has exactly one Doubler. Selecting one cell
+                    // fixes the other eight cells in that row as non-Doublers.
+                    let row = selected / 9;
+                    for cell in row * 9..row * 9 + 9 {
+                        child.doubler_domains[cell] = if cell == selected { 2 } else { 1 };
+                    }
+                    self.restrict_domains(&mut child, mode);
+                    count += self.search(child, limit - count, nodes, record, mode, order)?;
+                    if count == limit {
+                        break;
+                    }
+                }
+                return Some(count);
+            }
         }
         let next = position
             .board
@@ -737,10 +914,29 @@ impl CompiledVariant {
         let verify = matches!(mode, SearchMode::Verify(_));
         let join_windows = verify && self.global_entropy.is_some();
         loop {
-            for cage in &self.cages {
-                cage.restrict(position);
-            }
             let mut changed = false;
+            if !self.doubler_houses.is_empty() {
+                changed |= self.restrict_doubler_houses(position);
+                if position.doubler_domains.contains(&0) {
+                    return;
+                }
+            }
+            for cage in &self.cages {
+                if cage.doubler_weighted && !self.doubler_houses.is_empty() {
+                    changed |= cage.restrict_with_doublers(position);
+                } else {
+                    cage.restrict(position);
+                }
+                if !self.doubler_houses.is_empty() && position.doubler_domains.contains(&0) {
+                    return;
+                }
+            }
+            if !self.doubler_houses.is_empty() {
+                changed |= self.restrict_doubler_digits(position);
+                if position.doubler_domains.contains(&0) {
+                    return;
+                }
+            }
             for pair in &self.pairs {
                 let domains = pair.cells.map(|cell| match position.board[cell] {
                     0 => position.masks[cell],
@@ -930,6 +1126,111 @@ impl CompiledVariant {
             }
         }
     }
+
+    fn restrict_doubler_houses(&self, position: &mut SearchPosition) -> bool {
+        let mut changed = false;
+        for &house_index in &self.doubler_houses {
+            let house = &self.houses[house_index];
+            let selected: Vec<_> = house
+                .cells
+                .iter()
+                .copied()
+                .filter(|&cell| position.doubler_domains[cell] == 2)
+                .collect();
+            let possible: Vec<_> = house
+                .cells
+                .iter()
+                .copied()
+                .filter(|&cell| position.doubler_domains[cell] & 2 != 0)
+                .collect();
+            if selected.len() > 1 || possible.is_empty() {
+                position.doubler_domains[house.cells[0]] = 0;
+                return true;
+            }
+            if selected.len() == 1 {
+                let selected = selected[0];
+                for &cell in &house.cells {
+                    let next = if cell == selected {
+                        2
+                    } else {
+                        position.doubler_domains[cell] & 1
+                    };
+                    changed |= next != position.doubler_domains[cell];
+                    position.doubler_domains[cell] = next;
+                }
+            } else if possible.len() == 1 {
+                let selected = possible[0];
+                position.doubler_domains[selected] = 2;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    fn restrict_doubler_digits(&self, position: &mut SearchPosition) -> bool {
+        let selected: Vec<_> = (0..CELLS)
+            .filter(|&cell| position.doubler_domains[cell] == 2)
+            .collect();
+        if selected.is_empty() {
+            return false;
+        }
+        let domains: Vec<_> = selected
+            .iter()
+            .map(|&cell| match position.board[cell] {
+                0 => position.masks[cell],
+                digit => digit_bit(digit),
+            })
+            .collect();
+        let supported = super::cages::distinct_support(
+            &domains,
+            (1..=DIGITS).filter(|set| set.count_ones() as usize == selected.len()),
+        );
+        if supported[..selected.len()].contains(&0) {
+            position.doubler_domains[selected[0]] = 0;
+            return true;
+        }
+        let mut changed = false;
+        for (&cell, &mask) in selected.iter().zip(&supported[..selected.len()]) {
+            if position.board[cell] == 0 {
+                changed |= mask != position.masks[cell];
+                position.masks[cell] = mask;
+            } else if mask & digit_bit(position.board[cell]) == 0 {
+                position.doubler_domains[cell] = 0;
+                return true;
+            }
+        }
+        changed
+    }
+
+    fn doubler_branch_cells(&self, position: &SearchPosition) -> Option<Vec<usize>> {
+        let mut best = None;
+        for &house_index in &self.doubler_houses {
+            let house = &self.houses[house_index];
+            if house
+                .cells
+                .iter()
+                .any(|&cell| position.doubler_domains[cell] == 2)
+            {
+                continue;
+            }
+            let candidates: Vec<_> = house
+                .cells
+                .iter()
+                .copied()
+                .filter(|&cell| position.doubler_domains[cell] & 2 != 0)
+                .collect();
+            if candidates.is_empty() {
+                return None;
+            }
+            if best
+                .as_ref()
+                .is_none_or(|current: &Vec<usize>| candidates.len() < current.len())
+            {
+                best = Some(candidates);
+            }
+        }
+        best
+    }
 }
 
 #[cfg(test)]
@@ -994,4 +1295,147 @@ pub(crate) fn record_support<const N: usize, const CACHE: usize>(
     }
     possible[remaining as usize] = Some(found);
     found
+}
+
+#[cfg(test)]
+mod doubler_tests {
+    use super::*;
+    use crate::{KillerCage, PuzzleRule, VariantPuzzle, parse_givens};
+
+    const SOLUTION: &str =
+        "135968274278134965649527183324691758781345692596782341412876539863259417957413826";
+
+    fn mount_elbrus() -> (CompiledVariant, Board) {
+        let solution = parse_givens(SOLUTION).unwrap();
+        let cages = [
+            ("R1C4 R2C4 R3C4 R4C1 R4C2 R4C3 R4C4", 39),
+            ("R9C5 R9C6", 5),
+            ("R5C9 R6C9", 3),
+            ("R7C5 R8C5", 12),
+            ("R5C7 R5C8", 15),
+            ("R5C5 R5C6 R6C5", 17),
+            ("R6C6 R6C7 R6C8 R7C6 R8C6", 26),
+            ("R5C1 R6C1", 19),
+            ("R7C2 R7C3 R8C2 R8C3", 15),
+            ("R1C1 R1C2 R2C1", 6),
+            ("R2C7 R2C8 R3C7 R3C8", 30),
+            ("R7C7 R7C8 R8C7", 17),
+            ("R1C6", 8),
+        ]
+        .map(|(cells, sum)| KillerCage {
+            cells: cells
+                .split_whitespace()
+                .map(|cell| {
+                    let bytes = cell.as_bytes();
+                    usize::from(bytes[1] - b'1') * 9 + usize::from(bytes[3] - b'1')
+                })
+                .collect(),
+            sum,
+            ignored_cells: None,
+        })
+        .to_vec();
+        let mut puzzle = VariantPuzzle::classic(solution);
+        puzzle.rules = vec![
+            PuzzleRule::KillerCages {
+                cages,
+                cover_grid: false,
+                allow_repeats: false,
+            },
+            PuzzleRule::Doublers {},
+        ];
+        (puzzle.compile().unwrap(), solution)
+    }
+
+    fn authored_doubler_marks() -> Board {
+        let mut marks = [1; CELLS];
+        for cell in [3, 16, 19, 35, 36, 50, 60, 65, 76] {
+            marks[cell] = 2;
+        }
+        marks
+    }
+
+    #[test]
+    fn published_mount_elbrus_completion_has_one_weighted_doubler_assignment() {
+        let (compiled, solution) = mount_elbrus();
+        assert_eq!(
+            compiled.analyze(&solution, &[0; CELLS], 100_000),
+            Ok(Analysis::Unique)
+        );
+        assert_eq!(
+            compiled.solve_unique(&solution, &[0; CELLS], 100_000),
+            Ok(solution)
+        );
+        assert_eq!(
+            compiled.analyze_with_marks(
+                &solution,
+                &[0; CELLS],
+                &[0; CELLS],
+                &authored_doubler_marks(),
+                100_000
+            ),
+            Ok(Analysis::Unique)
+        );
+    }
+
+    #[test]
+    fn doubler_marks_conflict_when_two_cells_in_a_row_are_selected() {
+        let (compiled, solution) = mount_elbrus();
+        let mut marks = authored_doubler_marks();
+        marks[0] = 2;
+        assert_eq!(
+            compiled.analyze_with_marks(&solution, &[0; CELLS], &[0; CELLS], &marks, 100_000),
+            Ok(Analysis::Conflict)
+        );
+    }
+
+    #[test]
+    fn partial_doubler_marks_conflict_when_selected_cells_repeat_a_digit() {
+        let (compiled, solution) = mount_elbrus();
+        let mut marks = [0; CELLS];
+        marks[0] = 2;
+        marks[12] = 2;
+        assert_eq!(
+            compiled.analyze_with_marks(&solution, &[0; CELLS], &[0; CELLS], &marks, 100_000),
+            Ok(Analysis::Conflict)
+        );
+    }
+
+    #[test]
+    fn killer_total_validation_uses_the_doubler_rule() {
+        let solution = parse_givens(SOLUTION).unwrap();
+        let cage = KillerCage {
+            cells: vec![0, 1],
+            sum: 25,
+            ignored_cells: None,
+        };
+        let mut ordinary = VariantPuzzle::classic(solution);
+        ordinary.rules = vec![PuzzleRule::KillerCages {
+            cages: vec![cage.clone()],
+            cover_grid: false,
+            allow_repeats: false,
+        }];
+        assert!(matches!(
+            ordinary.compile(),
+            Err(crate::VariantDefinitionError::InvalidCageSum(0))
+        ));
+
+        let mut doubled = ordinary;
+        doubled.rules.push(PuzzleRule::Doublers {});
+        assert!(doubled.compile().is_ok());
+
+        let mut high_weighted_total = VariantPuzzle::classic(solution);
+        high_weighted_total.rules = vec![
+            PuzzleRule::KillerCages {
+                cages: vec![KillerCage {
+                    cells: (0..9).map(|row| row * 10).collect(),
+                    sum: 90,
+                    ignored_cells: None,
+                }],
+                cover_grid: false,
+                allow_repeats: false,
+            },
+            PuzzleRule::Doublers {},
+        ];
+        assert!(high_weighted_total.compile().is_ok());
+    }
 }

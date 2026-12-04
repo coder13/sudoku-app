@@ -11,8 +11,8 @@ mod compile;
 #[cfg(any(feature = "generation", test))]
 mod generation;
 pub(crate) mod global_entropy;
-mod kurodoko;
 mod killer_nonogram;
+mod kurodoko;
 mod lines;
 mod logical;
 mod pairs;
@@ -468,6 +468,8 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
         allow_repeats: bool,
     }
+    /// Require one Doubler in every row, column, and region, with digits 1–9 used once.
+    Doublers => "doublers" {}
     /// Derive distinct-digit Killer cages from a uniquely solved shading Nonogram.
     KillerNonogram => "killer-nonogram" {
         /// Shaded run lengths for each row.
@@ -1065,6 +1067,17 @@ pub struct VariantPosition {
         serde(default = "wire::empty_grid", with = "wire::shades")
     )]
     pub shades: Board,
+    /// Player marks for inferred Doubler cells: 0 unknown, 1 not a Doubler, 2 a Doubler.
+    #[cfg_attr(
+        feature = "wasm-api",
+        serde(
+            default = "wire::empty_grid",
+            with = "wire::shades",
+            rename = "doublerMarks",
+            skip_serializing_if = "wire::is_empty_grid"
+        )
+    )]
+    pub doubler_marks: Board,
 }
 
 impl VariantPosition {
@@ -1075,6 +1088,7 @@ impl VariantPosition {
             entries: [0; CELLS],
             eliminations: [0; CELLS],
             shades: [0; CELLS],
+            doubler_marks: [0; CELLS],
         }
     }
 
@@ -1153,6 +1167,7 @@ pub struct CompiledVariant {
     peers: [u128; CELLS],
     search_degree: [u16; CELLS],
     cages: Vec<CompiledCage>,
+    doubler_houses: Vec<usize>,
     cage_house_sums: OnceLock<Vec<CageHouseSum>>,
     rule_proofs: OnceLock<logical::RuleProofIndex>,
     allowed_digits: [u16; CELLS],

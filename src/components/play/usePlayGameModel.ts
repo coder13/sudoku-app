@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FOG_RULE, fogView, sizedFogView } from '../../sudoku/fog'
 import { CLASSIC_GRID } from '../../sudoku/grid'
-import { coloredGroupsShadeConflicts, completeCandidateMasks, conflictsOf, hasUniquenessProof, kurodokoShadeConflicts, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
+import { coloredGroupsShadeConflicts, completeCandidateMasks, conflictsOf, doublerMarkConflicts, hasUniquenessProof, kurodokoShadeConflicts, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
 import { VARIANTS, variantRuleSections } from '../../sudoku/variants'
 import { sizedRuleSections } from '../../sudoku/sized-rule-game'
 import { algebraicRules } from '../../sudoku/algebraic-play'
@@ -24,14 +24,14 @@ export function usePlayGameModel(game: Game) {
   const values = useMemo(() => valuesOf(game), [givens, game.position.entries, variant])
   const { center, corner, eliminations, shades } = game.position
   const cellShades = useMemo(() => variant ? variantPosition(variant, game.position).shades : undefined,
-    [variant, game.position.entries, game.position.shades])
+    [variant, game.position.entries, game.position.shades, game.position.doublerMarks])
   const coloredGroups = variant?.puzzle.rules?.some(rule => rule.type === 'colored-groups') ?? false
   const shadeCandidateGame = useMemo(() => variant ? {
     ...game,
     position: { ...game.position, entries: coloredGroups ? game.position.entries : '0'.repeat(game.position.entries.length) },
-  } : null, [game.id, variant, game.givens, game.position.entries, game.position.shades, coloredGroups])
+  } : null, [game.id, variant, game.givens, game.position.entries, game.position.shades, game.position.doublerMarks, coloredGroups])
   const [shadeCandidateState, setShadeCandidateState] = useState<{
-    puzzle: NonNullable<Game['variant']>['puzzle']; shades: string; entries: string; masks: number[]
+    puzzle: NonNullable<Game['variant']>['puzzle']; shades: string; entries: string; doublerMarks?: string; masks: number[]
   } | null>(null)
   useEffect(() => {
     let current = true
@@ -41,14 +41,14 @@ export function usePlayGameModel(game: Game) {
     }
     void kurodokoShadeCandidates(shadeCandidateGame, runEngine).then(masks => {
       if (current && masks) setShadeCandidateState({ puzzle: shadeCandidateGame.variant!.puzzle,
-        shades: cellShades, entries: shadeCandidateGame.position.entries, masks })
+        shades: cellShades, entries: shadeCandidateGame.position.entries, doublerMarks: shadeCandidateGame.position.doublerMarks, masks })
     }).catch(() => {
       if (current) setShadeCandidateState(null)
     })
     return () => { current = false }
   }, [shadeCandidateGame, cellShades])
   const shadeCandidates = shadeCandidateState && shadeCandidateState.puzzle === variant?.puzzle && shadeCandidateState.shades === cellShades
-    && shadeCandidateState.entries === shadeCandidateGame?.position.entries
+    && shadeCandidateState.entries === shadeCandidateGame?.position.entries && shadeCandidateState.doublerMarks === shadeCandidateGame?.position.doublerMarks
     ? shadeCandidateState.masks : undefined
   const displayedCandidates = useMemo(() => completeCandidateMasks(game), [values, center, corner])
   const candidateDigitColors = useMemo(() => candidateDigitColorSummaries({ values, masks: displayedCandidates,
@@ -59,13 +59,15 @@ export function usePlayGameModel(game: Game) {
   const visibleSized = sized && sizedRules !== sized.rules ? { ...sized, rules: sizedRules ?? [] } : sized
   const hintPosition = useMemo<HintPosition>(() => ({
     gameId: id, givens: visibleGivens, values, puzzle: puzzle ?? variant?.puzzle, grid, algebraic, sized: visibleSized, center, corner, eliminations, shades,
-  }), [id, visibleGivens, values, puzzle, variant?.puzzle, grid, algebraic, visibleSized, center, corner, eliminations, shades])
+    doublerMarks: game.position.doublerMarks,
+  }), [id, visibleGivens, values, puzzle, variant?.puzzle, grid, algebraic, visibleSized, center, corner, eliminations, shades, game.position.doublerMarks])
   const conflicts = useMemo(() => {
     const result = conflictsOf(values, puzzle, grid, sizedRules)
     for (const cell of kurodokoShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
     for (const cell of coloredGroupsShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
+    for (const cell of doublerMarkConflicts(values, puzzle, game.position.doublerMarks)) result.add(cell)
     return result
-  }, [values, puzzle, grid, sizedRules, game.position.shades])
+  }, [values, puzzle, grid, sizedRules, game.position.shades, game.position.doublerMarks])
   const draft = game.source === 'draft'
   const mixedVariant = !grid && variant?.id === 'mixed'
   const ruleSections = useMemo(() => {

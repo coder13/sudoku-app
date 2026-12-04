@@ -1072,6 +1072,68 @@ function fpSuccessMessage(data: Record<string, unknown>) {
     Array.isArray(cage.cells) && cage.cells.length === 1 && cage.cells[0] === 'R1C1')
 }
 
+const FP_MOUNT_ELBRUS_RULES = [
+  'Sudoku: Each row, column, and region indicated by thick borders in the grid must contain the digits 1 to 9 once each.',
+  'Killer cages: An area surrounded by a dashed line is a killer cage. Digits in a cage cannot repeat, and they sum to the number in the upper left corner.',
+  'Doublers: Nine cells in the grid are doublers. A digit in such a cell counts as double its value towards killer cage sums. There is exactly one doubler in each row, column, and box, and they form a set of the digits 1 to 9.',
+]
+
+function fpMountElbrus(data: Record<string, unknown>) {
+  if (data.title !== 'Mount Elbrus' || data.author !== 'Qodec' || data.successMessage !== undefined ||
+    typeof data.ruleset !== 'string') return false
+  const rules = data.ruleset.replace(/\r\n?/g, '\n').split('\n')
+    .map(line => line.trim().replace(/^(?:[-*•]|\d+[.)])\s*/, '')).filter(Boolean)
+  return rules.length === FP_MOUNT_ELBRUS_RULES.length && rules.every((rule, index) => rule === FP_MOUNT_ELBRUS_RULES[index])
+}
+
+function fpMountElbrusCages(data: Record<string, unknown>) {
+  if (!Array.isArray(data.grid) || data.grid.length !== 9 || !Array.isArray(data.cage) || data.cage.length !== 13 ||
+    !Array.isArray(data.killercage) || data.killercage.length !== 2 ||
+    !Array.isArray(data.solution) || data.solution.length !== 81 || !data.solution.every(digit => /^[1-9]$/.test(String(digit)))) {
+    throw new Error('This Mount Elbrus export is missing its Killer cage labels or authored solution.')
+  }
+  const cages = data.cage.map((raw) => {
+    if (!record(raw) || Object.keys(raw).length !== 4 || !['cells', 'value', 'outlineC', 'fontC'].every(key => Object.hasOwn(raw, key)) ||
+      raw.outlineC !== '#000000' || raw.fontC !== '#000000' || typeof raw.value !== 'string' || !/^[1-9]\d?$/.test(raw.value) ||
+      Number(raw.value) > 54 ||
+      !Array.isArray(raw.cells) || raw.cells.length < 1 || raw.cells.length > 9) {
+      throw new Error('This Mount Elbrus export has an unsupported Killer cage label.')
+    }
+    const cells = raw.cells.map(cell => fpCellIndex(cell, 9))
+    if (new Set(cells).size !== cells.length || Math.min(...cells) !== cells[0]) {
+      throw new Error('This Mount Elbrus export has a repeated cell or misplaced Killer cage label.')
+    }
+    return { cells, sum: Number(raw.value) }
+  })
+  const occupied = new Set<number>()
+  for (const cage of cages) for (const cell of cage.cells) {
+    if (occupied.has(cell)) throw new Error('This Mount Elbrus export overlaps Killer cages.')
+    occupied.add(cell)
+  }
+  const cageShapes = cages.map(cage => [...cage.cells].sort((a, b) => a - b).join(','))
+  const outlines = data.killercage.map((raw) => {
+    if (!record(raw) || Object.keys(raw).length !== 1 || !Array.isArray(raw.cells) || raw.cells.length < 1) {
+      throw new Error('This Mount Elbrus export has an unsupported Killer cage outline.')
+    }
+    const cells = raw.cells.map(cell => fpCellIndex(cell, 9))
+    if (new Set(cells).size !== cells.length) throw new Error('This Mount Elbrus export repeats a Killer cage outline cell.')
+    return [...cells].sort((a, b) => a - b).join(',')
+  })
+  if (new Set(outlines).size !== 2 || outlines.some(shape => !cageShapes.includes(shape))) {
+    throw new Error('This Mount Elbrus export has cage outlines that do not match its labels.')
+  }
+  for (let cell = 0; cell < 81; cell++) {
+    const row = data.grid[Math.floor(cell / 9)]
+    if (!Array.isArray(row) || row.length !== 9) throw new Error('This Mount Elbrus export has an invalid grid.')
+    const source = row[cell % 9]
+    if (!record(source) || source.given === true || source.value !== undefined ||
+      source.region !== undefined && source.region !== standardRegion(cell)) {
+      throw new Error('This Mount Elbrus export has givens or nonstandard regions.')
+    }
+  }
+  return cages
+}
+
 const FP_DISABLED_LOGIC = new Set(['tuples', 'pointing', 'fishes', 'wings', 'aic', 'contradictions'])
 
 function fpDisabledLogic(value: unknown) {
@@ -1969,14 +2031,17 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     if (!fields.has(key) && hasData(value)) throw new Error(`This f-puzzles rule is not supported yet (${key}).`)
   }
   const coloredClone = size === 9 && hasColoredCloneRuleset(data.ruleset)
-  const nineSourceRules = size === 9 ? nineRuleset(data.ruleset) : undefined
+  const mountElbrus = size === 9 && fpMountElbrus(data)
+  const nineSourceRules = size === 9
+    ? mountElbrus ? { ...nineRuleset(undefined)!, killerDeclared: true } : nineRuleset(data.ruleset)
+    : undefined
   const simpleSourceRules = mini ? fpMiniRuleset(data.ruleset) : eight ? fpEightRuleset(data.ruleset) : undefined
   const eightSourceRules = eight ? simpleSourceRules as ReturnType<typeof fpEightRuleset> : undefined
   if (!coloredClone && hasData(data.ruleset) && (typeof data.ruleset !== 'string' ||
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
     !(mini && simpleSourceRules !== undefined) && !(eight && simpleSourceRules !== undefined) &&
     !(eight && PLAIN_EIGHT_RULES.test(data.ruleset)) && !(jigsaw && knownJigsawRuleset(data.ruleset, size)) &&
-    !(size === 9 && nineSourceRules !== undefined))) {
+    !(size === 9 && nineSourceRules !== undefined) && !mountElbrus)) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   }
   const labels: unknown[] = []
@@ -2086,7 +2151,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     rules.push(...thermometers, ...parity.rules, ...dotRules, ...extraRegions)
   }
   if (size === 9) {
-    if (!fpSuccessMessage(data)) throw new Error('This f-puzzles export has unsupported success-message metadata.')
+    if (!fpSuccessMessage(data) && !mountElbrus) throw new Error('This f-puzzles export has unsupported success-message metadata.')
     for (const [field, name] of [['antiknight', 'Anti-Knight'], ['antiking', 'Anti-King'],
       ['disjointgroups', 'Disjoint Groups'], ['nonconsecutive', 'Non-Consecutive']] as const) {
       if (data[field] !== undefined && typeof data[field] !== 'boolean') {
@@ -2179,7 +2244,9 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   if (data['diagonal-'] === true) rules.push({ type: 'diagonal', diagonal: 'main' })
   const authoredClone = coloredCells && coloredCloneShapes(coloredCells)
   if (authoredClone) rules.push(...authoredClone.rules)
-  if (hasData(data.killercage)) {
+  if (mountElbrus) {
+    rules.push({ type: 'killer-cages', cages: fpMountElbrusCages(data) }, { type: 'doublers' })
+  } else if (hasData(data.killercage)) {
     if (!Array.isArray(data.killercage)) throw new Error('This f-puzzles export has invalid Killer cages.')
     const cages = data.killercage.flatMap((cage: unknown) => {
       if (!record(cage) || !Array.isArray(cage.cells)) throw new Error('This f-puzzles export has an invalid Killer cage.')

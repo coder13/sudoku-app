@@ -734,6 +734,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'product-arrow': ['type', 'circle', 'cells'],
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
+  doublers: ['type'],
   'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
@@ -960,9 +961,10 @@ function isPlayableRule(rule: VariantRule): boolean {
     case 'killer-cages': return (rule.coverGrid === undefined || typeof rule.coverGrid === 'boolean') &&
       Array.isArray(rule.cages) && rule.cages.length > 0 && rule.cages.every((cage) =>
       cage && Object.keys(cage).every(key => ['cells', 'sum', 'showSum', 'ignoredCells'].includes(key)) && validCells(cage.cells, 1) &&
-      Number.isInteger(cage.sum) && cage.sum >= 1 && cage.sum <= 45 &&
+      Number.isInteger(cage.sum) && cage.sum >= 1 && cage.sum <= 90 &&
       (cage.showSum === undefined || typeof cage.showSum === 'boolean') && validIgnoredCells(cage.ignoredCells, cage.cells) &&
       cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
+    case 'doublers': return true
     case 'killer-nonogram': return validKillerNonogramRule(rule)
     case 'alternative-cages': {
       if (!Array.isArray(rule.cages) || !rule.cages.length) return false
@@ -1044,7 +1046,11 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   // The interchange decoders bound the encoded and decoded input sizes.
   if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
     rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
-    rules.filter(rule => rule.type === 'kurodoko').length > 1)) return false
+    rules.filter(rule => rule.type === 'kurodoko').length > 1 ||
+    rules.filter(rule => rule.type === 'doublers').length > 1)) return false
+  const hasDoublers = rules?.some(rule => rule.type === 'doublers') ?? false
+  if (rules?.some(rule => rule.type === 'killer-cages' && rule.cages.some((cage: { sum: number }) =>
+    cage.sum > (hasDoublers ? 90 : 45)))) return false
   if (rules !== undefined && rules.filter(rule => rule.type === 'colored-groups').length > 1) return false
   if (rules?.some(rule => rule.type === 'kurodoko' && rule.clueCells.some((cell: number) => givens[cell] === '0'))) return false
   if (regions?.type === 'partial' && rules?.some(rule => rule.type === 'region-sum' &&
@@ -1095,6 +1101,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'consecutive-run': 'Consecutive Lines',
   diagonal: VARIANTS.diagonal.name,
   'killer-cages': VARIANTS['killer-cages'].name,
+  doublers: 'Doublers',
   'killer-nonogram': 'Killer Nonogram',
   'anti-knight': VARIANTS['anti-knight'].name,
   thermometer: VARIANTS.thermometer.name,
@@ -1422,6 +1429,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
       }
       case 'anti-kropki':
         descriptions.push('Digits joined by a red dot cannot be consecutive.')
+        break
+      case 'doublers':
+        descriptions.push('There is one Doubler in each row, column, and box. The nine Doubler cells contain the digits 1–9 once each. A digit in a Doubler cell counts twice toward its Killer cage total.')
         break
       default:
         if (isVariantId(rule.type)) descriptions.push(VARIANTS[rule.type].rule)

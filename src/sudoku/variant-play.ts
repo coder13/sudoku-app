@@ -166,13 +166,14 @@ export async function tryVariantRecipe(id: PlayableVariant, difficulty: Difficul
 }
 
 export function variantPosition(
-  variant: VariantGame, position?: { entries: string; eliminations?: readonly number[]; shades?: string },
+  variant: VariantGame, position?: { entries: string; eliminations?: readonly number[]; shades?: string; doublerMarks?: string },
 ): VariantPosition {
   const puzzle = playVariantPuzzle(variant, position?.entries) ?? variant.puzzle
   const entries = variant.fog && position
     ? [...position.entries].map((digit, cell) => puzzle.givens[cell] === '0' ? digit : '0').join('')
     : position?.entries
   const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko' || rule.type === 'colored-groups')
+  const hasDoublerLayer = puzzle.rules?.some(rule => rule.type === 'doublers')
   const shades = hasShadeLayer ? (() => {
     const initial = Array(puzzle.givens.length).fill('0')
     for (const rule of puzzle.rules ?? []) {
@@ -187,7 +188,8 @@ export function variantPosition(
     return initial.join('')
   })() : undefined
   return { puzzle, entries, eliminations: position?.eliminations,
-    ...(hasShadeLayer && { shades }) }
+    ...(hasShadeLayer && { shades }),
+    ...(hasDoublerLayer && position?.doublerMarks && { doublerMarks: position.doublerMarks }) }
 }
 
 export async function playCandidates(game: Game, run: EngineRunner = runEngine, variantRules?: readonly VariantToolId[]) {

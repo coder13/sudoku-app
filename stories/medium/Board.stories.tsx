@@ -5,7 +5,7 @@ import { Board, type BoardAppearance, type BoardContent, type BoardInteraction, 
 import type { SizedConstraintRule, VariantPuzzle } from '../../src/sudoku/engine'
 import type { ImportedCellColors } from '../../src/sudoku/imported-colors'
 import { projectFogPuzzle } from '../../src/sudoku/fog'
-import { conflictsOf, enter, paintCandidates, valuesOf } from '../../src/sudoku/game'
+import { conflictsOf, EMPTY, enter, paintCandidates, valuesOf } from '../../src/sudoku/game'
 import { fiveJigsawForSeed, MINI_GRID, NINE_BOXLESS_GRID, SEVEN_BOXLESS_GRID, SIX_BOXLESS_GRID, type SizedGrid } from '../../src/sudoku/grid'
 import { decodeSudokuCoachPayload } from '../../src/sudoku/puzzle-import/sudoku-coach'
 import { killerNonogramShadeString } from '../../src/sudoku/killer-nonogram'
@@ -69,19 +69,43 @@ type Story = Omit<StoryObj<typeof meta>, 'args'> & { args?: StoryArgs }
 type BoardExampleProps = Pick<BoardContent, 'givens' | 'values'> &
   Partial<Pick<BoardContent, 'variantPuzzle' | 'fog' | 'whispersGuide' | 'givenCellColors' | 'grid' | 'algebraicCages' | 'sizedRules' | 'aqreShades' | 'candidates' | 'position'>> &
   Partial<Pick<BoardContent, 'cellShades' | 'shadeCandidates'>> &
+  Partial<Pick<BoardContent, 'doublerMarks'>> &
   Partial<Pick<BoardAppearance, 'authoredArtwork' | 'showGuides' | 'label'>> &
-  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade' | 'onCellShade'>>
+  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade' | 'onCellShade' | 'onDoublerMark'>>
 
 /** Keep Storybook fixture props flat while exercising Board's grouped public API. */
 function BoardExample({
-  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, candidates, position,
-  authoredArtwork, showGuides, label, selected, onCell, onAqreShade, onCellShade,
+  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, doublerMarks, candidates, position,
+  authoredArtwork, showGuides, label, selected, onCell, onAqreShade, onCellShade, onDoublerMark,
 }: BoardExampleProps) {
   return <Board
-    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, candidates, position }}
+    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, doublerMarks, candidates, position }}
     appearance={{ authoredArtwork, showGuides, label }}
-    interaction={{ selected, onCell, onAqreShade, onCellShade }}
+    interaction={{ selected, onCell, onAqreShade, onCellShade, onDoublerMark }}
   />
+}
+
+const doublerExamplePuzzle: VariantPuzzle = { version: 1, givens: EMPTY, rules: [
+  { type: 'killer-cages', cages: [{ cells: [3, 12, 21], sum: 24 }, { cells: [10, 11], sum: 9 }] },
+  { type: 'doublers' },
+] }
+
+function DoublerMarkingBoard() {
+  const [marks, setMarks] = useState(() => '0'.repeat(81))
+  const markAt = (cell: number, mark: 'not-doubler' | 'doubler' | 'unknown') => {
+    const value = mark === 'unknown' ? '0' : mark === 'not-doubler' ? '1' : '2'
+    setMarks(current => current.slice(0, cell) + value + current.slice(cell + 1))
+  }
+  return <div>
+    <p>Mark each cell as a Doubler or not a Doubler while you work out the Killer cage totals.</p>
+    <BoardExample variantPuzzle={doublerExamplePuzzle} givens={EMPTY} values={EMPTY} doublerMarks={marks}
+      selected={[3]} onDoublerMark={markAt} showGuides />
+  </div>
+}
+
+export const DoublerMarking: Story = { render: () => <DoublerMarkingBoard /> }
+export const DoublerMarkingNarrow: Story = {
+  render: () => <Width width={340}><DoublerMarkingBoard /></Width>,
 }
 
 function CountingCirclesBoard() {

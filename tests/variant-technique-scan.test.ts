@@ -5,6 +5,14 @@ import { variantTechniqueCounts } from '../src/sudoku/engine-protocol.ts'
 import type { VariantDeduction } from '../src/sudoku/engine.ts'
 import { cachedTechniqueCounts, watchTechniqueScan, techniqueScanKey } from '../src/sudoku/technique-scan.ts'
 
+test('technique scan keys keep shade marks and Doubler marks separate', () => {
+  const values = '0'.repeat(81)
+  assert.notEqual(
+    techniqueScanKey(values, undefined, undefined, undefined, undefined, '12'),
+    techniqueScanKey(values, undefined, undefined, undefined, undefined, undefined, '12'),
+  )
+})
+
 test('variant scans count distinct targets, retain rules, and leave foreground and selected hints independent', async (t) => {
   const workers: TestWorker[] = []
   class TestWorker {

@@ -29,7 +29,7 @@ export type ImportResult = {
   sharedPuzzleId?: string
   collection?: CollectionReference
   progress?: Pick<Position, 'entries' | 'center' | 'corner'> & Partial<Pick<Position,
-    'shades' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges' | 'boxOrigins' | 'emptyCells'>>
+    'shades' | 'doublerMarks' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges' | 'boxOrigins' | 'emptyCells'>>
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
   twoWrongGivens?: TwoWrongGivens

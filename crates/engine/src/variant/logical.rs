@@ -1429,7 +1429,11 @@ impl VariantPosition {
         mut receive: impl FnMut(VariantDeduction) -> ControlFlow<()>,
     ) -> Result<(Self, VariantRating), VariantLogicalError> {
         let mut position = compiled
-            .proof_position(&self.entries, &self.eliminations)
+            .proof_position_with_doubler_marks(
+                &self.entries,
+                &self.eliminations,
+                &self.doubler_marks,
+            )
             .map_err(VariantLogicalError::Position)?;
         let mut end = self.clone();
         let mut rating = VariantRating {
@@ -1451,7 +1455,7 @@ impl VariantPosition {
         loop {
             if !position.board.contains(&0) {
                 compiled
-                    .prepare(&end.entries, &end.eliminations)
+                    .prepare_with_doubler_marks(&end.entries, &end.eliminations, &end.doubler_marks)
                     .map_err(VariantLogicalError::Position)?;
                 let floor = rating
                     .hardest
@@ -1913,7 +1917,16 @@ impl CompiledVariant {
         entries: &Board,
         eliminations: &[u16; CELLS],
     ) -> Result<ProofPosition<'_>, VariantPositionError> {
-        let constrained = self.prepare(entries, eliminations)?;
+        self.proof_position_with_doubler_marks(entries, eliminations, &[0; CELLS])
+    }
+
+    pub(super) fn proof_position_with_doubler_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        doubler_marks: &Board,
+    ) -> Result<ProofPosition<'_>, VariantPositionError> {
+        let constrained = self.prepare_with_doubler_marks(entries, eliminations, doubler_marks)?;
         let board = constrained.board;
         if board
             .iter()

@@ -63,6 +63,7 @@ export type BoardContent = {
   givens: string
   values: string
   cellShades?: string
+  doublerMarks?: string
   /** @deprecated Use cellShades for all two-color Sudoku variants. */
   aqreShades?: string
   shadeCandidates?: readonly number[]
@@ -127,6 +128,7 @@ export type BoardInteraction = {
   onCellPointerMove?: (index: number | null, event: PointerEvent) => void
   onGridPointerLeave?: () => void
   onCellShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
+  onDoublerMark?: (cell: number, mark: 'not-doubler' | 'doubler' | 'unknown') => void
   /** @deprecated Use onCellShade for all two-color Sudoku variants. */
   onAqreShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
 }
@@ -208,6 +210,7 @@ export function Board(props: BoardProps) {
     position,
     candidates,
     cellShades: savedCellShades,
+    doublerMarks,
     aqreShades,
     shadeCandidates,
   } = content
@@ -275,11 +278,13 @@ export function Board(props: BoardProps) {
     candidatePreview,
     candidateGroupPreview,
     onCellShade,
+    onDoublerMark,
     onAqreShade,
   } = interaction ?? {}
   const { modeBorder, modeBoundaryRef, frameRef, modeBadge, layoutBoundaryRef } = boardLayout ?? {}
   const groupDescriptionId = useId()
   const [shadeMode, setShadeMode] = useState<'unshaded' | 'shaded' | 'unknown' | null>(null)
+  const [doublerMode, setDoublerMode] = useState<'not-doubler' | 'doubler' | 'unknown' | null>(null)
   const groupCandidate = linkDrawing && !eraseChainNodes ? onGroupCandidate : undefined
   const groupHold = useTouchHold(Boolean(groupCandidate))
   const groupDescriptions = useMemo(
@@ -307,6 +312,7 @@ export function Board(props: BoardProps) {
   const hasKurodoko = variantRules?.some(rule => rule.type === 'kurodoko') ?? false
   const hasColoredGroups = variantRules?.some(rule => rule.type === 'colored-groups') ?? false
   const hasKillerNonogram = variantRules?.some(rule => rule.type === 'killer-nonogram') ?? false
+  const hasDoublers = variantRules?.some(rule => rule.type === 'doublers') ?? false
   const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups || hasKillerNonogram
   const onShade = onCellShade ?? onAqreShade
   const cellShades = savedCellShades ?? aqreShades
@@ -555,9 +561,10 @@ export function Board(props: BoardProps) {
     onLinkSelect,
   })
   const handleBoardCell = useCallback((cell: number, event: MouseEvent) => {
-    if (shadeMode && onShade) onShade(cell, shadeMode)
+    if (doublerMode && onDoublerMark) onDoublerMark(cell, doublerMode)
+    else if (shadeMode && onShade) onShade(cell, shadeMode)
     else boardEvents.onCell(cell, event)
-  }, [shadeMode, onShade, boardEvents])
+  }, [doublerMode, onDoublerMark, shadeMode, onShade, boardEvents])
   const selectedCells = useMemo(() => new Set(selected), [selected])
   const visibleSelectedCells = useMemo(
     () => selected.filter((cell) => rows.includes(Math.floor(cell / gridSize) + 1) && columns.includes((cell % gridSize) + 1)),
@@ -719,6 +726,9 @@ export function Board(props: BoardProps) {
                   colorShades: !fogged && showPlayerColors && position?.colors ? cellColorShades(position as Pick<Position, 'colors' | 'cellColors'>, index) : undefined,
                   importedColors: !fogged
                     ? ((showImportedAnnotations ? position?.importedCellColors?.[index] : undefined) ?? givenCellColors?.[index] ?? fog?.cellColors?.[index])
+                    : undefined,
+                  doublerMark: hasDoublers && !fogged
+                    ? doublerMarks?.[index] === '1' ? 'not-doubler' : doublerMarks?.[index] === '2' ? 'doubler' : undefined
                     : undefined,
                 }}
                 appearance={{
@@ -944,12 +954,19 @@ export function Board(props: BoardProps) {
         <span>Mark cells:</span>
         {(['shaded', 'unshaded', 'unknown'] as const).map(shade => <button key={shade} type="button"
           className="cell-shade-option" aria-pressed={shadeMode === shade}
-          onClick={() => setShadeMode(current => current === shade ? null : shade)}>
+          onClick={() => { setDoublerMode(null); setShadeMode(current => current === shade ? null : shade) }}>
           {shade === 'unknown' ? 'Clear mark' : hasKurodoko
             ? shade === 'shaded' ? 'Dark' : 'Light'
             : hasColoredGroups ? shade === 'shaded' ? 'Color 2' : 'Color 1'
             : shade === 'shaded' ? 'Shaded' : 'Unshaded'}
         </button>)}
+      </div>}
+      {hasDoublers && (onDoublerMark || overlay?.visible) && <div className="cell-shade-controls doubler-mark-controls"
+        role="group" aria-label="Doubler cell marking" inert={overlay?.visible}>
+        <span>Mark cells:</span>
+        {([['doubler', 'Doubler'], ['not-doubler', 'Not Doubler'], ['unknown', 'Clear mark']] as const).map(([mark, label]) =>
+          <button key={mark} type="button" className="cell-shade-option" aria-pressed={doublerMode === mark}
+            onClick={() => { setShadeMode(null); setDoublerMode(current => current === mark ? null : mark) }}>{label}</button>)}
       </div>}
       {groupDescriptions.length > 0 && (
         <p id={groupDescriptionId} className="sr-only">

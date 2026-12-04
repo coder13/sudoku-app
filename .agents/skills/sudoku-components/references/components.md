@@ -163,6 +163,8 @@ For cross-host recipes covering panels, commands, layout anchors, state lifetime
 
 `Board` provides shaded, unshaded, and clear mark controls for editable Aqre and Kurodoko puzzles, plus Color 1, Color 2, and clear mark controls for Colored Groups. Pass `cellShades` and `onCellShade` to enable them. Kurodoko uses light and dark labels, clue circles, and shade candidate markers. Colored Groups uses circle clues, color labels, and supported-color markers. Shade marks remain separate from digit entries and player colors.
 
+For puzzles with the `doublers` rule, pass `doublerMarks` and `onDoublerMark`. Players can mark a cell as a Doubler, not a Doubler, or clear its mark. The board shows each mark in the cell and includes it in the accessible label. These marks stay separate from digits and shades. See `DoublerMarking` and `DoublerMarkingNarrow` for the controls on desktop and a narrow grid.
+
 ## Sized Crust clues
 
 `Board` renders Crust totals outside their row or column, edge-count values as smaller secondary labels (including zero), fixed region edges, and matching `A` tags for a disconnected region. Its accessible clue descriptions distinguish the total from the number of earlier region edges crossed. Use the `CoachCrustEdgeCountUnfinished` and `CoachCrustEdgeCountFinished` stories to review the published 9×9 Edge-Count layout.

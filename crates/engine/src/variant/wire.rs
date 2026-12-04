@@ -6,6 +6,10 @@ pub(super) const fn empty_grid() -> Board {
     [0; CELLS]
 }
 
+pub(super) fn is_empty_grid(grid: &Board) -> bool {
+    grid.iter().all(|&cell| cell == 0)
+}
+
 pub(super) const fn empty_masks() -> [u16; CELLS] {
     [0; CELLS]
 }

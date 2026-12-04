@@ -156,6 +156,7 @@ impl SquareTransform {
         self.puzzle(&mut position.puzzle);
         position.entries = self.grid(position.entries);
         position.eliminations = self.grid(position.eliminations);
+        position.doubler_marks = self.grid(position.doubler_marks);
     }
 
     pub(crate) fn grid<T: Copy>(self, original: [T; CELLS]) -> [T; CELLS] {
@@ -212,6 +213,7 @@ impl SquareTransform {
     fn rule(self, rule: &mut PuzzleRule) {
         use PuzzleRule::*;
         match rule {
+            Doublers {} => {}
             Diagonal { diagonal } => {
                 let end = match diagonal {
                     super::Diagonal::Main => 0,

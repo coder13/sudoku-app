@@ -50,6 +50,8 @@ export type EnterOptions = { allowMultipleValues?: boolean; toggleValue?: boolea
 export type Position = {
   entries: string
   shades?: string
+  /** Player marks for inferred Doubler cells: 0 unknown, 1 not a Doubler, 2 a Doubler. */
+  doublerMarks?: string
   center: number[]
   corner: number[]
   colors: number[]
@@ -180,6 +182,44 @@ export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unsha
   const current = game.position.shades ?? '0'.repeat(game.position.entries.length)
   const next = current.slice(0, cell) + (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1)
   return next === current ? game : move(game, { ...game.position, shades: next })
+}
+
+export function setDoublerMark(game: Game, cell: number, mark: 'unknown' | 'not-doubler' | 'doubler'): Game {
+  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers') ||
+    !Number.isInteger(cell) || cell < 0 || cell >= game.position.entries.length) return game
+  const current = game.position.doublerMarks ?? '0'.repeat(game.position.entries.length)
+  const value = mark === 'unknown' ? '0' : mark === 'not-doubler' ? '1' : '2'
+  const next = current.slice(0, cell) + value + current.slice(cell + 1)
+  if (next === current) return game
+  const position: Position = { ...game.position, doublerMarks: next }
+  if (!/[12]/.test(next)) delete position.doublerMarks
+  return move(game, position)
+}
+
+export function doublerMarkConflicts(values: string, puzzle: VariantPuzzle | undefined, marks: string | undefined): Set<number> {
+  if (!puzzle?.rules?.some(rule => rule.type === 'doublers')) return new Set()
+  const statuses = marks ?? '0'.repeat(values.length)
+  const conflicts = new Set<number>()
+  if (statuses.length !== values.length || !/^[012]+$/.test(statuses)) return new Set(values.split('').map((_, cell) => cell))
+  const houses = [
+    ...Array.from({ length: 9 }, (_, row) => variantHouseCells({ row }, puzzle)),
+    ...Array.from({ length: 9 }, (_, column) => variantHouseCells({ column }, puzzle)),
+    ...Array.from({ length: 9 }, (_, region) => variantHouseCells({ region }, puzzle)),
+  ]
+  for (const house of houses) {
+    const selected = house.filter(cell => statuses[cell] === '2')
+    if (selected.length > 1) selected.forEach(cell => conflicts.add(cell))
+    if (!house.some(cell => statuses[cell] !== '1')) house.forEach(cell => conflicts.add(cell))
+  }
+  const selected = Array.from({ length: values.length }, (_, cell) => cell).filter(cell => statuses[cell] === '2')
+  const byDigit = new Map<string, number[]>()
+  for (const cell of selected) {
+    const digit = values[cell]
+    if (digit === '0') continue
+    byDigit.set(digit, [...(byDigit.get(digit) ?? []), cell])
+  }
+  for (const cells of byDigit.values()) if (cells.length > 1) cells.forEach(cell => conflicts.add(cell))
+  return conflicts
 }
 
 /** @deprecated Use setCellShade for both Aqre and Kurodoko. */

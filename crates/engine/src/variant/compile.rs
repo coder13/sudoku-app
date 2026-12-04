@@ -60,6 +60,7 @@ impl VariantPuzzle {
             peers: [0; CELLS],
             search_degree: [0; CELLS],
             cages: Vec::new(),
+            doubler_houses: Vec::new(),
             cage_house_sums: OnceLock::new(),
             rule_proofs: OnceLock::new(),
             allowed_digits: [DIGITS; CELLS],
@@ -119,6 +120,7 @@ impl VariantPuzzle {
         let mut occupied_alternative_cages = 0;
         let mut pairs = PairCompiler::default();
         let mut terrain_sandwich_cache = TerrainSandwichCache::new();
+        let mut doublers_rule = None;
         pairs.exempt_edges(xv_exemptions, kropki_exemptions);
         for (index, rule) in self.rules.iter().enumerate() {
             match rule {
@@ -145,6 +147,7 @@ impl VariantPuzzle {
                             cage_index,
                             &mut occupied_cages,
                             *allow_repeats,
+                            true,
                         )?;
                     }
                     if *cover_grid
@@ -153,21 +156,29 @@ impl VariantPuzzle {
                         return Err(VariantDefinitionError::IncompleteCages);
                     }
                 }
+                PuzzleRule::Doublers {} => {
+                    if doublers_rule.replace(index).is_some() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                }
                 PuzzleRule::KillerNonogram {
                     rows,
                     columns,
                     cell_values,
                     shaded_cells,
                 } => {
-                    let cages = super::killer_nonogram::compile(
-                        rows,
-                        columns,
-                        cell_values,
-                        shaded_cells,
-                    )
-                    .map_err(|_| VariantDefinitionError::InvalidRule(index))?;
+                    let cages =
+                        super::killer_nonogram::compile(rows, columns, cell_values, shaded_cells)
+                            .map_err(|_| VariantDefinitionError::InvalidRule(index))?;
                     for (cage_index, cage) in cages.iter().enumerate() {
-                        compiled.add_cage(cage, index, cage_index, &mut occupied_cages, false)?;
+                        compiled.add_cage(
+                            cage,
+                            index,
+                            cage_index,
+                            &mut occupied_cages,
+                            false,
+                            false,
+                        )?;
                     }
                 }
                 PuzzleRule::AlternativeCages { cages } => {
@@ -402,6 +413,35 @@ impl VariantPuzzle {
                 | PuzzleRule::SameParityLine { .. }
                 | PuzzleRule::ParityLine { .. } => {
                     pairs.compile_rule(&mut compiled, index, rule)?;
+                }
+            }
+        }
+
+        if let Some(index) = doublers_rule {
+            compiled.doubler_houses = compiled
+                .houses
+                .iter()
+                .enumerate()
+                .filter_map(|(house_index, house)| match house.kind {
+                    VariantHouseKind::Row(_)
+                    | VariantHouseKind::Column(_)
+                    | VariantHouseKind::Region(_) => Some(house_index),
+                    _ => None,
+                })
+                .collect();
+            if compiled.doubler_houses.len() != 27 {
+                return Err(VariantDefinitionError::InvalidRule(index));
+            }
+        } else {
+            for (index, cage) in compiled.cages.iter().enumerate() {
+                if cage.doubler_weighted
+                    && (if cage.allow_repeats {
+                        !(cage.cells.len() as u16..=9 * cage.cells.len() as u16).contains(&cage.sum)
+                    } else {
+                        cage.combinations.is_empty()
+                    })
+                {
+                    return Err(VariantDefinitionError::InvalidCageSum(index));
                 }
             }
         }
