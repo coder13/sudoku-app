@@ -618,6 +618,20 @@ collections steps, then TypeScript reports missing generated files:
 `src/sudoku/generated/classic-generation-techniques.json` and
 `src/sudoku/generated/lesson-aliases.json`.
 
+## Published Disjoint Jousting
+
+Meggen033's [Disjoint Jousting](https://sudokupad.app/rz2fn0mrei) uses Disjoint
+Groups, outside diagonal sums, Arrows, an odd circle, and Killer cages. The
+F-Puzzles rules describe the outside sums as digits along diagonals pointed to
+by arrows outside the grid. The importer recognizes that wording and imports the
+Little Killer clues, along with the Arrow and odd-cell declarations.
+
+The fixture preserves the published SudokuPad export. Its regression imports
+the puzzle through the Worker route, checks all nine Disjoint Groups, three
+Arrows, four outside sums, one odd cell, and three cages, then checks the
+authored completion against every imported rule. It also rejects changed Little
+Killer wording that the importer cannot read.
+
 ## Takeover notes
 
 This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-theory/sudoku-app`. That checkout has local changes and its `HEAD` does not match the PR branch. Do not stage, reset, or commit from it. Read each file from the current PR branch before editing, and use the GitHub integration with the expected branch SHA to publish follow-up commits. Leave unrelated local changes out of the PR.
