@@ -123,6 +123,10 @@ impl VariantPuzzle {
         let mut pairs = PairCompiler::default();
         let mut terrain_sandwich_cache = TerrainSandwichCache::new();
         let mut value_modifier_rule = None;
+        let doubler_weighted_cages = self
+            .rules
+            .iter()
+            .any(|rule| matches!(rule, PuzzleRule::Doublers {}));
         pairs.exempt_edges(xv_exemptions, kropki_exemptions);
         for (index, rule) in self.rules.iter().enumerate() {
             match rule {
@@ -149,7 +153,7 @@ impl VariantPuzzle {
                             cage_index,
                             &mut occupied_cages,
                             *allow_repeats,
-                            true,
+                            doubler_weighted_cages,
                         )?;
                     }
                     if *cover_grid
