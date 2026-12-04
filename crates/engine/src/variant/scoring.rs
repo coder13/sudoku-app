@@ -191,7 +191,7 @@ pub(super) fn deduction_cost(deduction: &VariantDeduction, puzzle: &VariantPuzzl
         // Compare each candidate sequence with three patterns and require exactly two.
         AmbiguousLine => 32 + span + 2 * choices,
         CageCombinations | AlternativeCage | Arrow | AverageArrow | ProductArrow | PillArrow
-        | LittleKiller => 24 + span + 2 * choices,
+        | NumberedRoom | NumberedRoomPillArrow | LittleKiller => 24 + span + 2 * choices,
         Renban | RegionSum => 28 + span + 2 * choices,
         RenbanLockedDigit => 24 + span + choices,
         RenbanHouseSupport => 22 + span + 2 * choices,

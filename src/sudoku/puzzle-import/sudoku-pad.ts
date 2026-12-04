@@ -5,6 +5,7 @@ import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
+import { readSudokuPadHorsePillArmor } from './sudoku-pad-horse-pill-armor.ts'
 import { readSudokuPadDigital } from './sudoku-pad-digital.ts'
 import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
 import { isDeconstructionSudokuPadEnvelope, readDeconstructionSudokuPad } from '../deconstruction.ts'
@@ -33,6 +34,8 @@ export function fromSudokuPad(code: string): ImportResult {
   if (FP_CODE.test(code)) return fromFPuzzles(code.replace(FP_CODE, ''), 'SudokuPad')
   if (/^(scl|ctc)/i.test(code)) {
     const data = decodeSudokuPadEnvelope(code)
+    if (record(data) && (data.id === 'sxsm_ChinStrap_318d071f97b30885a289f7176a572720' ||
+      record(data.metadata) && data.metadata.title === 'Horse Pill Armor DLC')) return readSudokuPadHorsePillArmor(data)
     if (isRollSudokuPadEnvelope(data)) {
       const puzzle = decodeRollSudokuPad(data)
       return { givens: puzzle.position.digits.join(''), title: puzzle.title, roll: { code }, authoredSolution: puzzle.authoredSolution }

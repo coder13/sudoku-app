@@ -14,8 +14,8 @@ use std::{collections::HashMap, ops::Range, sync::Arc};
 use super::cages::{digit_sets, distinct_support};
 use super::{
     AlternativeCage, AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, CompiledVariant,
-    PuzzleRule, TerrainValueTransform, VariantDefinitionError, VariantHouseKind, VariantTechnique,
-    cell_mask,
+    PillDigitSource, PuzzleRule, TerrainValueTransform, VariantDefinitionError, VariantHouseKind,
+    VariantTechnique, cell_mask,
 };
 use crate::{
     CELLS, DIGITS,
@@ -43,6 +43,13 @@ enum LineKind {
     ProductArrow,
     PillArrow {
         pill_len: usize,
+    },
+    NumberedRoom {
+        digit: u8,
+    },
+    NumberedRoomPillArrow {
+        pill: Vec<PillDigitIndices>,
+        shaft: Vec<PillDigitIndices>,
     },
     Sum(u16),
     Renban,
@@ -72,6 +79,28 @@ enum LineKind {
     TerrainSandwich {
         satisfying_rows: Arc<TerrainSandwichRows>,
     },
+}
+
+#[derive(Clone, Debug)]
+enum PillDigitIndices {
+    Cell(usize),
+    NumberedRoom([usize; 9]),
+}
+
+fn ordered_numbered_room(cells: &[usize]) -> bool {
+    if cells.len() != 9 || cells.iter().any(|cell| *cell >= CELLS) {
+        return false;
+    }
+    let first = cells[0];
+    let row = first / 9;
+    let column = first % 9;
+    let unique = cells.iter().copied().collect::<std::collections::HashSet<_>>().len() == 9;
+    unique && (
+        cells.iter().enumerate().all(|(index, cell)| *cell == row * 9 + index) ||
+        cells.iter().enumerate().all(|(index, cell)| *cell == row * 9 + 8 - index) ||
+        cells.iter().enumerate().all(|(index, cell)| *cell == index * 9 + column) ||
+        cells.iter().enumerate().all(|(index, cell)| *cell == (8 - index) * 9 + column)
+    )
 }
 
 const AMBIGUOUS_LINE_PAIR_STATES: usize = 100;
@@ -688,6 +717,63 @@ impl LineConstraint {
                     VariantTechnique::PillArrow,
                 )
             }
+            PuzzleRule::NumberedRoom { cells, digit } => {
+                if !(1..=9).contains(digit) || !ordered_numbered_room(cells) {
+                    return Err(invalid);
+                }
+                (
+                    cells.clone(),
+                    LineKind::NumberedRoom { digit: *digit },
+                    VariantTechnique::NumberedRoom,
+                )
+            }
+            PuzzleRule::NumberedRoomPillArrow { pill, shaft } => {
+                if !(2..=3).contains(&pill.len())
+                    || shaft.is_empty()
+                    || shaft.len() > 120
+                    || !pill.iter().chain(shaft).any(|source| matches!(source, PillDigitSource::NumberedRoom { .. }))
+                {
+                    return Err(invalid);
+                }
+                let mut cells = Vec::new();
+                let mut direct_cells = Vec::new();
+                let mut compile_sources = |sources: &[PillDigitSource]| {
+                    sources.iter().map(|source| match source {
+                        PillDigitSource::Cell { cell } => {
+                            if *cell >= CELLS || direct_cells.contains(cell) {
+                                return Err(invalid);
+                            }
+                            direct_cells.push(*cell);
+                            let local = cells.iter().position(|existing| existing == cell).unwrap_or_else(|| {
+                                cells.push(*cell);
+                                cells.len() - 1
+                            });
+                            Ok(PillDigitIndices::Cell(local))
+                        }
+                        PillDigitSource::NumberedRoom { cells: room } => {
+                            if !ordered_numbered_room(room) {
+                                return Err(invalid);
+                            }
+                            let local = room.iter().map(|cell| {
+                                cells.iter().position(|existing| existing == cell).unwrap_or_else(|| {
+                                    cells.push(*cell);
+                                    cells.len() - 1
+                                })
+                            }).collect::<Vec<_>>();
+                            let local: [usize; 9] = local.try_into().map_err(|_| invalid)?;
+                            Ok(PillDigitIndices::NumberedRoom(local))
+                        }
+                    }).collect::<Result<Vec<_>, _>>()
+                };
+                let pill = compile_sources(pill)?;
+                let shaft = compile_sources(shaft)?;
+                drop(compile_sources);
+                (
+                    cells,
+                    LineKind::NumberedRoomPillArrow { pill, shaft },
+                    VariantTechnique::NumberedRoomPillArrow,
+                )
+            }
             PuzzleRule::Renban {
                 cells,
                 segments,
@@ -1241,6 +1327,10 @@ impl LineConstraint {
             LineKind::AverageArrow => average_arrow_support(domains, support),
             LineKind::ProductArrow => product_arrow_support(domains, support),
             LineKind::PillArrow { pill_len } => pill_arrow_support(domains, support, *pill_len),
+            LineKind::NumberedRoom { digit } => numbered_room_support(domains, support, *digit),
+            LineKind::NumberedRoomPillArrow { pill, shaft } => {
+                numbered_room_pill_arrow_support(domains, support, pill, shaft)
+            }
             LineKind::Sum(total) => sum_support(domains, 1 << total, support),
             LineKind::Renban => renban_support::<9, 512>(domains, support),
             LineKind::ConsecutiveRun { from_bulb } => {
@@ -2021,6 +2111,215 @@ fn pill_arrow_support(domains: &[u16], support: &mut [u16], pill_len: usize) {
     }
 }
 
+fn numbered_room_support(domains: &[u16], support: &mut [u16], digit: u8) {
+    for first in digits(domains[0]) {
+        let target = usize::from(first - 1);
+        if target == 0 && first != digit || domains[target] & digit_bit(digit) == 0 {
+            continue;
+        }
+        support[0] |= digit_bit(first);
+        support[target] |= digit_bit(digit);
+        for (index, &domain) in domains.iter().enumerate() {
+            if index != 0 && index != target {
+                support[index] |= domain;
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PillDigitOption {
+    digit: u8,
+    first: (usize, u8),
+    second: Option<(usize, u8)>,
+}
+
+fn pill_digit_options(source: &PillDigitIndices, domains: &[u16]) -> Vec<PillDigitOption> {
+    match source {
+        PillDigitIndices::Cell(cell) => digits(domains[*cell])
+            .map(|digit| PillDigitOption {
+                digit,
+                first: (*cell, digit),
+                second: None,
+            })
+            .collect(),
+        PillDigitIndices::NumberedRoom(cells) => {
+            let first_cell = cells[0];
+            let mut options = Vec::new();
+            for first_digit in digits(domains[first_cell]) {
+                let target = cells[usize::from(first_digit - 1)];
+                for digit in digits(domains[target]) {
+                    if target == first_cell && digit != first_digit {
+                        continue;
+                    }
+                    options.push(PillDigitOption {
+                        digit,
+                        first: (first_cell, first_digit),
+                        second: Some((target, digit)),
+                    });
+                }
+            }
+            options
+        }
+    }
+}
+
+fn apply_pill_digit_options(
+    source: &PillDigitIndices,
+    options: &[PillDigitOption],
+    supported_digits: u16,
+    domains: &[u16],
+    support: &mut [u16],
+) {
+    match source {
+        PillDigitIndices::Cell(cell) => {
+            for option in options {
+                if supported_digits & digit_bit(option.digit) != 0 {
+                    support[*cell] |= digit_bit(option.digit);
+                }
+            }
+        }
+        PillDigitIndices::NumberedRoom(cells) => {
+            for option in options {
+                if supported_digits & digit_bit(option.digit) == 0 {
+                    continue;
+                }
+                support[option.first.0] |= digit_bit(option.first.1);
+                let (target, digit) = option.second.expect("Numbered Room options have a target");
+                support[target] |= digit_bit(digit);
+                for cell in cells {
+                    if *cell != option.first.0 && *cell != target {
+                        support[*cell] |= domains[*cell];
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn numbered_room_pill_arrow_support(
+    domains: &[u16],
+    support: &mut [u16],
+    pill: &[PillDigitIndices],
+    shaft: &[PillDigitIndices],
+) {
+    let pill_options: Vec<_> = pill.iter().map(|source| pill_digit_options(source, domains)).collect();
+    let shaft_options: Vec<_> = shaft.iter().map(|source| pill_digit_options(source, domains)).collect();
+    let pill_digits: Vec<_> = pill_options.iter().map(|options| {
+        options.iter().fold(0, |mask, option| mask | digit_bit(option.digit))
+    }).collect();
+    let shaft_digits: Vec<_> = shaft_options.iter().map(|options| {
+        options.iter().fold(0, |mask, option| mask | digit_bit(option.digit))
+    }).collect();
+    if pill_digits.iter().chain(&shaft_digits).any(|mask| *mask == 0) {
+        return;
+    }
+
+    let max_sum = 9 * shaft.len();
+    let mut prefix = vec![vec![false; max_sum + 1]; shaft.len() + 1];
+    prefix[0][0] = true;
+    for (index, mask) in shaft_digits.iter().enumerate() {
+        for sum in 0..=9 * index {
+            if !prefix[index][sum] {
+                continue;
+            }
+            for digit in digits(*mask) {
+                prefix[index + 1][sum + usize::from(digit)] = true;
+            }
+        }
+    }
+    let mut suffix = vec![vec![false; max_sum + 1]; shaft.len() + 1];
+    suffix[shaft.len()][0] = true;
+    for index in (0..shaft.len()).rev() {
+        for sum in 0..=9 * (shaft.len() - index - 1) {
+            if !suffix[index + 1][sum] {
+                continue;
+            }
+            for digit in digits(shaft_digits[index]) {
+                suffix[index][sum + usize::from(digit)] = true;
+            }
+        }
+    }
+
+    fn accept_totals(
+        index: usize,
+        total: usize,
+        choices: &mut [u8],
+        pill_digits: &[u16],
+        reachable_shaft: &[bool],
+        accepted: &mut [bool],
+        supported_pill: &mut [u16],
+    ) {
+        if index == pill_digits.len() {
+            if total < accepted.len() && total < reachable_shaft.len() && reachable_shaft[total] {
+                accepted[total] = true;
+                for (source, digit) in choices.iter().copied().enumerate() {
+                    supported_pill[source] |= digit_bit(digit);
+                }
+            }
+            return;
+        }
+        for digit in digits(pill_digits[index]) {
+            choices[index] = digit;
+            let value = if pill_digits.len() == 3 {
+                usize::from(digit) * 100usize.pow((2 - index) as u32)
+            } else {
+                usize::from(digit) * 10usize.pow((1 - index) as u32)
+            };
+            accept_totals(
+                index + 1,
+                total + value,
+                choices,
+                pill_digits,
+                reachable_shaft,
+                accepted,
+                supported_pill,
+            );
+        }
+    }
+
+    let mut accepted_totals = vec![false; 1000];
+    let mut supported_pill = vec![0u16; pill.len()];
+    let mut choices = vec![0u8; pill.len()];
+    accept_totals(
+        0,
+        0,
+        &mut choices,
+        &pill_digits,
+        &prefix[shaft.len()],
+        &mut accepted_totals,
+        &mut supported_pill,
+    );
+
+    let mut supported_shaft = vec![0u16; shaft.len()];
+    for index in 0..shaft.len() {
+        let mut other_sums = vec![false; max_sum + 1];
+        for left in 0..=9 * index {
+            if !prefix[index][left] {
+                continue;
+            }
+            for right in 0..=9 * (shaft.len() - index - 1) {
+                if suffix[index + 1][right] {
+                    other_sums[left + right] = true;
+                }
+            }
+        }
+        for digit in digits(shaft_digits[index]) {
+            let value = usize::from(digit);
+            if (0..=max_sum - value).any(|sum| other_sums[sum] && accepted_totals[sum + value]) {
+                supported_shaft[index] |= digit_bit(digit);
+            }
+        }
+    }
+
+    for ((source, options), digits) in pill.iter().zip(&pill_options).zip(supported_pill) {
+        apply_pill_digit_options(source, options, digits, domains, support);
+    }
+    for ((source, options), digits) in shaft.iter().zip(&shaft_options).zip(supported_shaft) {
+        apply_pill_digit_options(source, options, digits, domains, support);
+    }
+}
+
 fn average_arrow_support(domains: &[u16], support: &mut [u16]) {
     let shaft = &domains[1..];
     let shaft_length = shaft.len();
@@ -2288,6 +2587,84 @@ mod sum_support_tests {
         check(&[511], &[0, 2, 9, 127]);
         check(&[384; 9], &[72, 76, 81, 127]);
         check(&[384; 9], &[76]);
+    }
+}
+
+#[cfg(test)]
+mod numbered_room_tests {
+    use super::*;
+
+    #[test]
+    fn numbered_room_selects_the_position_from_its_first_cell() {
+        let mut puzzle = super::super::VariantPuzzle::classic([0; 81]);
+        puzzle.rules.push(PuzzleRule::NumberedRoom {
+            cells: (0..9).collect(),
+            digit: 5,
+        });
+        let compiled = puzzle.compile().unwrap();
+        let mut entries = [0; 81];
+        entries[0] = 3;
+        let candidates = compiled.candidates(&entries, &[0; 81]).unwrap();
+        assert_eq!(candidates[2], digit_bit(5));
+
+        entries[2] = 4;
+        assert!(compiled.candidates(&entries, &[0; 81]).is_err());
+    }
+
+    #[test]
+    fn numbered_room_pill_arrow_reads_room_and_cell_sources() {
+        let mut puzzle = super::super::VariantPuzzle::classic([0; 81]);
+        puzzle.rules.push(PuzzleRule::NumberedRoomPillArrow {
+            pill: vec![
+                PillDigitSource::NumberedRoom {
+                    cells: (0..9).collect(),
+                },
+                PillDigitSource::Cell { cell: 9 },
+            ],
+            shaft: vec![PillDigitSource::Cell { cell: 18 }, PillDigitSource::Cell { cell: 19 }],
+        });
+        let compiled = puzzle.compile().unwrap();
+        let mut entries = [0; 81];
+        entries[0] = 1;
+        entries[9] = 2;
+        entries[19] = 7;
+        let candidates = compiled.candidates(&entries, &[0; 81]).unwrap();
+        assert_eq!(candidates[18], digit_bit(5));
+
+        entries[18] = 4;
+        assert!(compiled.candidates(&entries, &[0; 81]).is_err());
+    }
+
+    #[test]
+    fn numbered_room_rules_reject_incomplete_rooms_and_missing_dynamic_sources() {
+        let mut puzzle = super::super::VariantPuzzle::classic([0; 81]);
+        puzzle.rules.push(PuzzleRule::NumberedRoom {
+            cells: (0..8).collect(),
+            digit: 5,
+        });
+        assert!(puzzle.compile().is_err());
+
+        puzzle.rules.clear();
+        puzzle.rules.push(PuzzleRule::NumberedRoomPillArrow {
+            pill: vec![PillDigitSource::Cell { cell: 0 }, PillDigitSource::Cell { cell: 1 }],
+            shaft: vec![PillDigitSource::Cell { cell: 2 }],
+        });
+        assert!(puzzle.compile().is_err());
+    }
+
+    #[cfg(feature = "wasm-api")]
+    #[test]
+    fn numbered_room_pill_arrow_wire_round_trip_preserves_sources() {
+        let rule = PuzzleRule::NumberedRoomPillArrow {
+            pill: vec![PillDigitSource::NumberedRoom {
+                cells: (0..9).collect(),
+            }, PillDigitSource::Cell { cell: 9 }],
+            shaft: vec![PillDigitSource::Cell { cell: 18 }, PillDigitSource::Cell { cell: 19 }],
+        };
+        let wire = serde_json::to_value(&rule).unwrap();
+        assert_eq!(wire["type"], "numbered-room-pill-arrow");
+        assert_eq!(wire["pill"][0]["type"], "numbered-room");
+        assert_eq!(serde_json::from_value::<PuzzleRule>(wire).unwrap(), rule);
     }
 }
 

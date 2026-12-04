@@ -5,7 +5,8 @@
 ))]
 use super::VariantPosition;
 use super::{
-    ClueDirection, MarkedPairs, PuzzleRule, RegionLayout, VariantDefinitionError, VariantPuzzle,
+    ClueDirection, MarkedPairs, PillDigitSource, PuzzleRule, RegionLayout,
+    VariantDefinitionError, VariantPuzzle,
 };
 use crate::CELLS;
 
@@ -483,6 +484,15 @@ impl SquareTransform {
             PillArrow { pill, cells, .. } => {
                 self.path(pill);
                 self.path(cells);
+            }
+            NumberedRoom { cells, .. } => self.path(cells),
+            NumberedRoomPillArrow { pill, shaft } => {
+                for source in pill.iter_mut().chain(shaft) {
+                    match source {
+                        PillDigitSource::Cell { cell } => *cell = self.cell(*cell),
+                        PillDigitSource::NumberedRoom { cells } => self.path(cells),
+                    }
+                }
             }
             Renban {
                 cells,

@@ -2,8 +2,8 @@ use super::{ExampleSeed, seed};
 use crate::variant::AlternativeCage as AlternativeCageSpec;
 use crate::{
     AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, ConditionalNeighborAlternative,
-    Diagonal, KillerCage, LetteredQuadruple, MarkedPairs, Parity as CellParity, PuzzleRule,
-    VariantPosition, VariantPuzzle, VariantTechnique, parse_givens,
+    Diagonal, KillerCage, LetteredQuadruple, MarkedPairs, Parity as CellParity,
+    PillDigitSource, PuzzleRule, VariantPosition, VariantPuzzle, VariantTechnique, parse_givens,
 };
 
 // Published SudokuWiki Pattern Overlay Jigsaw example, shape 14. The packed
@@ -2006,6 +2006,40 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 }],
             ),
         ],
+        NumberedRoom => [
+            seed(
+                "300000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                2,
+                4,
+                [PuzzleRule::NumberedRoom {
+                    cells: (0..9).collect(),
+                    digit: 5,
+                }],
+            ),
+            seed(
+                "000000000000000000000000000000000000000000000000000000000000000000000000000000003",
+                78,
+                4,
+                [PuzzleRule::NumberedRoom {
+                    cells: (0..9).rev().map(|column| 72 + column).collect(),
+                    digit: 5,
+                }],
+            ),
+            seed(
+                "200000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                9,
+                4,
+                [PuzzleRule::NumberedRoom {
+                    cells: (0..9).map(|row| row * 9).collect(),
+                    digit: 5,
+                }],
+            ),
+        ],
+        NumberedRoomPillArrow => [
+            numbered_room_pill_seed(0),
+            numbered_room_pill_seed(1),
+            numbered_room_pill_seed(2),
+        ],
         Lockout => [
             seed(
                 "034678902672195348198342067859761423426853791713924806961537284287419635345286179",
@@ -3033,5 +3067,31 @@ fn arrow_house_seed<const N: usize>(
             circle: path[0],
             cells: path[1..].to_vec(),
         }),
+    )
+}
+
+fn numbered_room_pill_seed(orientation: u8) -> ExampleSeed {
+    let (room, givens, digit_cell) = match orientation {
+        0 => ((0..9).collect(), "100000000200000000070000000000000000000000000000000000000000000000000000000000000", 9),
+        1 => ((0..9).map(|row| row * 9).collect(), "120000000000000000070000000000000000000000000000000000000000000000000000000000000", 1),
+        _ => ((0..9).rev().collect(), "000000001200000000070000000000000000000000000000000000000000000000000000000000000", 9),
+    };
+    let (target, partner) = (18, 19);
+    seed(
+        givens,
+        target,
+        4,
+        [PuzzleRule::NumberedRoomPillArrow {
+            pill: vec![
+                PillDigitSource::NumberedRoom { cells: room },
+                PillDigitSource::Cell {
+                    cell: digit_cell,
+                },
+            ],
+            shaft: vec![
+                PillDigitSource::Cell { cell: target },
+                PillDigitSource::Cell { cell: partner },
+            ],
+        }],
     )
 }

@@ -14,7 +14,7 @@ export type SizedSudokuPadImport = {
   source: { id: string; code: string; title: string; author: string; rulesText: string; solution?: string; format?: string }
 }
 
-const MAX_CODE = 10_000
+const MAX_CODE = 20_000
 const MAX_DECODED = 128_000
 const FIELDS = ['id', 'metadata', 'cells', 'regions', 'cages']
 const METADATA = ['source', 'title', 'author', 'rules', 'solution']

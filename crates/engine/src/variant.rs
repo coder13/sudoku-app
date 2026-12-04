@@ -217,6 +217,20 @@ pub struct MarkedPairs {
     pub negative: bool,
 }
 
+/// A pill or shaft digit read from a cell or a Numbered Room.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase", deny_unknown_fields)
+)]
+pub enum PillDigitSource {
+    /// Read the digit in one grid cell.
+    Cell { cell: usize },
+    /// Read the digit at the position selected by the first cell, from the edge inward.
+    NumberedRoom { cells: Vec<usize> },
+}
+
 /// Direction from an outside clue into the grid.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(
@@ -730,6 +744,20 @@ rules! {
         /// The arrow leaves the hundreds cell instead of the ones cell when true.
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
         from_hundreds: bool,
+    }
+    /// Require a fixed outside digit to match the digit selected by the first cell of its row or column.
+    NumberedRoom => "numbered-room" {
+        /// The complete row or column, ordered from the clue edge inward.
+        cells: Vec<usize>,
+        /// The fixed digit shown outside the grid.
+        digit: u8,
+    }
+    /// Require shaft digits to sum to two or three pill digits read from cells or Numbered Rooms.
+    NumberedRoomPillArrow => "numbered-room-pill-arrow" {
+        /// Pill digits, ordered hundreds/tens/ones or tens/ones.
+        pill: Vec<PillDigitSource>,
+        /// Shaft digits in path order, excluding the pill.
+        shaft: Vec<PillDigitSource>,
     }
     /// Require a set of consecutive digits in any order without repetition.
     Renban => "renban" {

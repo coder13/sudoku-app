@@ -798,6 +798,13 @@ const cell = integer(0, 80)
 const cells = list(cell, 1, 81)
 const uniqueCells = (minimum, maximum) => value =>
   list(cell, minimum, maximum)(value) && new Set(value).size === value.length
+const numberedRoom = value => uniqueCells(9, 9)(value) && (
+  value.every((cell, index) => cell === Math.floor(value[0] / 9) * 9 + index) ||
+  value.every((cell, index) => cell === Math.floor(value[0] / 9) * 9 + 8 - index) ||
+  value.every((cell, index) => cell === index * 9 + value[0] % 9) ||
+  value.every((cell, index) => cell === (8 - index) * 9 + value[0] % 9))
+const pillDigitSource = value => fields(value, { type: oneOf('cell'), cell }) ||
+  fields(value, { type: oneOf('numbered-room'), cells: numberedRoom })
 const clueColor = value => typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
 const cellColor = value => typeof value === 'string' && (clueColor(value) ||
   /^(?:(?:white|grey|lime|blue|purple|red|green|yellow|orange|cyan|magenta)(?:Heavy)?|error)$/.test(value))
@@ -1015,6 +1022,8 @@ const ruleFields = {
   'anti-knight': [{}],
   arrow: [{ circle: cell, cells }],
   'pill-arrow': [{ pill: uniqueCells(2, 2), cells: uniqueCells(1, 79) }, { fromTens: boolean }],
+  'numbered-room': [{ cells: numberedRoom, digit: integer(1, 9) }],
+  'numbered-room-pill-arrow': [{ pill: list(pillDigitSource, 2, 3), shaft: list(pillDigitSource, 1, 120) }],
   diagonal: [{ diagonal: oneOf('main', 'anti') }],
   kurodoko: [{ clueCells: uniqueCells(1, 81) }],
   'extra-house': [{ cells: house }],
@@ -1127,6 +1136,11 @@ const rule = value => {
     const [topLeft, topRight, bottomLeft, bottomRight] = value.cells
     return topLeft < 72 && topLeft % 9 < 8 && topRight === topLeft + 1 &&
       bottomLeft === topLeft + 9 && bottomRight === topLeft + 10
+  }
+  if (value.type === 'numbered-room-pill-arrow') {
+    const sources = [...value.pill, ...value.shaft]
+    const directCells = sources.filter(source => source.type === 'cell').map(source => source.cell)
+    return sources.some(source => source.type === 'numbered-room') && new Set(directCells).size === directCells.length
   }
   if (value.type !== 'pill-arrow') return true
   const [a, b] = value.pill

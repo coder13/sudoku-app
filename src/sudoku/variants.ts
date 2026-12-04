@@ -3,7 +3,7 @@ import { insideGridColumns, validInsideGridRows } from './inside-grid.ts'
 import { isHexColor } from './imported-colors.ts'
 import { isFogDefinition, FOG_RULE, type FogDefinition } from './fog.ts'
 import { DIFFICULTY_OPTIONS, currentDifficulty, difficultyOptionLabel, type DifficultyPreference } from './difficulty.ts'
-import type { Difficulty, SizedConstraintRule, VariantClueLayout, VariantHouse, VariantPuzzle, VariantRule } from './engine.ts'
+import type { Difficulty, PillDigitSource, SizedConstraintRule, VariantClueLayout, VariantHouse, VariantPuzzle, VariantRule } from './engine.ts'
 import { validKillerNonogramRule } from './killer-nonogram.ts'
 import { lineGroupMask } from './line-groups.ts'
 import { lineSkipsCells } from './line-geometry.ts'
@@ -152,6 +152,14 @@ export const PUZZLE_VARIANTS = {
   'pill-arrow': {
     name: 'Pill Arrows',
     rule: 'The arrow digits add to the number in the pill, read from hundreds to ones or tens to ones.',
+  },
+  'numbered-room': {
+    name: 'Numbered Rooms',
+    rule: 'The digit in the first cell from an outside clue selects a position in that row or column. The selected cell must match the outside clue.',
+  },
+  'numbered-room-pill-arrow': {
+    name: 'Numbered Room Pill Arrows',
+    rule: 'Each pill digit comes from a cell or a Numbered Room. The arrow shaft digits add to the number in the pill, read from left to right or top to bottom.',
   },
   'average-arrow': {
     name: 'Average Arrow',
@@ -648,6 +656,15 @@ function validCells(list: unknown, min: number) {
     new Set(list).size === list.length && list.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < 81)
 }
 
+function validNumberedRoom(cells: unknown): cells is readonly number[] {
+  if (!Array.isArray(cells) || cells.length !== 9 || !validCells(cells, 9)) return false
+  const row = Math.floor(cells[0] / 9), column = cells[0] % 9
+  return cells.every((cell, index) => cell === row * 9 + index) ||
+    cells.every((cell, index) => cell === row * 9 + 8 - index) ||
+    cells.every((cell, index) => cell === index * 9 + column) ||
+    cells.every((cell, index) => cell === (8 - index) * 9 + column)
+}
+
 function validIgnoredCells(ignored: unknown, cells: readonly number[]) {
   if (ignored === undefined) return true
   if (!validCells(ignored, 0)) return false
@@ -733,6 +750,8 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'average-arrow': ['type', 'circle', 'cells'],
   'product-arrow': ['type', 'circle', 'cells'],
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
+  'numbered-room': ['type', 'cells', 'digit'],
+  'numbered-room-pill-arrow': ['type', 'pill', 'shaft'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
   doublers: ['type'],
   halvers: ['type'],
@@ -960,6 +979,31 @@ function isPlayableRule(rule: VariantRule): boolean {
         first % 9 === second % 9 && second % 9 === third % 9 &&
         Math.abs(Math.floor(first / 9) - Math.floor(second / 9)) === 1 && Math.abs(Math.floor(second / 9) - Math.floor(third / 9)) === 1
     }
+    case 'numbered-room': return Object.keys(rule).every(key => ['type', 'cells', 'digit'].includes(key)) &&
+      Number.isInteger(rule.digit) && rule.digit >= 1 && rule.digit <= 9 && validNumberedRoom(rule.cells)
+    case 'numbered-room-pill-arrow': {
+      if (Object.keys(rule).some(key => !['type', 'pill', 'shaft'].includes(key)) ||
+        !Array.isArray(rule.pill) || ![2, 3].includes(rule.pill.length) ||
+        !Array.isArray(rule.shaft) || rule.shaft.length < 1 || rule.shaft.length > 120) return false
+      const sources: unknown[] = [...rule.pill, ...rule.shaft]
+      const directCells: number[] = []
+      const validSource = (source: unknown): source is PillDigitSource => {
+        if (!source || typeof source !== 'object' || Array.isArray(source)) return false
+        const item = source as Record<string, unknown>
+        if (item.type === 'cell') {
+          if (Object.keys(item).some(key => key !== 'type' && key !== 'cell') ||
+            !Number.isInteger(item.cell) || Number(item.cell) < 0 || Number(item.cell) >= 81) return false
+          directCells.push(Number(item.cell))
+          return true
+        }
+        return item.type === 'numbered-room' && Object.keys(item).every(key => key === 'type' || key === 'cells') &&
+          validNumberedRoom(item.cells)
+      }
+      if (!sources.every(validSource)) return false
+      const validSources = sources as PillDigitSource[]
+      return new Set(directCells).size === directCells.length &&
+        validSources.some(source => source.type === 'numbered-room')
+    }
     case 'killer-cages': return (rule.coverGrid === undefined || typeof rule.coverGrid === 'boolean') &&
       Array.isArray(rule.cages) && rule.cages.length > 0 && rule.cages.every((cage) =>
       cage && Object.keys(cage).every(key => ['cells', 'sum', 'showSum', 'ignoredCells'].includes(key)) && validCells(cage.cells, 1) &&
@@ -1123,6 +1167,8 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'average-arrow': PUZZLE_VARIANTS['average-arrow'].name,
   'product-arrow': PUZZLE_VARIANTS['product-arrow'].name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
+  'numbered-room': PUZZLE_VARIANTS['numbered-room'].name,
+  'numbered-room-pill-arrow': PUZZLE_VARIANTS['numbered-room-pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
   'anti-kropki': 'Anti-Kropki',
   whispers: PUZZLE_VARIANTS.whispers.name,
@@ -1258,6 +1304,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'pill-arrow':
         descriptions.push(PUZZLE_VARIANTS['pill-arrow'].rule)
+        break
+      case 'numbered-room':
+        descriptions.push(PUZZLE_VARIANTS['numbered-room'].rule)
+        break
+      case 'numbered-room-pill-arrow':
+        descriptions.push(PUZZLE_VARIANTS['numbered-room-pill-arrow'].rule)
         break
       case 'average-arrow':
         descriptions.push(PUZZLE_VARIANTS['average-arrow'].rule)

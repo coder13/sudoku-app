@@ -462,6 +462,29 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of rule.cells) labels[cell].push(`Pill Arrow path, sum equals the ${number} number in ${rule.pill.map(reference).join(', ')}`)
         break
       }
+      case 'numbered-room': {
+        const first = reference(rule.cells[0])
+        for (const cell of rule.cells) labels[cell].push(
+          `Numbered Room clue ${rule.digit}; ${first} selects a position from the outside end, which must contain ${rule.digit}`)
+        break
+      }
+      case 'numbered-room-pill-arrow': {
+        const places = rule.pill.length === 3 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']
+        const pill = rule.pill.map((source, index) => source.type === 'cell'
+          ? `${places[index]} digit in ${reference(source.cell)}`
+          : `${places[index]} digit from the Numbered Room at ${reference(source.cells[0])}`)
+        for (const [index, source] of rule.pill.entries()) {
+          const clueCells = source.type === 'cell' ? [source.cell] : source.cells
+          for (const cell of clueCells) labels[cell].push(source.type === 'cell'
+            ? `Pill Arrow ${places[index]} digit`
+            : `Pill Arrow ${places[index]} digit from the Numbered Room at ${reference(source.cells[0])}`)
+        }
+        for (const source of rule.shaft) {
+          const clueCells = source.type === 'cell' ? [source.cell] : source.cells
+          for (const cell of clueCells) labels[cell].push(`Arrow shaft digit sums to the pill number from ${pill.join(', ')}`)
+        }
+        break
+      }
       case 'kropki':
         for (const [marks, color] of [[rule.consecutive, 'white'], [rule.ratioTwo, 'black']] as const) {
           for (const [a, b] of marks?.pairs ?? []) {

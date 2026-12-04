@@ -391,7 +391,7 @@ export function Board(props: BoardProps) {
   }, [outsideRules, linkedDoubleArrows, xSumDots, gridSize])
   const hasOutside = Object.values(outside.depths).some(Boolean)
   const hasOutsideArtwork = authoredArtwork?.some(mark => (mark.type === 'tile' || mark.type === 'text') &&
-    (mark.center[1] < 0 || mark.center[1] > 9)) ?? false
+    (mark.center[0] < 0 || mark.center[0] > 9 || mark.center[1] < 0 || mark.center[1] > 9)) ?? false
   const badgeOnFrame = hasOutside && Boolean(modeBadge)
   const rootFrameRef = useMemo(() => mergeRefs(frameRef, badgeOnFrame ? modeBoundaryRef : undefined), [badgeOnFrame, frameRef, modeBoundaryRef])
   const boardBodyRef = useMemo(() => mergeRefs(layoutBoundaryRef, badgeOnFrame ? undefined : modeBoundaryRef), [layoutBoundaryRef, badgeOnFrame, modeBoundaryRef])

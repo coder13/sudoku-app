@@ -4,7 +4,7 @@ import type { SizedConstraintRule, SizedOutsideTextRule } from './engine.ts'
 type CrustOutsideClue = { type: 'crust-clue'; direction: Direction; cells: readonly number[]; sum: number; crossed?: number }
 type UnknownSandwichClue = { type: 'unknown-sandwich'; direction: Direction; cells: readonly number[] }
 type ShadingNonogramClue = { type: 'killer-nonogram-clue'; axis: 'row' | 'column'; index: number; runs: readonly number[] }
-export type OutsideRule = Extract<VariantRule, { type: 'sandwich' | 'border-sum' | 'little-killer' | 'x-sum' | 'skyscrapers' | 'terrain-sandwich' }>
+export type OutsideRule = Extract<VariantRule, { type: 'sandwich' | 'border-sum' | 'little-killer' | 'x-sum' | 'skyscrapers' | 'terrain-sandwich' | 'numbered-room' }>
   | Extract<VariantRule, { type: 'digit-order' }>
   | UnknownSandwichClue
   | ShadingNonogramClue
@@ -17,6 +17,7 @@ const ORTHOGONAL_CLUES = {
   'sandwich-region': { prefix: 'S', name: 'Sandwich' },
   'border-sum': { prefix: 'B', name: 'Border Sum' },
   'terrain-sandwich': { prefix: 'T', name: 'Terrain Sandwich' },
+  'numbered-room': { prefix: 'NR', name: 'Numbered Room' },
   'x-sum': { prefix: 'X', name: 'X-Sums' },
   skyscrapers: { prefix: 'Sk', name: 'Skyscrapers' },
   'crust-clue': { prefix: 'C', name: 'Crust' },
@@ -59,6 +60,12 @@ export function validOutsideRay(cells: readonly number[], direction: string, dia
 
 const cellName = (cell: number, size: number) => `R${Math.floor(cell / size) + 1}C${(cell % size) + 1}`
 export function outsideClueLabel(rule: OutsideRule, size = 9) {
+  if (rule.type === 'numbered-room') {
+    const first = rule.cells[0]
+    const side = first < size ? 'top' : first >= size * (size - 1) ? 'bottom' : first % size === 0 ? 'left' : 'right'
+    const house = side === 'top' || side === 'bottom' ? `column ${first % size + 1}` : `row ${Math.floor(first / size) + 1}`
+    return `Numbered Room clue ${rule.digit}, outside ${house} on the ${side} edge: the first digit selects a position from that edge. The selected cell must also be ${rule.digit}.`
+  }
   if (rule.type === 'digit-order') {
     const first = rule.cells[0], last = rule.cells.at(-1)!
     const step = rule.cells[1] - first
@@ -167,6 +174,26 @@ export function outsideClueLayout(rules?: readonly OutsideRuleSource[], size = 9
       if (dr === 1) depths.bottom = Math.max(depths.bottom, extent)
       if (dc === -1) depths.left = Math.max(depths.left, extent)
       if (dc === 1) depths.right = Math.max(depths.right, extent)
+      anchors.set(key, { lane: prior.lane + 1, extent })
+      continue
+    }
+    if (rule.type === 'numbered-room') {
+      const first = rule.cells[0]
+      const direction = first < size ? 'south' : first >= size * (size - 1) ? 'north' : first % size === 0 ? 'east' : 'west'
+      const [dr, dc] = clueDelta(direction)
+      const ox = first % size + 0.5 - dc
+      const oy = Math.floor(first / size) + 0.5 - dr
+      const key = `${ox},${oy}`
+      const prior = anchors.get(key) ?? { lane: 0, extent: 0 }
+      const x = first % size + 0.5 - dc * (0.85 + prior.extent)
+      const y = Math.floor(first / size) + 0.5 - dr * (0.85 + prior.extent)
+      const label = `${legend.length ? ORTHOGONAL_CLUES['numbered-room'].prefix : ''}${rule.digit}`
+      clues.push({ rule, lane: prior.lane, x, y, dr, dc, label })
+      const extent = prior.extent + (legend.length ? 0.9 : 0.7)
+      if (dr === 1) depths.top = Math.max(depths.top, extent)
+      if (dr === -1) depths.bottom = Math.max(depths.bottom, extent)
+      if (dc === 1) depths.left = Math.max(depths.left, extent)
+      if (dc === -1) depths.right = Math.max(depths.right, extent)
       anchors.set(key, { lane: prior.lane + 1, extent })
       continue
     }

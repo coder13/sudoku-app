@@ -181,6 +181,8 @@ For puzzles with the `doublers` or `halvers` rule, pass `doublerMarks` and `onVa
 
 `PillClue` draws two-cell and three-cell capsules in authored place-value order. It marks the tens digit in a reversed two-cell pill or the hundreds digit in a reversed three-cell pill. `ThreeCellPillArrows` and `MixedPillArrowLengths` in stories/medium/VariantAppearance.stories.tsx demonstrate horizontal and vertical pills, shaft attachment at different places, and both target lengths.
 
+`variantCellLabels` describes fixed Numbered Room clues across their full row or column. For Numbered Room Pill Arrows, it names each pill digit source and each shaft source for assistive technology.
+
 ## Standalone number puzzles
 
 | Module | Components and use |

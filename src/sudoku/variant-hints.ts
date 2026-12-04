@@ -335,6 +335,25 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
       return { description: 'The arrow adds to the ' + number + ' number with ' + order + '.',
         reason: 'A crossed-out candidate fits no arrow sum that matches the pill.' }
     }
+    case 'numbered-room': {
+      const first = rule.cells[0]
+      const selected = onlyCandidate(domains[0])
+      return {
+        description: `The first cell in the Numbered Room is ${at(first)}. Its digit selects a position from this end; that cell must be ${rule.digit}.`,
+        reason: selected === null
+          ? 'Count from the outside end using the first digit. The selected cell must match the outside clue.'
+          : `If ${at(first)} is ${selected}, count ${selected} cells from the outside end. The last one must be ${rule.digit}.`,
+      }
+    }
+    case 'numbered-room-pill-arrow': {
+      const describe = (source: typeof rule.pill[number]) => source.type === 'cell'
+        ? at(source.cell) : `the Numbered Room from ${at(source.cells[0])}`
+      const pill = rule.pill.map((source, index) => `${['hundreds', 'tens', 'ones'].slice(-rule.pill.length)[index]} from ${describe(source)}`)
+      return {
+        description: `The arrow shaft adds to the pill number: ${pill.join(', ')}.`,
+        reason: 'A crossed-out candidate leaves no set of source digits and shaft digits that gives the pill number.',
+      }
+    }
     case 'entropic': case 'modular': {
       const sumRule = rules[1]
       const sum = sumRule?.type === 'adjacent-total' ? sumRule.sum : sumRule?.type === 'xv'

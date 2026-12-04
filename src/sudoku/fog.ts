@@ -294,6 +294,12 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         return visible.has(rule.circle) && allVisible(rule.cells) ? [rule] : []
       case 'pill-arrow':
         return allVisible(rule.pill) && allVisible(rule.cells) ? [rule] : []
+      case 'numbered-room':
+        return allVisible(rule.cells) ? [rule] : []
+      case 'numbered-room-pill-arrow': {
+        const sourceCells = (source: typeof rule.pill[number]) => source.type === 'cell' ? [source.cell] : source.cells
+        return rule.pill.concat(rule.shaft).every(source => allVisible(sourceCells(source))) ? [rule] : []
+      }
       case 'non-consecutive':
         return !rule.except || rule.except.every(allVisible) ? [rule] : []
       case 'anti-knight':
@@ -393,6 +399,14 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
       case 'pill-arrow':
         addFragment([...rule.pill, ...rule.cells], 'part of a Pill Arrow clue')
         break
+      case 'numbered-room':
+        addFragment(rule.cells, 'part of a Numbered Room clue')
+        break
+      case 'numbered-room-pill-arrow': {
+        const sourceCells = (source: typeof rule.pill[number]) => source.type === 'cell' ? [source.cell] : source.cells
+        addFragment([...rule.pill, ...rule.shaft].flatMap(sourceCells), 'part of a Numbered Room Pill Arrow clue')
+        break
+      }
       case 'arrow': case 'average-arrow': case 'product-arrow':
         addFragment([rule.circle, ...rule.cells], rule.type === 'average-arrow' ? 'part of an Average Arrow clue' :
           rule.type === 'product-arrow' ? 'part of a Product Arrow clue' : 'part of an Arrow clue')

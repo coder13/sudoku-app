@@ -214,6 +214,10 @@ catalog! {
     ProductArrow: "product-arrow", 36, Easy;
     /// Match the path sum with the tens and ones digits in a pill.
     PillArrow: "pill-arrow", 34, Easy;
+    /// Use the first digit in a row or column to select a later room digit.
+    NumberedRoom: "numbered-room", 28, Easy;
+    /// Match an arrow shaft sum with pill digits read from cells or numbered rooms.
+    NumberedRoomPillArrow: "numbered-room-pill-arrow", 38, Medium;
     /// Check a Whispers line together with the houses shared by its cells.
     WhispersHouseSupport: "whispers-house-support", 39, Medium;
     /// Find consecutive sets that fit a Renban line.
@@ -2224,7 +2228,8 @@ impl CompiledVariant {
             ThermometerHouseSupport => self.thermometer_house_proofs(position, &mut proofs),
             ArrowHouseSupport => self.arrow_house_proofs(position, &mut proofs),
             KropkiHouseSupport => self.kropki_house_proofs(position, &mut proofs),
-            Arrow | AverageArrow | ProductArrow | PillArrow | Between | Lockout
+            Arrow | AverageArrow | ProductArrow | PillArrow | NumberedRoom
+            | NumberedRoomPillArrow | Between | Lockout
             | ConsecutiveRun | BulblessThermometer | InsideGrid | DistinctCells | Entropic
             | Modular | AmbiguousLine | DigitOrder | LittleKiller | RegionSum | Renban
             | Sandwich | Skyscrapers | XSum => {

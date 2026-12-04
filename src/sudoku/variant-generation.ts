@@ -252,6 +252,13 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
             : [cell(rule.pill[0]), cell(rule.pill[1]), cell(rule.pill[2])] as const
           return { ...rule, pill, cells: rule.cells.map(cell) }
         }
+        case 'numbered-room': return { ...rule, cells: rule.cells.map(cell) }
+        case 'numbered-room-pill-arrow': {
+          const transformSource = (source: typeof rule.pill[number]) => source.type === 'cell'
+            ? { ...source, cell: cell(source.cell) }
+            : { ...source, cells: source.cells.map(cell) }
+          return { ...rule, pill: rule.pill.map(transformSource), shaft: rule.shaft.map(transformSource) }
+        }
         case 'kropki': {
           const reflectMarks = (marks: typeof rule.consecutive) =>
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }

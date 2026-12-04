@@ -381,6 +381,8 @@ impl VariantPuzzle {
                 | PuzzleRule::AverageArrow { .. }
                 | PuzzleRule::ProductArrow { .. }
                 | PuzzleRule::PillArrow { .. }
+                | PuzzleRule::NumberedRoom { .. }
+                | PuzzleRule::NumberedRoomPillArrow { .. }
                 | PuzzleRule::Renban { .. }
                 | PuzzleRule::BulblessThermometer { .. }
                 | PuzzleRule::ConsecutiveRun { .. }
@@ -451,6 +453,8 @@ impl VariantPuzzle {
                             | PuzzleRule::AverageArrow { .. }
                             | PuzzleRule::ProductArrow { .. }
                             | PuzzleRule::PillArrow { .. }
+                            | PuzzleRule::NumberedRoom { .. }
+                            | PuzzleRule::NumberedRoomPillArrow { .. }
                             | PuzzleRule::Sandwich { .. }
                             | PuzzleRule::SandwichRegion { .. }
                             | PuzzleRule::BorderSum { .. }

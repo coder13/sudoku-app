@@ -66,6 +66,12 @@ export function variantLessonClues(puzzle: VariantPuzzle) {
       case 'palindrome': return [`Palindrome · ${path(rule.cells)}`]
       case 'between': return [`Between line · ${path(rule.cells)}`]
       case 'pill-arrow': return [`Pill at ${cells(rule.pill)} · Arrow ${path(rule.cells)}`]
+      case 'numbered-room': return [`Numbered Room ${rule.digit} · ${path(rule.cells)}`]
+      case 'numbered-room-pill-arrow': {
+        const source = (item: typeof rule.pill[number]) => item.type === 'cell'
+          ? cellName(item.cell) : `Numbered Room at ${cellName(item.cells[0])}`
+        return [`Numbered Room Pill Arrow · Pill ${rule.pill.map(source).join(', ')} · Shaft ${rule.shaft.map(source).join(', ')}`]
+      }
       case 'product-arrow': return [`Product Arrow · Circle ${cellName(rule.circle)} · Shaft ${path(rule.cells)}`]
       case 'lockout': return [`Lockout line · ${path(rule.cells)}`]
       case 'whispers': return [`Whispers line · ${path(rule.cells)}. Minimum difference ${rule.minDifference}.`]

@@ -38,6 +38,8 @@ type GenerationCommand =
 export type MarkedPairs = { pairs?: readonly (readonly [number, number])[]; negative?: boolean }
 type ClueDirection = 'north' | 'east' | 'south' | 'west'
 type DiagonalDirection = 'north-east' | 'south-east' | 'south-west' | 'north-west'
+export type PillDigitSource = { type: 'cell'; cell: number }
+  | { type: 'numbered-room'; cells: readonly number[] }
 export type AmbiguousLineInterpretation = 'entropic' | 'modular' | 'parity-line' | 'renban' | 'whispers' | 'region-sum'
 
 export type VariantRule =
@@ -106,6 +108,8 @@ export type VariantRule =
   | { type: 'average-arrow'; circle: number; cells: readonly number[] }
   | { type: 'product-arrow'; circle: number; cells: readonly number[] }
   | { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number]; cells: readonly number[]; fromTens?: boolean; fromHundreds?: boolean }
+  | { type: 'numbered-room'; cells: readonly number[]; digit: number }
+  | { type: 'numbered-room-pill-arrow'; pill: readonly PillDigitSource[]; shaft: readonly PillDigitSource[] }
   | { type: 'region-sum'; cells: readonly number[]; groupByRegion?: boolean; segments?: readonly (readonly number[])[] }
   | { type: 'sandwich'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'sandwich-region'; cells: readonly number[]; clues: readonly { direction: ClueDirection; cells: readonly number[] }[] }
