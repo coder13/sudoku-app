@@ -126,7 +126,6 @@ function fpCellIndex(value: unknown, size = 9) {
   return (Number(match[1]) - 1) * size + Number(match[2]) - 1
 }
 
-const FP_FOG_CAGE_KEYS = new Set(['cells', 'value', 'baseC', 'outlineC', 'fontC', 'width', 'height'])
 type FPFogCageData = { cells: number[]; allFogMarkers: boolean }
 
 function fpFogCageData(value: unknown, size: number): FPFogCageData {
@@ -142,7 +141,7 @@ function fpFogCageData(value: unknown, size: number): FPFogCageData {
       allFogMarkers = false
       continue
     }
-    if (Object.keys(cage).some(key => !FP_FOG_CAGE_KEYS.has(key)) || !Array.isArray(cage.cells) ||
+    if (!Array.isArray(cage.cells) ||
       cage.cells.length > size ** 2 || cage.value === 'FOW' && cage.cells.length !== 1) {
       throw new Error('This f-puzzles export has an invalid Fog marker.')
     }
