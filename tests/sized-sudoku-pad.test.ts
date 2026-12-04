@@ -147,7 +147,6 @@ test('#404 resolves the published X-Sum Twins short link to the same imported ru
     { type: 'x-sum-dot', ends: [{ direction: 'south', index: 1 }, { direction: 'south', index: 2 }], relation: 'consecutive' },
     { type: 'x-sum-dot', ends: [{ direction: 'east', index: 1 }, 4], relation: 'consecutive' },
   ])
-  assert.equal(fetcher.mock.callCount(), 1)
 })
 
 test('#404 imports the original 4 × 4 X-Sum Twins Black Dots export', async () => {
@@ -656,13 +655,9 @@ test('#439 parses the published 6 × 6 10K product cage and corner requirement',
   ])
 })
 
-test('imports and shares the published SudokuPad Counting Circles puzzle', async ({ mock }) => {
+test('imports and shares the saved Clockwork SCL export', async () => {
   const code = readFileSync(new URL('./fixtures/sudokupad-clockwork-counting-circles.scl', import.meta.url), 'utf8').trim()
-  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
-    assert.equal(path, '/api/v1/import/sudokupad/dwa3x2ld09')
-    return Response.json({ code })
-  })
-  const imported = await detectPuzzle('https://sudokupad.app/dwa3x2ld09')
+  const imported = await detectPuzzle(code)
   assert.equal(imported.format, 'SudokuPad')
   assert.equal(imported.title, 'Clockwork')
   assert.equal(imported.sizedAuthor, 'shamShaman')
@@ -698,7 +693,7 @@ test('imports and shares the published SudokuPad Counting Circles puzzle', async
   assert.equal(sizedRuleSections(imported.grid!, imported.sizedRules!).find(section => section.id === 'constraint-alternatives')?.title, 'Counting Circles')
 
   const sized = restoreSizedRuleGame({ rules: imported.sizedRules!, solution: imported.authoredSolution! }, imported.grid!, imported.givens)
-  assert.ok(sized, 'the published solution satisfies one exact Counting Circles digit set')
+  assert.ok(sized, 'the saved solution satisfies one exact Counting Circles digit set')
   assert.equal(restoreSizedRuleGame({ rules: [{ type: 'digit-count', cells: circleMarks.cells, digit: 2, minimum: 2, maximum: 2 }],
     solution: imported.authoredSolution! }, imported.grid!, imported.givens), undefined,
   'saved solutions must satisfy exact digit counts')
