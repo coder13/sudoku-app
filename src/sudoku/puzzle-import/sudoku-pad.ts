@@ -5,6 +5,7 @@ import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
+import { readSudokuPadDigital } from './sudoku-pad-digital.ts'
 import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
 import { isDeconstructionSudokuPadEnvelope, readDeconstructionSudokuPad } from '../deconstruction.ts'
 import { record } from './shared.ts'
@@ -43,6 +44,8 @@ export function fromSudokuPad(code: string): ImportResult {
     if (record(data)) {
       const ambiguousLines = readSudokuPadAmbiguousLines(data)
       if (ambiguousLines) return ambiguousLines
+      const digital = readSudokuPadDigital(data)
+      if (digital) return digital
     }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
       record(data.metadata) && typeof data.metadata.rules === 'string' &&

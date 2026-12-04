@@ -290,6 +290,10 @@ only when the export omits authored meaning or an identity such as its title.
   preserves its plain-language Arrow rules and rules for both diagonals through its
   [SudokuPad link](https://sudokupad.app/q8g5lbobv9). The regression checks all
   four Arrow paths, all irregular regions, and the authored completion.
+- The published 6×6 [Digital](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000OXU)
+  puzzle also imports through its [SudokuPad link](https://sudokupad.app/p1wgoar72f).
+  Its seven-segment cell clues become digit restrictions, checked against the
+  authored solution.
 - Imports published 9×9 F-Puzzles Between Lines through raw JSON, compressed
   code, F-Puzzles links, SudokuPad `fpuz` links, and its published short link.
   It preserves all eight paths and validates the authored solution.
