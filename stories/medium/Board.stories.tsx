@@ -72,17 +72,17 @@ type BoardExampleProps = Pick<BoardContent, 'givens' | 'values'> &
   Partial<Pick<BoardContent, 'cellShades' | 'shadeCandidates'>> &
   Partial<Pick<BoardContent, 'doublerMarks'>> &
   Partial<Pick<BoardAppearance, 'authoredArtwork' | 'showGuides' | 'label'>> &
-  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade' | 'onCellShade' | 'onDoublerMark'>>
+  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade' | 'onCellShade' | 'onDoublerMark' | 'onValueModifierMark'>>
 
 /** Keep Storybook fixture props flat while exercising Board's grouped public API. */
 function BoardExample({
   givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, doublerMarks, candidates, position,
-  authoredArtwork, showGuides, label, selected, onCell, onAqreShade, onCellShade, onDoublerMark,
+  authoredArtwork, showGuides, label, selected, onCell, onAqreShade, onCellShade, onDoublerMark, onValueModifierMark,
 }: BoardExampleProps) {
   return <Board
     content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, doublerMarks, candidates, position }}
     appearance={{ authoredArtwork, showGuides, label }}
-    interaction={{ selected, onCell, onAqreShade, onCellShade, onDoublerMark }}
+    interaction={{ selected, onCell, onAqreShade, onCellShade, onDoublerMark, onValueModifierMark }}
   />
 }
 
@@ -107,6 +107,29 @@ function DoublerMarkingBoard() {
 export const DoublerMarking: Story = { render: () => <DoublerMarkingBoard /> }
 export const DoublerMarkingNarrow: Story = {
   render: () => <Width width={340}><DoublerMarkingBoard /></Width>,
+}
+
+const halverExamplePuzzle: VariantPuzzle = { version: 1, givens: EMPTY, rules: [
+  { type: 'region-sum', cells: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { type: 'halvers' },
+] }
+
+function HalverMarkingBoard() {
+  const [marks, setMarks] = useState(() => '0'.repeat(81))
+  const markAt = (cell: number, mark: 'not-modifier' | 'modifier' | 'unknown') => {
+    const value = mark === 'unknown' ? '0' : mark === 'not-modifier' ? '1' : '2'
+    setMarks(current => current.slice(0, cell) + value + current.slice(cell + 1))
+  }
+  return <div>
+    <p>Mark each Halver while you compare the values along each Region Sum line.</p>
+    <BoardExample variantPuzzle={halverExamplePuzzle} givens={EMPTY} values={EMPTY} doublerMarks={marks}
+      selected={[3]} onValueModifierMark={markAt} showGuides />
+  </div>
+}
+
+export const HalverMarking: Story = { render: () => <HalverMarkingBoard /> }
+export const HalverMarkingNarrow: Story = {
+  render: () => <Width width={340}><HalverMarkingBoard /></Width>,
 }
 
 function CountingCirclesBoard() {

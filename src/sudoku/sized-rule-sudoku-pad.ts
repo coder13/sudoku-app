@@ -794,6 +794,9 @@ function readZipperZipperLines(lines: unknown, underlays: unknown, size: number)
 
 function sudokuPadRuleClauses(text: string) {
   const lines = text.trim().split(/\r?\n/)
+  if (lines.length > 1 && lines.every(line => /^\s*-\s*\S/.test(line))) {
+    return lines.map(line => line.replace(/^\s*-\s*/, '').trim().replace(/\s+/g, ' '))
+  }
   if (lines.some(line => /^\s*•\s+/.test(line))) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
@@ -1842,7 +1845,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const authoredSlowThermometers = clauses.some(clause => slowThermometer.test(clause))
   const compactBulbs = clauses.some(clause => compactThermometer.test(clause)) || authoredThermometers || authoredSlowThermometers
   const authoredRenban = clauses.some(isRenban)
-  const regionSum = /^(?:Box borders split region sum lines into segments with the same sum\. Different lines can have different segment sums|Region sum lines: region borders divide blue lines into segments\. The values on each segment have the same sum, though this sum can be different for different lines|Region Sum Lines: The sum of the digits on a line is the same within every region it crosses|Region Sum Lines: The digits on each line sum to the same total in every region that the line passes through)\.$/i
+  const regionSum = /^(?:Box borders split region sum lines into segments with the same sum\. Different lines can have different segment sums|Region sum lines: region borders divide blue lines into segments\. The values on each segment have the same sum, though this sum can be different for different lines|Region Sum Lines: The sum of the digits on a line is the same within every region it crosses|Region Sum Lines: The digits on each line sum to the same total in every region that the line passes through|Region sum lines: each blue line is divided by box borders into segments with the same sum of values along each segment)\.$/i
+  const halversRule = /^Halvers: One cell in every row, column, and box is a halver\. The value of a halver is half the digit it contains\. Each halver contains a different digit\. The value of a non-halver is its digit\.$/i
+  const halversRuleCount = clauses.filter(clause => halversRule.test(clause)).length
+  const authoredHalvers = halversRuleCount === 1
   const palindrome = /^(?:Palindromes: digits on a grey line read the same forwards and backwards\.|Digits along a gr[ae]y palindrome line read the same forwards as backwards along the line\.)$/i
   const multiColorPalindrome = /^Lines are palindromes\. Digits must read the same from both ends of a palindrome\. Different color lines are different palindromes\.$/i
   const multiColorPalindromeCount = clauses.filter(clause => multiColorPalindrome.test(clause)).length
@@ -1955,8 +1961,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     (separateWhiteKropkiCount > 0) !== (separateBlackKropkiCount > 0) ||
     killerNoRepeatCount > 1 || killerSumsCount > 1 || (killerNoRepeatCount > 0) !== (killerSumsCount > 0) ||
     oddCellMarkerCount > 1 ||
+    halversRuleCount > 1 ||
     clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
-      !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !isKiller(clause) &&
+      !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
       !countingCircleStatement.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
@@ -2285,6 +2292,23 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   }
   if (solution !== undefined && (!isGridText(solution, grid) || solution.includes('0'))) {
     throw new Error('This SudokuPad export has an invalid authored solution.')
+  }
+  if (authoredHalvers) {
+    const regionSumRules = rules.filter((rule): rule is Extract<VariantRule, { type: 'region-sum' }> =>
+      rule.type === 'region-sum')
+    const variantRules: VariantRule[] = [...regionSumRules, { type: 'halvers' }]
+    const puzzle: VariantPuzzle = { version: 1, givens, rules: variantRules }
+    if (halversRuleCount !== 1 || size !== 9 || grid !== CLASSIC_GRID || !authoredRegionSum ||
+      regionSumRules.length !== rules.length || !regionSumRules.length || !isPlayablePuzzle('mixed', puzzle)) {
+      throw new Error('This SudokuPad Halvers export has unsupported rules or markings.')
+    }
+    return {
+      givens,
+      variant: { id: 'mixed', puzzle, author: typeof author === 'string' ? author.trim().slice(0, 72) || undefined : undefined },
+      title: typeof title === 'string' ? title.trim().slice(0, 72) || undefined : undefined,
+      authoredSolution: solution,
+      ...(solution !== undefined && { authoredSolutionOnly: true as const }),
+    }
   }
   if (zipperZipper) {
     const variantRules: VariantRule[] = [

@@ -50,7 +50,7 @@ export type EnterOptions = { allowMultipleValues?: boolean; toggleValue?: boolea
 export type Position = {
   entries: string
   shades?: string
-  /** Player marks for inferred Doubler cells: 0 unknown, 1 not a Doubler, 2 a Doubler. */
+  /** Player marks for value modifiers: 0 unknown, 1 not a modifier, 2 a modifier. */
   doublerMarks?: string
   center: number[]
   corner: number[]
@@ -184,11 +184,11 @@ export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unsha
   return next === current ? game : move(game, { ...game.position, shades: next })
 }
 
-export function setDoublerMark(game: Game, cell: number, mark: 'unknown' | 'not-doubler' | 'doubler'): Game {
-  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers') ||
+export function setValueModifierMark(game: Game, cell: number, mark: 'unknown' | 'not-modifier' | 'modifier'): Game {
+  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') ||
     !Number.isInteger(cell) || cell < 0 || cell >= game.position.entries.length) return game
   const current = game.position.doublerMarks ?? '0'.repeat(game.position.entries.length)
-  const value = mark === 'unknown' ? '0' : mark === 'not-doubler' ? '1' : '2'
+  const value = mark === 'unknown' ? '0' : mark === 'not-modifier' ? '1' : '2'
   const next = current.slice(0, cell) + value + current.slice(cell + 1)
   if (next === current) return game
   const position: Position = { ...game.position, doublerMarks: next }
@@ -196,8 +196,12 @@ export function setDoublerMark(game: Game, cell: number, mark: 'unknown' | 'not-
   return move(game, position)
 }
 
-export function doublerMarkConflicts(values: string, puzzle: VariantPuzzle | undefined, marks: string | undefined): Set<number> {
-  if (!puzzle?.rules?.some(rule => rule.type === 'doublers')) return new Set()
+export function setDoublerMark(game: Game, cell: number, mark: 'unknown' | 'not-doubler' | 'doubler'): Game {
+  return setValueModifierMark(game, cell, mark === 'unknown' ? mark : mark === 'doubler' ? 'modifier' : 'not-modifier')
+}
+
+export function valueModifierMarkConflicts(values: string, puzzle: VariantPuzzle | undefined, marks: string | undefined): Set<number> {
+  if (!puzzle?.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers')) return new Set()
   const statuses = marks ?? '0'.repeat(values.length)
   const conflicts = new Set<number>()
   if (statuses.length !== values.length || !/^[012]+$/.test(statuses)) return new Set(values.split('').map((_, cell) => cell))
@@ -221,6 +225,8 @@ export function doublerMarkConflicts(values: string, puzzle: VariantPuzzle | und
   for (const cells of byDigit.values()) if (cells.length > 1) cells.forEach(cell => conflicts.add(cell))
   return conflicts
 }
+
+export const doublerMarkConflicts = valueModifierMarkConflicts
 
 /** @deprecated Use setCellShade for both Aqre and Kurodoko. */
 export const setAqreShade = setCellShade

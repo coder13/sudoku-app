@@ -84,7 +84,7 @@ import {
   replaceCandidates,
   restartGame,
   setCellShade,
-  setDoublerMark,
+  setValueModifierMark,
   setChaosRegionEdgeMark,
   setGamePaused,
   singleFromCandidates,
@@ -2786,8 +2786,8 @@ export function Worktable({
         onCellShade: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations
           ? (cell, shade) => edit(current => setCellShade(current, cell, shade))
           : undefined,
-        onDoublerMark: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations
-          ? (cell, mark) => edit(current => setDoublerMark(current, cell, mark))
+        onValueModifierMark: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations
+          ? (cell, mark) => edit(current => setValueModifierMark(current, cell, mark))
           : undefined,
         onCellDoubleClick: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations ? doubleClickCell : undefined,
         onPaintCandidate: !subsets.draft && paintingCandidates ? colorCandidate : undefined,

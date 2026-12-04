@@ -21,7 +21,7 @@ pub(super) struct SearchPosition {
     pub board: Board,
     pub masks: [u16; CELLS],
     pub shades: Board,
-    /// Bit domains: 1 = not a Doubler, 2 = a Doubler, 3 = either.
+    /// Bit domains: 1 = ordinary cell, 2 = value modifier, 3 = either.
     pub doubler_domains: Board,
     pub invalid: bool,
 }
@@ -620,6 +620,9 @@ impl CompiledVariant {
             }
         }
         for line in &self.lines {
+            if self.halvers && line.region_sum_parts().is_some() {
+                continue;
+            }
             let len = line.cells.len();
             let mut domains = [DIGITS; CELLS];
             let line_domains = &mut domains[..len];
@@ -966,6 +969,9 @@ impl CompiledVariant {
                 }
             }
             for line in &self.lines {
+                if self.halvers && line.region_sum_parts().is_some() {
+                    continue;
+                }
                 let len = line.cells.len();
                 let mut domains = [0; CELLS];
                 let line_domains = &mut domains[..len];
@@ -986,6 +992,12 @@ impl CompiledVariant {
                         position.masks[cell] = mask;
                         changed = true;
                     }
+                }
+            }
+            if self.halvers {
+                changed |= self.restrict_halver_region_sums(position);
+                if position.invalid {
+                    return;
                 }
             }
             if !self.zippers.is_empty() {
@@ -1276,6 +1288,112 @@ impl CompiledVariant {
         changed
     }
 
+    fn restrict_halver_region_sums(&self, position: &mut SearchPosition) -> bool {
+        const MAX_SUM_PER_CELL: usize = 18;
+        let mut changed = false;
+        for line in &self.lines {
+            let Some(parts) = line.region_sum_parts() else {
+                continue;
+            };
+            let max_sum = line.cells.len() * MAX_SUM_PER_CELL;
+            let mut part_prefixes = Vec::with_capacity(parts.len());
+            let mut part_options = Vec::with_capacity(parts.len());
+            let mut common_totals = vec![true; max_sum + 1];
+
+            for part in parts {
+                let cells = &line.cells[part.clone()];
+                let mut options = Vec::with_capacity(cells.len());
+                let mut prefix = vec![vec![false; max_sum + 1]; cells.len() + 1];
+                prefix[0][0] = true;
+                for (index, &cell) in cells.iter().enumerate() {
+                    let digit_mask = match position.board[cell] {
+                        0 => position.masks[cell],
+                        digit => digit_bit(digit),
+                    };
+                    let statuses = position.doubler_domains[cell];
+                    let mut cell_options = Vec::new();
+                    for digit in digits(digit_mask) {
+                        for status in [1u8, 2] {
+                            if statuses & status == 0 {
+                                continue;
+                            }
+                            let contribution = usize::from(digit) * if status == 2 { 1 } else { 2 };
+                            cell_options.push((digit, status, contribution));
+                            for sum in 0..=max_sum - contribution {
+                                if prefix[index][sum] {
+                                    prefix[index + 1][sum + contribution] = true;
+                                }
+                            }
+                        }
+                    }
+                    if cell_options.is_empty() {
+                        position.invalid = true;
+                        return true;
+                    }
+                    options.push(cell_options);
+                }
+                for (total, possible) in common_totals.iter_mut().enumerate() {
+                    *possible &= prefix[cells.len()][total];
+                }
+                part_prefixes.push(prefix);
+                part_options.push(options);
+            }
+
+            if !common_totals.iter().any(|&possible| possible) {
+                position.invalid = true;
+                return true;
+            }
+
+            for (part_index, part) in parts.iter().enumerate() {
+                let cells = &line.cells[part.clone()];
+                let options = &part_options[part_index];
+                let prefix = &part_prefixes[part_index];
+                let mut suffix = vec![vec![false; max_sum + 1]; cells.len() + 1];
+                suffix[cells.len()][0] = true;
+                for index in (0..cells.len()).rev() {
+                    for &(_, _, contribution) in &options[index] {
+                        for sum in 0..=max_sum - contribution {
+                            if suffix[index + 1][sum] {
+                                suffix[index][sum + contribution] = true;
+                            }
+                        }
+                    }
+                }
+
+                for (index, &cell) in cells.iter().enumerate() {
+                    let mut digit_support = 0u16;
+                    let mut status_support = 0u8;
+                    for &(digit, status, contribution) in &options[index] {
+                        let supported = (0..=max_sum - contribution).any(|before| {
+                            prefix[index][before]
+                                && (0..=max_sum - before - contribution).any(|after| {
+                                    suffix[index + 1][after]
+                                        && common_totals[before + contribution + after]
+                                })
+                        });
+                        if supported {
+                            digit_support |= digit_bit(digit);
+                            status_support |= status;
+                        }
+                    }
+                    if digit_support == 0 || status_support == 0 {
+                        position.invalid = true;
+                        return true;
+                    }
+                    if position.board[cell] == 0 {
+                        let next = position.masks[cell] & digit_support;
+                        changed |= next != position.masks[cell];
+                        position.masks[cell] = next;
+                    }
+                    let next = position.doubler_domains[cell] & status_support;
+                    changed |= next != position.doubler_domains[cell];
+                    position.doubler_domains[cell] = next;
+                }
+            }
+        }
+        changed
+    }
+
     fn restrict_doubler_houses(&self, position: &mut SearchPosition) -> bool {
         let mut changed = false;
         for &house_index in &self.doubler_houses {
@@ -1501,6 +1619,73 @@ mod doubler_tests {
             marks[cell] = 2;
         }
         marks
+    }
+
+    #[test]
+    fn published_region_sum_halver_completion_has_one_modifier_assignment() {
+        let solution = parse_givens(
+            "465897231839215746172634895924576183618329457753148629386451972291783564547962318",
+        )
+        .unwrap();
+        let paths = [
+            vec![18, 9, 0, 10, 2, 3, 4],
+            vec![27, 19, 20, 21, 12, 13, 22],
+            vec![54, 63, 72, 73, 65, 66, 67],
+            vec![55, 46, 47, 48, 49, 39, 40],
+            vec![77, 68, 59, 60],
+            vec![30, 29, 28],
+            vec![14, 6, 7],
+            vec![41, 33, 34, 26, 16],
+            vec![44, 52, 61, 62],
+        ];
+        let mut puzzle = VariantPuzzle::classic(solution);
+        puzzle.rules = paths
+            .into_iter()
+            .map(|cells| PuzzleRule::RegionSum {
+                cells,
+                group_by_region: false,
+                segments: None,
+            })
+            .chain([PuzzleRule::Halvers {}])
+            .collect();
+        let compiled = puzzle.compile().unwrap();
+        assert_eq!(
+            compiled.analyze(&solution, &[0; CELLS], 100_000),
+            Ok(Analysis::Unique)
+        );
+        assert_eq!(
+            compiled.solve_unique(&solution, &[0; CELLS], 100_000),
+            Ok(solution)
+        );
+        let mut selected_halver_is_supported = false;
+        for cell in 0..CELLS {
+            let mut marks = [0; CELLS];
+            marks[cell] = 2;
+            if compiled.analyze_with_marks(&solution, &[0; CELLS], &[0; CELLS], &marks, 100_000)
+                == Ok(Analysis::Unique)
+            {
+                selected_halver_is_supported = true;
+                break;
+            }
+        }
+        assert!(selected_halver_is_supported);
+    }
+
+    #[test]
+    fn halvers_reject_weighted_rules_without_value_semantics() {
+        let mut puzzle = VariantPuzzle::classic([0; CELLS]);
+        puzzle.rules = vec![
+            PuzzleRule::RegionSum {
+                cells: vec![0, 1, 2],
+                group_by_region: false,
+                segments: None,
+            },
+            PuzzleRule::Zipper {
+                cells: vec![0, 1, 2],
+            },
+            PuzzleRule::Halvers {},
+        ];
+        assert!(puzzle.compile().is_err());
     }
 
     #[test]

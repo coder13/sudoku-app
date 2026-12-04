@@ -25,6 +25,9 @@ impl CompiledVariant {
         position: &ProofPosition<'_>,
         proofs: &mut Vec<VariantDeduction>,
     ) {
+        if self.halvers {
+            return;
+        }
         for line in &self.lines {
             let Some(parts) = line.region_sum_parts() else {
                 continue;
@@ -193,6 +196,9 @@ impl CompiledVariant {
         position: &ProofPosition<'_>,
         proofs: &mut Vec<VariantDeduction>,
     ) {
+        if self.halvers {
+            return;
+        }
         // The compiler adds the nine regions after the rows and columns.
         const FIRST_REGION_HOUSE: usize = 18;
         let mut by_region: [Vec<RegionPart>; 9] = std::array::from_fn(|_| Vec::new());

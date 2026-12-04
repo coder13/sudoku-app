@@ -146,6 +146,9 @@ impl CompiledVariant {
             })
         };
         for line in &self.lines {
+            if self.halvers && line.region_sum_parts().is_some() {
+                continue;
+            }
             if line.simple_outside_conflict(cell, digit, &pos.board) {
                 return Some((vec![line.rule_index], None));
             }

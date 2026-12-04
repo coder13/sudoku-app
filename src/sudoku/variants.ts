@@ -83,7 +83,7 @@ export const VARIANTS = {
   },
   'region-sum': {
     name: 'Region Sum Lines',
-    rule: 'Each blue line has parts with the same total. Region borders divide the line unless its listed groups say otherwise. Different lines can have different totals.',
+    rule: 'Each blue line has parts with the same total of values. Region borders divide the line unless its listed groups say otherwise. Different lines can have different totals.',
   },
   'little-killer': {
     name: 'Little Killer',
@@ -735,6 +735,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
   doublers: ['type'],
+  halvers: ['type'],
   zipper: ['type', 'cells'],
   'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
@@ -966,6 +967,7 @@ function isPlayableRule(rule: VariantRule): boolean {
       (cage.showSum === undefined || typeof cage.showSum === 'boolean') && validIgnoredCells(cage.ignoredCells, cage.cells) &&
       cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
     case 'doublers': return true
+    case 'halvers': return true
     case 'zipper': return validCells(rule.cells, 3)
     case 'killer-nonogram': return validKillerNonogramRule(rule)
     case 'alternative-cages': {
@@ -1049,8 +1051,13 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
     rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
     rules.filter(rule => rule.type === 'kurodoko').length > 1 ||
-    rules.filter(rule => rule.type === 'doublers').length > 1)) return false
+    rules.filter(rule => rule.type === 'doublers' || rule.type === 'halvers').length > 1)) return false
   const hasDoublers = rules?.some(rule => rule.type === 'doublers') ?? false
+  const hasHalvers = rules?.some(rule => rule.type === 'halvers') ?? false
+  if (hasHalvers && (regions !== undefined && regions.type !== 'boxes' || rules?.some(rule =>
+    ['killer-cages', 'killer-nonogram', 'alternative-cages', 'magic-square', 'unknown-cage-sums', 'zipper',
+      'xv', 'adjacent-total', 'arrow', 'average-arrow', 'product-arrow', 'pill-arrow', 'sandwich',
+      'sandwich-region', 'border-sum', 'terrain-sandwich', 'little-killer', 'x-sum'].includes(rule.type)))) return false
   if (rules?.some(rule => rule.type === 'killer-cages' && rule.cages.some((cage: { sum: number }) =>
     cage.sum > (hasDoublers ? 90 : 45)))) return false
   if (rules !== undefined && rules.filter(rule => rule.type === 'colored-groups').length > 1) return false
@@ -1104,6 +1111,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   diagonal: VARIANTS.diagonal.name,
   'killer-cages': VARIANTS['killer-cages'].name,
   doublers: 'Doublers',
+  halvers: 'Halvers',
   zipper: 'Zipper Lines',
   'killer-nonogram': 'Killer Nonogram',
   'anti-knight': VARIANTS['anti-knight'].name,
@@ -1435,6 +1443,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'doublers':
         descriptions.push('There is one Doubler in each row, column, and box. The nine Doubler cells contain the digits 1–9 once each. A Doubler digit counts twice in Killer cage totals and Zipper Line pairs.')
+        break
+      case 'halvers':
+        descriptions.push('There is one Halver in each row, column, and box. The nine Halver cells contain the digits 1–9 once each. A Halver cell has half its digit value. Every other cell has its digit value. Region Sum lines use these values.')
         break
       case 'zipper':
         descriptions.push(rule.cells.length % 2

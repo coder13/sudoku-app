@@ -68,7 +68,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   const isChaosConstruction = game.grid?.size === 6 && 'noRegions' in game.grid &&
     game.sized?.rules.some(rule => rule.type === 'chaos-construction')
   const hasKillerNonogram = game.variant?.puzzle.rules?.some(rule => rule.type === 'killer-nonogram') ?? false
-  const hasDoublers = game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers') ?? false
+  const hasValueModifier = game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') ?? false
   const hasShadeRule = game.variant?.puzzle.rules?.some(rule =>
     rule.type === 'kurodoko' || rule.type === 'colored-groups' || rule.type === 'killer-nonogram') ?? false
   const shades = game.position.shades ?? '0'.repeat(game.givens.length)
@@ -76,7 +76,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   const hasProgress = isChaosConstruction && (/[1-9]/.test(game.position.entries) || Object.keys(game.position.regionEdges ?? {}).length > 0)
   const hasSizedFogProgress = Boolean(game.grid && game.sized?.fog && /[1-9]/.test(game.position.entries))
   const hasKillerNonogramProgress = hasKillerNonogram && (/[1-9]/.test(game.position.entries) || hasShadeProgress)
-  const hasDoublerProgress = hasDoublers && /[12]/.test(game.position.doublerMarks ?? '')
+  const hasValueModifierProgress = hasValueModifier && /[12]/.test(game.position.doublerMarks ?? '')
   const baseProgress = hasKillerNonogramProgress ? {
     entries: game.position.entries,
     ...(hasShadeProgress && { shades }),
@@ -86,7 +86,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     entries: game.position.entries,
     ...(game.position.regionEdges && { regionEdges: game.position.regionEdges }),
   } : hasSizedFogProgress ? { entries: game.position.entries } : undefined
-  const progress = hasDoublerProgress ? {
+  const progress = hasValueModifierProgress ? {
     ...(baseProgress ?? { entries: '0'.repeat(game.givens.length) }),
     ...(game.position.doublerMarks && /[12]/.test(game.position.doublerMarks) && { doublerMarks: game.position.doublerMarks }),
   } : baseProgress
@@ -249,8 +249,9 @@ function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | u
     Boolean(rule && typeof rule === 'object' && rule.type === 'colored-groups' && Array.isArray(rule.clueCells))) : []
   const killerNonogramRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'killer-nonogram' }> =>
     Boolean(rule && typeof rule === 'object' && rule.type === 'killer-nonogram')) : []
-  const doublerRule = Array.isArray(rules) && rules.some(rule => rule && typeof rule === 'object' && rule.type === 'doublers')
-  if (doublerRule && givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
+  const valueModifierRule = Array.isArray(rules) && rules.some(rule => rule && typeof rule === 'object' &&
+    (rule.type === 'doublers' || rule.type === 'halvers'))
+  if (valueModifierRule && givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
     const progress = value as Record<string, unknown>
     const entries = progress.entries
     const shades = progress.shades

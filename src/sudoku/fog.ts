@@ -317,6 +317,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
       case 'killer-nonogram':
         return visible.size === 81 ? [rule] : []
       case 'doublers':
+      case 'halvers':
         return [rule]
       case 'neighbor-match':
         return rule.clues.every(({ cell }) => {

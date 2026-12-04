@@ -213,7 +213,7 @@ impl SquareTransform {
     fn rule(self, rule: &mut PuzzleRule) {
         use PuzzleRule::*;
         match rule {
-            Doublers {} => {}
+            Doublers {} | Halvers {} => {}
             Zipper { cells } => self.path(cells),
             Diagonal { diagonal } => {
                 let end = match diagonal {

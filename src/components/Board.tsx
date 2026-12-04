@@ -128,7 +128,9 @@ export type BoardInteraction = {
   onCellPointerMove?: (index: number | null, event: PointerEvent) => void
   onGridPointerLeave?: () => void
   onCellShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
+  /** @deprecated Use onValueModifierMark for Doubler and Halver puzzles. */
   onDoublerMark?: (cell: number, mark: 'not-doubler' | 'doubler' | 'unknown') => void
+  onValueModifierMark?: (cell: number, mark: 'not-modifier' | 'modifier' | 'unknown') => void
   /** @deprecated Use onCellShade for all two-color Sudoku variants. */
   onAqreShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
 }
@@ -279,12 +281,13 @@ export function Board(props: BoardProps) {
     candidateGroupPreview,
     onCellShade,
     onDoublerMark,
+    onValueModifierMark,
     onAqreShade,
   } = interaction ?? {}
   const { modeBorder, modeBoundaryRef, frameRef, modeBadge, layoutBoundaryRef } = boardLayout ?? {}
   const groupDescriptionId = useId()
   const [shadeMode, setShadeMode] = useState<'unshaded' | 'shaded' | 'unknown' | null>(null)
-  const [doublerMode, setDoublerMode] = useState<'not-doubler' | 'doubler' | 'unknown' | null>(null)
+  const [valueModifierMode, setValueModifierMode] = useState<'not-modifier' | 'modifier' | 'unknown' | null>(null)
   const groupCandidate = linkDrawing && !eraseChainNodes ? onGroupCandidate : undefined
   const groupHold = useTouchHold(Boolean(groupCandidate))
   const groupDescriptions = useMemo(
@@ -313,6 +316,9 @@ export function Board(props: BoardProps) {
   const hasColoredGroups = variantRules?.some(rule => rule.type === 'colored-groups') ?? false
   const hasKillerNonogram = variantRules?.some(rule => rule.type === 'killer-nonogram') ?? false
   const hasDoublers = variantRules?.some(rule => rule.type === 'doublers') ?? false
+  const hasHalvers = variantRules?.some(rule => rule.type === 'halvers') ?? false
+  const hasValueModifier = hasDoublers || hasHalvers
+  const valueModifierName = hasHalvers ? 'Halver' : 'Doubler'
   const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups || hasKillerNonogram
   const onShade = onCellShade ?? onAqreShade
   const cellShades = savedCellShades ?? aqreShades
@@ -561,10 +567,13 @@ export function Board(props: BoardProps) {
     onLinkSelect,
   })
   const handleBoardCell = useCallback((cell: number, event: MouseEvent) => {
-    if (doublerMode && onDoublerMark) onDoublerMark(cell, doublerMode)
+    if (valueModifierMode && (onValueModifierMark || onDoublerMark)) {
+      if (onValueModifierMark) onValueModifierMark(cell, valueModifierMode)
+      else onDoublerMark?.(cell, valueModifierMode === 'unknown' ? 'unknown' : valueModifierMode === 'modifier' ? 'doubler' : 'not-doubler')
+    }
     else if (shadeMode && onShade) onShade(cell, shadeMode)
     else boardEvents.onCell(cell, event)
-  }, [doublerMode, onDoublerMark, shadeMode, onShade, boardEvents])
+  }, [valueModifierMode, onValueModifierMark, onDoublerMark, shadeMode, onShade, boardEvents])
   const selectedCells = useMemo(() => new Set(selected), [selected])
   const visibleSelectedCells = useMemo(
     () => selected.filter((cell) => rows.includes(Math.floor(cell / gridSize) + 1) && columns.includes((cell % gridSize) + 1)),
@@ -727,9 +736,10 @@ export function Board(props: BoardProps) {
                   importedColors: !fogged
                     ? ((showImportedAnnotations ? position?.importedCellColors?.[index] : undefined) ?? givenCellColors?.[index] ?? fog?.cellColors?.[index])
                     : undefined,
-                  doublerMark: hasDoublers && !fogged
-                    ? doublerMarks?.[index] === '1' ? 'not-doubler' : doublerMarks?.[index] === '2' ? 'doubler' : undefined
+                  valueModifierMark: hasValueModifier && !fogged
+                    ? doublerMarks?.[index] === '1' ? 'not-modifier' : doublerMarks?.[index] === '2' ? 'modifier' : undefined
                     : undefined,
+                  valueModifierName,
                 }}
                 appearance={{
                   cellAnnotation: annotations?.cells?.get(index),
@@ -954,19 +964,19 @@ export function Board(props: BoardProps) {
         <span>Mark cells:</span>
         {(['shaded', 'unshaded', 'unknown'] as const).map(shade => <button key={shade} type="button"
           className="cell-shade-option" aria-pressed={shadeMode === shade}
-          onClick={() => { setDoublerMode(null); setShadeMode(current => current === shade ? null : shade) }}>
+          onClick={() => { setValueModifierMode(null); setShadeMode(current => current === shade ? null : shade) }}>
           {shade === 'unknown' ? 'Clear mark' : hasKurodoko
             ? shade === 'shaded' ? 'Dark' : 'Light'
             : hasColoredGroups ? shade === 'shaded' ? 'Color 2' : 'Color 1'
             : shade === 'shaded' ? 'Shaded' : 'Unshaded'}
         </button>)}
       </div>}
-      {hasDoublers && (onDoublerMark || overlay?.visible) && <div className="cell-shade-controls doubler-mark-controls"
-        role="group" aria-label="Doubler cell marking" inert={overlay?.visible}>
+      {hasValueModifier && (onValueModifierMark || onDoublerMark || overlay?.visible) && <div className="cell-shade-controls doubler-mark-controls"
+        role="group" aria-label={`${valueModifierName} cell marking`} inert={overlay?.visible}>
         <span>Mark cells:</span>
-        {([['doubler', 'Doubler'], ['not-doubler', 'Not Doubler'], ['unknown', 'Clear mark']] as const).map(([mark, label]) =>
-          <button key={mark} type="button" className="cell-shade-option" aria-pressed={doublerMode === mark}
-            onClick={() => { setShadeMode(null); setDoublerMode(current => current === mark ? null : mark) }}>{label}</button>)}
+        {([['modifier', valueModifierName], ['not-modifier', `Not ${valueModifierName}`], ['unknown', 'Clear mark']] as const).map(([mark, label]) =>
+          <button key={mark} type="button" className="cell-shade-option" aria-pressed={valueModifierMode === mark}
+            onClick={() => { setShadeMode(null); setValueModifierMode(current => current === mark ? null : mark) }}>{label}</button>)}
       </div>}
       {groupDescriptions.length > 0 && (
         <p id={groupDescriptionId} className="sr-only">

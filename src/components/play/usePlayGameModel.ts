@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FOG_RULE, fogView, sizedFogView } from '../../sudoku/fog'
 import { CLASSIC_GRID } from '../../sudoku/grid'
-import { coloredGroupsShadeConflicts, completeCandidateMasks, conflictsOf, doublerMarkConflicts, hasUniquenessProof, kurodokoShadeConflicts, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
+import { coloredGroupsShadeConflicts, completeCandidateMasks, conflictsOf, valueModifierMarkConflicts, hasUniquenessProof, kurodokoShadeConflicts, puzzleIdentity, valuesOf, type Game } from '../../sudoku/game'
 import { VARIANTS, variantRuleSections } from '../../sudoku/variants'
 import { sizedRuleSections } from '../../sudoku/sized-rule-game'
 import { algebraicRules } from '../../sudoku/algebraic-play'
@@ -65,7 +65,7 @@ export function usePlayGameModel(game: Game) {
     const result = conflictsOf(values, puzzle, grid, sizedRules)
     for (const cell of kurodokoShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
     for (const cell of coloredGroupsShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
-    for (const cell of doublerMarkConflicts(values, puzzle, game.position.doublerMarks)) result.add(cell)
+    for (const cell of valueModifierMarkConflicts(values, puzzle, game.position.doublerMarks)) result.add(cell)
     return result
   }, [values, puzzle, grid, sizedRules, game.position.shades, game.position.doublerMarks])
   const draft = game.source === 'draft'

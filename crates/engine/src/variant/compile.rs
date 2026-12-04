@@ -61,6 +61,7 @@ impl VariantPuzzle {
             search_degree: [0; CELLS],
             cages: Vec::new(),
             doubler_houses: Vec::new(),
+            halvers: false,
             zippers: Vec::new(),
             cage_house_sums: OnceLock::new(),
             rule_proofs: OnceLock::new(),
@@ -121,7 +122,7 @@ impl VariantPuzzle {
         let mut occupied_alternative_cages = 0;
         let mut pairs = PairCompiler::default();
         let mut terrain_sandwich_cache = TerrainSandwichCache::new();
-        let mut doublers_rule = None;
+        let mut value_modifier_rule = None;
         pairs.exempt_edges(xv_exemptions, kropki_exemptions);
         for (index, rule) in self.rules.iter().enumerate() {
             match rule {
@@ -158,7 +159,12 @@ impl VariantPuzzle {
                     }
                 }
                 PuzzleRule::Doublers {} => {
-                    if doublers_rule.replace(index).is_some() {
+                    if value_modifier_rule.replace((index, false)).is_some() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                }
+                PuzzleRule::Halvers {} => {
+                    if value_modifier_rule.replace((index, true)).is_some() {
                         return Err(VariantDefinitionError::InvalidRule(index));
                     }
                 }
@@ -424,7 +430,35 @@ impl VariantPuzzle {
             }
         }
 
-        if let Some(index) = doublers_rule {
+        if let Some((index, halvers)) = value_modifier_rule {
+            if halvers
+                && self.rules.iter().any(|rule| {
+                    matches!(
+                        rule,
+                        PuzzleRule::KillerCages { .. }
+                            | PuzzleRule::KillerNonogram { .. }
+                            | PuzzleRule::AlternativeCages { .. }
+                            | PuzzleRule::MagicSquare { .. }
+                            | PuzzleRule::UnknownCageSums { .. }
+                            | PuzzleRule::Zipper { .. }
+                            | PuzzleRule::Xv { .. }
+                            | PuzzleRule::AdjacentTotal { .. }
+                            | PuzzleRule::Arrow { .. }
+                            | PuzzleRule::AverageArrow { .. }
+                            | PuzzleRule::ProductArrow { .. }
+                            | PuzzleRule::PillArrow { .. }
+                            | PuzzleRule::Sandwich { .. }
+                            | PuzzleRule::SandwichRegion { .. }
+                            | PuzzleRule::BorderSum { .. }
+                            | PuzzleRule::TerrainSandwich { .. }
+                            | PuzzleRule::LittleKiller { .. }
+                            | PuzzleRule::XSum { .. }
+                    )
+                })
+            {
+                return Err(VariantDefinitionError::InvalidRule(index));
+            }
+            compiled.halvers = halvers;
             compiled.doubler_houses = compiled
                 .houses
                 .iter()

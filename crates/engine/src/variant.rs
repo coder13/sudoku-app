@@ -470,6 +470,8 @@ rules! {
     }
     /// Require one Doubler in every row, column, and region, with digits 1–9 used once.
     Doublers => "doublers" {}
+    /// Require one Halver in every row, column, and region, with digits 1–9 used once.
+    Halvers => "halvers" {}
     /// Require mirrored cells on each path to have equal weighted sums.
     Zipper => "zipper" {
         /// Ordered cells along the line.
@@ -1173,6 +1175,7 @@ pub struct CompiledVariant {
     search_degree: [u16; CELLS],
     cages: Vec<CompiledCage>,
     doubler_houses: Vec<usize>,
+    halvers: bool,
     zippers: Vec<Vec<usize>>,
     cage_house_sums: OnceLock<Vec<CageHouseSum>>,
     rule_proofs: OnceLock<logical::RuleProofIndex>,
