@@ -284,7 +284,7 @@ test('plain published Coach grids are read only from the matching publication an
     { sudoku: [source.sudoku] }, { sudoku: source.sudoku.slice(1) },
   ]) {
     html = page({ ...source, ...change }) + `<div>${source.sudoku}</div>`
-    await assert.rejects(detectPuzzle(url), /supported puzzle export/)
+    await assert.rejects(detectPuzzle(url), /use Copy → Puzzle/)
   }
   for (const change of [{ description: 'Both main diagonals are extra houses.' }, { custom_constraints: true }]) {
     html = page({ ...source, ...change })
