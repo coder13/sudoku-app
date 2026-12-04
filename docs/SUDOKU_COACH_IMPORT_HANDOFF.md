@@ -362,6 +362,12 @@ The published [6x6 Rainbow Sudoku](https://logic-masters.de/Raetselportal/Raetse
 
 The importer requires each rule statement to match its clue data. It rejects incomplete no-repeat cages and cosmetic lines that do not match Palindrome paths. F-Puzzles publishes this source at [yg9agewr](https://f-puzzles.com/?id=yg9agewr).
 
+## 9×9 F-Puzzles XV*4.0
+
+NurglesGift's published [XV*4.0](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000KTU) has 17 X clues, four V clues, two black Kropki dots, and no givens. Its rules declare that every X and V is marked.
+
+The regression covers raw JSON, compressed code, F-Puzzles `?load=` and SudokuPad `fpuz` links, and both published links. It checks all 21 XV pairs, both Kropki pairs, and the negative XV setting. Missing rule declarations, missing XV clues, or unsupported negative flags reject the import.
+
 ## 9×9 F-Puzzles two-digit Arrow source
 
 The published [Carry the Three](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0004ME) by clover uses ten two-cell arrow totals, read left to right, and one white Kropki pair. The F-Puzzles export records each pill's cells in reading order; arrow shafts attach to either end, so the importer maps them to existing Pill Arrow rules. The puzzle has one given digit at R7C9.
