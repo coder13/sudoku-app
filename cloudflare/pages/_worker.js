@@ -473,7 +473,7 @@ async function loadPublicPuzzle(request, path) {
         : undefined
     }
     if (!code || code.length > maximumPuzzleCodeLength || !coach) {
-      throw new HttpError(422, 'This link does not contain a supported puzzle export.')
+      throw new HttpError(422, 'Open this short link in Sudoku Coach, then use Copy → Puzzle.')
     }
     return json({ code, coach })
   }
