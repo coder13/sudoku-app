@@ -744,7 +744,9 @@ test('opens f-puzzles links, raw exports, and SudokuPad f-puzzles links', async 
   assert.deepEqual(await detectPuzzle(`https://sudokupad.app/fpuzzles${encodeURIComponent(code)}`), { ...parsed, format: 'SudokuPad' })
   const result = await detectPuzzle(JSON.stringify({ size: 9, grid, killercage: [{ cells: ['R1C1', 'R1C2'], value: '8' }] }))
   assert.deepEqual(result.variant?.puzzle.rules, [{ type: 'killer-cages', cages: [{ cells: [0, 1], sum: 8 }] }])
-  await assert.rejects(detectPuzzle(JSON.stringify({ size: 9, grid, fogofwar: ['R1C1'] })), /not supported yet.*fogofwar/)
+  const fogged = await detectPuzzle(JSON.stringify({ size: 9, grid, fogofwar: ['R1C1'] }))
+  assert.equal(fogged.variant?.id, 'mixed')
+  assert.deepEqual(fogged.variant?.fog?.initialCells, [0, 1, 9, 10])
 })
 
 test('reports unsupported or damaged codes without treating them as Classic', async ({ mock }) => {
