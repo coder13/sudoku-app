@@ -660,6 +660,20 @@ Kainapple's published [All Arrows Are Given](https://logic-masters.de/Raetselpor
 
 The importer preserves the three ordered paths and the completeness rule. The engine checks each unmarked straight path against the authored completion and propagates the rule during play. The regression imports the published Worker route, verifies the authored completion, and rejects the completion when one given Arrow is omitted.
 
+## F-Puzzles Fog
+
+F-Puzzles encodes fog with `fogofwar` lamps, `foglight` cells, and `FOW` or
+`FOGLIGHT` cage markers. The [SudokuPad decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js)
+expands each lamp to a 3×3 neighborhood and reads `FOGLIGHT` cells directly.
+The importer maps these clues into the existing fog model for 9×9 and sized
+puzzles.
+
+The regression covers standard 9×9 and sized 8×8 imports, both direct fields,
+both cage markers, edge clipping, and an invalid `FOW` marker. On PR head
+`945b4da`, [Cloudflare Pages run 1478](https://github.com/coder13/sudoku-app/actions/runs/47415046513)
+and [Sudoku engine run 1546](https://github.com/coder13/sudoku-app/actions/runs/47415045467)
+passed.
+
 ## Takeover notes
 
 This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-theory/sudoku-app`. That checkout has local changes and its `HEAD` does not match the PR branch. Do not stage, reset, or commit from it. Read each file from the current PR branch before editing, and use the GitHub integration with the expected branch SHA to publish follow-up commits. Leave unrelated local changes out of the PR.
