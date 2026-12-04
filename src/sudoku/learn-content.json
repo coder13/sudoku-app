@@ -7500,14 +7500,14 @@
         {
           "id": "numbered-room",
           "title": "Numbered Room",
-          "summary": "The first cell’s digit selects the position where the marked digit must appear. This points to one cell in the ordered row, column, or box.",
+          "summary": "The first cell’s digit selects the position where the marked digit must appear. This points to one cell in the ordered row or column.",
           "kind": "technique",
           "difficulty": "easy",
           "blocks": [
             {
               "type": "text",
               "paragraphs": [
-                "In a Numbered Room, the digit in the first cell points to a position in the ordered row, column, or box. The marked digit must appear in that selected cell."
+                "In a Numbered Room, the digit in the first cell points to a position in the ordered row or column. The marked digit must appear in that selected cell."
               ]
             },
             {
