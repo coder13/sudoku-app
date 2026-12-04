@@ -677,3 +677,9 @@ passed.
 ## Takeover notes
 
 This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-theory/sudoku-app`. That checkout has local changes and its `HEAD` does not match the PR branch. Do not stage, reset, or commit from it. Read each file from the current PR branch before editing, and use the GitHub integration with the expected branch SHA to publish follow-up commits. Leave unrelated local changes out of the PR.
+
+## Current Sudoku Coach short links
+
+Some current Sudoku Coach puzzle pages load an empty `mainInitData` shell. For those links, the Worker now reads the matching public puzzle from `/beapi/get-sudoku/<id>`. It checks the export against the publication metadata before returning it. Pages that still include their export keep the existing path.
+
+The live [Romeo and Juliet puzzle](https://sudoku.coach/en/s/5NW) uses this API response path.
