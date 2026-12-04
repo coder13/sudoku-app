@@ -66,6 +66,7 @@ const sudokuPadIrregularKillerSource = JSON.parse(readFileSync(new URL('./fixtur
 const sudokuPadCascadeSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-cascade.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
+const sudokuPadKillerBossCode = readFileSync(new URL('./fixtures/sudokupad-8x8-killer-boss.scl', import.meta.url), 'utf8').trim()
 const sudokuPadWallSource = JSON.parse(readFileSync(new URL('./fixtures/sudoku-pad-six-by-six-wall.json', import.meta.url), 'utf8')) as {
   sudokuPadSource: string; puzzleSource: string; title: string; author: string; code: string
 }
@@ -2200,6 +2201,48 @@ test('published 6×6 SudokuPad Cascade preserves its diagonal, cages, Kropki dot
   })
   const linked = await detectPuzzle(source.sudokuPadSource)
   assert.equal(linked.format, 'SudokuPad')
+  assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
+    { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
+})
+
+test('published 8×8 SudokuPad Killer Boss preserves parity markers around thermometer bulbs', async ({ mock }) => {
+  const sourceUrl = 'https://sudokupad.app/htmf7ezvl4'
+  const puzzle = JSON.parse(lzString.decompressFromBase64(sudokuPadKillerBossCode.slice(3))!)
+  assert.equal(puzzle.metadata.title, 'Day 18: Killer Boss')
+  assert.equal(puzzle.metadata.author, 'SharpFox')
+
+  const direct = await detectPuzzle(sudokuPadKillerBossCode)
+  assert.equal(direct.format, 'SudokuPad')
+  assert.equal(direct.title, 'Day 18: Killer Boss')
+  assert.equal(direct.sizedAuthor, 'SharpFox')
+  assert.equal(direct.givens, '0'.repeat(64))
+  assert.deepEqual(direct.grid, { size: 8, boxRows: 2, boxColumns: 4 })
+  assert.equal(direct.authoredSolution, puzzle.metadata.solution)
+  assert.deepEqual(direct.sizedRules?.filter(rule => rule.type === 'parity'), [
+    { type: 'parity', parity: 'odd', cells: [19, 23, 60] },
+    { type: 'parity', parity: 'even', cells: [0] },
+  ])
+  assert.deepEqual(direct.sizedRules?.filter(rule => rule.type === 'thermometer').map(rule => rule.cells), [
+    [2, 9], [62, 55],
+  ])
+  const cages = direct.sizedRules?.find(rule => rule.type === 'killer-cages')
+  assert.ok(cages?.type === 'killer-cages')
+  assert.equal(cages.cages.length, 7)
+  assert.ok(direct.grid && direct.authoredSolution && restoreSizedRuleGame(
+    { rules: direct.sizedRules!, solution: direct.authoredSolution }, direct.grid, direct.givens))
+
+  const repack = (data: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(data))
+  await assert.rejects(detectPuzzle(repack({
+    ...puzzle,
+    underlays: puzzle.underlays.map((underlay: Record<string, unknown>, index: number) =>
+      index === 0 ? { ...underlay, center: [.25, .5] } : underlay),
+  })), /gray odd\/even markers/)
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/htmf7ezvl4')
+    return Response.json({ code: sudokuPadKillerBossCode })
+  })
+  const linked = await detectPuzzle(sourceUrl)
   assert.deepEqual({ givens: linked.givens, grid: linked.grid, sizedRules: linked.sizedRules, authoredSolution: linked.authoredSolution },
     { givens: direct.givens, grid: direct.grid, sizedRules: direct.sizedRules, authoredSolution: direct.authoredSolution })
 })

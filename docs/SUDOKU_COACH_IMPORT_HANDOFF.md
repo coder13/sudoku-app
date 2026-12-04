@@ -134,6 +134,7 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports the published SudokuPad [Maximum Effort](https://sudokupad.app/qs53ivj39n) source. It preserves six standard Arrows, three Double Arrows, four German Whispers paths, one three-cell Killer cage, and the authored completion.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
+- Imports SharpFox's published 8×8 SudokuPad [Day 18: Killer Boss](https://sudokupad.app/htmf7ezvl4). It keeps gray circle and square parity marks. It excludes two circles that serve as Thermometer bulbs. It preserves both Thermometers, seven Killer cages, and the authored solution.
 - Tracks 132 preserved Coach source codes, including three explicit rejection
   controls for exports whose rules cannot be reconstructed safely.
 - Imports Sudoku Coach [3-line Puzzle](https://sudoku.coach/en/s/H8Fe). The
@@ -348,6 +349,9 @@ only when the export omits authored meaning or an identity such as its title.
   with three-cell oval totals now have published 9×9 sources. The latter source
   combines its arrow with a German Whispers line. Other three-digit total
   conventions and more mixed-rule combinations still need source coverage.
+- A native 8×8 SudokuPad source now combines odd and even circle and square
+  marks with Thermometers and Killer cages. Gray circles on thermometer paths
+  do not mark odd cells.
 - #662's 7TN4 tunnel thermometer now imports as four rising segments joined
   by three equal-digit pairs. The three descending decoys and ten door labels
   stay visible as source artwork, and Preview checks the published solution.

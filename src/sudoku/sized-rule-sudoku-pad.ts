@@ -119,6 +119,47 @@ function readOddCellUnderlay(underlays: unknown, size: number) {
   return boardCell(underlays[0].center, size, .5)
 }
 
+type GrayOddEvenMarker = { cell: number; parity: 'odd' | 'even'; color: string; underlay: Record<string, unknown> }
+
+function isGrayUnderlayColor(color: string) {
+  const match = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(color)
+  if (!match) return false
+  const hex = match[1]
+  const short = hex.length <= 4
+  const channels = short
+    ? [hex[0] + hex[0], hex[1] + hex[1], hex[2] + hex[2]].map(value => Number.parseInt(value, 16))
+    : [hex.slice(0, 2), hex.slice(2, 4), hex.slice(4, 6)].map(value => Number.parseInt(value, 16))
+  const alpha = hex.length === 4 ? Number.parseInt(hex[3] + hex[3], 16)
+    : hex.length === 8 ? Number.parseInt(hex.slice(6, 8), 16) : 255
+  const visible = channels.map(channel => Math.round((channel * alpha + 255 * (255 - alpha)) / 255))
+  return alpha > 0 && visible[0] === visible[1] && visible[1] === visible[2] && visible[0] > 0 && visible[0] < 255
+}
+
+function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOddEvenMarker[] {
+  const fail = (): never => { throw new Error('The SudokuPad gray odd/even markers are missing or unsupported.') }
+  if (!Array.isArray(underlays) || !underlays.length || underlays.length > size ** 2) return fail()
+  const markers = underlays.map((underlay): GrayOddEvenMarker => {
+    if (!record(underlay) || Object.keys(underlay).some(key =>
+      !['center', 'width', 'height', 'rounded', 'backgroundColor', 'stroke'].includes(key)) ||
+      !Array.isArray(underlay.center) || underlay.center.length !== 2 ||
+      underlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value)) ||
+      typeof underlay.width !== 'number' || underlay.width <= 0 || underlay.width > 1 || underlay.width !== underlay.height ||
+      underlay.rounded !== undefined && typeof underlay.rounded !== 'boolean' ||
+      typeof underlay.backgroundColor !== 'string' || !isGrayUnderlayColor(underlay.backgroundColor) ||
+      underlay.stroke !== undefined && typeof underlay.stroke !== 'string') return fail()
+    let cell: number
+    try { cell = boardCell(underlay.center, size, .5) } catch { return fail() }
+    return {
+      cell,
+      parity: underlay.rounded === true ? 'odd' : 'even',
+      color: underlay.backgroundColor,
+      underlay,
+    }
+  })
+  if (new Set(markers.map(marker => marker.cell)).size !== markers.length) return fail()
+  return markers
+}
+
 function readCountingCircleOverlays(overlays: unknown, size: number) {
   const fail = (): never => { throw new Error('The SudokuPad Counting Circles are missing or unsupported.') }
   if (!Array.isArray(overlays) || !overlays.length || overlays.length > 256) return fail()
@@ -801,7 +842,7 @@ function sudokuPadRuleClauses(text: string) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
   if (!lines.some(line => /^-{3,}/.test(line))) {
-    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a circle|Digits (?:along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot)|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
+    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a (?:gray )?(?:circle|square)|Digits (?:strictly increase along a thermometer|along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot)|The digits in each killer cage|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
       .map(part => {
@@ -1694,7 +1735,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const clauses = (zeroBase ? rulesText.filter(Boolean) : rulesText.slice(1))
     .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause) &&
       !/^Those are the rules! Good luck!$/i.test(clause))
-  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Thermometers: Digits strictly increase in value along a thermometer, starting from the bulb end|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
+  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Digits strictly increase along a thermometer, starting from the bulb to the tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Thermometers: Digits strictly increase in value along a thermometer, starting from the bulb end|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
   const compactThermometer = /^THERMOMETER - Digits increase in value along a thermometer, starting from the bulb end\.(?: They don't have to be adjacent, for example 1-3-4 or 2-4 would be just fine\.)?$/i
   const slowThermometer = /^(?:Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease|Along SLOW thermometers, digits stay the same or increase as they move away from the bulb)\.$/i
   const renban = /^(?:Digits along a pink line form a set of non-repeating consecutive digits in any order|Renban: purple lines must contain a set of consecutive digits in any order|Digits on a PINK line must form a consecutive series but can appear in any order)\.$/i
@@ -1725,6 +1766,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     clauses.filter(clause => notAllDotsGiven.test(clause)).length === 1
   const oddCellMarker = /^The brown circle contains an odd digit\.?$/i
   const oddCellMarkerCount = clauses.filter(clause => oddCellMarker.test(clause)).length
+  const grayOddEvenMarker = /^A digit in a gray circle \(which isn't part of a thermometer\) must be odd and a digit in a gray square is even\.?$/i
+  const grayOddEvenMarkerCount = clauses.filter(clause => grayOddEvenMarker.test(clause)).length
   const separateWhiteKropkiCount = clauses.filter(clause => separateWhiteKropki.test(clause)).length
   const separateBlackKropkiCount = clauses.filter(clause => separateBlackKropki.test(clause)).length
   const hasKropkiRule = (clause: string) => sourceBlackKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
@@ -1751,7 +1794,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const quadruple = /^(?:The four digits in the large white circle must appear in the four cells touching the circle|Quads: Digits in circles must appear in a cell touching the circle|Quads: Digits in a white circle must appear in a square touching that circle|A digit in a circle must appear in one of the four cells the circle touches|Quadruples: Digits appearing in circles placed on grid intersections must appear in the surrounding cells\. If a digit appears in a circle more than once, it appears in the surrounding cells more than once)\.$/i
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
-  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
+  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|The digits in each killer cage do not repeat and sum to (?:the )?given total in the top left corner(?: of the cage)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
   const singleKillerCage = /^The (one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage sum to (\d+)\.$/i
   const numberWords: Record<string, number> = {
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
@@ -1768,6 +1811,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const authoredKiller = clauses.some(clause => killer.test(clause)) || singleKillerDeclarations.length === 1 ||
     killerNoRepeatCount === 1 && killerSumsCount === 1
   const authoredOddCell = oddCellMarkerCount === 1
+  const authoredGrayOddEven = grayOddEvenMarkerCount === 1
   const authoredMarkedDiagonal = Number(markedDiagonalBase?.[1]) === size
   const productCageStatement = /^The product of the digits inside the cage is equal to (\d+)\. Digits can repeat within the cage if allowed by other rules\.$/i
   const productStatements = clauses.flatMap(clause => {
@@ -1960,7 +2004,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     separateWhiteKropkiCount > 1 || separateBlackKropkiCount > 1 ||
     (separateWhiteKropkiCount > 0) !== (separateBlackKropkiCount > 0) ||
     killerNoRepeatCount > 1 || killerSumsCount > 1 || (killerNoRepeatCount > 0) !== (killerSumsCount > 0) ||
-    oddCellMarkerCount > 1 ||
+    oddCellMarkerCount > 1 || grayOddEvenMarkerCount > 1 || oddCellMarkerCount > 0 && grayOddEvenMarkerCount > 0 ||
     halversRuleCount > 1 ||
     clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
       !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
@@ -1968,7 +2012,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       !countingCircleStatement.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
       !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !multiColorPalindrome.test(clause) &&
-      !parityLine.test(clause) && !nonConsecutive.test(clause) && !oddCellMarker.test(clause) &&
+      !parityLine.test(clause) && !nonConsecutive.test(clause) && !oddCellMarker.test(clause) && !grayOddEvenMarker.test(clause) &&
       !(zipperZipper && (sourceZipperRule.test(clause) || zipperZipperDoublerRules.some(pattern => pattern.test(clause)) || notAllDotsGiven.test(clause))) &&
       !(dualZipper && (evenZipper.test(clause) || squareDigitRule.test(clause) || regionSumCompanion.test(clause))) &&
       !(ambiguityZipper && (evenZipper.test(clause) || ambiguityClauses.some(pattern => pattern.test(clause))))) ||
@@ -2006,6 +2050,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   }
   const oddCell = authoredOddCell ? readOddCellUnderlay(ruleUnderlays, size) : undefined
   if (authoredOddCell) ruleUnderlays = undefined
+  const grayOddEvenMarkers = authoredGrayOddEven ? readGrayOddEvenMarkers(ruleUnderlays, size) : undefined
+  const thermometerCells = new Set<number>()
   const rules: SizedConstraintRule[] = []
   if (authoredMarkedDiagonal) rules.push({ type: 'diagonal', diagonal: 'main' })
   if (oddCell !== undefined) rules.push({ type: 'parity', parity: 'odd', cells: [oddCell] })
@@ -2058,6 +2104,23 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   if (underlays !== undefined && (!Array.isArray(underlays) || underlays.length > 128 ||
     (!authoredAnyThermometers && !dualZipper && !ambiguityZipper && !zipperZipper && !!ruleUnderlays?.length))) {
     throw new Error('This SudokuPad export has unsupported underlays.')
+  }
+  if (grayOddEvenMarkers) {
+    const thermometerBulbs = new Set<Record<string, unknown>>()
+    if (authoredAnyThermometers && Array.isArray(lines)) {
+      for (const line of lines) {
+        if (!record(line) || typeof line.color !== 'string' || !Array.isArray(line.wayPoints)) continue
+        const path = readPath(line.wayPoints, size, size)
+        const endpoints = [path[0], path.at(-1)]
+        const matches = grayOddEvenMarkers.filter(marker => marker.parity === 'odd' && marker.color === line.color &&
+          endpoints.includes(marker.cell))
+        if (matches.length) {
+          for (const marker of matches) thermometerBulbs.add(marker.underlay)
+          if (matches.length === 1) for (const cell of path) thermometerCells.add(cell)
+        }
+      }
+    }
+    ruleUnderlays = (ruleUnderlays ?? []).filter(underlay => thermometerBulbs.has(underlay as Record<string, unknown>))
   }
   const bulbs = (dualZipper || ambiguityZipper || zipperZipper ? [] : ruleUnderlays ?? []).map(bulb => {
     if (!record(bulb) || Object.keys(bulb).some(key => !['center', 'width', 'height', 'rounded', 'backgroundColor', 'stroke'].includes(key)) ||
@@ -2215,6 +2278,17 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       throw new Error(authoredAnyThermometers ? 'A thermometer bulb must identify exactly one end of its path.'
         : 'This SudokuPad puzzle has markings without supported rules.')
     }
+  }
+  if (grayOddEvenMarkers) {
+    const oddCells = grayOddEvenMarkers.filter(marker => marker.parity === 'odd' && !thermometerCells.has(marker.cell))
+      .map(marker => marker.cell).sort((a, b) => a - b)
+    const evenCells = grayOddEvenMarkers.filter(marker => marker.parity === 'even')
+      .map(marker => marker.cell).sort((a, b) => a - b)
+    if (!oddCells.length && !evenCells.length) {
+      throw new Error('The SudokuPad gray odd/even markers are missing or unsupported.')
+    }
+    if (oddCells.length) rules.push({ type: 'parity', parity: 'odd', cells: oddCells })
+    if (evenCells.length) rules.push({ type: 'parity', parity: 'even', cells: evenCells })
   }
   rules.push(...singleArrows)
   if (authoredBetween) {
