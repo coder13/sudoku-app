@@ -19,13 +19,15 @@ const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antikin
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'circle', 'line', 'extraregion'])
-const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'antiknight', 'clone', 'thermometer', 'arrow', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even', 'quadruple', 'text', 'killercage', 'line', 'circle'])
+const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'diagonal+', 'diagonal-', 'antiknight', 'clone', 'thermometer', 'arrow', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even', 'quadruple', 'text', 'killercage', 'line', 'circle'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
 const FP_JIGSAW_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_JIGSAW_ANTI_KNIGHT_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? anti-?knight sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
 const FP_FORTRESS_DESCRIPTION = /^Fortress rules apply: Digits in gr[ae]y cells have to be larger than digits in neighboring white cells\.$/i
 const FP_JIGSAW_THERMOMETER = /^(?:Digits along a thermometer must strictly increase from the bulb to the end|Thermometers: Digits along a thermometer must increase starting at the bulb|Thermometer rules apply: The digits on a thermometer has to increase moving from the bulb to the tip)\.$/i
 const FP_JIGSAW_ARROW = /^Arrow rules apply: The digits on an arrow sum to the value of the digit in the circle of that arrow\.$/i
+const FP_JIGSAW_NATURAL_ARROW = /^Digits on an arrow sum to the digit in the circle from which the arrow emerges\.$/i
+const FP_JIGSAW_BOTH_DIAGONALS = /^On the main diagonals digits do not repeat\.$/i
 const FP_JIGSAW_QUADRUPLE = /^Quadruple:\s*each of the numbers in the white circles must appear at least once in the four surrounding cells\.?$/i
 const FP_JIGSAW_INEQUALITY = /^The greater than symbol indicates which cell contains the greater digit\.?$/i
 const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adjacent|connected) cells may not sum to (\d{1,2})\.$/i
@@ -1402,11 +1404,25 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
   }
   rules.push(...quadruples, ...inequalities)
   rules.push(...killerRules, ...whispers, ...oddCircles)
-  const arrowDeclarations = clauses.filter(clause => FP_JIGSAW_ARROW.test(clause))
+  const arrowDeclarations = clauses.filter(clause => FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_NATURAL_ARROW.test(clause))
   if (arrowDeclarations.length > 1 || Boolean(arrowDeclarations.length) !== hasData(data.arrow)) {
     throw new Error('This f-puzzles export has Arrow metadata that does not match its ruleset.')
   }
   rules.push(...fpJigsawArrows(data.arrow, size))
+  for (const key of ['diagonal+', 'diagonal-']) {
+    if (data[key] !== undefined && typeof data[key] !== 'boolean') {
+      throw new Error('This f-puzzles export has an invalid diagonal.')
+    }
+  }
+  const diagonalDeclarations = clauses.filter(clause => FP_JIGSAW_BOTH_DIAGONALS.test(clause))
+  const hasAntiDiagonal = data['diagonal+'] === true
+  const hasMainDiagonal = data['diagonal-'] === true
+  const hasBothDiagonals = diagonalDeclarations.length === 1
+  if (diagonalDeclarations.length > 1 || hasAntiDiagonal !== hasBothDiagonals || hasMainDiagonal !== hasBothDiagonals) {
+    throw new Error('This f-puzzles export has diagonal metadata that does not match its ruleset.')
+  }
+  if (hasAntiDiagonal) rules.push({ type: 'diagonal', diagonal: 'anti' })
+  if (hasMainDiagonal) rules.push({ type: 'diagonal', diagonal: 'main' })
   const parityDeclarations = fpParityDeclarations(jigsawRuleClauses(data.ruleset).slice(1).join(' '))
   if (!parityDeclarations) throw new Error('This f-puzzles export has repeated Odd/Even rules text.')
   const parity = requireParityMetadata(data, size, parityDeclarations)
@@ -1462,6 +1478,11 @@ function jigsawRuleClauses(text: unknown) {
   const source = typeof text === 'string'
     ? text.trim().replace(/\n\s*Inspired by https:\/\/logic-masters\.de\/Raetselportal\/Raetsel\/zeigen\.php\?id=\w+\s*$/i, '')
     : ''
+  const naturalBase = /^(normal|standard) irregular ([34567])\s*[×x]\s*\2 sudoku rules apply, i\.e\. each row, column and region has to contain the digits from 1 to ([34567])\.\s*([\s\S]*)$/i.exec(source)
+  if (naturalBase && naturalBase[2] === naturalBase[3]) {
+    const clauses = naturalBase[4].trim().split(/(?<=\.)\s+(?=[A-Z])/u).filter(Boolean)
+    return [`${naturalBase[1]} irregular ${naturalBase[2]}x${naturalBase[2]} Sudoku rules apply.`, ...clauses]
+  }
   return source ? source.split(/\n\s*\n|\n(?=\s*(?:-\s|🎲))/u)
     .map(line => line.trim().replace(/^[❶❷❸❹❺❻❼❽❾❿]\s*/, '').replace(/^🎲\s*/u, '').replace(/^-\s+/, '').replace(/\s+/g, ' ')) : []
 }
@@ -1478,7 +1499,8 @@ function knownJigsawRuleset(text: string, size: number) {
       !parity.remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
     const kropki = fpKropkiRuleset(clause)
     const kropkiClause = kropki?.hasRules && !kropki.remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()*\-–—]/g, '')
-    return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_DOTS.test(clause) || kropkiClause || FP_ROW_COLUMN_SUM.test(clause) ||
+    return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_NATURAL_ARROW.test(clause) ||
+      FP_JIGSAW_BOTH_DIAGONALS.test(clause) || FP_JIGSAW_DOTS.test(clause) || kropkiClause || FP_ROW_COLUMN_SUM.test(clause) ||
       FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined || FP_JIGSAW_KILLER.test(clause) ||
       FP_JIGSAW_WHISPERS.test(clause) || FP_JIGSAW_ODD_CIRCLE.test(clause) || parityClause ||
       FP_JIGSAW_QUADRUPLE.test(clause) || FP_JIGSAW_INEQUALITY.test(clause)

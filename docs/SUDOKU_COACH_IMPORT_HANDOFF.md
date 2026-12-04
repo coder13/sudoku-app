@@ -286,6 +286,10 @@ only when the export omits authored meaning or an identity such as its title.
   sources now extend native SudokuPad coverage across those grid sizes. The
   published irregular Arrow pack now covers F-Puzzles Jigsaw sizes 3×3 through
   7×7.
+- The published 7×7 [Arrow Sudoku Snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000DEY) now
+  preserves its plain-language Arrow rules and rules for both diagonals through its
+  [SudokuPad link](https://sudokupad.app/q8g5lbobv9). The regression checks all
+  four Arrow paths, all irregular regions, and the authored completion.
 - Imports published 9×9 F-Puzzles Between Lines through raw JSON, compressed
   code, F-Puzzles links, SudokuPad `fpuz` links, and its published short link.
   It preserves all eight paths and validates the authored solution.
