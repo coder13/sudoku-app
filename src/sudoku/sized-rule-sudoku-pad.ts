@@ -1630,6 +1630,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const base = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once each)? in every row, column,? and (\d+)[x×](\d+) box\.?$/i.exec(rulesText[0])
   const eachBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const normalBoxBase = /^Normal (\d+)[x×](\d+) sudoku: Place the digits 1\s*[–-]\s*(\d+) in every row, column, and box\.$/i.exec(rulesText[0])
+  const explicitBoxBase = /^Normal sudoku rules apply\. Put the digits 1\s*[–-]\s*(\d+) in every row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const classicBase = grid === CLASSIC_GRID && /^Normal sudoku rules apply\.$/i.test(rulesText[0])
   const plainBoxBase = /^Place the digits 1\s*[–-]\s*(\d+) in the grid so they each appear exactly once in every row, column and box\.$/i.exec(rulesText[0])
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
@@ -1643,7 +1644,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const markedDiagonalBase = /^Place a digit from 1\s*[-–]\s*(\d+) in each cell such that digits do not repeat in any row, column, outlined box, or the marked diagonal\.$/i.exec(rulesText[0])
   const authoredSizedBase = /^Normal (\d+)[x×](\d+) sudoku rules apply: In every row, column and (?:in )?(?:(\d+)[x×](\d+) )?every box the digits from 1 to (\d+) have to appear at ?least once\.$/i.exec(rulesText[0])
   const clauses = (zeroBase ? rulesText.filter(Boolean) : rulesText.slice(1))
-    .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause))
+    .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause) &&
+      !/^Those are the rules! Good luck!$/i.test(clause))
   const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Thermometers: Digits strictly increase in value along a thermometer, starting from the bulb end|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
   const compactThermometer = /^THERMOMETER - Digits increase in value along a thermometer, starting from the bulb end\.(?: They don't have to be adjacent, for example 1-3-4 or 2-4 would be just fine\.)?$/i
   const slowThermometer = /^(?:Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease|Along SLOW thermometers, digits stay the same or increase as they move away from the bulb)\.$/i
@@ -1652,8 +1654,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const isRenban = (clause: string) => renban.test(clause) || compactRenban.test(clause)
   const isThermometer = (clause: string) => thermometer.test(clause) || compactThermometer.test(clause)
   const kropki = /^(?:Digits separated by a white dot are consecutive\. Digits separated by a black dot have a 1:2 ratio\. Not all dots are given|Digits separated by a small white dot are consecutive\. Digits separated by a black dot are in a 1:2 ratio|Kropki: digits separated by a black dot are in an 1:2 ratio \(i\.e\. one digit is double the other\); digits separated by a white dot are consecutive)\.$/i
-  const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+|A white dot indicates,? that the connected digits are consecutive\. Not all dots are necessarily given\.)$/i
-  const blackKropki = /^(?:Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+|Black dots separate two digits where one is double the other\.)$/i
+  const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+|A white dot indicates,? that the connected digits are consecutive\. Not all dots are necessarily given\.|White Kropki: Digits separated by a white dot are consecutive\. Not all possible dots are shown\.)$/i
+  const blackKropki = /^(?:Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+|Black dots separate two digits where one is double the other\.|Black Kropki: Digits separated by a black dot indicate one digit is double the other\. Not all possible dots are shown\.)$/i
   const compactKropki = /^PARTIAL KROPKI - A white dot between two cells requires that the value in one cell is exactly 1 greater than the value of the other cell\. - A black dot between two cells requires that the value in one cell is exactly double the value of the other cell\.$/i
   const separateWhiteKropki = /^Digits separated by a white dot are consecutive\.?$/i
   const separateBlackKropki = /^Digits separated by a black dot are in a 1:2 ratio\.?$/i
@@ -1873,6 +1875,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     ? explicitNoRepeatBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
     : normalBoxBase
     ? normalBoxBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
+    : explicitBoxBase
+    ? Number(explicitBoxBase[1]) === size && matchesBoxDimensions(explicitBoxBase[2], explicitBoxBase[3])
     : Number(markedDiagonalBase?.[1]) === size || Number(compactBase?.[1]) === size || Number(shortBase?.[1]) === size && Number(shortBase?.[2]) === size ||
       Number(semicolonBase?.[1]) === size && Number(semicolonBase?.[2]) === size ||
       Number(authoredSizedBase?.[1]) === size && Number(authoredSizedBase?.[2]) === size && Number(authoredSizedBase?.[5]) === size &&

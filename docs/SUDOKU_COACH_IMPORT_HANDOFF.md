@@ -392,6 +392,10 @@ The published [Intro to Kropki Dots](https://sudokupad.app/mt0b2jsjl8) by Nash u
 
 The importer recognizes the source's base-grid wording and its note that not all dots are necessarily given, so the dots remain positive clues. The regression checks the raw `fpuz` export and the published SudokuPad Worker route. It verifies the six exact dot pairs, 4×4 grid, and authored solution.
 
+The published [Kropki Quadruple: Tutorial (1/4)](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000SU8) by BlueToast001 has a native SudokuPad SCL export at [a6punvcs3r](https://sudokupad.app/a6punvcs3r). Its rules define a standard 4×4 grid, three black dots, and two white dots. The title includes “Quadruple,” but the source does not define a Quadruple rule. Its rules say that not all possible dots are shown, and the export includes the published completion.
+
+The importer accepts the source's explicit base-grid and dot-rule wording, while it ignores only the exact “Those are the rules! Good luck!” sign-off. The regression checks all five dot pairs, the Worker route, and the authored completion.
+
 ## 5×5 F-Puzzles Quadruple, Kropki, and inequality
 
 The published [Yes it Does. This Does with 20](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000651) by tsc is available on F-Puzzles as [yjp9zvv7](https://f-puzzles.com/?id=yjp9zvv7). Its 5×5 grid has five row regions, two Quadruple clues, six positive white Kropki dots, and one vertical inequality. The rules state that unmarked dots have no negative meaning.

@@ -22,6 +22,19 @@ const expectedRules = [{
   ratioTwo: { pairs: [[12, 8], [8, 9], [6, 5]] },
 }]
 
+const nativeFixture = {
+  url: 'https://sudokupad.app/a6punvcs3r',
+  title: 'Kropki Quadruple: Tutorial (1/4)',
+  author: 'BlueToast001',
+  code: readFileSync(new URL('./fixtures/sudokupad-4x4-kropki.scl', import.meta.url), 'utf8').trim(),
+}
+const nativeSolution = '4213312424311342'
+const nativeExpectedRules = [{
+  type: 'kropki',
+  consecutive: { pairs: [[0, 4], [11, 15]] },
+  ratioTwo: { pairs: [[0, 1], [1, 2], [14, 15]] },
+}]
+
 function assertImported(imported: Awaited<ReturnType<typeof detectPuzzle>>, format: 'SudokuPad' | 'f-puzzles' = 'SudokuPad') {
   assert.equal(imported.format, format)
   assert.equal(imported.title, fixture.title)
@@ -71,4 +84,36 @@ test('rejects the Mini Kropki export when a declared dot rule is missing', async
     detectPuzzle(JSON.stringify({ ...puzzle, ruleset: withoutBlackDotRule })),
     /Kropki dots that do not match its ruleset/,
   )
+})
+
+test('imports the published native Mini Kropki SudokuPad export', async ({ mock }) => {
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (url === 'https://sudokupad.app/api/puzzle/a6punvcs3r') return new Response(nativeFixture.code)
+    return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), init), {}, {})
+  })
+
+  const pasted = await detectPuzzle(nativeFixture.code)
+  const linked = await detectPuzzle(nativeFixture.url)
+  for (const imported of [pasted, linked]) {
+    assert.equal(imported.format, 'SudokuPad')
+    assert.equal(imported.title, nativeFixture.title)
+    assert.equal(imported.sizedAuthor, nativeFixture.author)
+    assert.equal(imported.givens, '0'.repeat(16))
+    assert.deepEqual(imported.grid, { size: 4, boxRows: 2, boxColumns: 2 })
+    assert.deepEqual(imported.sizedRules, nativeExpectedRules)
+    assert.equal(imported.authoredSolution, nativeSolution)
+    assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+    assert.ok(restoreSizedRuleGame({
+      rules: imported.sizedRules,
+      solution: imported.authoredSolution,
+      author: imported.sizedAuthor,
+    }, imported.grid, imported.givens), 'the published completion satisfies every Kropki dot')
+  }
+  assert.deepEqual(requests, [
+    '/api/v1/import/sudokupad/a6punvcs3r',
+    'https://sudokupad.app/api/puzzle/a6punvcs3r',
+  ])
 })
