@@ -1799,6 +1799,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudoku-pad-six-by-six-wall.json` preserves the published [wall](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000J73) puzzle. Its six irregular regions, one given, Anti-Knight rule, thermometer, two XV clues, and authored solution import through the `scl` code and published link. [SudokuPad source](https://sudokupad.app/6ql4y81f8o)
 
+`sudokupad-nonconsecutive-mini.scl` preserves NateagXXVII's published [Non-Consecutive Mini](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000T3H). Its title says Mini, but the export is a 6×6 grid with 2×3 boxes, one non-consecutive rule, an Arrow, a black Kropki dot, and an authored completion. Tests import its [SudokuPad link](https://sudokupad.app/030wvh0vn7) and validate the completion against every rule.
+
 `sudokupad-clockwork-counting-circles.scl` preserves the published [Clockwork](https://sudokupad.app/dwa3x2ld09) puzzle. Its 23 circles admit 23 digit sets. The regression checks the published route, the authored completion, save/reload, and shared export.
 
 `sudokupad-six-by-six-xv-sums-dynamic-fog.scl` preserves Sudoku Joker's published [6×6 XV Sums with Dynamic fog](https://sudokupad.app/uw0kj03bri) puzzle. Its single starting cell, 40 reveal triggers, complete XV markings, and authored solution survive import, play, save, and share.

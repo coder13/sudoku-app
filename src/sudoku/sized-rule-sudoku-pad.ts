@@ -1631,7 +1631,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const eachBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const normalBoxBase = /^Normal (\d+)[x×](\d+) sudoku: Place the digits 1\s*[–-]\s*(\d+) in every row, column, and box\.$/i.exec(rulesText[0])
   const explicitBoxBase = /^Normal sudoku rules apply\. Put the digits 1\s*[–-]\s*(\d+) in every row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
-  const classicBase = grid === CLASSIC_GRID && /^Normal sudoku rules apply\.$/i.test(rulesText[0])
+  const standardBase = /^Normal sudoku rules apply\.$/i.test(rulesText[0]) && (
+    grid === CLASSIC_GRID || grid === MINI_GRID ||
+    isRectangularSize(size) && grid !== undefined && 'boxRows' in grid && 'boxColumns' in grid)
   const plainBoxBase = /^Place the digits 1\s*[–-]\s*(\d+) in the grid so they each appear exactly once in every row, column and box\.$/i.exec(rulesText[0])
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
   const rowColumnBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1\s*[–-]\s*(\d+)(?: once each)? in every row and column\.?$/i.exec(rulesText[0])
@@ -1657,10 +1659,11 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+|A white dot indicates,? that the connected digits are consecutive\. Not all dots are necessarily given\.|White Kropki: Digits separated by a white dot are consecutive\. Not all possible dots are shown\.)$/i
   const blackKropki = /^(?:Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+|Black dots separate two digits where one is double the other\.|Black Kropki: Digits separated by a black dot indicate one digit is double the other\. Not all possible dots are shown\.)$/i
   const compactKropki = /^PARTIAL KROPKI - A white dot between two cells requires that the value in one cell is exactly 1 greater than the value of the other cell\. - A black dot between two cells requires that the value in one cell is exactly double the value of the other cell\.$/i
+  const nonConsecutive = /^Non[- ]?Consecutive\s*:\s*Cells that are orthogonally adjacent cannot contain consecutive digits\.?$/i
   const separateWhiteKropki = /^Digits separated by a white dot are consecutive\.?$/i
   const separateBlackKropki = /^Digits separated by a black dot are in a 1:2 ratio\.?$/i
   const separateWhiteCircleKropki = /^Cells separated by a white dot are consecutive\.?$/i
-  const sourceBlackKropki = /^Kropki dots: A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.$/i
+  const sourceBlackKropki = /^(?:Kropki dots|Kropki Pairs): A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.$/i
   const oddCellMarker = /^The brown circle contains an odd digit\.?$/i
   const oddCellMarkerCount = clauses.filter(clause => oddCellMarker.test(clause)).length
   const separateWhiteKropkiCount = clauses.filter(clause => separateWhiteKropki.test(clause)).length
@@ -1673,7 +1676,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
-  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows: the digits along the arrow must sum to the number in the circled cells|Arrows: digits on an arrow must sum to the digit in the bulb|Arrows: the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows: Digits along an arrow's path sum to the value indicated on said arrow's circled cell|Digits on an arrow sum to the digit in the attached circle\. Digits may repeat on an arrow if allowed by other rules)\.$/i
+  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows\s*:\s*the digits along the arrow must sum to the number in the circled cells|Arrows\s*:\s*digits on an arrow must sum to the digit in the bulb|Arrows\s*:\s*the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows\s*:\s*Digits along an arrow's path sum to the value indicated on said arrow's circled cell|Arrows\s*:\s*Digits along an arrow must sum to the digit in the connected circle|Digits on an arrow sum to the digit in the attached circle\. Digits may repeat on an arrow if allowed by other rules)\.$/i
   const quadArrow = /^Modified Arrows: Digits on an arrow must sum to a value shown in the attached quad circle\. Digits may repeat on arrows if allowed by other rules\.$/i
   const differentQuadArrowTotals = /^If multiple arrows come from the same quad then each arrow must sum to a different value shown in that quad circle\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
@@ -1772,6 +1775,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     entropicGroups.flat().length === size && new Set(entropicGroups.flat()).size === size
   if (entropicClauses.length && !authoredEntropic) throw new Error('This SudokuPad export has invalid Entropic digit groups.')
   const authoredKropki = clauses.some(isKropki)
+  const authoredNonConsecutive = clauses.some(clause => nonConsecutive.test(clause))
   const authoredCornerKropki = clauses.some(clause => cornerKropki.test(clause))
   const authoredThermometers = clauses.some(isThermometer)
   const authoredSlowThermometers = clauses.some(clause => slowThermometer.test(clause))
@@ -1852,7 +1856,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     zeroRows === size && zeroColumns === size && zeroMaximum === size - 1 &&
     'boxRows' in grid && (zeroBoxRows === grid.boxColumns && zeroBoxColumns === grid.boxRows ||
       zeroBoxRows === grid.boxRows && zeroBoxColumns === grid.boxColumns)
-  const validBase = classicBase ? true : zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : irregularJigsawBase
+  const validBase = standardBase ? true : zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : irregularJigsawBase
     ? !!jigsaw && isJigsawGrid(jigsaw) : rowColumnBase
     ? rowColumnBase.slice(1, 4).every(part => Number(part) === size)
     : rowColumnAtLeastOnceBase
@@ -1895,7 +1899,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       !countingCircleStatement.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
       !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !multiColorPalindrome.test(clause) &&
-      !parityLine.test(clause) && !oddCellMarker.test(clause) &&
+      !parityLine.test(clause) && !nonConsecutive.test(clause) && !oddCellMarker.test(clause) &&
       !(dualZipper && (evenZipper.test(clause) || squareDigitRule.test(clause) || regionSumCompanion.test(clause))) &&
       !(ambiguityZipper && (evenZipper.test(clause) || ambiguityClauses.some(pattern => pattern.test(clause))))) ||
     metadata.antiking === false && printedAntiKing || metadata.antiknight === false && printedAntiKnight) {
@@ -1942,6 +1946,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   })
   if (authoredAntiKing) rules.push({ type: 'anti-king' })
   if (authoredAntiKnight) rules.push({ type: 'anti-knight' })
+  if (authoredNonConsecutive) rules.push({ type: 'non-consecutive' })
   if (ambiguityZipper) {
     const zipperLines = readLayeredZipper(lines, overlays, ruleUnderlays, size, '?')
     const types: SizedLineType[] = [
@@ -2188,6 +2193,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     authoredBetween !== rules.some(rule => rule.type === 'between') ||
     authoredAntiKing !== rules.some(rule => rule.type === 'anti-king') ||
     authoredAntiKnight !== rules.some(rule => rule.type === 'anti-knight') ||
+    authoredNonConsecutive !== rules.some(rule => rule.type === 'non-consecutive') ||
     authoredEntropic !== rules.some(rule => rule.type === 'entropic') ||
     !!productRule !== rules.some(rule => rule.type === 'product-cage') ||
     !!cornerDigits.length !== rules.some(rule => rule.type === 'digit-count') ||

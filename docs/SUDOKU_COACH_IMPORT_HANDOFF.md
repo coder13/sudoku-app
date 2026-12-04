@@ -293,6 +293,8 @@ only when the export omits authored meaning or an identity such as its title.
 - The published 6×6 SudokuPad Wall source now has a regression for its
   irregular regions, given, Anti-Knight rule, thermometer, two XV clues,
   and authored completion through SCL and its published link.
+- A published 6×6 SudokuPad source titled “Non-Consecutive Mini” now imports
+  its non-consecutive rule, Arrow, black Kropki dot, and authored completion.
 - Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
   combinations still need source coverage.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
@@ -364,6 +366,12 @@ The regression checks the complete region layout, given, each rule, the publishe
 The published [Cascade](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OAM) by Wisteria Fall combines a main diagonal, four Killer cages, one white Kropki pair, and a marked odd cell. SudokuPad publishes it at [a11h5icrc1](https://sudokupad.app/a11h5icrc1).
 
 The importer reads the bullet-form rules, checks the diagonal line against SudokuPad's hidden no-repeat cage, and keeps the four sum cages, dot, odd-cell marker, regular 2×3 boxes, and authored solution. The source code and published link are covered. Removing a clue declaration or its corresponding marker rejects the import.
+
+## 6×6 SudokuPad Non-Consecutive Mini
+
+The published [Non-Consecutive Mini](https://sudokupad.app/030wvh0vn7) by NateagXXVII uses a regular 2×3 box grid. Despite its title, its export is 6×6. It combines orthogonal non-consecutive digits, one Arrow, and one positive black Kropki dot. The export includes an authored completion.
+
+The importer reads the source's standard-grid wording from its explicit regions and preserves the non-consecutive rule alongside the Arrow and Kropki clue. The regression checks the SCL code, Worker route, exact rule data, and authored completion against every imported rule.
 
 ## 6×6 F-Puzzles Rainbow source
 
