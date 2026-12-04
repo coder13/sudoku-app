@@ -887,8 +887,15 @@ test('short links reject unknown and authored rules even when the numeric grid w
     Unknown: coachPage('Unknown', coachCode({ givenConstraints: [{ type: 'globalModularity', segments: [] }] }), 'Unknown rule'),
   }
   mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
-    const id = path.split('/').at(-1)!
-    if (path.startsWith('https://sudoku.coach/') && Object.hasOwn(sources, id)) {
+    const sourceUrl = String(path)
+    const id = sourceUrl.split('/').at(-1)!
+    if (sourceUrl.startsWith('https://sudoku.coach/beapi/get-sudoku/')) {
+      const apiPuzzle = id === 'Wrong'
+        ? { sudoku_id: 'Other', sudoku: between.code, name: 'Wrong puzzle', blocked: false, custom_constraints: false, description: '' }
+        : {}
+      return Promise.resolve(Response.json(apiPuzzle))
+    }
+    if (sourceUrl.startsWith('https://sudoku.coach/en/s/') && Object.hasOwn(sources, id)) {
       return Promise.resolve(new Response(sources[id as keyof typeof sources]))
     }
     return fetcher(path, init)
