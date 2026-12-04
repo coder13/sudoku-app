@@ -94,10 +94,13 @@ export const sudokuPad = {
       if (host === 'sudokupad.svencodes.com' || host === 'app.crackingthecryptic.com') {
         const directPuzzle = /^puzzle\/(.+)$/i.exec(pathCode)
         if (directPuzzle) return fromSudokuPad(directPuzzle[1])
-        const linkedPuzzle = /^(sudoku|ctclegacy)\/([A-Za-z0-9_-]{1,64})$/i.exec(pathCode)
-        if (linkedPuzzle) {
-          const id = linkedPuzzle[1].toLowerCase() === 'ctclegacy' ? `endless/${linkedPuzzle[2]}` : linkedPuzzle[2]
-          return fromSudokuPad((await fetchPublishedExport('sudokupad', id)).code)
+        const linkedSudoku = /^sudoku\/(.+)$/i.exec(pathCode)?.[1]
+        if (linkedSudoku && publishedId.test(linkedSudoku) && !/%2f/i.test(path)) {
+          return fromSudokuPad((await fetchPublishedExport('sudokupad', linkedSudoku)).code)
+        }
+        const linkedEndless = /^ctclegacy\/([A-Za-z0-9_-]{1,64})$/i.exec(pathCode)
+        if (linkedEndless) {
+          return fromSudokuPad((await fetchPublishedExport('sudokupad', `endless/${linkedEndless[1]}`)).code)
         }
       }
       if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && !/%2f/i.test(path)) {

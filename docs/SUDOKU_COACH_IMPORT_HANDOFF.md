@@ -296,9 +296,10 @@ only when the export omits authored meaning or an identity such as its title.
   authored solution.
 - Legacy SudokuPad hosts (`sudokupad.svencodes.com` and
   `app.crackingthecryptic.com`) now accept `/puzzle/{code}` and `/sudoku/{id}`
-  links. The importer reads embedded SCL/CTC codes or resolves the ID through
-  the existing public-import Worker. `ctclegacy/{id}` maps to its `endless/{id}`
-  route. The canonical and beta hosts also resolve `/sudoku/{id}` aliases.
+  or `/sudoku/{author}/{slug}` links. The importer reads embedded SCL/CTC codes
+  or resolves the ID through the existing public-import Worker. `ctclegacy/{id}`
+  maps to its `endless/{id}` route. The canonical and beta hosts resolve the
+  same `/sudoku/` aliases.
 - Imports published 9×9 F-Puzzles Between Lines through raw JSON, compressed
   code, F-Puzzles links, SudokuPad `fpuz` links, and its published short link.
   It preserves all eight paths and validates the authored solution.
