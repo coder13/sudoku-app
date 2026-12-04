@@ -84,12 +84,30 @@ test('#622 imports the published Clockwork link and enforces Counting Circles ac
   assert.equal(await sizedRuleCandidates(game, imported.grid, overCount.join('')), null,
     'a second 1 makes its exact count impossible')
 
-  const unattainableCount = [...imported.givens]
-  for (const cell of circleCells) unattainableCount[cell] = solution[cell]
-  assert.equal(solution[11], '4')
-  unattainableCount[11] = '3'
-  assert.equal(await sizedRuleCandidates(game, imported.grid, unattainableCount.join('')), null,
-    'three fixed 4s cannot satisfy the required count of four when no circle is left open')
+  const withoutCounting = restoreSizedRuleGame({
+    rules: imported.sizedRules.filter(rule => !(rule.type === 'constraint-alternatives' && rule.family === 'counting-circles')),
+    solution,
+  }, imported.grid, imported.givens)
+  assert.ok(withoutCounting)
+  let unattainableCount: string | undefined
+  for (const target of circleCells.filter(cell => solution[cell] === '4' && imported.givens[cell] === '0')) {
+    for (const digit of circleDigits.filter(value => value !== 4)) {
+      const values = [...imported.givens]
+      for (const cell of circleCells) values[cell] = solution[cell]
+      values[target] = String(digit)
+      const candidateState = values.join('')
+      if (await sizedRuleCandidates(withoutCounting, imported.grid, candidateState)) {
+        unattainableCount = candidateState
+        break
+      }
+    }
+    if (unattainableCount) break
+  }
+  assert.ok(unattainableCount, 'find a state with three circle 4s that is otherwise valid without Counting Circles')
+  assert.ok(circleCells.every(cell => unattainableCount[cell] !== '0'))
+  assert.equal(circleCells.filter(cell => unattainableCount[cell] === '4').length, 3)
+  assert.equal(await sizedRuleCandidates(game, imported.grid, unattainableCount), null,
+    'three fixed 4s cannot satisfy the required count of four when every circle is assigned')
 
   const mostlySolved = Array.from(solution, (digit, cell) =>
     circleCells.includes(cell) && imported.givens[cell] === '0' ? '0' : digit,
