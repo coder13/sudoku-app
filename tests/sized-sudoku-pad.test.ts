@@ -147,6 +147,7 @@ test('#404 resolves the published X-Sum Twins short link to the same imported ru
     { type: 'x-sum-dot', ends: [{ direction: 'south', index: 1 }, { direction: 'south', index: 2 }], relation: 'consecutive' },
     { type: 'x-sum-dot', ends: [{ direction: 'east', index: 1 }, 4], relation: 'consecutive' },
   ])
+  assert.equal(fetcher.mock.callCount(), 1)
 })
 
 test('#404 imports the original 4 × 4 X-Sum Twins Black Dots export', async () => {
@@ -704,7 +705,6 @@ test('imports and shares the saved Clockwork SCL export', async () => {
   assert.deepEqual(restored.sized, sized)
   const shared = parsePuzzleExport(puzzleExportText(game))
   assert.deepEqual(shared.sizedRules, imported.sizedRules)
-  assert.equal(fetcher.mock.callCount(), 1)
 })
 
 test('#439 parses an exact zero-product cage on a zero-based grid', async () => {
