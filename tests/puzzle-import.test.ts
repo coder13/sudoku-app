@@ -45,6 +45,11 @@ const nineByNineXVSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles
 const sixBySixEvenArrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-even-arrow.json', import.meta.url), 'utf8')) as {
   source: string; fPuzzlesSource: string; title: string; author: string; code: string; puzzle: Record<string, unknown>
 }
+const eightByEightArrowSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-eight-by-eight-arrow.json', import.meta.url), 'utf8')) as {
+  source: string; fPuzzlesSource: string; sudokuPadSource: string; title: string; author: string; code: string
+  puzzle: { size: number; title: string; author: string; ruleset: string; grid: Array<Array<Record<string, unknown>>>
+    arrow: Array<{ cells: string[]; lines: string[][] }>; solution?: number[] }
+}
 const palindromeSource = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-palindromes.json', import.meta.url), 'utf8')) as {
   source: string; title: string; code: string
 }
@@ -1921,6 +1926,71 @@ test('published 8×8 Switchboard preserves extra regions, diagonal thermometers,
   const invalidThermometer = structuredClone(puzzle)
   invalidThermometer.thermometer[1].lines[0][3] = 'R4C6'
   await assert.rejects(detectPuzzle(JSON.stringify(invalidThermometer)), /invalid thermometer path/)
+})
+
+test('published 8×8 Arrow Sudoku preserves all paths through F-Puzzles and SudokuPad routes', async ({ mock }) => {
+  const source = eightByEightArrowSource
+  const puzzle = source.puzzle
+  assert.match(source.source, /puzzlesforprogress\.net\/post\/117-arrow-sudoku-8-8-norinori-for-enders/)
+  assert.match(source.fPuzzlesSource, /f-puzzles\.com\/\?id=22xn9shb/)
+  assert.match(source.sudokuPadSource, /sudokupad\.app\/009uyffo43/)
+  assert.equal(source.title, puzzle.title)
+  assert.equal(source.author, puzzle.author)
+  assert.deepEqual(JSON.parse(lzString.decompressFromBase64(source.code)!), puzzle)
+  assert.equal(puzzle.size, 8)
+  assert.equal(puzzle.arrow.length, 7)
+  assert.equal(puzzle.solution, undefined)
+
+  const expectedRules = [
+    { type: 'arrow', circle: 3, cells: [12, 19, 28, 35, 42, 49] },
+    { type: 'arrow', circle: 27, cells: [34, 41] },
+    { type: 'arrow', circle: 43, cells: [36, 29, 38] },
+    { type: 'arrow', circle: 44, cells: [37, 30] },
+    { type: 'arrow', circle: 25, cells: [18, 11, 4] },
+    { type: 'arrow', circle: 46, cells: [53, 60] },
+    { type: 'arrow', circle: 21, cells: [14] },
+  ]
+  const routes: Array<[string, 'f-puzzles' | 'SudokuPad']> = [
+    [JSON.stringify(puzzle), 'f-puzzles'],
+    [source.code, 'f-puzzles'],
+    [`https://f-puzzles.com/?load=${encodeURIComponent(source.code)}`, 'f-puzzles'],
+    [`https://sudokupad.app/fpuz${encodeURIComponent(source.code)}`, 'SudokuPad'],
+  ]
+  for (const [input, format] of routes) {
+    const imported = await detectPuzzle(input)
+    assert.equal(imported.format, format)
+    assert.equal(imported.givens, '0'.repeat(64))
+    assert.equal(imported.grid?.size, 8)
+    assert.equal(imported.grid?.boxRows, 2)
+    assert.equal(imported.grid?.boxColumns, 4)
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.title, source.title)
+    assert.equal(imported.sizedAuthor, source.author)
+    assert.equal(imported.authoredSolution, undefined)
+  }
+
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    if (path === '/api/v1/import/f-puzzles/22xn9shb') return Response.json({ code: source.code })
+    if (path === '/api/v1/import/sudokupad/009uyffo43') return Response.json({ code: `fpuz${source.code}` })
+    assert.fail('unexpected source request: ' + path)
+  })
+  for (const url of [source.fPuzzlesSource, source.sudokuPadSource]) {
+    const imported = await detectPuzzle(url)
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.authoredSolution, undefined)
+  }
+
+  const noRuleText = structuredClone(puzzle)
+  noRuleText.ruleset = 'Normal 8x8 sudoku rules apply. (Place the digits 1 to 8 with no repeats in each row, column, and 2x4 box.)'
+  await assert.rejects(detectPuzzle(JSON.stringify(noRuleText)), /rules that do not match its clues/)
+
+  const noArrows = structuredClone(puzzle)
+  noArrows.arrow = []
+  await assert.rejects(detectPuzzle(JSON.stringify(noArrows)), /rules that do not match its clues/)
+
+  const invalidPath = structuredClone(puzzle)
+  invalidPath.arrow[0].lines[0][1] = 'R8C8'
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidPath)), /invalid Arrow path/)
 })
 
 test('published 6×6 F-Puzzles Even Arrow preserves all five shafts', async () => {

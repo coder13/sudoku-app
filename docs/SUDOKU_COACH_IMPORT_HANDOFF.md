@@ -48,6 +48,10 @@ only when the export omits authored meaning or an identity such as its title.
   F-Puzzles links, and SudokuPad links. One circled sum can have multiple
   shaft paths. The importer validates each path and checks that the rules text
   matches the Arrow clue data. Multi-cell sum heads remain unsupported.
+- Imports Conflux's published [8×8 Arrow Sudoku](https://www.puzzlesforprogress.net/post/117-arrow-sudoku-8-8-norinori-for-enders)
+  from raw JSON, compressed code, F-Puzzles links, and SudokuPad links. It
+  preserves all seven ordered Arrow paths on a regular 2 × 4 grid and leaves
+  the authored solution absent because the source does not provide one.
 - Imports official 9×9 F-Puzzles Palindrome lines from raw JSON, compressed
   codes, F-Puzzles links, and SudokuPad links. The source-backed fixture keeps
   its four ordered paths and Anti-Knight rule; line counts in recognized rules
