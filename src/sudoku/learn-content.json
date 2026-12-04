@@ -7360,65 +7360,6 @@
       ]
     },
     {
-      "title": "Numbered Rooms",
-      "overview": "The first cell selects a position in an ordered row, column, or box for one marked digit.",
-      "variant": true,
-      "lessons": [
-        {
-          "id": "numbered-room",
-          "title": "Numbered Room",
-          "summary": "The first cell’s digit selects the position where the marked digit must appear. This points to one cell in the ordered row, column, or box.",
-          "kind": "technique",
-          "difficulty": "easy",
-          "blocks": [
-            {
-              "type": "text",
-              "paragraphs": [
-                "In a Numbered Room, the digit in the first cell points to a position in the ordered row, column, or box. The marked digit must appear in that selected cell."
-              ]
-            },
-            {
-              "type": "heading",
-              "id": "where-to-start",
-              "title": "Follow the first cell’s digit"
-            },
-            {
-              "type": "text",
-              "paragraphs": [
-                "Use this rule when the first cell is filled or has only a few candidates. For each candidate there, count to that position in the room and check whether the marked digit can go in the selected cell.",
-                "If the selected cell cannot contain the marked digit, remove that selector candidate from the first cell. When the first cell is known, the marked digit is required in its selected cell."
-              ]
-            },
-            {
-              "type": "diagram",
-              "example": "numbered-room",
-              "copy": {
-                "description": "R1C1 is 3, so the third cell in row 1, R1C3, must be 5. Remove 4 from R1C3."
-              }
-            },
-            {
-              "type": "practice",
-              "drills": [
-                {
-                  "example": "numbered-room",
-                  "title": "Numbered Room"
-                }
-              ],
-              "guide": {
-                "start": "Find the Numbered Room and read its first cell.",
-                "check": "If the first cell is 3, the third cell in the room must contain the marked digit. Count in the displayed order.",
-                "reason": "The selected cell must contain the marked digit. Remove a first-cell candidate if its selected position cannot hold that digit."
-              }
-            }
-          ],
-          "references": [],
-          "prerequisites": [
-            "candidate-logic"
-          ]
-        }
-      ]
-    },
-    {
       "title": "Arrow",
       "overview": "The digits along the arrow add to the number in its circle or pill.",
       "variant": true,
@@ -7555,6 +7496,58 @@
           ],
           "references": [],
           "difficulty": "easy"
+        },
+        {
+          "id": "numbered-room",
+          "title": "Numbered Room",
+          "summary": "The first cell’s digit selects the position where the marked digit must appear. This points to one cell in the ordered row, column, or box.",
+          "kind": "technique",
+          "difficulty": "easy",
+          "blocks": [
+            {
+              "type": "text",
+              "paragraphs": [
+                "In a Numbered Room, the digit in the first cell points to a position in the ordered row, column, or box. The marked digit must appear in that selected cell."
+              ]
+            },
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Follow the first cell’s digit"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Use this rule when the first cell is filled or has only a few candidates. For each candidate there, count to that position in the room and check whether the marked digit can go in the selected cell.",
+                "If the selected cell cannot contain the marked digit, remove that selector candidate from the first cell. When the first cell is known, the marked digit is required in its selected cell."
+              ]
+            },
+            {
+              "type": "diagram",
+              "example": "numbered-room",
+              "copy": {
+                "description": "R1C1 is 3, so the third cell in row 1, R1C3, must be 5. Remove 4 from R1C3."
+              }
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "numbered-room",
+                  "title": "Numbered Room"
+                }
+              ],
+              "guide": {
+                "start": "Find the Numbered Room and read its first cell.",
+                "check": "If the first cell is 3, the third cell in the room must contain the marked digit. Count in the displayed order.",
+                "reason": "The selected cell must contain the marked digit. Remove a first-cell candidate if its selected position cannot hold that digit."
+              }
+            }
+          ],
+          "references": [],
+          "prerequisites": [
+            "candidate-logic"
+          ]
         },
         {
           "id": "numbered-room-pill-arrow",
