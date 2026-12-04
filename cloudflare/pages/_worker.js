@@ -455,16 +455,30 @@ async function loadPublicPuzzle(request, path) {
   const signal = AbortSignal.timeout(5_000)
   if (isCollection) return loadCoachCollectionPuzzle(parts.slice(1), id, signal)
   const content = await readPuzzleSource(source.url(publishedId), source.maxBytes, signal)
-  const puzzle = provider === 'sudoku-coach' ? readCoachPage(content) : undefined
+  let puzzle = provider === 'sudoku-coach' ? readCoachPage(content) : undefined
+  const embeddedCodes = provider === 'sudoku-coach'
+    ? new Set(content.match(embeddedCoachCode) ?? [])
+    : undefined
+  const useCoachApi = provider === 'sudoku-coach' && !puzzle && embeddedCodes.size === 0
+  if (useCoachApi) {
+    puzzle = await readCoachJSON(
+      `https://sudoku.coach/beapi/get-sudoku/${publishedId}`, source.maxBytes, signal,
+    )
+  }
   // Only the matching publication field identifies a plain grid. Other digits
   // in the page may be a solution, description, or unrelated export.
   const plainGrid = isCoachClassicGrid(puzzle?.sudoku)
-  const code = plainGrid ? puzzle.sudoku : source.code(content)
+  const coachCode = provider === 'sudoku-coach' && exactCoachCode.test(puzzle?.sudoku ?? '')
+    ? puzzle.sudoku
+    : undefined
+  const code = plainGrid ? puzzle.sudoku : coachCode ?? (!useCoachApi && source.code(content))
   if (!code || code.length > maximumPuzzleCodeLength) {
     throw new HttpError(422, 'This link does not contain a supported puzzle export.')
   }
   const coach = puzzle && await coachPublication(puzzle, id, code)
-  if (plainGrid && !coach) throw new HttpError(422, 'This link does not contain a supported puzzle export.')
+  if ((plainGrid || useCoachApi) && !coach) {
+    throw new HttpError(422, 'This link does not contain a supported puzzle export.')
+  }
   return json({ code, ...(coach && { coach }) })
 }
 
