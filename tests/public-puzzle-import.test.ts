@@ -279,6 +279,64 @@ test('plain published Coach grids are read only from the matching publication an
   }
 })
 
+test('Ghje imports its overlapping 3×3 houses from the published Coach link and raw code', async ({ mock }) => {
+  const source = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-enigma-Ghje.json', import.meta.url), 'utf8')) as {
+    sudoku_id: string; sudoku: string; name: string; description: string; solution: string
+  }
+  const url = `https://sudoku.coach/en/s/${source.sudoku_id}`
+  const endpoint = `https://sudoku.coach/beapi/get-sudoku/${source.sudoku_id}`
+  let description = source.description
+  const publication = () => ({
+    sudoku_id: source.sudoku_id, sudoku: source.sudoku, name: source.name,
+    blocked: false, custom_constraints: false, description,
+  })
+  const page = () => '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: publication() }) + '</script>'
+  const fetcher = mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === url) return Promise.resolve(new Response(page()))
+    if (path === endpoint) return Promise.resolve(Response.json(publication()))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const metadata = await (await request('sudoku-coach/Ghje')).json()
+  assert.deepEqual(metadata, { code: source.sudoku, coach: {
+    hasAuthorInstructions: true, authoredRule: 'boxless-extra-houses', title: source.name,
+  } })
+  const linked = await detectPuzzle(url)
+  const raw = await detectPuzzle(source.sudoku)
+  assert.equal(linked.format, 'Sudoku Coach')
+  assert.equal(linked.title, source.name)
+  assert.deepEqual(linked.variant?.puzzle, raw.variant?.puzzle)
+  const puzzle = linked.variant?.puzzle
+  assert.ok(puzzle)
+  assert.deepEqual(puzzle.regions, { type: 'partial', regions: [] })
+  const houses = puzzle.rules?.filter(rule => rule.type === 'extra-house') ?? []
+  assert.equal(houses.length, 17)
+  assert.ok(houses.every(rule => rule.type === 'extra-house' && rule.cells.length === 9 &&
+    new Set(rule.cells).size === 9))
+  assertVariantCompletion(puzzle, source.solution)
+
+  description += '\nEvery row follows another hidden rule.'
+  const changedMetadata = await (await request('sudoku-coach/Ghje')).json()
+  assert.deepEqual(changedMetadata.coach, { hasAuthorInstructions: true, title: source.name })
+  await assert.rejects(detectPuzzle(url), /author instructions/)
+
+  const malformed = structuredClone(await decodeSudokuCoachPayload(source.sudoku)) as {
+    gridSize: number; regions: unknown[]; givenDigits: string
+    givenConstraints: { type: string; settings: Record<string, unknown>; segments: { cells: number[]; parameters: Record<string, unknown> }[] }[]
+  }
+  malformed.givenConstraints.pop()
+  const invalidCode = coachCode(malformed)
+  fetcher.mock.mockImplementation(async (path: string) => path === '/api/v1/import/sudoku-coach/Ghje'
+    ? Response.json({ code: invalidCode, coach: {
+      hasAuthorInstructions: true, authoredRule: 'boxless-extra-houses', title: source.name,
+    } })
+    : new Response('Not found.', { status: 404 }))
+  await assert.rejects(detectPuzzle(url), /does not match its published extra houses/)
+})
+
 test('#381 imports the published 6×6 Coach Nonogram from code and short link', async ({ mock }) => {
   const source = JSON.parse(readFileSync(new URL('./fixtures/sized-coach-nonogram.json', import.meta.url), 'utf8')) as {
     sudoku_id: string; sudoku: string; name: string; description: string; solution: string; givenDigits?: string

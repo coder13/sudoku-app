@@ -170,6 +170,10 @@ async function coachPublication(puzzle, id, code) {
   const partialRegions = puzzle.custom_constraints && id === 'JDv2' &&
     await digest(code) === '349d55e182fa4f177aff2a5653d875fea8fe775f51f0dabe06a0f9c5c308fa7a' &&
     await digest(lines.join('\n')) === 'f9ab780aef148150727d073d5cfeb733e2211ad162a2a50e9cb9ac1115af2fc6'
+  // This source describes 17 encoded regions as its complete overlapping 3×3 rule.
+  const boxlessExtraHouses = !puzzle.custom_constraints && id === 'Ghje' &&
+    await digest(code) === 'fa89d8bd12b691cbdee873107f97ffdb6deb31b40d53f66c3d2522abfe70e518' &&
+    await digest(lines.join('\n')) === '41fa332ec16f84c8482d29ec078adaf096edca337f32cd8143578403425524d5'
   const insideGrid = puzzle.custom_constraints && id === '7FCB' &&
     await digest(code) === 'a297ab70f94568f356c282821f9566ad8ac1e2ba287781737615518c306bab3c' &&
     await digest(lines.join('\n')) === '084367b723e227b486649f3641a2d4791ae491ca32bd541059cd76faa38b2a85'
@@ -244,7 +248,7 @@ async function coachPublication(puzzle, id, code) {
   const killerNonogram = id === '8wWe' && title === 'Killer Nonogram' &&
     await digest(code) === 'd4375def708c88a6f60468f25c30cc6bfa8e7e4f92fe09b5a0d4fecc0d2a79a3' &&
     await digest(normalizedDescription) === '13d3052cec60cff5433c08f176ee4ea7f2d90141660bd0c1c68c566da347ed8e'
-  const authoredRule = coachAuthoredRule(lines) ?? (killerNonogram ? 'killer-nonogram' : tunnelThermometer ? 'tunnel-thermometer' : rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
+  const authoredRule = coachAuthoredRule(lines) ?? (killerNonogram ? 'killer-nonogram' : tunnelThermometer ? 'tunnel-thermometer' : rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : boxlessExtraHouses ? 'boxless-extra-houses' : colouredLines ? 'line-colours'
     : mirroredRenbans ? 'mirrored-renban' : neighborMatch ? 'neighbor-match'
       : sunnyEntropy ? 'entropy-window-groups' : aqreSnake ? 'aqre-snake' : xvEntropy ? 'xv-empty-cosmetic-cage'
         : aqrePlus ? 'aqre-plus' : reviewedArtwork ? 'reviewed-artwork'

@@ -75,6 +75,8 @@ const coachBorderSumExport = 'a97e8a9e2f4a951542abc69ed463c8ffec6e11505677f16880
 const coachSandwichRegionExport = '2baa8ee0eee5380072a3b47f0ae8cd57eddf3ca4b62c163eb0e5f7cb6d068f4e'
 const coachSandwichRegionPublishedSolution = '692587143721843965945361287518692734174238659867425391386159472439716528253974816'
 const coachThreeLineExport = '5adf6878b6e39cb48a7fd70d2e3ff005f3e4ce30c26f19389a8f6638251644bc'
+// Ghje encodes its overlapping 3×3 houses and marks each house center in gray.
+const coachBoxlessExtraHousesExport = '12dc759375ab1f855feb38e60bca08806e503a203389215d09bba7598005766a'
 const coachThreeLinePublishedSolution = '478263195653491872192758634345827961829316547716945283984172356267539418531684729'
 const COACH_FIELDS = new Set([
   'gridSize', 'givenDigits', 'regions', 'givenConstraints', 'meta', 'metaSolver', 'colours',
@@ -236,7 +238,7 @@ type CoachTypedDeclaration = { globalEntropy: true; adjacentTotals: readonly [7,
 type CoachPublication = {
   hasAuthorInstructions: boolean
   title?: string
-  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region' | 'tunnel-thermometer' | 'killer-nonogram'
+  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'boxless-extra-houses' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region' | 'tunnel-thermometer' | 'killer-nonogram'
   declaredRules?: CoachTypedDeclaration
   whispersGuide?: true
 }
@@ -1025,6 +1027,36 @@ async function readCoachTunnelThermometer(code: string, data: Record<string, unk
   }
 }
 
+function readPublishedCoachBoxlessExtraHouseCenters(data: Record<string, unknown>): number[] | undefined {
+  const constraints = data.givenConstraints
+  if (data.gridSize !== 9 || !Array.isArray(data.regions) || data.regions.length !== 0 ||
+    typeof data.givenDigits !== 'string' || !/^[0-9]{81}$/.test(data.givenDigits) ||
+    !Array.isArray(constraints) || constraints.length !== 17) return
+  const centers: number[] = []
+  for (const layer of constraints) {
+    if (!record(layer) || Object.keys(layer).some(key => !['id', 'type', 'settings', 'segments'].includes(key)) ||
+      layer.type !== 'region' || !record(layer.settings) || Object.keys(layer.settings).length !== 1 ||
+      layer.settings.colour !== '#ffffff' || !Array.isArray(layer.segments) || layer.segments.length !== 1) return
+    const segment = layer.segments[0]
+    if (!record(segment) || Object.keys(segment).some(key => key !== 'cells' && key !== 'parameters') ||
+      !record(segment.parameters) || Object.keys(segment.parameters).length !== 0) return
+    const cells = segment.cells
+    if (!Array.isArray(cells) || cells.length !== 9 ||
+      !cells.every(cell => typeof cell === 'number' && Number.isInteger(cell) && cell >= 0 && cell < 81) ||
+      new Set(cells).size !== 9) return
+    const rows = [...new Set(cells.map(cell => Math.floor(cell / 9)))].sort((a, b) => a - b)
+    const columns = [...new Set(cells.map(cell => cell % 9))].sort((a, b) => a - b)
+    if (rows.length !== 3 || columns.length !== 3 ||
+      rows.flatMap(row => columns.map(column => row * 9 + column)).some(cell => !cells.includes(cell))) return
+    centers.push(rows[1] * 9 + columns[1])
+  }
+  if (new Set(centers).size !== 17 || !Array.isArray(data.colours) ||
+    data.colours.length !== 1 || data.colours[0] !== 'grey' || typeof data.givenColours !== 'string') return
+  const expected = Array.from({ length: 81 }, (_, cell) => centers.includes(cell) ? '0' : '').join(',')
+  if (data.givenColours !== expected) return
+  return centers
+}
+
 async function fromCoach(code: string, publication?: CoachPublication | null, fromCollection = false): Promise<ImportResult> {
   const data: Record<string, unknown> = /^[0-9]{81}$/.test(code) ? { gridSize: 9, givenDigits: code } : await decodeCoach(code)
   const twoWrongGivens = await readCoachTwoWrongGivens(code, data)
@@ -1136,10 +1168,16 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   if (typeof givens !== 'string' || !/^[0-9]{81}$/.test(givens)) throw new Error('This Sudoku Coach puzzle has invalid givens.')
   const encodedLayers = data.givenConstraints ?? []
   if (!Array.isArray(encodedLayers)) throw new Error('This Sudoku Coach puzzle has invalid rules.')
+  const coachSourceDigest = await sourceHash(code, data)
+  const boxlessExtraHouseCenters = coachSourceDigest === coachBoxlessExtraHousesExport
+    ? readPublishedCoachBoxlessExtraHouseCenters(data) : undefined
+  if ((coachSourceDigest === coachBoxlessExtraHousesExport || publication?.authoredRule === 'boxless-extra-houses') &&
+    !boxlessExtraHouseCenters) {
+    throw new Error('The Sudoku Coach export does not match its published extra houses.')
+  }
   const isFogLayer = (layer: unknown): layer is Record<string, unknown> => record(layer) && layer.type === 'fog'
   let fog = readCoachFog(encodedLayers.filter(isFogLayer))
   const constraints = fog ? encodedLayers.filter(layer => !isFogLayer(layer)) : encodedLayers
-  const coachSourceDigest = await sourceHash(code, data)
   const rowIndexerMatched = coachSourceDigest === coachRowIndexerExport
   const borderSumMatched = coachSourceDigest === coachBorderSumExport
   const sandwichRegionMatched = coachSourceDigest === coachSandwichRegionExport
@@ -1373,7 +1411,8 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   if (declaredMirroredRenban && (!cellColours || !coachMirroredRenbansMatch(cellColours, rules, true))) {
     throw new Error('The Sudoku Coach export does not match its published mirrored Renban rules and markings.')
   }
-  const unsupportedDrawings = publication && COACH_DRAWINGS.some(key => hasData(data[key]))
+  const unsupportedDrawings = publication && COACH_DRAWINGS.some(key => hasData(data[key]) &&
+    !(key === 'cells' && boxlessExtraHouseCenters && !readCoachQuickDraw(data)))
   if (unsupportedDrawings || !cellColours) throw new Error('This Sudoku Coach puzzle has unsupported authored markings.')
   const regionLegend = !fog && regions?.type === 'jigsaw' && cellColours.length
     ? readCoachColorNames(cellColours, palette) : undefined
@@ -1381,7 +1420,8 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   if (reviewedRomeoAndJuliet && !reviewedRomeoAndJulietColors) {
     throw new Error('The Sudoku Coach Romeo and Juliet export has invalid cell colors.')
   }
-  let givenCellColors = reviewedRomeoAndJulietColors ?? (regionLegend &&
+  const boxlessExtraHouseColors = boxlessExtraHouseCenters ? readCoachColorNames(cellColours, palette) : undefined
+  let givenCellColors = boxlessExtraHouseColors ?? reviewedRomeoAndJulietColors ?? (regionLegend &&
     validGivenCellColors(regionLegend, { puzzle: { version: 1, givens, regions } }) ? regionLegend : undefined)
   let fillTitle: string | undefined = givenCellColors
     ? reviewedRomeoAndJuliet ? 'Romeo and Juliet' : reviewedColorTitle : undefined
@@ -2270,7 +2310,7 @@ function readPublication(coach: unknown): CoachPublication | null {
   return record(coach) && typeof coach.hasAuthorInstructions === 'boolean'
     ? { hasAuthorInstructions: coach.hasAuthorInstructions,
       ...((coach.authoredRule === 'x-sum' || coach.authoredRule === 'all-black-dots' ||
-        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum' || coach.authoredRule === 'sandwich-region' || coach.authoredRule === 'tunnel-thermometer') && { authoredRule: coach.authoredRule }),
+        coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'boxless-extra-houses' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum' || coach.authoredRule === 'sandwich-region' || coach.authoredRule === 'tunnel-thermometer') && { authoredRule: coach.authoredRule }),
       ...(coach.authoredRule === 'killer-nonogram' && { authoredRule: coach.authoredRule }),
       ...(isCoachTypedDeclaration(coach.declaredRules) && { declaredRules: coach.declaredRules }),
       ...(coach.whispersGuide === true && { whispersGuide: true }),
