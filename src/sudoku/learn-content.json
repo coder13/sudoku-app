@@ -7496,6 +7496,68 @@
           ],
           "references": [],
           "difficulty": "easy"
+        },
+        {
+          "id": "numbered-room-pill-arrow",
+          "title": "Numbered Room Pill Arrows",
+          "summary": "A Numbered Room source supplies one digit of a Pill Arrow total. Its first cell selects the position that supplies that digit.",
+          "kind": "technique",
+          "difficulty": "medium",
+          "blocks": [
+            {
+              "type": "text",
+              "paragraphs": [
+                "A Numbered Room can supply one digit in a Pill Arrow’s pill. The first room cell selects a position, and the digit in that cell supplies that place of the total."
+              ]
+            },
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Match the room source to the shaft sum"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Use this rule when a Pill Arrow includes a Numbered Room source. Read the pill digits in their shown place-value order. For each candidate in the room’s first cell, count to the selected position and use the digit there as the room’s pill digit.",
+                "Compare each possible pill total with the shaft sum and the puzzle’s other rules. Remove a candidate when no matching total can use it."
+              ]
+            },
+            {
+              "type": "diagram",
+              "example": "numbered-room-pill-arrow",
+              "copy": {
+                "description": "R1C1 is 1, so the room supplies 1 as the tens digit. R2C1 is 2, so the pill reads 12. Since R3C2 is 7, R3C1 must be 5. Remove 4 from R3C1."
+              }
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "numbered-room-pill-arrow",
+                  "title": "Numbered Room Pill Arrows"
+                }
+              ],
+              "guide": {
+                "start": "Read the Numbered Room source and the other pill digits in place-value order.",
+                "check": "Use the first room cell as a position selector. The digit at that position supplies the room’s pill digit.",
+                "reason": "Keep only combinations whose pill total matches the shaft sum and the puzzle’s other rules."
+              }
+            }
+          ],
+          "references": [
+            {
+              "label": "Numbered Room",
+              "href": "/learn/numbered-room"
+            },
+            {
+              "label": "Pill arrows",
+              "href": "/learn/pill-arrow"
+            }
+          ],
+          "prerequisites": [
+            "numbered-room",
+            "pill-arrow"
+          ]
         }
       ]
     },
@@ -8154,6 +8216,58 @@
                 "start": "Find a blue cell in row X and choose one of its candidates.",
                 "check": "Look in the same column, in the row named by that candidate. Check whether digit X can go there.",
                 "reason": "A marker candidate needs its target cell to support the marker’s row number. Remove it when that target cannot contain the required digit."
+              }
+            }
+          ],
+          "references": [],
+          "prerequisites": [
+            "candidate-logic"
+          ]
+        },
+        {
+          "id": "numbered-room",
+          "title": "Numbered Room",
+          "summary": "The first cell’s digit selects the position where the marked digit must appear. This points to one cell in the ordered row, column, or box.",
+          "kind": "technique",
+          "difficulty": "easy",
+          "blocks": [
+            {
+              "type": "text",
+              "paragraphs": [
+                "In a Numbered Room, the digit in the first cell points to a position in the ordered row, column, or box. The marked digit must appear in that selected cell."
+              ]
+            },
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Follow the first cell’s digit"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "Use this rule when the first cell is filled or has only a few candidates. For each candidate there, count to that position in the room and check whether the marked digit can go in the selected cell.",
+                "If the selected cell cannot contain the marked digit, remove that selector candidate from the first cell. When the first cell is known, the marked digit is required in its selected cell."
+              ]
+            },
+            {
+              "type": "diagram",
+              "example": "numbered-room",
+              "copy": {
+                "description": "R1C1 is 3, so the third cell in row 1, R1C3, must be 5. Remove 4 from R1C3."
+              }
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "numbered-room",
+                  "title": "Numbered Room"
+                }
+              ],
+              "guide": {
+                "start": "Find the Numbered Room and read its first cell.",
+                "check": "If the first cell is 3, the third cell in the room must contain the marked digit. Count in the displayed order.",
+                "reason": "The selected cell must contain the marked digit. Remove a first-cell candidate if its selected position cannot hold that digit."
               }
             }
           ],
