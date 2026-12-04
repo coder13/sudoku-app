@@ -683,11 +683,17 @@ test('imports and shares the saved Clockwork SCL export', async () => {
   const circleDigits = circleCounts.flatMap((count, index) => count ? [index + 1] : [])
   assert.deepEqual(circleDigits, [1, 4, 5, 6, 7])
   assert.deepEqual(circleCounts, [1, 0, 0, 4, 5, 6, 7, 0, 0])
-  const matchingBranches = rule.choices.filter(branch =>
-    branch.filter(choice => choice.type === 'digit-count').map(choice => choice.digit).sort((a, b) => a - b)
-      .every((digit, index) => digit === circleDigits[index]) &&
-    branch.filter(choice => choice.type === 'digit-count').length === circleDigits.length)
+  const matchingBranches = rule.choices.filter(branch => {
+    const restriction = branch.find(choice => choice.type === 'digit-restriction')
+    const counts = branch.filter(choice => choice.type === 'digit-count')
+    return restriction?.type === 'digit-restriction' && restriction.digits.join(',') === circleDigits.join(',') &&
+      counts.map(choice => choice.digit).sort((a, b) => a - b).every((digit, index) => digit === circleDigits[index]) &&
+      counts.length === circleDigits.length
+  })
   assert.equal(matchingBranches.length, 1)
+  const selectedRestriction = matchingBranches[0].find(choice => choice.type === 'digit-restriction')
+  assert.ok(selectedRestriction?.type === 'digit-restriction')
+  assert.deepEqual(selectedRestriction.digits, circleDigits)
 
   const description = 'A digit in a circle indicates exactly how many circles contain that digit.'
   assert.ok(sizedRuleDescriptions(imported.grid!, imported.sizedRules!).includes(description))

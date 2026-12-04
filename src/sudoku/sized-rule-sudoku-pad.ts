@@ -144,7 +144,11 @@ function countingCircleChoices(cells: readonly number[], size: number) {
   const digits: number[] = []
   const visit = (digit: number, remaining: number) => {
     if (remaining === 0) {
-      choices.push(digits.map(value => ({ type: 'digit-count', cells, digit: value, minimum: value, maximum: value })))
+      const selected = [...digits]
+      choices.push([
+        { type: 'digit-restriction', cells, digits: selected, shape: 'circle' },
+        ...selected.map(value => ({ type: 'digit-count' as const, cells, digit: value, minimum: value, maximum: value })),
+      ])
       return
     }
     if (digit > size || remaining < 0) return
