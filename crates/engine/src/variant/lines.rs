@@ -2197,6 +2197,35 @@ fn apply_pill_digit_options(
     }
 }
 
+fn merge_pill_source_support(
+    source: &PillDigitIndices,
+    source_support: &[u16],
+    source_counts: &[usize],
+    merged: &mut [bool],
+    support: &mut [u16],
+) {
+    let mut merge_cell = |cell: usize| {
+        if source_counts[cell] > 1 {
+            if merged[cell] {
+                support[cell] &= source_support[cell];
+            } else {
+                support[cell] = source_support[cell];
+                merged[cell] = true;
+            }
+        } else {
+            support[cell] |= source_support[cell];
+        }
+    };
+    match source {
+        PillDigitIndices::Cell(cell) => merge_cell(*cell),
+        PillDigitIndices::NumberedRoom(cells) => {
+            for &cell in cells {
+                merge_cell(cell);
+            }
+        }
+    }
+}
+
 fn numbered_room_pill_arrow_support(
     domains: &[u16],
     support: &mut [u16],
@@ -2312,11 +2341,27 @@ fn numbered_room_pill_arrow_support(
         }
     }
 
+    let mut source_counts = vec![0; domains.len()];
+    for source in pill.iter().chain(shaft) {
+        match source {
+            PillDigitIndices::Cell(cell) => source_counts[*cell] += 1,
+            PillDigitIndices::NumberedRoom(cells) => {
+                for &cell in cells {
+                    source_counts[cell] += 1;
+                }
+            }
+        }
+    }
+    let mut merged = vec![false; domains.len()];
     for ((source, options), digits) in pill.iter().zip(&pill_options).zip(supported_pill) {
-        apply_pill_digit_options(source, options, digits, domains, support);
+        let mut source_support = vec![0; domains.len()];
+        apply_pill_digit_options(source, options, digits, domains, &mut source_support);
+        merge_pill_source_support(source, &source_support, &source_counts, &mut merged, support);
     }
     for ((source, options), digits) in shaft.iter().zip(&shaft_options).zip(supported_shaft) {
-        apply_pill_digit_options(source, options, digits, domains, support);
+        let mut source_support = vec![0; domains.len()];
+        apply_pill_digit_options(source, options, digits, domains, &mut source_support);
+        merge_pill_source_support(source, &source_support, &source_counts, &mut merged, support);
     }
 }
 
@@ -2633,6 +2678,27 @@ mod numbered_room_tests {
 
         entries[18] = 4;
         assert!(compiled.candidates(&entries, &[0; 81]).is_err());
+    }
+
+    #[test]
+    fn numbered_room_pill_arrow_intersects_overlapping_source_cells() {
+        let mut puzzle = super::super::VariantPuzzle::classic([0; 81]);
+        puzzle.rules.push(PuzzleRule::NumberedRoomPillArrow {
+            pill: vec![
+                PillDigitSource::NumberedRoom {
+                    cells: (0..9).map(|row| row * 9).collect(),
+                },
+                PillDigitSource::Cell { cell: 9 },
+            ],
+            shaft: vec![PillDigitSource::Cell { cell: 18 }, PillDigitSource::Cell { cell: 19 }],
+        });
+        let compiled = puzzle.compile().unwrap();
+        let mut entries = [0; 81];
+        entries[0] = 1;
+        entries[9] = 2;
+        entries[19] = 7;
+        let candidates = compiled.candidates(&entries, &[0; 81]).unwrap();
+        assert_eq!(candidates[18], digit_bit(5));
     }
 
     #[test]
