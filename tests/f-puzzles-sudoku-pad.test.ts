@@ -52,6 +52,37 @@ function snapshot(imported: Awaited<ReturnType<typeof detectPuzzle>>) {
   }
 }
 
+
+test('imports F-Puzzles fog fields and cage markers on standard and sized grids', async () => {
+  const nine = await detectPuzzle(JSON.stringify({
+    size: 9,
+    ruleset: 'Normal sudoku rules apply.',
+    grid: Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => ({}))),
+    fogofwar: ['R5C5'],
+    foglight: ['R1C1', 'R9C9'],
+    cage: [
+      { cells: ['R3C3'], value: 'FOW' },
+      { cells: ['R2C2'], value: 'FOGLIGHT' },
+    ],
+  }))
+  assert.equal(nine.variant?.id, 'mixed')
+  assert.deepEqual([...nine.variant!.fog!.initialCells].sort((a, b) => a - b),
+    [0, 1, 2, 9, 10, 11, 18, 19, 20, 30, 31, 32, 39, 40, 41, 48, 49, 50, 80])
+
+  const decoded = fpDecompressedPuzzle(code.replace(/^fpuz/i, ''))
+  assert.ok(decoded)
+  const eightSource = JSON.parse(decoded) as Record<string, unknown>
+  eightSource.fogofwar = ['R1C1']
+  const eight = await detectPuzzle(JSON.stringify(eightSource))
+  assert.equal(eight.grid?.size, 8)
+  assert.deepEqual(eight.sizedFog?.initialCells, [0, 1, 8, 9])
+
+  await assert.rejects(detectPuzzle(JSON.stringify({
+    ...eightSource,
+    cage: [{ cells: ['R1C1', 'R1C2'], value: 'FOW' }],
+  })), /invalid Fog marker/)
+})
+
 test('imports the published 8 × 8 SudokuPad puzzle and keeps its authored solution', async ({ mock }) => {
   const direct = await detectPuzzle(code)
   assert.deepEqual(snapshot(direct), { ...expected, format: 'f-puzzles' })
