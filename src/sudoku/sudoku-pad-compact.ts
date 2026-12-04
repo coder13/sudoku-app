@@ -125,8 +125,9 @@ export function normalizeCompactSudokuPad(value: unknown): unknown {
         typeof cage.value !== 'string' || ['fontC', 'outlineC'].some(key => cage[key] !== undefined && typeof cage[key] !== 'string')) return true
       const match = /^(title|author|rules|solution|source): ([\s\S]*)$/.exec(cage.value)
       if (!match) return true
-      if (Object.hasOwn(metadata, match[1])) throw new Error('Duplicate SudokuPad metadata.')
-      metadata[match[1]] = match[2]
+      if (Object.hasOwn(metadata, match[1])) {
+        if (metadata[match[1]] !== match[2]) throw new Error('Duplicate SudokuPad metadata.')
+      } else metadata[match[1]] = match[2]
       return false
     })
     data.metadata = { ...metadata }

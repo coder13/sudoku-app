@@ -79,6 +79,7 @@ const afternoonSnackCode = readFileSync(new URL('./fixtures/sudokupad-mini-after
 const warmUpCode = readFileSync(new URL('./fixtures/sudokupad-4x4-warm-up.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
 const sixtyFourCode = readFileSync(new URL('./fixtures/sudokupad-sixty-four.scl', import.meta.url), 'utf8').trim()
+const zipperZipperCode = readFileSync(new URL('./fixtures/sudokupad-zipper-zipper.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
 const entropyLineExamples = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-entropy-lines.json', import.meta.url), 'utf8')) as {
   examples: { id: string; title: string; code: string }[]
@@ -943,6 +944,14 @@ test('compact SudokuPad retains empty cells, escaped metadata, and drawing layer
     "{ce:[[,,,]],ce:[]}",
     "{ce:[[,,,]]}junk",
   ]) assert.throws(() => decodeSudokuPadEnvelope('scl' + lzString.compressToBase64(malformed)), /does not contain a supported puzzle export/)
+})
+
+test('published Zipper Zipper accepts repeated matching metadata but rejects its unmodeled Doubler rule', async () => {
+  const decoded = decodeSudokuPadEnvelope(zipperZipperCode) as { metadata: Record<string, string> }
+  assert.equal(decoded.metadata.title, 'Zipper Zipper')
+  assert.equal(decoded.metadata.author, 'Antiknight')
+  assert.equal(decoded.metadata.solution, '495217638671834925283695174716529483829463751534781296948376512357142869162958347')
+  await assert.rejects(detectPuzzle(zipperZipperCode), /authored rules this importer cannot verify/)
 })
 
 test('sized SudokuPad uses midpoint overlays for positive Kropki dots', async () => {
