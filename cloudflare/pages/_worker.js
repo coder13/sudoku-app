@@ -47,6 +47,7 @@ const isCoachClassicGrid = code => typeof code === 'string' && /^[0-9]{81}$/.tes
 const coachCodeSource = 'SCv(?:7_32_[0-9a-v]+\\b|[3-6]_[0-9a-z_()[\\]+.-]+)'
 const embeddedCoachCode = new RegExp('\\b' + coachCodeSource, 'gi')
 const exactCoachCode = new RegExp('^' + coachCodeSource + '$', 'i')
+const supportedCoachCode = code => isCoachClassicGrid(code) || typeof code === 'string' && exactCoachCode.test(code)
 const publicPuzzleSources = {
   'sudoku-coach': {
     pattern: coachId,
@@ -455,31 +456,32 @@ async function loadPublicPuzzle(request, path) {
   const signal = AbortSignal.timeout(5_000)
   if (isCollection) return loadCoachCollectionPuzzle(parts.slice(1), id, signal)
   const content = await readPuzzleSource(source.url(publishedId), source.maxBytes, signal)
-  let puzzle = provider === 'sudoku-coach' ? readCoachPage(content) : undefined
-  const embeddedCodes = provider === 'sudoku-coach'
-    ? new Set(content.match(embeddedCoachCode) ?? [])
-    : undefined
-  const useCoachApi = provider === 'sudoku-coach' && !puzzle && embeddedCodes.size === 0
-  if (useCoachApi) {
-    puzzle = await readCoachJSON(
-      `https://sudoku.coach/beapi/get-sudoku/${publishedId}`, source.maxBytes, signal,
-    )
+  if (provider === 'sudoku-coach') {
+    let puzzle = readCoachPage(content)
+    let code = supportedCoachCode(puzzle?.sudoku) ? puzzle.sudoku : source.code(content)
+    let coach = puzzle && code && code.length <= maximumPuzzleCodeLength
+      ? await coachPublication(puzzle, publishedId, code)
+      : undefined
+    if (!coach) {
+      puzzle = await readCoachJSON(
+        `https://sudoku.coach/beapi/get-sudoku/${publishedId}`, source.maxBytes, signal,
+      )
+      if (puzzle?.blocked === true) throw new HttpError(404, 'The published puzzle could not be found.')
+      code = supportedCoachCode(puzzle?.sudoku) ? puzzle.sudoku : undefined
+      coach = code && code.length <= maximumPuzzleCodeLength
+        ? await coachPublication(puzzle, publishedId, code)
+        : undefined
+    }
+    if (!code || code.length > maximumPuzzleCodeLength || !coach) {
+      throw new HttpError(422, 'This link does not contain a supported puzzle export.')
+    }
+    return json({ code, coach })
   }
-  // Only the matching publication field identifies a plain grid. Other digits
-  // in the page may be a solution, description, or unrelated export.
-  const plainGrid = isCoachClassicGrid(puzzle?.sudoku)
-  const coachCode = provider === 'sudoku-coach' && exactCoachCode.test(puzzle?.sudoku ?? '')
-    ? puzzle.sudoku
-    : undefined
-  const code = plainGrid ? puzzle.sudoku : coachCode ?? (!useCoachApi && source.code(content))
+  const code = source.code(content)
   if (!code || code.length > maximumPuzzleCodeLength) {
     throw new HttpError(422, 'This link does not contain a supported puzzle export.')
   }
-  const coach = puzzle && await coachPublication(puzzle, id, code)
-  if ((plainGrid || useCoachApi) && !coach) {
-    throw new HttpError(422, 'This link does not contain a supported puzzle export.')
-  }
-  return json({ code, ...(coach && { coach }) })
+  return json({ code })
 }
 
 // The public API accepts a versioned puzzle definition. Check each nested field
