@@ -298,7 +298,7 @@ only when the export omits authored meaning or an identity such as its title.
   `app.crackingthecryptic.com`) now accept `/puzzle/{code}` and `/sudoku/{id}`
   links. The importer reads embedded SCL/CTC codes or resolves the ID through
   the existing public-import Worker. `ctclegacy/{id}` maps to its `endless/{id}`
-  route.
+  route. The canonical and beta hosts also resolve `/sudoku/{id}` aliases.
 - Imports published 9×9 F-Puzzles Between Lines through raw JSON, compressed
   code, F-Puzzles links, SudokuPad `fpuz` links, and its published short link.
   It preserves all eight paths and validates the authored solution.

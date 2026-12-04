@@ -100,6 +100,12 @@ export const sudokuPad = {
           return fromSudokuPad((await fetchPublishedExport('sudokupad', id)).code)
         }
       }
+      if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && !/%2f/i.test(path)) {
+        const linkedPuzzle = /^sudoku\/(.+)$/i.exec(pathCode)?.[1]
+        if (linkedPuzzle && publishedId.test(linkedPuzzle)) {
+          return fromSudokuPad((await fetchPublishedExport('sudokupad', linkedPuzzle)).code)
+        }
+      }
       if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && code === chaosConstructionSevenId) return chaosConstructionSeven()
       if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && !/%2f/i.test(path) && publishedId.test(code) &&
         !/^(?:scl|ctc|scf|fpuz)/i.test(code)) return fromSudokuPad((await fetchPublishedExport('sudokupad', code)).code)
