@@ -228,6 +228,25 @@ test('a complete Renban short link and the same pasted code have the same logica
   } finally { sqlite.close() }
 })
 
+test('legacy SCv4 Romeo and Juliet opens through its Sudoku Coach short link', async ({ mock }) => {
+  const { sqlite, fetcher } = syncDatabase()
+  const source = renbanSources.find(({ url }) => url.endsWith('/5NW'))!
+  mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => path === source.url
+    ? Promise.resolve(new Response(coachPage('5NW', source.code, source.title)))
+    : fetcher(path, init))
+  try {
+    const pasted = await detectPuzzle(source.code)
+    const linked = await detectPuzzle(source.url)
+    assert.equal(linked.format, 'Sudoku Coach')
+    assert.equal(linked.title, source.title)
+    assert.ok(linked.variant)
+    assert.deepEqual(linked.variant.puzzle, pasted.variant?.puzzle)
+    assert.equal(linked.variant.solution, source.solution)
+    assert.deepEqual(linked.givenCellColors, pasted.givenCellColors)
+    assertVariantCompletion(linked.variant.puzzle, source.solution)
+  } finally { sqlite.close() }
+})
+
 test('published X-Sums import from the author declaration and preserve typed companion rules', async ({ mock }) => {
   const { sqlite, fetcher } = syncDatabase()
   const metadata = xSum.metadata
