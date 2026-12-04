@@ -766,7 +766,7 @@ function sudokuPadRuleClauses(text: string) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
   if (!lines.some(line => /^-{3,}/.test(line))) {
-    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|A digit in a circle|Digits on a PINK line|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
+    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Cells separated by|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|A digit in a circle|Digits along an arrow sum to the digit in that arrow's circle|Digits on a PINK line|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
       .map(part => {
@@ -1252,6 +1252,17 @@ function readArrows(arrows: unknown, overlays: unknown[], size: number, maxShaft
   return { rules, unused: parsed.unused }
 }
 
+function isStraightArrow(rule: SizedConstraintRule, size: number) {
+  if (rule.type !== 'arrow') return false
+  const path = [rule.circle, ...rule.cells]
+  const first = path[1]
+  const horizontal = Math.floor(path[0] / size) === Math.floor(first / size)
+  const vertical = path[0] % size === first % size
+  if (horizontal === vertical) return false
+  const step = horizontal ? Math.sign(first - path[0]) : Math.sign(first - path[0]) * size
+  return path.every((cell, index) => cell === path[0] + step * index)
+}
+
 /** Import the reviewed padded Penpa exports for the 4×4 X-Sum Twins puzzles. */
 export function readSudokuPadXSumDots(data: Record<string, unknown>) {
   const fields = ['id', 'settings', 'cellSize', 'cells', 'regions', 'lines', 'underlays', 'overlays', 'metadata', 'cages']
@@ -1676,7 +1687,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
-  const arrow = /^(?:Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows\s*:\s*the digits along the arrow must sum to the number in the circled cells|Arrows\s*:\s*digits on an arrow must sum to the digit in the bulb|Arrows\s*:\s*the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows\s*:\s*Digits along an arrow's path sum to the value indicated on said arrow's circled cell|Arrows\s*:\s*Digits along an arrow must sum to the digit in the connected circle|Digits on an arrow sum to the digit in the attached circle\. Digits may repeat on an arrow if allowed by other rules)\.$/i
+  const arrow = /^(?:Digits along an arrow sum to the digit in that arrow's circle|Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows\s*:\s*the digits along the arrow must sum to the number in the circled cells|Arrows\s*:\s*digits on an arrow must sum to the digit in the bulb|Arrows\s*:\s*the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows\s*:\s*Digits along an arrow's path sum to the value indicated on said arrow's circled cell|Arrows\s*:\s*Digits along an arrow must sum to the digit in the connected circle|Digits on an arrow sum to the digit in the attached circle\. Digits may repeat on an arrow if allowed by other rules)\.$/i
+  const allArrowsGiven = /^Arrows in this puzzle point either up, down, left or right, they never change direction, and all such arrows are given\. That is, you could not draw any more of these straight arrows into the finished puzzle grid \(even those that would overlap other arrows or their circles in any possible way\)\.$/i
+  const allArrowsGivenCount = clauses.filter(clause => allArrowsGiven.test(clause)).length
+  const authoredAllArrowsGiven = allArrowsGivenCount === 1
   const quadArrow = /^Modified Arrows: Digits on an arrow must sum to a value shown in the attached quad circle\. Digits may repeat on arrows if allowed by other rules\.$/i
   const differentQuadArrowTotals = /^If multiple arrows come from the same quad then each arrow must sum to a different value shown in that quad circle\.$/i
   const sun = /^The Sun: Digits separated by the yellow sun must be in a 1:2 ratio\.$/i
@@ -1894,7 +1908,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     killerNoRepeatCount > 1 || killerSumsCount > 1 || (killerNoRepeatCount > 0) !== (killerSumsCount > 0) ||
     oddCellMarkerCount > 1 ||
     clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
-      !arrow.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !isKiller(clause) &&
+      !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
       !countingCircleStatement.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
@@ -2012,8 +2026,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     if (!Array.isArray(remainingOverlays) || remainingOverlays.length > 256) throw new Error('This SudokuPad export has invalid arrow bulbs.')
     const parsed = readArrows(arrows, remainingOverlays, size, zeroBase ? 2 * size - 1 : size)
     singleArrows = parsed.rules
+    if (authoredAllArrowsGiven && singleArrows.some(rule => !isStraightArrow(rule, size))) {
+      throw new Error('The All Arrows Are Given rule requires straight, orthogonal arrows.')
+    }
     remainingOverlays = parsed.unused.length ? parsed.unused : undefined
   } else if (arrows !== undefined) throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
+  if (authoredAllArrowsGiven) rules.push({ type: 'all-arrows-given' })
   if (authoredSun || authoredFallingRocks) {
     if (!Array.isArray(remainingOverlays) || remainingOverlays.length > 256) {
       throw new Error('The SudokuPad colored pair clues are missing.')
@@ -2198,6 +2216,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     !!productRule !== rules.some(rule => rule.type === 'product-cage') ||
     !!cornerDigits.length !== rules.some(rule => rule.type === 'digit-count') ||
     authoredPalindrome !== rules.some(rule => rule.type === 'palindrome') ||
+    authoredAllArrowsGiven !== rules.some(rule => rule.type === 'all-arrows-given') ||
+    allArrowsGivenCount > 1 || authoredAllArrowsGiven && (!authoredArrows || size !== 6 || zeroBase) ||
     authoredParityLine !== rules.some(rule => rule.type === 'parity-line') ||
     clauses.some(clause => namedEntropicRule.test(clause)) && rules.filter(rule => rule.type === 'entropic').length !== 2 ||
     authoredRegionSum !== rules.some(rule => rule.type === 'region-sum') ||

@@ -54,8 +54,9 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
   const { size } = grid
   if (!Array.isArray(value) || value.length > 128) return false
   const occupiedCages = new Set<number>()
-  return value.every(rule => {
+  return value.filter(rule => rule?.type === 'all-arrows-given').length <= 1 && value.every(rule => {
     if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false
+    if (rule.type === 'all-arrows-given') return Object.keys(rule).length === 1 && size === 6 && gridValueOffset(grid) === 0
     if (rule.type === 'constraint-alternatives') {
       return Object.keys(rule).every(key => ['type', 'family', 'choices', 'choiceLabels', 'displayRules'].includes(key)) &&
         typeof rule.family === 'string' && /^[a-z][a-z0-9-]{0,31}$/i.test(rule.family) &&
@@ -525,6 +526,7 @@ export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRule
     (grid.size === 4 && !('regions' in grid) && !rules.length) || !isGridText(solution, grid) || solution.includes('0') ||
     Array.from(givens).some((digit, cell) => digit !== '0' && digit !== solution[cell]) ||
     conflictsOf(solution, undefined, grid).size) return
+  if (rules.some(rule => rule.type === 'all-arrows-given') && allArrowsGivenConflict(solution, rules, grid.size)) return
   for (const rule of rules) {
     if (rule.type === 'constraint-alternatives') {
       if (!rule.choices.some(choice => restoreSizedRuleGame({ rules: choice, solution, author, fog }, grid, givens))) return
@@ -653,6 +655,26 @@ export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRule
   return { rules, solution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
 }
 
+function allArrowsGivenConflict(solution: string, rules: readonly SizedConstraintRule[], size: number) {
+  const arrows = rules.filter((rule): rule is Extract<SizedConstraintRule, { type: 'arrow' }> => rule.type === 'arrow')
+  const digit = (cell: number) => positionDigit(solution[cell])
+  for (let circle = 0; circle < size ** 2; circle++) {
+    const row = Math.floor(circle / size), column = circle % size
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+      const cells: number[] = []
+      for (let distance = 1; distance < size; distance++) {
+        const nextRow = row + dr * distance, nextColumn = column + dc * distance
+        if (nextRow < 0 || nextRow >= size || nextColumn < 0 || nextColumn >= size) break
+        cells.push(nextRow * size + nextColumn)
+        const isGiven = arrows.some(arrow => arrow.circle === circle && arrow.cells.length === cells.length &&
+          arrow.cells.every((cell, index) => cell === cells[index]))
+        if (!isGiven && cells.reduce((sum, cell) => sum + digit(cell), 0) === digit(circle)) return true
+      }
+    }
+  }
+  return false
+}
+
 export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rules']) {
   const group = 'regions' in grid ? 'region' : 'box'
   const clues = new Set<string>()
@@ -692,6 +714,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
     }
     else if (rule.type === 'double-arrow') clues.add('The digits along each Double Arrow add up to the sum of the digits in its two end circles.')
     else if (rule.type === 'arrow') clues.add('The digits along each arrow add up to the digit in its bulb. The same digit can appear more than once along an arrow if the other rules allow it.')
+    else if (rule.type === 'all-arrows-given') clues.add('Every straight arrow that satisfies the Arrow rule is shown, including arrows that overlap other arrows or their circles.')
     else if (rule.type === 'row-column-sum') {
       clues.add('Across a horizontal diamond, the digits add to their row number. Across a vertical diamond, they add to their column number.')
       if (rule.requireUnmarked) clues.add('At least one edge without a diamond must also have digits that add to its row or column number.')
@@ -760,6 +783,7 @@ const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = 
   'killer-cages': 'Killer Sudoku', 'product-cage': 'Product Cages', 'digit-count': 'Digit Count',
   'extra-house': 'Extra Regions', 'slow-thermometer': 'Slow Thermometers', 'linked-double-arrow': 'Linked Double Arrows',
   'double-arrow': 'Double Arrows', 'row-column-sum': 'Row and Column Sums', 'anti-sum': 'Anti-Sum',
+  'all-arrows-given': 'All Arrows Are Given',
   'x-sum-dot': 'X-Sum Totals', 'row-equation': 'Row Equations', 'fractional-regions': 'Fractional Regions',
   'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',
   'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',

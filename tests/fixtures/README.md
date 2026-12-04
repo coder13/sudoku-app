@@ -1831,6 +1831,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudokupad-7x7-irregular-arrows-diagonal.fpuz` preserves sujoyku's published [Arrow Sudoku Snack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000DEY), also published on [SudokuPad](https://sudokupad.app/q8g5lbobv9). It combines irregular regions, four Arrows, and both diagonals. The regression checks its plain-language rules text, direct F-Puzzles export, published SudokuPad route, and authored completion.
 
+`sudokupad-6x6-all-arrows-given.scl` preserves Kainapple's [All Arrows Are Given](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000Q8X) puzzle, published at [5y1anz3kmc](https://sudokupad.app/5y1anz3kmc). It has three standard Arrows and requires every straight arrow that satisfies the sum rule to be shown, including overlapping arrows. The regression checks the Worker route, the authored completion, and rejection when one of the three given arrows is omitted.
+
 `sudokupad-9x9-2026-whispers-killer-kropki.fpuz` records DocLogic's published [2026](https://sudokupad.app/2tudariabx) SudokuPad export. It has five German Whispers paths with a minimum difference of 5, six Killer cages, two white and two black Kropki dots, and the author's completion. The regression imports the published SudokuPad route, checks every clue, and validates the completion in Import Preview.
 
 `sudokupad-7x7-just-3-arrows.scl` preserves Adem Jaziri's published 7×7 irregular [Just 3 arrows](https://www.youtube.com/watch?v=8EJ9KCtLpdM) puzzle. The regression checks its irregular regions, three Arrow paths, and authored solution through SudokuPad's compact SCL format.

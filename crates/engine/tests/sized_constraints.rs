@@ -12,6 +12,35 @@ const SIX: GridSpec = GridSpec {
 };
 
 #[test]
+fn all_arrows_given_rejects_an_unshown_straight_arrow() {
+    let solution: Vec<u8> = b"315462462315536124241653124536653241"
+        .iter()
+        .map(|c| c - b'0')
+        .collect();
+    let rules = [
+        Rule::Arrow {
+            circle: 7,
+            cells: vec![8, 9, 10],
+        },
+        Rule::Arrow {
+            circle: 3,
+            cells: vec![9, 15],
+        },
+        Rule::Arrow {
+            circle: 31,
+            cells: vec![32, 33],
+        },
+        Rule::AllArrowsGiven,
+    ];
+    let grid = SizedConstraintGrid::new(SIX, &rules).unwrap();
+    assert_eq!(grid.analyze(&solution, 100_000), Analysis::Unique);
+
+    let missing_arrow = [&rules[1..3], &rules[3..4]].concat();
+    let grid = SizedConstraintGrid::new(SIX, &missing_arrow).unwrap();
+    assert_eq!(grid.analyze(&solution, 100_000), Analysis::Conflict);
+}
+
+#[test]
 fn diagonal_parity_and_thermometers_all_matter_to_the_solution() {
     let digits: Vec<u8> = b"000000000000000000000000000030000400"
         .iter()

@@ -27,7 +27,7 @@ use super::{GridSpec, MAX_SIZE, SizedDeduction, SizedGrid};
 pub use crate::variant::{Diagonal as SizedDiagonal, MarkedPairs, Parity as SizedParity};
 use crate::{Analysis, Candidate, ClueDirection, HintAction, House};
 
-use self::arrow::Arrow;
+use self::arrow::{Arrow, ArrowNotEqual};
 use self::chaos_construction::ChaosConstruction;
 use self::coupled_sums::CoupledSums;
 use self::crust::Crust;
@@ -302,6 +302,7 @@ pub enum SizedConstraint {
         circle: usize,
         cells: Vec<usize>,
     },
+    AllArrowsGiven,
     DoubleArrow {
         ends: [usize; 2],
         cells: Vec<usize>,
@@ -562,6 +563,7 @@ pub struct SizedConstraintGrid {
     between_lines: Vec<Vec<usize>>,
     renbans: Vec<Vec<usize>>,
     arrows: Vec<Option<Arrow>>,
+    all_arrows_given: Vec<Option<Vec<ArrowNotEqual>>>,
     double_arrows: Vec<Option<DoubleArrow>>,
     region_sums: Vec<Option<RegionSum>>,
     nonograms: Vec<Option<NonogramLine>>,
@@ -690,6 +692,7 @@ impl SizedConstraintGrid {
         let mut between_lines = Vec::new();
         let mut renbans = Vec::new();
         let mut arrows = Vec::new();
+        let mut all_arrows_given = Vec::new();
         let mut double_arrows = Vec::new();
         let mut linked_double_arrows = Vec::new();
         let mut region_sums = Vec::new();
@@ -876,6 +879,28 @@ impl SizedConstraintGrid {
                 SizedConstraint::Arrow { circle, cells } => {
                     arrows.resize_with(index + 1, || None);
                     arrows[index] = Some(Arrow::compile(&layout, *circle, cells, value_offset)?);
+                }
+                SizedConstraint::AllArrowsGiven => {
+                    if zero_based
+                        || rules
+                            .iter()
+                            .filter(|rule| matches!(rule, SizedConstraint::AllArrowsGiven))
+                            .count()
+                            != 1
+                    {
+                        return None;
+                    }
+                    let drawn = rules
+                        .iter()
+                        .filter_map(|rule| match rule {
+                            SizedConstraint::Arrow { circle, cells } => {
+                                Some(Arrow::compile(&layout, *circle, cells, value_offset))
+                            }
+                            _ => None,
+                        })
+                        .collect::<Option<Vec<_>>>()?;
+                    all_arrows_given.resize_with(index + 1, || None);
+                    all_arrows_given[index] = Some(arrow::all_arrows_given(&layout, &drawn)?);
                 }
                 SizedConstraint::DoubleArrow { ends, cells } => {
                     double_arrows.resize_with(index + 1, || None);
@@ -1128,6 +1153,7 @@ impl SizedConstraintGrid {
             between_lines,
             renbans,
             arrows,
+            all_arrows_given,
             double_arrows,
             region_sums,
             nonograms,
@@ -1328,6 +1354,19 @@ impl SizedConstraintGrid {
                 for (&cell, mask) in arrow.cells.iter().zip(shaft) {
                     changed |= candidates[cell] != mask;
                     candidates[cell] = mask;
+                }
+            }
+            for arrows in self.all_arrows_given.iter().flatten() {
+                for arrow in arrows {
+                    let Some((bulb, shaft)) = arrow.support(candidates) else {
+                        return false;
+                    };
+                    changed |= candidates[arrow.circle] != bulb;
+                    candidates[arrow.circle] = bulb;
+                    for (&cell, mask) in arrow.cells.iter().zip(shaft) {
+                        changed |= candidates[cell] != mask;
+                        candidates[cell] = mask;
+                    }
                 }
             }
             for arrow in self.double_arrows.iter().flatten() {
@@ -1824,6 +1863,19 @@ impl SizedConstraintGrid {
                     eliminations_for(*circle, candidates[*circle] & !bulb, &mut actions);
                     for (&cell, mask) in arrow.cells.iter().zip(shaft) {
                         eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                    }
+                }
+                SizedConstraint::AllArrowsGiven => {
+                    for arrow in self.all_arrows_given[rule].as_ref()? {
+                        let (bulb, shaft) = arrow.support(&domains)?;
+                        eliminations_for(
+                            arrow.circle,
+                            candidates[arrow.circle] & !bulb,
+                            &mut actions,
+                        );
+                        for (&cell, mask) in arrow.cells.iter().zip(shaft) {
+                            eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                        }
                     }
                 }
                 SizedConstraint::ExtraHouse { cells } => {
@@ -2456,6 +2508,10 @@ impl SizedConstraintGrid {
                 SizedConstraint::Arrow { .. } => {
                     self.arrows[rule].as_ref()?.support(&domains).0 == 0
                 }
+                SizedConstraint::AllArrowsGiven => self.all_arrows_given[rule]
+                    .as_ref()?
+                    .iter()
+                    .any(|arrow| arrow.support(&domains).is_none()),
                 SizedConstraint::DoubleArrow { .. } => self.double_arrows[rule]
                     .as_ref()?
                     .hint_support(&domains)
@@ -2769,6 +2825,12 @@ impl SizedConstraintGrid {
             && self
                 .arrows
                 .iter()
+                .flatten()
+                .all(|arrow| arrow.permits(digits, self.layout.full_mask))
+            && self
+                .all_arrows_given
+                .iter()
+                .flatten()
                 .flatten()
                 .all(|arrow| arrow.permits(digits, self.layout.full_mask))
             && self.double_arrows.iter().flatten().all(|arrow| {

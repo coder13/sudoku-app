@@ -636,6 +636,12 @@ Arrows, four outside sums, one odd cell, and three cages, then checks the
 authored completion against every imported rule. It also rejects changed Little
 Killer wording that the importer cannot read.
 
+## 6×6 SudokuPad All Arrows Are Given
+
+Kainapple's published [All Arrows Are Given](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000Q8X) is available on SudokuPad at [5y1anz3kmc](https://sudokupad.app/5y1anz3kmc). It uses a regular 6×6 grid, three standard Arrows, and a global rule: every straight Arrow that satisfies the sum rule is shown, including arrows that overlap other arrows or circles.
+
+The importer preserves the three ordered paths and the completeness rule. The engine checks each unmarked straight path against the authored completion and propagates the rule during play. The regression imports the published Worker route, verifies the authored completion, and rejects the completion when one given Arrow is omitted.
+
 ## Takeover notes
 
 This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-theory/sudoku-app`. That checkout has local changes and its `HEAD` does not match the PR branch. Do not stage, reset, or commit from it. Read each file from the current PR branch before editing, and use the GitHub integration with the expected branch SHA to publish follow-up commits. Leave unrelated local changes out of the PR.

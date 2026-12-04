@@ -102,6 +102,162 @@ impl Arrow {
     }
 }
 
+#[derive(Debug)]
+pub(super) struct ArrowNotEqual {
+    pub(super) circle: usize,
+    pub(super) cells: Vec<usize>,
+}
+
+impl ArrowNotEqual {
+    pub(super) fn compile(layout: &SizedGrid, circle: usize, cells: &[usize]) -> Option<Self> {
+        if layout.size() != 6
+            || circle >= layout.cell_count()
+            || cells.is_empty()
+            || cells.len() >= layout.size()
+            || cells.iter().enumerate().any(|(index, &cell)| {
+                cell >= layout.cell_count() || cell == circle || cells[..index].contains(&cell)
+            })
+        {
+            return None;
+        }
+        let first = cells[0];
+        let horizontal = circle / 6 == first / 6;
+        let vertical = circle % 6 == first % 6;
+        if horizontal == vertical {
+            return None;
+        }
+        let step = if horizontal {
+            (first as isize - circle as isize).signum()
+        } else {
+            (first as isize - circle as isize).signum() * 6
+        };
+        if step == 0
+            || cells.iter().enumerate().any(|(index, &cell)| {
+                cell as isize != circle as isize + step * (index as isize + 1)
+            })
+        {
+            return None;
+        }
+        Some(Self {
+            circle,
+            cells: cells.to_vec(),
+        })
+    }
+
+    pub(super) fn support(&self, candidates: &[u16]) -> Option<(u16, [u16; MAX_ARROW_CELLS])> {
+        let totals = possible_arrow_sums(&self.cells, None, candidates);
+        let mut bulb = 0;
+        let mut remaining = candidates[self.circle];
+        while remaining != 0 {
+            let bit = remaining & remaining.wrapping_neg();
+            remaining ^= bit;
+            let digit = bit.trailing_zeros() + 1;
+            if totals & !(1u64 << digit) != 0 {
+                bulb |= bit;
+            }
+        }
+        if bulb == 0 {
+            return None;
+        }
+
+        let mut shaft = [0; MAX_ARROW_CELLS];
+        for (index, &cell) in self.cells.iter().enumerate() {
+            let other_totals = possible_arrow_sums(&self.cells, Some(index), candidates);
+            let mut remaining = candidates[cell];
+            while remaining != 0 {
+                let bit = remaining & remaining.wrapping_neg();
+                remaining ^= bit;
+                let digit = bit.trailing_zeros() + 1;
+                let totals = other_totals << digit;
+                let mut bulbs = candidates[self.circle];
+                while bulbs != 0 {
+                    let bulb = bulbs & bulbs.wrapping_neg();
+                    bulbs ^= bulb;
+                    if totals & !(1u64 << (bulb.trailing_zeros() + 1)) != 0 {
+                        shaft[index] |= bit;
+                        break;
+                    }
+                }
+            }
+            if shaft[index] == 0 {
+                return None;
+            }
+        }
+        Some((bulb, shaft))
+    }
+
+    pub(super) fn permits(&self, digits: &[u8], full_mask: u16) -> bool {
+        if digits.contains(&0) {
+            return true;
+        }
+        let mut candidates = vec![0; digits.len()];
+        for (cell, &digit) in digits.iter().enumerate() {
+            candidates[cell] = if digit == 0 {
+                full_mask
+            } else {
+                1 << (digit - 1)
+            };
+        }
+        self.support(&candidates).is_some()
+    }
+}
+
+pub(super) fn all_arrows_given(layout: &SizedGrid, drawn: &[Arrow]) -> Option<Vec<ArrowNotEqual>> {
+    let size = layout.size();
+    if size != 6
+        || drawn
+            .iter()
+            .any(|arrow| ArrowNotEqual::compile(layout, arrow.circle, &arrow.cells).is_none())
+    {
+        return None;
+    }
+    let mut possible = Vec::new();
+    for circle in 0..layout.cell_count() {
+        let row = (circle / size) as isize;
+        let column = (circle % size) as isize;
+        for (dr, dc) in [(-1isize, 0isize), (1, 0), (0, -1), (0, 1)] {
+            let mut cells = Vec::new();
+            for distance in 1..size {
+                let next_row = row + dr * distance as isize;
+                let next_column = column + dc * distance as isize;
+                if !(0..size as isize).contains(&next_row)
+                    || !(0..size as isize).contains(&next_column)
+                {
+                    break;
+                }
+                cells.push(next_row as usize * size + next_column as usize);
+                let is_drawn = drawn
+                    .iter()
+                    .any(|arrow| arrow.circle == circle && arrow.cells == cells);
+                if !is_drawn {
+                    possible.push(ArrowNotEqual::compile(layout, circle, &cells)?);
+                }
+            }
+        }
+    }
+    Some(possible)
+}
+
+fn possible_arrow_sums(cells: &[usize], skip: Option<usize>, candidates: &[u16]) -> u64 {
+    let mut sums = 1u64;
+    for (index, &cell) in cells.iter().enumerate() {
+        if skip == Some(index) {
+            continue;
+        }
+        let mut next = 0;
+        for digit in 1..=6u32 {
+            if candidates[cell] & (1 << (digit - 1)) != 0 {
+                next |= sums << digit;
+            }
+        }
+        sums = next;
+        if sums == 0 {
+            break;
+        }
+    }
+    sums
+}
+
 fn arrow_masks(
     circle: usize,
     cells: &[usize],
