@@ -294,6 +294,9 @@ only when the export omits authored meaning or an identity such as its title.
   puzzle also imports through its [SudokuPad link](https://sudokupad.app/p1wgoar72f).
   Its seven-segment cell clues become digit restrictions, checked against the
   authored solution.
+- Older `sudokupad.svencodes.com` links use `/puzzle/{code}`, `/sudoku/{id}`,
+  and `/ctclegacy/{id}` paths. The importer now reads embedded SCL/CTC codes
+  and resolves both ID routes through the existing public-import Worker.
 - Imports published 9×9 F-Puzzles Between Lines through raw JSON, compressed
   code, F-Puzzles links, SudokuPad `fpuz` links, and its published short link.
   It preserves all eight paths and validates the authored solution.
