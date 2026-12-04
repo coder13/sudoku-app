@@ -1,5 +1,6 @@
 import lzString from 'lz-string'
 import type { SizedConstraintRule, VariantRule } from '../engine.ts'
+import { isFogDefinition, type FogDefinition } from '../fog.ts'
 import { gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from '../grid.ts'
 import { closedRegionSumCells } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
@@ -9,7 +10,7 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 import { fetchPublishedExport } from './published-link.ts'
 
 export const FP_CODE = /^fpuz(?:zles)?/i
-const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage']
+const FPUZZLES_BASE_FIELDS = ['size', 'grid', 'title', 'author', 'ruleset', 'solution', 'successMessage', 'fogofwar', 'foglight', 'cage']
 const FPUZZLES_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'killercage', 'clone', 'diagonal+', 'diagonal-', 'odd', 'even',
   'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive', 'difference', 'ratio'])
 const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'quadruple', 'xv', 'line'])
@@ -123,6 +124,74 @@ function fpCellIndex(value: unknown, size = 9) {
     throw new Error('This f-puzzles export contains an invalid cell reference.')
   }
   return (Number(match[1]) - 1) * size + Number(match[2]) - 1
+}
+
+const FP_FOG_CAGE_KEYS = new Set(['cells', 'value', 'baseC', 'outlineC', 'fontC', 'width', 'height'])
+type FPFogCageData = { cells: number[]; allFogMarkers: boolean }
+
+function fpFogCageData(value: unknown, size: number): FPFogCageData {
+  if (value === undefined || value === null || value === false || value === '') {
+    return { cells: [], allFogMarkers: true }
+  }
+  if (!Array.isArray(value)) return { cells: [], allFogMarkers: false }
+  if (value.length > size ** 2 * 2) throw new Error('This f-puzzles export has too many Fog markers.')
+  const cells = new Set<number>()
+  let allFogMarkers = true
+  for (const cage of value) {
+    if (!record(cage) || cage.value !== 'FOW' && cage.value !== 'FOGLIGHT') {
+      allFogMarkers = false
+      continue
+    }
+    if (Object.keys(cage).some(key => !FP_FOG_CAGE_KEYS.has(key)) || !Array.isArray(cage.cells) ||
+      cage.cells.length > size ** 2 || cage.value === 'FOW' && cage.cells.length !== 1) {
+      throw new Error('This f-puzzles export has an invalid Fog marker.')
+    }
+    const markerCells = cage.cells.map(cell => fpCellIndex(cell, size))
+    for (const cell of markerCells) {
+      if (cage.value === 'FOGLIGHT') {
+        cells.add(cell)
+        continue
+      }
+      const row = Math.floor(cell / size)
+      const column = cell % size
+      for (let r = Math.max(0, row - 1); r <= Math.min(size - 1, row + 1); r++) {
+        for (let c = Math.max(0, column - 1); c <= Math.min(size - 1, column + 1); c++) cells.add(r * size + c)
+      }
+    }
+  }
+  return { cells: [...cells], allFogMarkers }
+}
+
+function fpNonFogCages(value: unknown): unknown[] {
+  if (!Array.isArray(value)) return hasData(value) ? [value] : []
+  return value.filter(cage => !record(cage) || cage.value !== 'FOW' && cage.value !== 'FOGLIGHT')
+}
+
+function fpFog(data: Record<string, unknown>, size: number, cageData: FPFogCageData): FogDefinition | undefined {
+  const visible = new Set<number>(cageData.cells)
+  for (const field of ['fogofwar', 'foglight'] as const) {
+    const value = data[field]
+    if (value === undefined || value === null) continue
+    if (!Array.isArray(value) || value.length > size ** 2) {
+      throw new Error(`This f-puzzles export has invalid ${field} markers.`)
+    }
+    for (const rawCell of value) {
+      const cell = fpCellIndex(rawCell, size)
+      if (field === 'foglight') {
+        visible.add(cell)
+        continue
+      }
+      const row = Math.floor(cell / size)
+      const column = cell % size
+      for (let r = Math.max(0, row - 1); r <= Math.min(size - 1, row + 1); r++) {
+        for (let c = Math.max(0, column - 1); c <= Math.min(size - 1, column + 1); c++) visible.add(r * size + c)
+      }
+    }
+  }
+  if (!visible.size) return
+  const fog = { initialCells: [...visible] }
+  if (!isFogDefinition(fog, size)) throw new Error('This f-puzzles export has invalid Fog markers.')
+  return fog
 }
 
 function fpParityDeclarations(text: string) {
@@ -1073,8 +1142,9 @@ function fpFortressCells(data: Record<string, unknown>, size: number): number[] 
 
 function fpSuccessMessage(data: Record<string, unknown>) {
   if (data.successMessage !== undefined && typeof data.successMessage !== 'string') return false
-  if (!hasData(data.cage)) return true
-  return typeof data.successMessage === 'string' && Array.isArray(data.cage) && data.cage.every(cage =>
+  const cages = fpNonFogCages(data.cage)
+  if (!cages.length) return true
+  return typeof data.successMessage === 'string' && cages.every(cage =>
     record(cage) && Object.keys(cage).length === 4 && cage.value === `msgcorrect: ${data.successMessage}` &&
     cage.outlineC === '#ffffff00' && cage.fontC === '#ffffff00' &&
     Array.isArray(cage.cells) && cage.cells.length === 1 && cage.cells[0] === 'R1C1')
@@ -1095,12 +1165,13 @@ function fpMountElbrus(data: Record<string, unknown>) {
 }
 
 function fpMountElbrusCages(data: Record<string, unknown>) {
-  if (!Array.isArray(data.grid) || data.grid.length !== 9 || !Array.isArray(data.cage) || data.cage.length !== 13 ||
+  const cageLabels = fpNonFogCages(data.cage)
+  if (!Array.isArray(data.grid) || data.grid.length !== 9 || cageLabels.length !== 13 ||
     !Array.isArray(data.killercage) || data.killercage.length !== 2 ||
     !Array.isArray(data.solution) || data.solution.length !== 81 || !data.solution.every(digit => /^[1-9]$/.test(String(digit)))) {
     throw new Error('This Mount Elbrus export is missing its Killer cage labels or authored solution.')
   }
-  const cages = data.cage.map((raw) => {
+  const cages = cageLabels.map((raw) => {
     if (!record(raw) || Object.keys(raw).length !== 4 || !['cells', 'value', 'outlineC', 'fontC'].every(key => Object.hasOwn(raw, key)) ||
       raw.outlineC !== '#000000' || raw.fontC !== '#000000' || typeof raw.value !== 'string' || !/^[1-9]\d?$/.test(raw.value) ||
       Number(raw.value) > 54 ||
@@ -1184,7 +1255,7 @@ function fpRowColumnSum(data: Record<string, unknown>, clauses: readonly string[
   return { type: 'row-column-sum', pairs, ...(statements[0][1] && { requireUnmarked: true }) }
 }
 
-function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): ImportResult | undefined {
+function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string, fog?: FogDefinition): ImportResult | undefined {
   const rulesetMissing = fpRulesetMissing(data.ruleset)
   const sourceRuleset = rulesetMissing ? { declarationsText: '', explicitStandardBoxes: false } : fpSixRuleset(data.ruleset)
   const hasRegionMetadata = Array.isArray(data.grid) && data.grid.flat().some(cell => record(cell) && cell.region !== undefined)
@@ -1317,7 +1388,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
   const solution = Array.isArray(data.solution) && data.solution.length === 36 &&
     data.solution.every(digit => /^[1-6]$/.test(String(digit)))
     ? data.solution.map(String).join('') : undefined
-  return { givens, grid, sizedRules: rules,
+  return { givens, grid, sizedRules: rules, ...(fog && { sizedFog: fog }),
     ...(typeof data.title === 'string' && data.title.trim() && { title: data.title.trim().slice(0, 72) }),
     ...(typeof data.author === 'string' && data.author.trim() && { sizedAuthor: data.author.trim().slice(0, 72) }),
     ...(solution && { authoredSolution: solution }) }
@@ -1433,7 +1504,7 @@ function fpUsesBoxRegionDefaults(grid: unknown, size: 4 | 6) {
   return !rowRegionsValid && boxRegionsValid
 }
 
-function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 | 7 | 8, labels: readonly unknown[], givens: string): ImportResult {
+function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 | 7 | 8, labels: readonly unknown[], givens: string, fog?: FogDefinition): ImportResult {
   const regions: number[][] = Array.from({ length: size }, () => [])
   for (const [cell, label] of labels.entries()) {
     if (typeof label !== 'number' || !Number.isInteger(label) || label < 0 || label >= size) {
@@ -1540,7 +1611,7 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
     (typeof digit === 'number' && Number.isInteger(digit) || typeof digit === 'string' && /^[1-8]$/.test(digit)) &&
     Number(digit) >= 1 && Number(digit) <= size)
     ? data.solution.map(String).join('') : undefined
-  return { givens, grid, sizedRules: rules, ...(title && { title }), ...(author && { sizedAuthor: author }),
+  return { givens, grid, sizedRules: rules, ...(fog && { sizedFog: fog }), ...(title && { title }), ...(author && { sizedAuthor: author }),
     ...(authoredSolution?.length === size ** 2 && { authoredSolution }) }
 }
 
@@ -1988,6 +2059,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     throw new Error('Import supports 3 × 3 through 8 × 8 Jigsaw, plus 9 × 9 f-puzzles grids.')
   }
   const size = data.size
+  const fogCages = fpFogCageData(data.cage, size)
+  const fog = fpFog(data, size, fogCages)
   const mini = size === MINI_GRID.size
   const eightLabels = size === 8 && data.grid.every((row: unknown) => Array.isArray(row) && row.length === 8)
     ? data.grid.flatMap((row: unknown[]) => row.map((cell: unknown) => record(cell) ? cell.region : undefined))
@@ -2017,6 +2090,9 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const defaultRowRegions = size === 3 || size === 5 || size === 7
   const jigsaw = defaultRowRegions || Boolean(fortressCells) || (size === 8 ? irregularEight
     : isJigsawSize(size) && (size !== 4 || !hasMiniBoxes(miniLabels)) && !regularSix)
+  if (hasData(data.cage) && size !== 9 && !jigsaw && !fogCages.allFogMarkers) {
+    throw new Error('This f-puzzles export has unsupported cage artwork.')
+  }
   const boxJigsawDefaults = jigsaw && (size === 4 || size === 6) &&
     (Boolean(fortressCells) || fpUsesBoxRegionDefaults(data.grid, size))
   const eight = size === 8
@@ -2094,10 +2170,10 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     throw new Error('This Fortress puzzle has gray cells that do not match its Maximum clues.')
   }
   if (size === 6) {
-    const regular = fromFPuzzlesSixBySix(data, digits.join(''))
+    const regular = fromFPuzzlesSixBySix(data, digits.join(''), fog)
     if (regular) return regular
   }
-  if (jigsaw && isJigsawSize(size)) return fromFPuzzlesJigsaw(data, size, labels, digits.join(''))
+  if (jigsaw && isJigsawSize(size)) return fromFPuzzlesJigsaw(data, size, labels, digits.join(''), fog)
   if (mini) {
     if (!hasMiniBoxes(labels)) throw new Error('Mini Sudoku import requires four 2 × 2 boxes.')
     if (['diagonal+', 'diagonal-'].some(key => hasData(data[key]))) {
@@ -2135,8 +2211,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       data.solution.every(digit => /^[1-4]$/.test(String(digit))) ? data.solution.map(String).join('') : undefined
     const metadata = { ...(title && { title }), ...(author && { sizedAuthor: author }),
       ...(authoredSolution && { authoredSolution }) }
-    if (rules.length) return { ...metadata, givens: digits.join(''), grid: MINI_GRID, sizedRules: rules }
-    return { ...metadata, givens: digits.join(''), grid: MINI_GRID }
+    if (rules.length) return { ...metadata, givens: digits.join(''), grid: MINI_GRID, sizedRules: rules, ...(fog && { sizedFog: fog }) }
+    return { ...metadata, givens: digits.join(''), grid: MINI_GRID, ...(fog && { sizedFog: fog }) }
   }
   const rules: VariantRule[] = []
   if (eight) {
@@ -2295,10 +2371,10 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const gridSolution = solutionCells.every(cell => record(cell) && /^[1-8]$/.test(String(cell.value)))
       ? solutionCells.map(cell => String((cell as Record<string, unknown>).value)).join('') : undefined
     const authoredSolution = solutionField ?? gridSolution
-    return { givens: digits.join(''), grid, sizedRules: rules, ...(title && { title }), ...(author && { sizedAuthor: author }),
+    return { givens: digits.join(''), grid, sizedRules: rules, ...(fog && { sizedFog: fog }), ...(title && { title }), ...(author && { sizedAuthor: author }),
       ...(authoredSolution && { authoredSolution }) }
   }
-  const imported = makeImportedPuzzle(digits.join(''), rules, readRegions(labels))
+  const imported = makeImportedPuzzle(digits.join(''), rules, readRegions(labels), fog)
   const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''
   const author = typeof data.author === 'string' ? data.author.trim().slice(0, 72) : ''
   const solutionField = Array.isArray(data.solution) && data.solution.length === 81 &&
