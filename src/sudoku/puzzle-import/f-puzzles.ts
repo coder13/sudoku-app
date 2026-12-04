@@ -1326,7 +1326,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string): Im
 function fpJigsawArrows(value: unknown, size: number): Extract<VariantRule, { type: 'arrow' }>[] {
   if (!hasData(value)) return []
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid Arrows.')
-  const rules: SizedConstraintRule[] = []
+  const rules: Extract<VariantRule, { type: 'arrow' }>[] = []
   for (const arrow of value) {
     if (!record(arrow) || Object.keys(arrow).some(key => key !== 'lines' && key !== 'cells') ||
       !Array.isArray(arrow.cells) || arrow.cells.length !== 1 || !Array.isArray(arrow.lines) || !arrow.lines.length ||
