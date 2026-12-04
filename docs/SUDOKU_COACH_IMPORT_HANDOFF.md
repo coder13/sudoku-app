@@ -680,6 +680,6 @@ This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-the
 
 ## Current Sudoku Coach short links
 
-Some current Sudoku Coach puzzle pages load an empty `mainInitData` shell. For those links, the Worker now reads the matching public puzzle from `/beapi/get-sudoku/<id>`. It checks the export against the publication metadata before returning it. Pages that still include their export keep the existing path.
+Some current Sudoku Coach pages serve an empty `mainInitData` shell. Other pages may expose a code without a valid matching publication record. The Worker now reads `/beapi/get-sudoku/<id>` whenever page metadata is missing or invalid, and returns a linked puzzle only when its code and publication metadata match.
 
-The live [Romeo and Juliet puzzle](https://sudoku.coach/en/s/5NW) uses this API response path.
+The regression uses the live [Romeo and Juliet puzzle](https://sudoku.coach/en/s/5NW), verifies the page-shell/API route, and rejects missing or mismatched publication data.
