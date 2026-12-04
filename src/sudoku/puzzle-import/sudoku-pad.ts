@@ -91,7 +91,7 @@ export const sudokuPad = {
       const path = url.pathname.slice(1).replace(/\/$/, '')
       const pathCode = decodeURIComponent(path)
       const code = pathCode || url.searchParams.get('puzzleid') || ''
-      if (host === 'sudokupad.svencodes.com') {
+      if (host === 'sudokupad.svencodes.com' || host === 'app.crackingthecryptic.com') {
         const directPuzzle = /^puzzle\/(.+)$/i.exec(pathCode)
         if (directPuzzle) return fromSudokuPad(directPuzzle[1])
         const linkedPuzzle = /^(sudoku|ctclegacy)\/([A-Za-z0-9_-]{1,64})$/i.exec(pathCode)
