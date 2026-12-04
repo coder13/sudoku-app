@@ -470,6 +470,11 @@ rules! {
     }
     /// Require one Doubler in every row, column, and region, with digits 1–9 used once.
     Doublers => "doublers" {}
+    /// Require mirrored cells on each path to have equal weighted sums.
+    Zipper => "zipper" {
+        /// Ordered cells along the line.
+        cells: Vec<usize>,
+    }
     /// Derive distinct-digit Killer cages from a uniquely solved shading Nonogram.
     KillerNonogram => "killer-nonogram" {
         /// Shaded run lengths for each row.
@@ -1168,6 +1173,7 @@ pub struct CompiledVariant {
     search_degree: [u16; CELLS],
     cages: Vec<CompiledCage>,
     doubler_houses: Vec<usize>,
+    zippers: Vec<Vec<usize>>,
     cage_house_sums: OnceLock<Vec<CageHouseSum>>,
     rule_proofs: OnceLock<logical::RuleProofIndex>,
     allowed_digits: [u16; CELLS],

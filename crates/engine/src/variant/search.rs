@@ -23,6 +23,7 @@ pub(super) struct SearchPosition {
     pub shades: Board,
     /// Bit domains: 1 = not a Doubler, 2 = a Doubler, 3 = either.
     pub doubler_domains: Board,
+    pub invalid: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -685,9 +686,12 @@ impl CompiledVariant {
                     _ => 3,
                 })
             },
+            invalid: false,
         };
         self.restrict_domains(&mut position, SearchMode::PreserveTraversal);
-        if !self.doubler_houses.is_empty() && position.doubler_domains.contains(&0) {
+        if position.invalid
+            || !self.doubler_houses.is_empty() && position.doubler_domains.contains(&0)
+        {
             return Err(VariantPositionError::Puzzle(Analysis::Conflict));
         }
         if self.sandwich_regions.iter().any(|rule| {
@@ -708,6 +712,9 @@ impl CompiledVariant {
         order: &mut impl FnMut(u16) -> D,
     ) -> Option<u8> {
         *nodes = nodes.checked_sub(1)?;
+        if position.invalid {
+            return Some(0);
+        }
         if self.sandwich_regions.iter().any(|rule| {
             cells_in(rule.mask()).all(|cell| position.board[cell] != 0)
                 && !rule.permits_complete(&position.board)
@@ -862,7 +869,9 @@ impl CompiledVariant {
     // candidates or deciding which human techniques the logical solver uses.
     fn restrict_search_houses(&self, position: &mut SearchPosition, mode: SearchMode<'_>) -> bool {
         loop {
-            if (0..CELLS).any(|cell| position.board[cell] == 0 && position.masks[cell] == 0) {
+            if position.invalid
+                || (0..CELLS).any(|cell| position.board[cell] == 0 && position.masks[cell] == 0)
+            {
                 return false;
             }
             let mut changed = false;
@@ -905,6 +914,9 @@ impl CompiledVariant {
                 return true;
             }
             self.restrict_domains(position, mode);
+            if position.invalid {
+                return false;
+            }
         }
     }
 
@@ -914,6 +926,9 @@ impl CompiledVariant {
         let verify = matches!(mode, SearchMode::Verify(_));
         let join_windows = verify && self.global_entropy.is_some();
         loop {
+            if position.invalid {
+                return;
+            }
             let mut changed = false;
             if !self.doubler_houses.is_empty() {
                 changed |= self.restrict_doubler_houses(position);
@@ -971,6 +986,12 @@ impl CompiledVariant {
                         position.masks[cell] = mask;
                         changed = true;
                     }
+                }
+            }
+            if !self.zippers.is_empty() {
+                changed |= self.restrict_zippers(position);
+                if position.invalid {
+                    return;
                 }
             }
             for rule in &self.sandwich_regions {
@@ -1125,6 +1146,134 @@ impl CompiledVariant {
                 break;
             }
         }
+    }
+
+    fn restrict_zippers(&self, position: &mut SearchPosition) -> bool {
+        let has_doublers = !self.doubler_houses.is_empty();
+        let mut changed = false;
+        for cells in &self.zippers {
+            let mut digit_support = [0u16; CELLS];
+            let mut status_support = [0u8; CELLS];
+            let center_start = (cells.len() - 1) / 2;
+            let center_end = cells.len() / 2;
+            let center_cells = if center_start == center_end {
+                [Some(cells[center_start]), None]
+            } else {
+                [Some(cells[center_start]), Some(cells[center_end])]
+            };
+            let domains = |cell: usize| {
+                let digits = match position.board[cell] {
+                    0 => position.masks[cell],
+                    digit => digit_bit(digit),
+                };
+                let statuses = if has_doublers {
+                    position.doubler_domains[cell]
+                } else {
+                    1
+                };
+                (digits, statuses)
+            };
+            let supports = |first: usize, second: Option<usize>, total: usize| {
+                let (first_digits, first_statuses) = domains(first);
+                let (second_digits, second_statuses) = second.map_or((0, 1), domains);
+                let mut result = (0u16, 0u16, 0u8, 0u8);
+                for first_digit in 1..=9 {
+                    if first_digits & digit_bit(first_digit) == 0 {
+                        continue;
+                    }
+                    for first_doubler in [1u8, 2] {
+                        if first_statuses & first_doubler == 0 {
+                            continue;
+                        }
+                        let first_value =
+                            usize::from(first_digit) * if first_doubler == 2 { 2 } else { 1 };
+                        if second.is_some() {
+                            for second_digit in 1..=9 {
+                                if second_digits & digit_bit(second_digit) == 0 {
+                                    continue;
+                                }
+                                for second_doubler in [1u8, 2] {
+                                    if second_statuses & second_doubler == 0 {
+                                        continue;
+                                    }
+                                    let second_value = usize::from(second_digit)
+                                        * if second_doubler == 2 { 2 } else { 1 };
+                                    if first_value + second_value == total {
+                                        result.0 |= digit_bit(first_digit);
+                                        result.1 |= digit_bit(second_digit);
+                                        result.2 |= first_doubler;
+                                        result.3 |= second_doubler;
+                                    }
+                                }
+                            }
+                        } else if first_value == total {
+                            result.0 |= digit_bit(first_digit);
+                            result.2 |= first_doubler;
+                        }
+                    }
+                }
+                result
+            };
+
+            for total in 2..=36 {
+                let center_support = supports(center_cells[0].unwrap(), center_cells[1], total);
+                if center_support.0 == 0 || center_cells[1].is_some() && center_support.1 == 0 {
+                    continue;
+                }
+                let mut pair_support = Vec::with_capacity(cells.len() / 2);
+                let mut supported = true;
+                for index in 0..center_start {
+                    let pair = supports(cells[index], Some(cells[cells.len() - 1 - index]), total);
+                    if pair.0 == 0 || pair.1 == 0 {
+                        supported = false;
+                        break;
+                    }
+                    pair_support.push((index, pair));
+                }
+                if !supported {
+                    continue;
+                }
+                let center_a = center_cells[0].unwrap();
+                digit_support[center_a] |= center_support.0;
+                status_support[center_a] |= center_support.2;
+                if let Some(center_b) = center_cells[1] {
+                    digit_support[center_b] |= center_support.1;
+                    status_support[center_b] |= center_support.3;
+                }
+                for (index, pair) in pair_support {
+                    let other = cells.len() - 1 - index;
+                    digit_support[cells[index]] |= pair.0;
+                    digit_support[cells[other]] |= pair.1;
+                    status_support[cells[index]] |= pair.2;
+                    status_support[cells[other]] |= pair.3;
+                }
+            }
+
+            for &cell in cells {
+                if digit_support[cell] == 0 || has_doublers && status_support[cell] == 0 {
+                    position.invalid = true;
+                    return true;
+                }
+                if position.board[cell] == 0 {
+                    let next = position.masks[cell] & digit_support[cell];
+                    changed |= next != position.masks[cell];
+                    position.masks[cell] = next;
+                } else if digit_support[cell] & digit_bit(position.board[cell]) == 0 {
+                    position.invalid = true;
+                    return true;
+                }
+                if has_doublers {
+                    let next = position.doubler_domains[cell] & status_support[cell];
+                    changed |= next != position.doubler_domains[cell];
+                    position.doubler_domains[cell] = next;
+                    if next == 0 {
+                        position.invalid = true;
+                        return true;
+                    }
+                }
+            }
+        }
+        changed
     }
 
     fn restrict_doubler_houses(&self, position: &mut SearchPosition) -> bool {
@@ -1373,6 +1522,38 @@ mod doubler_tests {
                 &authored_doubler_marks(),
                 100_000
             ),
+            Ok(Analysis::Unique)
+        );
+    }
+
+    #[test]
+    fn published_zipper_zipper_completion_has_one_weighted_doubler_assignment() {
+        let solution = parse_givens(
+            "495217638671834925283695174716529483829463751534781296948376512357142869162958347",
+        )
+        .unwrap();
+        let paths = [
+            vec![60, 69, 78],
+            vec![61, 70, 79],
+            vec![62, 71, 80],
+            vec![0, 1, 2],
+            vec![9, 10, 11],
+            vec![18, 19, 20],
+            vec![56, 55, 54, 64, 72, 73, 74],
+            vec![23, 32, 33],
+            vec![46, 47, 48, 57, 67],
+            vec![29, 30, 39, 40, 49, 58, 59],
+            vec![5, 14, 24],
+        ];
+        let mut puzzle = VariantPuzzle::classic(solution);
+        puzzle.rules = paths
+            .into_iter()
+            .map(|cells| PuzzleRule::Zipper { cells })
+            .chain([PuzzleRule::Doublers {}])
+            .collect();
+        let compiled = puzzle.compile().unwrap();
+        assert_eq!(
+            compiled.analyze(&solution, &[0; CELLS], 100_000),
             Ok(Analysis::Unique)
         );
     }

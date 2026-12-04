@@ -396,6 +396,17 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
           `Region Sum line ${number}, part ${part + 1}, same total as the other parts; ${rule.groupByRegion ? 'visits to each region are combined' : 'separate visits stay separate'}`)
         break
       }
+      case 'zipper': {
+        const centerCell = rule.cells.length % 2 ? rule.cells[Math.floor(rule.cells.length / 2)] : undefined
+        const total = centerCell === undefined ? 'has the same total as the other pairs' : `adds up to ${reference(centerCell)}`
+        if (centerCell !== undefined) labels[centerCell].push('Zipper center, gives the total for every pair; count twice if it is a Doubler')
+        for (let index = 0; index < Math.floor(rule.cells.length / 2); index++) {
+          const left = rule.cells[index], right = rule.cells[rule.cells.length - index - 1]
+          labels[left].push(`Zipper pair with ${reference(right)}, ${total}; count any Doubler digit twice`)
+          labels[right].push(`Zipper pair with ${reference(left)}, ${total}; count any Doubler digit twice`)
+        }
+        break
+      }
       case 'between': {
         const ends = [rule.cells[0], rule.cells[rule.cells.length - 1]]
         const number = rules.slice(0, index + 1).filter(rule => rule.type === 'between').length

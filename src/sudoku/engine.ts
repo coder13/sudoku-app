@@ -48,6 +48,7 @@ export type VariantRule =
   | { type: 'inside-grid'; rows: readonly (readonly number[])[] }
   | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean; allowRepeats?: true }
   | { type: 'doublers' }
+  | { type: 'zipper'; cells: readonly number[] }
   | { type: 'killer-nonogram'; rows: readonly (readonly number[])[]; columns: readonly (readonly number[])[]; cellValues: string; shadedCells: readonly number[] }
   | { type: 'alternative-cages'; cages: readonly { cells: readonly number[]; sums: readonly [number, number] }[] }
   | { type: 'magic-square'; cells: readonly number[] }

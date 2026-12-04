@@ -238,6 +238,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         })) }
         case 'non-consecutive': return { ...rule, ...(rule.except && { except: rule.except.map(([a, b]) => [cell(a), cell(b)] as const) }) }
         case 'entropic': case 'modular': case 'whispers': case 'same-parity-line': case 'parity-line': return { ...rule, cells: rule.cells.map(cell) }
+        case 'zipper': return { ...rule, cells: rule.cells.map(cell) }
         case 'palindrome': case 'region-sum': return { ...rule, cells: rule.cells.map(cell),
           ...(rule.segments && { segments: rule.segments.map(path => path.map(cell)) }) }
         case 'renban': return { ...rule, cells: rule.cells.map(cell),

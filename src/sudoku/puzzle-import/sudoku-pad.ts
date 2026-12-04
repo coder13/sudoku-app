@@ -48,6 +48,10 @@ export function fromSudokuPad(code: string): ImportResult {
       if (digital) return digital
     }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
+      record(data.metadata) && data.metadata.title === 'Zipper Zipper') {
+      return readSizedRuleSudokuPad(data)
+    }
+    if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
       record(data.metadata) && typeof data.metadata.rules === 'string' &&
       (/\bDouble Arrows:/i.test(data.metadata.rules) ||
         /A digit in a circle indicates exactly how many circles contain that digit\./i.test(data.metadata.rules))) {

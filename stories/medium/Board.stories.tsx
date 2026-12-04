@@ -35,6 +35,7 @@ import coachEntropy from '../../tests/fixtures/entropic-coach.json'
 import coachLittleKillerBetween from '../../tests/fixtures/little-killer-between-GJBz.json'
 import zipperRegionSum from '../../tests/fixtures/zipper-region-sum.json'
 import doubledCluesCode from '../../tests/fixtures/sudokupad-double-clues.ctc?raw'
+import zipperZipperCode from '../../tests/fixtures/sudokupad-zipper-zipper.scl?raw'
 import xSumTwinsWhiteDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-white-dots.scl?raw'
 import xSumTwinsBlackDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-black.scl?raw'
 import countingCirclesCode from '../../tests/fixtures/sudokupad-clockwork-counting-circles.scl?raw'
@@ -581,6 +582,22 @@ function ZipperRegionSumBoard({ finished = false }: { finished?: boolean }) {
 
 export const ZipperRegionSumUnfinished: Story = { render: () => <ZipperRegionSumBoard /> }
 export const ZipperRegionSumFinished: Story = { render: () => <ZipperRegionSumBoard finished /> }
+
+function WeightedZipperBoard({ finished = false }: { finished?: boolean }) {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    void detectPuzzle(zipperZipperCode.trim()).then(setPuzzle)
+  }, [])
+  if (!puzzle?.variant || !puzzle.authoredSolution) return <p>Loading the published Zipper Zipper puzzle…</p>
+  return <div>
+    <p>Mirrored pairs have the same total as the center. A Doubler digit counts twice.</p>
+    <BoardExample variantPuzzle={puzzle.variant.puzzle} givens={puzzle.givens}
+      values={finished ? puzzle.authoredSolution : puzzle.givens} showGuides />
+  </div>
+}
+
+export const WeightedZipperUnfinished: Story = { render: () => <WeightedZipperBoard /> }
+export const WeightedZipperFinished: Story = { render: () => <WeightedZipperBoard finished /> }
 
 const coachCrustEdgeCount = coachCrust.find(source => source.id === '9Z8C')!
 function CoachCrustBoard({ finished = false }: { finished?: boolean }) {

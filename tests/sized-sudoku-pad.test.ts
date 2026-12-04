@@ -946,12 +946,30 @@ test('compact SudokuPad retains empty cells, escaped metadata, and drawing layer
   ]) assert.throws(() => decodeSudokuPadEnvelope('scl' + lzString.compressToBase64(malformed)), /does not contain a supported puzzle export/)
 })
 
-test('published Zipper Zipper accepts repeated matching metadata but rejects its unmodeled Doubler rule', async () => {
+test('published Zipper Zipper imports weighted Zipper lines and inferred Doublers', async () => {
   const decoded = decodeSudokuPadEnvelope(zipperZipperCode) as { metadata: Record<string, string> }
   assert.equal(decoded.metadata.title, 'Zipper Zipper')
   assert.equal(decoded.metadata.author, 'Antiknight')
   assert.equal(decoded.metadata.solution, '495217638671834925283695174716529483829463751534781296948376512357142869162958347')
-  await assert.rejects(detectPuzzle(zipperZipperCode), /authored rules this importer cannot verify/)
+  const imported = await detectPuzzle(zipperZipperCode)
+  assert.equal(imported.title, 'Zipper Zipper')
+  assert.equal(imported.authoredSolution, decoded.metadata.solution)
+  assert.equal(imported.authoredSolutionOnly, true)
+  assert.equal(imported.variant?.puzzle.rules?.filter(rule => rule.type === 'zipper').length, 11)
+  assert.equal(imported.variant?.puzzle.rules?.some(rule => rule.type === 'doublers'), true)
+  assert.equal(imported.variant?.author, 'Antiknight')
+  assert.equal(imported.variant?.puzzle.rules?.some(rule => rule.type === 'kropki' && rule.consecutive?.pairs?.length === 1), true)
+  const game = makeGame('zipper-zipper', 'Zipper Zipper', imported.givens, 'imported')
+  game.variant = { ...imported.variant!, solution: imported.authoredSolution! }
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.equal(shared.variant?.author, 'Antiknight')
+
+  const source = decodeSudokuPadEnvelope(zipperZipperCode) as { metadata: Record<string, string>; lines: Record<string, unknown>[] }
+  const changedRule = { ...source, metadata: { ...source.metadata,
+    rules: source.metadata.rules.replace("Doublers aren't necessarily on Zipper lines.", 'Doublers are always on Zipper lines.') } }
+  await assert.rejects(detectPuzzle(encode(changedRule)), /authored rules this importer cannot verify/)
+  const changedLine = { ...source, lines: [{ ...source.lines[0], thickness: 9 }, ...source.lines.slice(1)] }
+  await assert.rejects(detectPuzzle(encode(changedLine)), /matching center markers/)
 })
 
 test('sized SudokuPad uses midpoint overlays for positive Kropki dots', async () => {

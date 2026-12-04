@@ -25,7 +25,7 @@ export type SharedPuzzleDefinition = {
   sizedFog?: FogDefinition
   sizedAuthor?: string
   algebraic?: { rules: readonly AlgebraicCage[] } | { sudokuPad: string }
-  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
+  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog' | 'author'>
   whispersGuide?: true
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
@@ -92,7 +92,7 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
   } : baseProgress
   return {
     version: 1, title: game.title, givens: game.givens, grid: game.grid,
-    variant: variant && { id: variant.id, puzzle: { ...variant.puzzle, givens: game.givens }, ...(variant.fog && { fog: variant.fog }) },
+    variant: variant && { id: variant.id, puzzle: { ...variant.puzzle, givens: game.givens }, ...(variant.fog && { fog: variant.fog }), ...(variant.author && { author: variant.author }) },
     collection,
     ...(game.whispersGuide && { whispersGuide: true }),
     ...(game.givenCellColors && { givenCellColors: game.givenCellColors }),
@@ -221,7 +221,8 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     (progress !== undefined && !validSharedProgress(progress, givens, grid,
       Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')), variant,
       Boolean(sizedFog))) ||
-    (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog']) || !isPuzzleVariantId(variant.id) ||
+    (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog', 'author']) || !isPuzzleVariantId(variant.id) ||
+      variant.author !== undefined && (typeof variant.author !== 'string' || !variant.author.length || variant.author.length > 72) ||
       !isPlayablePuzzle(variant.id, variant.puzzle, variant.fog) || variant.puzzle.givens !== givens)) ||
     (whispersGuide !== undefined && (whispersGuide !== true || variant?.id !== 'whispers' || !whispersLinkCounts(variant.puzzle))) ||
     (givenCellColors !== undefined && (variant?.fog !== undefined ||

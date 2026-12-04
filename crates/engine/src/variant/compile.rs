@@ -61,6 +61,7 @@ impl VariantPuzzle {
             search_degree: [0; CELLS],
             cages: Vec::new(),
             doubler_houses: Vec::new(),
+            zippers: Vec::new(),
             cage_house_sums: OnceLock::new(),
             rule_proofs: OnceLock::new(),
             allowed_digits: [DIGITS; CELLS],
@@ -160,6 +161,12 @@ impl VariantPuzzle {
                     if doublers_rule.replace(index).is_some() {
                         return Err(VariantDefinitionError::InvalidRule(index));
                     }
+                }
+                PuzzleRule::Zipper { cells } => {
+                    if cells.len() < 3 || cells.len() > CELLS || cell_mask(cells).is_none() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    compiled.zippers.push(cells.clone());
                 }
                 PuzzleRule::KillerNonogram {
                     rows,

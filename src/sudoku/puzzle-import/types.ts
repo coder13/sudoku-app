@@ -17,7 +17,7 @@ export type ImportResult = {
   deconstruction?: { code: string }
   futoshiki?: FutoshikiEntry
   calcudoku?: CalcudokuEntry
-  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
+  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog' | 'author'>
   grid?: SizedGrid
   sizedRules?: SizedRuleGame['rules']
   sizedFog?: FogDefinition

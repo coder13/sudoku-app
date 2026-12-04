@@ -48,6 +48,7 @@ impl CompiledVariant {
                 } else {
                     [3; CELLS]
                 },
+                invalid: false,
             }
         } else if let Ok(base) = self.prepare(&position.board, &eliminations) {
             base

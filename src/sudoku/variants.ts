@@ -214,7 +214,7 @@ export function variantHouseFillCells(rule: VariantRule): readonly number[] {
 export type VariantId = keyof typeof VARIANTS
 export type PlayableVariant = Exclude<VariantId, 'classic'>
 export type PuzzleVariantId = keyof typeof PUZZLE_VARIANTS | 'mixed'
-export type VariantGame = { id: Exclude<PuzzleVariantId, 'classic'>; puzzle: VariantPuzzle; solution: string; fog?: FogDefinition }
+export type VariantGame = { id: Exclude<PuzzleVariantId, 'classic'>; puzzle: VariantPuzzle; solution: string; fog?: FogDefinition; author?: string }
 
 /** Variant rules that automatic solving tools can include. Empty selections use classic Sudoku rules. */
 export const VARIANT_TOOL_OPTIONS = [
@@ -735,6 +735,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
   doublers: ['type'],
+  zipper: ['type', 'cells'],
   'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
@@ -965,6 +966,7 @@ function isPlayableRule(rule: VariantRule): boolean {
       (cage.showSum === undefined || typeof cage.showSum === 'boolean') && validIgnoredCells(cage.ignoredCells, cage.cells) &&
       cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
     case 'doublers': return true
+    case 'zipper': return validCells(rule.cells, 3)
     case 'killer-nonogram': return validKillerNonogramRule(rule)
     case 'alternative-cages': {
       if (!Array.isArray(rule.cages) || !rule.cages.length) return false
@@ -1102,6 +1104,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   diagonal: VARIANTS.diagonal.name,
   'killer-cages': VARIANTS['killer-cages'].name,
   doublers: 'Doublers',
+  zipper: 'Zipper Lines',
   'killer-nonogram': 'Killer Nonogram',
   'anti-knight': VARIANTS['anti-knight'].name,
   thermometer: VARIANTS.thermometer.name,
@@ -1431,7 +1434,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         descriptions.push('Digits joined by a red dot cannot be consecutive.')
         break
       case 'doublers':
-        descriptions.push('There is one Doubler in each row, column, and box. The nine Doubler cells contain the digits 1–9 once each. A digit in a Doubler cell counts twice toward its Killer cage total.')
+        descriptions.push('There is one Doubler in each row, column, and box. The nine Doubler cells contain the digits 1–9 once each. A Doubler digit counts twice in Killer cage totals and Zipper Line pairs.')
+        break
+      case 'zipper':
+        descriptions.push(rule.cells.length % 2
+          ? 'Digits the same distance from the center add to the center digit. Count a Doubler digit twice on this line.'
+          : 'Digits the same distance from the center have the same total as the two middle digits. Count a Doubler digit twice on this line.')
         break
       default:
         if (isVariantId(rule.type)) descriptions.push(VARIANTS[rule.type].rule)
@@ -1485,7 +1493,8 @@ export function hasPrintedKropki(rules: VariantPuzzle['rules']) {
 
 export function validVariantSave(variant: unknown, givens: string): variant is VariantGame {
   if (!variant || typeof variant !== 'object') return false
-  const { id, puzzle, solution, fog } = variant as VariantGame
+  const { id, puzzle, solution, fog, author } = variant as VariantGame
   return isPlayablePuzzle(id, puzzle, fog) && puzzle.givens === givens && typeof solution === 'string' &&
-    /^[1-9]{81}$/.test(solution) && [...givens].every((digit, cell) => digit === '0' || digit === solution[cell])
+    /^[1-9]{81}$/.test(solution) && [...givens].every((digit, cell) => digit === '0' || digit === solution[cell]) &&
+    (author === undefined || typeof author === 'string' && author.length > 0 && author.length <= 72)
 }

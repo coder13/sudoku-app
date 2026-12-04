@@ -57,11 +57,14 @@ export function readNativeLink(url: URL, ownOrigin: string | undefined): NativeI
   }
   if (url.hash.startsWith('#variant=')) {
     const shared = parseJSON(new URLSearchParams(url.hash.slice(1)).get('variant') ?? '', format)
-    if (!record(shared) || Object.keys(shared).some(key => !['id', 'puzzle', 'fog'].includes(key)) ||
-      !isPuzzleVariantId(shared.id) || shared.id === 'classic' || !isPlayablePuzzle(shared.id, shared.puzzle, shared.fog)) {
+    if (!record(shared) || Object.keys(shared).some(key => !['id', 'puzzle', 'fog', 'author'].includes(key)) ||
+      !isPuzzleVariantId(shared.id) || shared.id === 'classic' ||
+      shared.author !== undefined && (typeof shared.author !== 'string' || !shared.author.length || shared.author.length > 72) ||
+      !isPlayablePuzzle(shared.id, shared.puzzle, shared.fog)) {
       throw new Error('This link is missing a valid Sudoku variant.')
     }
-    const variant: NonNullable<ImportResult['variant']> = { id: shared.id, puzzle: shared.puzzle, ...(isFogDefinition(shared.fog) && { fog: shared.fog }) }
+    const variant: NonNullable<ImportResult['variant']> = { id: shared.id, puzzle: shared.puzzle,
+      ...(isFogDefinition(shared.fog) && { fog: shared.fog }), ...(typeof shared.author === 'string' && { author: shared.author }) }
     return { givens: variant.puzzle.givens, format, variant }
   }
   if (url.hash.startsWith('#puzzle=')) return { givens: parsePuzzle(url.href), format }

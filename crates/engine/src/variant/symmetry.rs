@@ -214,6 +214,7 @@ impl SquareTransform {
         use PuzzleRule::*;
         match rule {
             Doublers {} => {}
+            Zipper { cells } => self.path(cells),
             Diagonal { diagonal } => {
                 let end = match diagonal {
                     super::Diagonal::Main => 0,
