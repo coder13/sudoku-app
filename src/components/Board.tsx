@@ -454,6 +454,10 @@ export function Board(props: BoardProps) {
         const corner = Math.min(...cells)
         if (!clipCells || clipCells.has(corner)) totals.set(corner, sum)
       }
+      if (rule.type === 'algebraic-cage') {
+        const corner = Math.min(...rule.cells)
+        if (!clipCells || clipCells.has(corner)) totals.set(corner, rule.label)
+      }
       if (rule.type === 'alternative-cages') for (const { cells, sums } of rule.cages) {
         const corner = Math.min(...cells)
         if (!clipCells || clipCells.has(corner)) totals.set(corner, sums.join('/'))

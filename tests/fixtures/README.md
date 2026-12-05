@@ -1,5 +1,7 @@
 # Mixed-rule app fixtures
 
+sudokupad-domino-effect.scl preserves Fenners's published [The Domino Effect](https://sudokupad.app/bfpzhs4003). The 8 × 8 puzzle combines Anti-King, Anti-Knight, three white Kropki dots, and four non-repeating Killer cages that use the same unknown value X. The import keeps the printed algebraic cage labels and all feasible X values until the digits resolve them. Tests check the authored solution, saving and sharing, and the published link.
+
 These fixtures test the complete imported puzzle definition. They include authored combination puzzles and a published Quadruple puzzle, with known completions and source-format inputs. They are not a difficulty corpus or a claim of support for every Sudoku Coach rule.
 
 `sudokupad-roll.scl` preserves the Roll Sudoku export linked from [Eevee's variant reference](https://eev.ee/fyi/variant-sudoku/), published on SudokuPad by clover!. Its 12 × 9 canvas contains two classic grids beginning at rows 1 and 4, so six rows share one set of physical cells. This is the source fixture for issue #611.

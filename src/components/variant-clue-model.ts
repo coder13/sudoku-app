@@ -1,4 +1,4 @@
-import type { SizedConstraintRule, VariantRule } from '../sudoku/engine'
+import type { SizedDisplayRule, VariantRule } from '../sudoku/engine'
 import { disjointGroupRuleIndices, isQuadrupleRule } from '../sudoku/variants'
 import { coloredLineOverlapLanes, lineSkipsCells, sharedPalindromeEdges, sharedRegionSumEnds } from '../sudoku/line-geometry'
 import { cloneLayout } from '../sudoku/clone'
@@ -14,7 +14,7 @@ export type VariantClueDrawingItem = {
 export const pairKey = (a: number, b: number, size = 9) => Math.min(a, b) * size ** 2 + Math.max(a, b)
 
 /** Merge every Kropki relation on an edge into a bit mask. */
-export function kropkiDots(rules: readonly (VariantRule | SizedConstraintRule)[], size = 9) {
+export function kropkiDots(rules: readonly (VariantRule | SizedDisplayRule)[], size = 9) {
   const dots = new Map<number, number>()
   for (const rule of rules) {
     if (rule.type === 'labeled-dots') {

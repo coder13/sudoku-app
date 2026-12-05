@@ -15,6 +15,7 @@ import { validRowEquation } from './row-equation.ts'
 import { FRACTIONAL_REGIONS_DESCRIPTION, validFractionalRegions } from './fractional-regions.ts'
 import type { VariantRuleSection } from './variants.ts'
 import { isFogDefinition, type FogDefinition } from './fog.ts'
+import { algebraicLabel, parseAlgebraicTotal } from './algebraic-cages.ts'
 
 export type SizedRuleDefinition = { grid: SizedGrid; givens: string; rules: readonly SizedConstraintRule[]; author?: string; fog?: FogDefinition; authoredSolution?: string; authoredSolutionOnly?: true }
 export type SizedRuleGame = Pick<SizedRuleDefinition, 'rules' | 'author' | 'fog'> & { solution: string }
@@ -51,6 +52,12 @@ function validKropkiMarks(value: unknown, size: number): value is MarkedPairs {
 }
 
 export function isSizedRuleList(value: unknown, grid: SizedGrid): value is SizedRuleDefinition['rules'] {
+  return isSizedRuleListWithDisplayRules(value, grid, false)
+}
+
+function isSizedRuleListWithDisplayRules(
+  value: unknown, grid: SizedGrid, displayOnly: boolean,
+): value is SizedRuleDefinition['rules'] {
   const { size } = grid
   if (!Array.isArray(value) || value.length > 128) return false
   const occupiedCages = new Set<number>()
@@ -58,6 +65,9 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
     if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false
     if (rule.type === 'all-arrows-given') return Object.keys(rule).length === 1 && size === 6 && gridValueOffset(grid) === 0
     if (rule.type === 'constraint-alternatives') {
+      const hasAlgebraicDisplayCage = Array.isArray(rule.displayRules) && rule.displayRules.some((item: unknown) =>
+        !!item && typeof item === 'object' && !Array.isArray(item) && (item as { type?: unknown }).type === 'algebraic-cage')
+      if (hasAlgebraicDisplayCage !== (rule.family === 'shared-algebraic-killer-total')) return false
       return Object.keys(rule).every(key => ['type', 'family', 'choices', 'choiceLabels', 'displayRules'].includes(key)) &&
         typeof rule.family === 'string' && /^[a-z][a-z0-9-]{0,31}$/i.test(rule.family) &&
         Array.isArray(rule.choices) && rule.choices.length >= 1 && rule.choices.length <= 64 &&
@@ -65,10 +75,26 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
           rule.choiceLabels.every((label: unknown) => typeof label === 'string' && !!label.trim() && label.length <= 96)) &&
         rule.choices.every((choice: unknown) => Array.isArray(choice) && choice.length > 0 && choice.length <= 128 &&
           choice.every((item: unknown) => !!item && typeof item === 'object' && !Array.isArray(item) &&
-            (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleList(choice, grid)) &&
+            (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleListWithDisplayRules(choice, grid, false)) &&
         (rule.displayRules === undefined || Array.isArray(rule.displayRules) && rule.displayRules.length > 0 &&
           rule.displayRules.every((item: unknown) => !!item && typeof item === 'object' && !Array.isArray(item) &&
-            (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleList(rule.displayRules, grid))
+            (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleListWithDisplayRules(rule.displayRules, grid, true))
+    }
+    if (rule.type === 'algebraic-cage') {
+      const total = rule.total
+      const label = typeof rule.label === 'string' ? rule.label : ''
+      const parsed = parseAlgebraicTotal(label)
+      if (!displayOnly || Object.keys(rule).length !== 4 ||
+        Object.keys(rule).some(key => !['type', 'cells', 'total', 'label'].includes(key)) ||
+        !Array.isArray(rule.cells) || rule.cells.length < 1 || rule.cells.length > size ||
+        rule.cells.some((cell: number) => !Number.isInteger(cell) || cell < 0 || cell >= size ** 2 || occupiedCages.has(cell)) ||
+        new Set(rule.cells).size !== rule.cells.length || !parsed || algebraicLabel(parsed) !== label ||
+        !total || typeof total !== 'object' || Array.isArray(total) ||
+        parsed.type === 'fixed' && (Object.keys(total).length !== 2 || total.type !== 'fixed' || total.value !== parsed.value) ||
+        parsed.type === 'variable' && (Object.keys(total).length !== 3 || total.type !== 'variable' ||
+          total.name !== parsed.name || total.offset !== parsed.offset)) return false
+      rule.cells.forEach((cell: number) => occupiedCages.add(cell))
+      return true
     }
     if (rule.type === 'source-note') return Object.keys(rule).length === 3 && size === 9 &&
       typeof rule.title === 'string' && !!rule.title.trim() && rule.title.length <= 72 &&
@@ -688,6 +714,12 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
       clues.add('Each Little Killer clue shows the sum of the digits along its arrow. All question marks show the same total.')
     else if (rule.type === 'constraint-alternatives' && rule.family === 'counting-circles')
       clues.add('A digit in a circle indicates exactly how many circles contain that digit.')
+    else if (rule.type === 'constraint-alternatives' && rule.family === 'shared-algebraic-killer-total') {
+      const cage = rule.displayRules?.find(item => item.type === 'algebraic-cage')
+      const variable = cage?.type === 'algebraic-cage' && cage.total.type === 'variable' ? cage.total.name : 'X'
+      clues.add('Each Killer cage label shows a total based on the same positive integer ' + variable +
+        '. Solve for ' + variable + '. Digits in each cage cannot repeat.')
+    }
     else if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
     else if (rule.type === 'extra-house') clues.add(`Place each digit from 1 to ${grid.size} once in each marked extra region.`)
     else if (rule.type === 'killer-cages') clues.add(rule.allowRepeats
@@ -811,7 +843,8 @@ export function sizedRuleSections(grid: SizedGrid, rules: SizedRuleGame['rules']
     const title = rule.type === 'source-note' ? rule.title : rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows'
       ? 'Quadruple Arrows' : rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total'
       ? 'Little Killer' : rule.type === 'constraint-alternatives' && rule.family === 'counting-circles'
-        ? 'Counting Circles' : sizedRuleTitle(rule.type)
+        ? 'Counting Circles' : rule.type === 'constraint-alternatives' && rule.family === 'shared-algebraic-killer-total'
+          ? 'Algebraic Killer Cages' : sizedRuleTitle(rule.type)
     const descriptions = sizedRuleDescriptions(grid, [rule]).slice(1)
     if (!descriptions.length) descriptions.push(`Follow the marked ${title.toLowerCase()} clues.`)
     const id = rule.type

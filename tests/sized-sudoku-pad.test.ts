@@ -8,7 +8,7 @@ import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharin
 import { readGame } from '../src/sudoku/storage.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { readSizedRuleSudokuPad, readSudokuPadXSumDots } from '../src/sudoku/sized-rule-sudoku-pad.ts'
-import { restoreSizedRuleGame, sizedRuleDescriptions, sizedRuleSections } from '../src/sudoku/sized-rule-game.ts'
+import { isSizedRuleList, restoreSizedRuleGame, sizedRuleDescriptions, sizedRuleSections } from '../src/sudoku/sized-rule-game.ts'
 import { fogRevealPlacements, revealedFogCells } from '../src/sudoku/fog.ts'
 import { readClassicSudokuPad } from '../src/sudoku/puzzle-import/sudoku-pad-classic.ts'
 import { MemoryStorage } from './helpers/memory-storage.ts'
@@ -80,10 +80,82 @@ const warmUpCode = readFileSync(new URL('./fixtures/sudokupad-4x4-warm-up.scl', 
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
 const sixtyFourCode = readFileSync(new URL('./fixtures/sudokupad-sixty-four.scl', import.meta.url), 'utf8').trim()
 const zipperZipperCode = readFileSync(new URL('./fixtures/sudokupad-zipper-zipper.scl', import.meta.url), 'utf8').trim()
+const dominoEffectCode = readFileSync(new URL('./fixtures/sudokupad-domino-effect.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
 const entropyLineExamples = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-entropy-lines.json', import.meta.url), 'utf8')) as {
   examples: { id: string; title: string; code: string }[]
 }
+
+test('imports and shares The Domino Effect with its shared algebraic Killer total', async ({ mock }) => {
+  const imported = await detectPuzzle(dominoEffectCode)
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'The Domino Effect')
+  assert.equal(imported.sizedAuthor, 'Fenners')
+  assert.deepEqual(imported.grid, { size: 8, boxRows: 2, boxColumns: 4 })
+  assert.equal(imported.givens, '0000000000010000000000000000000000000000000000000000000000000000')
+  assert.equal(imported.authoredSolution, '6432571875814623126738548345217657186432462375813854126721768345')
+  assert.equal(imported.authoredSolutionOnly, true)
+  assert.deepEqual(imported.sizedRules?.filter(rule => rule.type === 'anti-king' || rule.type === 'anti-knight'), [
+    { type: 'anti-king' }, { type: 'anti-knight' },
+  ])
+  assert.deepEqual(imported.sizedRules?.find(rule => rule.type === 'kropki'), {
+    type: 'kropki', consecutive: { pairs: [[6, 14], [53, 61], [1, 2]] },
+  })
+
+  const alternatives = imported.sizedRules?.find(rule =>
+    rule.type === 'constraint-alternatives' && rule.family === 'shared-algebraic-killer-total')
+  assert.ok(alternatives?.type === 'constraint-alternatives')
+  assert.equal(alternatives.choices.length, 13)
+  assert.deepEqual(alternatives.choiceLabels, Array.from({ length: 13 }, (_, index) => 'X = ' + (index + 6)))
+  assert.deepEqual(alternatives.displayRules?.map(rule => rule.type === 'algebraic-cage' ? [rule.cells, rule.label] : null), [
+    [[8, 9, 10], 'X+2'], [[27, 35, 36], 'X+1'], [[54, 55, 63], 'X'], [[33, 41, 49], 'X+3'],
+  ])
+  assert.deepEqual(alternatives.choices.map(branch => {
+    const cages = branch.find(rule => rule.type === 'killer-cages')
+    return cages?.type === 'killer-cages' ? cages.cages.map(cage => cage.sum) : []
+  }), Array.from({ length: 13 }, (_, index) => {
+    const value = index + 6
+    return [value + 2, value + 1, value, value + 3]
+  }))
+  assert.equal(isSizedRuleList(alternatives.displayRules, imported.grid!), false,
+    'algebraic cages are display clues, not playable rules')
+  assert.equal(isSizedRuleList([{
+    ...alternatives,
+    choices: [alternatives.displayRules!],
+  }], imported.grid!), false, 'algebraic cages cannot appear in alternative branches')
+
+  const solutionDigits = [...imported.authoredSolution!].map(Number)
+  const matchingTotals = alternatives.choices.flatMap((branch, index) => {
+    const cages = branch.find(rule => rule.type === 'killer-cages')
+    return cages?.type === 'killer-cages' && cages.cages.every(cage =>
+      cage.cells.reduce((sum, cell) => sum + solutionDigits[cell], 0) === cage.sum) ? [alternatives.choiceLabels?.[index]] : []
+  })
+  assert.deepEqual(matchingTotals, ['X = 18'])
+  assert.ok(restoreSizedRuleGame({
+    rules: imported.sizedRules!, solution: imported.authoredSolution!, author: imported.sizedAuthor,
+  }, imported.grid!, imported.givens), 'the published solution satisfies one shared total')
+  assert.ok(sizedRuleDescriptions(imported.grid!, imported.sizedRules!).some(description =>
+    description.includes('same positive integer X')))
+  assert.equal(sizedRuleSections(imported.grid!, imported.sizedRules!).find(section =>
+    section.id === 'constraint-alternatives')?.title, 'Algebraic Killer Cages')
+
+  const game = makeGame('domino-effect', imported.title!, imported.givens, 'imported', Date.now(), imported.grid!)
+  game.sized = { rules: imported.sizedRules!, solution: imported.authoredSolution!, author: imported.sizedAuthor }
+  const saved = readGame(game.id, JSON.stringify(game))
+  assert.ok(saved)
+  assert.deepEqual(saved.sized, game.sized)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/bfpzhs4003')
+    return Response.json({ code: dominoEffectCode })
+  })
+  const linked = await detectPuzzle('https://sudokupad.app/bfpzhs4003')
+  assert.equal(linked.title, imported.title)
+  assert.deepEqual(linked.sizedRules, imported.sizedRules)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
 
 test('sized SudokuPad definitions retain cage order, labels, offsets, and authored metadata', () => {
   const code = encode(input)

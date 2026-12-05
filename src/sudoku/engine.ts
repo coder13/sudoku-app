@@ -236,6 +236,8 @@ export type SizedVariantPosition = SizedClassicPosition & {
   }[]
 }
 
+export type SizedAlgebraicCageRule = SizedVariantPosition['rules'][number]
+
 export type SixGrid = Extract<import('./grid.ts').RectangularGrid, { size: 6 }>
 export type SizedDifferenceRule = { type: 'difference'; cells: readonly [number, number]; difference: number }
 export type SizedLabeledDotsRule = {
@@ -254,7 +256,7 @@ export type SizedConstraintAlternativesRule = {
   family: string
   choices: readonly (readonly SizedConstraintRule[])[]
   choiceLabels?: readonly string[]
-  displayRules?: readonly SizedConstraintRule[]
+  displayRules?: readonly SizedDisplayRule[]
 }
 export type SizedSumModuloRule = { type: 'sum-modulo'; cells: readonly number[]; modulus: number; remainder: number }
 export type SizedOutsideTextRule = {
@@ -289,6 +291,7 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'all-arrows-given' }
   | { type: 'crust'; clues: readonly { direction: 'north' | 'east' | 'south' | 'west'; cells: readonly number[]; sum: number; crossed?: number }[]; sharedRegion?: readonly [number, number]; fixedEdges?: readonly (readonly [number, number])[] }
   | ChaosConstructionRule
+export type SizedDisplayRule = SizedConstraintRule | SizedAlgebraicCageRule
 export type SizedConstraintPosition = SizedClassicPosition & { zeroBased?: true; rules: readonly SizedConstraintRule[] }
 type SizedConstraintRequest = { type: 'sized-variant'; position: SizedConstraintPosition } & (
   | { operation: 'analyze' | 'solve' | 'solve-unique' | 'candidates' }
