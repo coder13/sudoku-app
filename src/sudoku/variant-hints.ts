@@ -322,6 +322,9 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'arrow':
       return { description: `The ${rule.cells.length === 1 ? 'digit on the arrow equals' : 'digits on the arrow add to'} the digit in ${at(rule.circle)}.`,
         reason: 'With the current candidates, no matching sum uses a crossed-out digit in its marked cell.' }
+    case 'double-arrow':
+      return { description: 'The digits along the Double Arrow line add up to the digits in both end circles.',
+        reason: 'A crossed-out digit leaves no assignment with matching sums for the line and its two end circles.' }
     case 'average-arrow':
       return { description: `The average of the digits on the arrow equals the digit in ${at(rule.circle)}.`,
         reason: 'A crossed-out candidate fits no shaft sum equal to the circle digit multiplied by the shaft length.' }

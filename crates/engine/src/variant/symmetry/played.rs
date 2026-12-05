@@ -111,6 +111,10 @@ fn normalize_sum_paths(rules: &mut [PuzzleRule]) {
             PuzzleRule::Arrow { cells, .. }
             | PuzzleRule::AverageArrow { cells, .. }
             | PuzzleRule::ProductArrow { cells, .. } => cells.sort_unstable(),
+            PuzzleRule::DoubleArrow { ends, cells } if ends[0] > ends[1] => {
+                ends.swap(0, 1);
+                cells.reverse();
+            }
             PuzzleRule::RegionSum { cells, .. } if cells.first() > cells.last() => cells.reverse(),
             PuzzleRule::LittleKiller {
                 cells, direction, ..

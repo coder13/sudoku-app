@@ -378,6 +378,7 @@ impl VariantPuzzle {
                         )?);
                 }
                 PuzzleRule::Arrow { .. }
+                | PuzzleRule::DoubleArrow { .. }
                 | PuzzleRule::AverageArrow { .. }
                 | PuzzleRule::ProductArrow { .. }
                 | PuzzleRule::PillArrow { .. }

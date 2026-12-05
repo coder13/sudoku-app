@@ -928,6 +928,10 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           return <ThermometerClue key={index} cells={rule.cells} bulbless />
         case 'arrow':
           return <ArrowClue key={index} {...rule} marker={marker} />
+        case 'double-arrow': {
+          const cells = [rule.ends[0], ...rule.cells, rule.ends[1]]
+          return <g key={index} data-double-arrow><EndpointLineClue cells={cells} /><EndpointLineClue cells={cells} endpoints /></g>
+        }
         case 'average-arrow':
           return <ArrowClue key={index} {...rule} marker={marker} average />
         case 'product-arrow':

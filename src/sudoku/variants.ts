@@ -747,6 +747,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   palindrome: ['type', 'cells', 'segments'],
   renban: ['type', 'cells', 'segments', 'ignoredCells'],
   arrow: ['type', 'circle', 'cells'],
+  'double-arrow': ['type', 'ends', 'cells'],
   'average-arrow': ['type', 'circle', 'cells'],
   'product-arrow': ['type', 'circle', 'cells'],
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
@@ -964,6 +965,9 @@ function isPlayableRule(rule: VariantRule): boolean {
         path.every(cell => Number.isInteger(cell) && rule.cells.includes(cell))) &&
       new Set(rule.segments.flat()).size === rule.cells.length)
     case 'arrow': case 'average-arrow': case 'product-arrow': return validCells([rule.circle, ...(Array.isArray(rule.cells) ? rule.cells : [])], 2)
+    case 'double-arrow': return Object.keys(rule).every(key => ['type', 'ends', 'cells'].includes(key)) &&
+      Array.isArray(rule.ends) && rule.ends.length === 2 && Array.isArray(rule.cells) &&
+      rule.cells.length >= 1 && rule.cells.length <= 18 && validCells([...rule.ends, ...rule.cells], 3)
     case 'pill-arrow': {
       if (!Object.keys(rule).every(key => ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'].includes(key)) ||
         !Array.isArray(rule.pill) || ![2, 3].includes(rule.pill.length) || !Array.isArray(rule.cells) ||
@@ -1164,6 +1168,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'fast-thermometer': PUZZLE_VARIANTS['fast-thermometer'].name,
   'bulbless-thermometer': PUZZLE_VARIANTS['bulbless-thermometer'].name,
   arrow: VARIANTS.arrow.name,
+  'double-arrow': 'Double Arrow',
   'average-arrow': PUZZLE_VARIANTS['average-arrow'].name,
   'product-arrow': PUZZLE_VARIANTS['product-arrow'].name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
@@ -1243,6 +1248,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'x-sum':
         descriptions.push(VARIANTS['x-sum'].rule, outsideClueLabel(rule))
+        break
+      case 'double-arrow':
+        descriptions.push('The sum along each Double Arrow line equals the sum of its two end circles.')
         break
       case 'skyscrapers':
         descriptions.push(VARIANTS.skyscrapers.rule, outsideClueLabel(rule))

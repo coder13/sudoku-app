@@ -718,6 +718,13 @@ rules! {
         /// Distinct cell indices in path order, excluding the circle.
         cells: Vec<usize>,
     }
+    /// Require the interior path sum to equal the sum of the two end circles.
+    DoubleArrow => "double-arrow" {
+        /// The two endpoint circle cells.
+        ends: [usize; 2],
+        /// Distinct interior cells, in path order.
+        cells: Vec<usize>,
+    }
     /// Require the path average to equal the digit in its circle.
     AverageArrow => "average-arrow" {
         /// Index of the circle cell.

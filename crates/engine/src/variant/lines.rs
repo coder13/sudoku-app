@@ -654,6 +654,21 @@ impl LineConstraint {
                     VariantTechnique::Arrow,
                 )
             }
+            PuzzleRule::DoubleArrow { ends, cells } => {
+                if !(1..=18).contains(&cells.len()) {
+                    return Err(invalid);
+                }
+                let cells: Vec<_> = ends.iter().copied().chain(cells.iter().copied()).collect();
+                let ranges = vec![0..2, 2..cells.len()];
+                (
+                    cells,
+                    LineKind::EqualSums {
+                        parts: ranges,
+                        distinct_parts: false,
+                    },
+                    VariantTechnique::Arrow,
+                )
+            }
             PuzzleRule::AverageArrow { circle, cells } => {
                 if !(1..=9).contains(&cells.len()) {
                     return Err(invalid);

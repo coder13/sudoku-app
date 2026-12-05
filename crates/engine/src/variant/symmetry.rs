@@ -481,6 +481,11 @@ impl SquareTransform {
                 *circle = self.cell(*circle);
                 self.path(cells);
             }
+            DoubleArrow { ends, cells } => {
+                ends[0] = self.cell(ends[0]);
+                ends[1] = self.cell(ends[1]);
+                self.path(cells);
+            }
             PillArrow { pill, cells, .. } => {
                 self.path(pill);
                 self.path(cells);

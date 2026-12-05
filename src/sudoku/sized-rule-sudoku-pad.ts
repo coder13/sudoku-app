@@ -1072,7 +1072,12 @@ export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[],
       Math.hypot(start[0] - bulb.center[0], start[1] - bulb.center[1]) <= bulb.radius + .035)
     const matchingByColor = nearby.filter(bulb => bulb.color === color)
     const matching = matchingByColor.length ? matchingByColor : nearby
-    if (matching.length !== 1) throw new Error('Each SudokuPad arrow must start in exactly one matching bulb.')
+    const matchingCenters = new Set(matching.map(bulb => `${bulb.center[0]}:${bulb.center[1]}`))
+    if (matching.length === 0 || matchingCenters.size !== 1) {
+      throw new Error('Each SudokuPad arrow must start in exactly one matching bulb.')
+    }
+    // SudokuPad can export two circle overlays at one cell when an Arrow and
+    // a Double Arrow share that circle. Consume one overlay for this Arrow.
     const [bulb] = matching
     const row = shaft[0][0] - bulb.center[0], column = shaft[0][1] - bulb.center[1]
     const length = Math.hypot(row, column)
@@ -1742,7 +1747,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const compactRenban = /^RENBAN - Digits on a purple Renban line must be a set of consecutive, non-repeating digits \(in any order\)\.(?: For example, a length 3 line could have -3-1-2-, but not -1-2-4- or -1-3-1-\.)?$/i
   const isRenban = (clause: string) => renban.test(clause) || compactRenban.test(clause)
   const isThermometer = (clause: string) => thermometer.test(clause) || compactThermometer.test(clause)
-  const kropki = /^(?:Digits separated by a white dot are consecutive\. Digits separated by a black dot have a 1:2 ratio\. Not all dots are given|Digits separated by a small white dot are consecutive\. Digits separated by a black dot are in a 1:2 ratio|Kropki: digits separated by a black dot are in an 1:2 ratio \(i\.e\. one digit is double the other\); digits separated by a white dot are consecutive)\.$/i
+  const kropki = /^(?:Digits separated by a white dot are consecutive\. Digits separated by a black dot have a 1:2 ratio\. Not all dots are given|Digits separated by a small white dot are consecutive\. Digits separated by a black dot are in a 1:2 ratio|Kropki: digits separated by a black dot are in an 1:2 ratio \(i\.e\. one digit is double the other\); digits separated by a white dot are consecutive|Kropki: digits separated by a white dot must be consecutive and digits separated by a black dot must be in 1:2 ratio)\.$/i
   const whiteKropki = /^(?:Kropki pairs: digits separated by a white dot are consecutive\.|Cells separated by a white Kropki Dot are consecutive\. May be read in either order\. Eg: \d+-\d+|A white dot indicates,? that the connected digits are consecutive\. Not all dots are necessarily given\.|White Kropki: Digits separated by a white dot are consecutive\. Not all possible dots are shown\.)$/i
   const blackKropki = /^(?:Cells separated by a black Kropki Dot have a ratio of 1:2\. May be read in either order\. Eg: \d+-\d+|Black dots separate two digits where one is double the other\.|Black Kropki: Digits separated by a black dot indicate one digit is double the other\. Not all possible dots are shown\.)$/i
   const compactKropki = /^PARTIAL KROPKI - A white dot between two cells requires that the value in one cell is exactly 1 greater than the value of the other cell\. - A black dot between two cells requires that the value in one cell is exactly double the value of the other cell\.$/i
@@ -1780,7 +1785,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
   const cornerKropki = /^There are black and white dots in the grid\. For each dot, consider each pair of diagonally opposite digits surrounding that dot\. For black dots, each diagonal pair have a 1:2 ratio, meaning one is exactly double the other\. For white dots, each diagonal pair is consecutive\.$/i
-  const arrow = /^(?:Digits along an arrow sum to the digit in that arrow's circle|Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows\s*:\s*the digits along the arrow must sum to the number in the circled cells|Arrows\s*:\s*digits on an arrow must sum to the digit in the bulb|Arrows\s*:\s*the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows\s*:\s*Digits along an arrow's path sum to the value indicated on said arrow's circled cell|Arrows\s*:\s*Digits along an arrow must sum to the digit in the connected circle|Digits on an arrow sum to the digit in the attached circle\. Digits may repeat on an arrow if allowed by other rules)\.$/i
+  const arrow = /^(?:Digits along an arrow sum to the digit in that arrow's circle|Digits along an arrow sum to the digit in a bulb\. Digits may repeat if allowed by other rules|Standard Arrows: digits along an arrow must sum to the number in its attached circle|Arrows\s*:\s*the digits along the arrow must sum to the number in the circled cells|Arrows\s*:\s*digits on an arrow must sum to the digit in the bulb|Arrows\s*:\s*the digits along each arrow must sum to the digit in the circled cell(?:\. Digits may repeat on arrows)?|Arrows\s*:\s*Digits along an arrow's path sum to the value indicated on said arrow's circled cell|Arrows\s*:\s*Digits along an arrow must sum to the digit in the connected circle|Digits on an arrow sum to the digit in the attached circle\. Digits may repeat on an arrow if allowed by other rules|Arrows: numbers along an arrow sum to the number shown in the circled cell)\.$/i
   const allArrowsGiven = /^Arrows in this puzzle point either up, down, left or right, they never change direction, and all such arrows are given\. That is, you could not draw any more of these straight arrows into the finished puzzle grid \(even those that would overlap other arrows or their circles in any possible way\)\.$/i
   const allArrowsGivenCount = clauses.filter(clause => allArrowsGiven.test(clause)).length
   const authoredAllArrowsGiven = allArrowsGivenCount === 1
@@ -1857,7 +1862,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     productRule = { ...productRule, color: productColor }
     ruleUnderlays = underlays.filter(mark => !fullCellUnderlay(mark, size))
   }
-  const doubleArrow = /^Double Arrows: (?:Digits along a grey line have the same sum as the sum of the two connected circles|the sum of the digits along a line (?:is|are) equal to the sum of the digits in the circles at either end of that line|digits along a line sum to the same total as the sum of the digits in its attached circles)\.?$/i
+  const doubleArrow = /^Double Arrows: (?:Digits along a grey line have the same sum as the sum of the two connected circles|the sum of the digits along a line (?:is|are) equal to the sum of the digits in the circles at either end of that line|digits along a line sum to the same total as the sum of the digits in its attached circles|the sum of the digits along a 'double arrow' line is equal to the sum of the digits in the circled cells at either end of the line)\.?$/i
   const authoredArrows = clauses.some(clause => arrow.test(clause))
   const quadArrowClauseCount = clauses.filter(clause => quadArrow.test(clause)).length
   const differentQuadArrowTotalCount = clauses.filter(clause => differentQuadArrowTotals.test(clause)).length
@@ -2547,4 +2552,98 @@ export function readLinkedDoubleArrowSudokuPad(data: Record<string, unknown>) {
   const title = typeof metadata.title === 'string' ? metadata.title.trim().slice(0, 72) || undefined : undefined
   const sizedAuthor = typeof metadata.author === 'string' ? metadata.author.trim().slice(0, 72) || undefined : undefined
   return { grid, givens, sizedRules: rules, title, sizedAuthor, authoredSolution }
+}
+
+
+/** Read SudokuPad's native fog plus arrow clues as one playable variant. */
+export function readFoggedDoubleArrowSudokuPad(data: Record<string, unknown>): ImportResult | undefined {
+  const metadata = data.metadata
+  if (!record(metadata) || typeof metadata.rules !== 'string') return undefined
+  const fogText = 'The grid is covered in fog. Placing correct digits will clear the fog. No guessing is required.'
+  const lineText = 'All lines belong to either standard arrows or double arrows. Arrows travel only orthogonal and neither branch nor overlap.'
+  const lines = metadata.rules.trim().split(/\r?\n/).map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean)
+  const hasFog = lines.some(line => line.toLowerCase() === fogText.toLowerCase())
+  const hasLineFamily = lines.some(line => line.toLowerCase() === lineText.toLowerCase())
+  if (!hasFog && !hasLineFamily) return undefined
+  if (!hasFog || !hasLineFamily || !lines.some(line => line.toLowerCase() === 'standard sudoku rules apply.')) {
+    throw new Error('This fogged Double Arrow puzzle has incomplete rule text.')
+  }
+
+  const cages = data.cages
+  if (!Array.isArray(cages)) throw new Error('This fogged Double Arrow puzzle has no initial fog cells.')
+  const fogCages = cages.filter(cage => record(cage) && cage.value === 'FOGLIGHT')
+  if (!fogCages.length) throw new Error('This fogged Double Arrow puzzle has no initial fog cells.')
+  const initialCells = new Set<number>()
+  for (const cage of fogCages) {
+    if (!record(cage) || Object.keys(cage).some(key => key !== 'cells' && key !== 'value') ||
+      !Array.isArray(cage.cells) || !cage.cells.length) {
+      throw new Error('This SudokuPad fog marker is malformed.')
+    }
+    for (const point of cage.cells) {
+      const cell = boardCell(point, 9)
+      if (initialCells.has(cell)) throw new Error('This SudokuPad fog marker repeats a cell.')
+      initialCells.add(cell)
+    }
+  }
+
+  const normalizedRules = lines
+    .filter(line => line.toLowerCase() !== fogText.toLowerCase() && line.toLowerCase() !== lineText.toLowerCase())
+    .map(line => line.toLowerCase() === 'standard sudoku rules apply.' ? 'Normal sudoku rules apply.' : line)
+    .join('\n')
+  const cleanData = {
+    ...data,
+    cages: cages.filter(cage => !record(cage) || cage.value !== 'FOGLIGHT'),
+    metadata: { ...metadata, rules: normalizedRules },
+  }
+  const parsed = readSizedRuleSudokuPad(cleanData)
+  if (parsed.grid !== CLASSIC_GRID || !parsed.sizedRules) {
+    throw new Error('This fogged Double Arrow puzzle needs a standard 9 × 9 grid.')
+  }
+
+  const rules: VariantRule[] = []
+  for (const rule of parsed.sizedRules) {
+    if (rule.type === 'arrow' || rule.type === 'double-arrow' || rule.type === 'kropki') rules.push(rule)
+    else throw new Error('This fogged Double Arrow puzzle has an unsupported clue.')
+  }
+  const arrows = rules.filter(rule => rule.type === 'arrow')
+  const doubleArrows = rules.filter(rule => rule.type === 'double-arrow')
+  const dots = rules.filter(rule => rule.type === 'kropki')
+  if (!arrows.length || !doubleArrows.length || !dots.some(rule =>
+    rule.type === 'kropki' && (rule.consecutive?.pairs?.length || rule.ratioTwo?.pairs?.length))) {
+    throw new Error('This fogged Double Arrow puzzle is missing a declared clue.')
+  }
+
+  const pathUses = new Map<number, { endpoints: number; interiors: number }>()
+  const paths = [
+    ...arrows.map(rule => rule.type === 'arrow' ? [rule.circle, ...rule.cells] : []),
+    ...doubleArrows.map(rule => rule.type === 'double-arrow' ? [rule.ends[0], ...rule.cells, rule.ends[1]] : []),
+  ]
+  for (const path of paths) {
+    if (path.length < 2 || new Set(path).size !== path.length) {
+      throw new Error('This fogged Double Arrow puzzle has an invalid path.')
+    }
+    for (const [index, cell] of path.entries()) {
+      const use = pathUses.get(cell) ?? { endpoints: 0, interiors: 0 }
+      if (index === 0 || index === path.length - 1) use.endpoints++
+      else use.interiors++
+      pathUses.set(cell, use)
+      if (index === 0) continue
+      const previous = path[index - 1]
+      const distance = Math.abs(Math.floor(cell / 9) - Math.floor(previous / 9)) + Math.abs(cell % 9 - previous % 9)
+      if (distance !== 1) throw new Error('This fogged Double Arrow puzzle has a non-orthogonal path.')
+    }
+  }
+  if ([...pathUses.values()].some(use => use.interiors > 1 || use.endpoints > 2 ||
+    use.interiors > 0 && use.endpoints > 0)) {
+    throw new Error('This fogged Double Arrow puzzle has overlapping or branching paths.')
+  }
+
+  const givens = parsed.givens
+  return {
+    givens,
+    variant: { id: 'mixed', puzzle: { version: 1, givens, rules }, fog: { initialCells: [...initialCells].sort((a, b) => a - b) } },
+    title: parsed.title,
+    sizedAuthor: parsed.sizedAuthor,
+    ...(parsed.authoredSolution && { authoredSolution: parsed.authoredSolution }),
+  }
 }
