@@ -1,8 +1,11 @@
+import type { AuthoredMark } from '../authored-artwork.ts'
 import type { VariantRule } from '../engine.ts'
 import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
 import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry,
   readSudokuPadWhisperPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+import { readSudokuPadElevators } from './sudoku-pad-elevators.ts'
+import { readSudokuPadNumberedRoomMarkings } from './sudoku-pad-numbered-room.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -221,7 +224,7 @@ function readQuadruples(overlays: unknown) {
   })
 }
 
-const BASE_RULE = /^(?:(?:standard|normal|regular)(?: 9\s*[x×]\s*9)? sudoku rules apply[.:]?|Classic Sudoku: Every row, column and 3x3 box must contain every number from 1 to 9\.?)$/i
+const BASE_RULE = /^(?:(?:standard|normal|regular)(?: 9\s*[x×]\s*9)? sudoku rules apply[.:]?|Classic Sudoku: Every row, column and 3x3 box must contain every number from 1 to 9\.?|Normal Sudoku rules apply, i\.e\., each row, column, and 3×3 box must contain the digits 1-9 exactly once\. Additionally:)$/i
 const NONCONSECUTIVE_RULE = /^Nonconsecutive: Any two orthogonally adjacent cells cannot contain consecutive digits\.?$/i
 const ANTI_KNIGHT_RULE = /^(?:Anti-Knight: ?)?Cells one chess knight['’]s move apart may not have the same digit\.?$/i
 const DUTCH_FLATMATES_RULE = /^Dutch Flatmates: Every 5 in the grid must have a ['’]?1['’]? directly above it or a ['’]?9['’]? directly below it\. It may have both, but it doesn['’]?t need both\.?$/i
@@ -329,6 +332,14 @@ function readSameParityLines(lines: unknown): VariantRule[] {
   })
 }
 
+const OUTSIDE_CLUE_RULE = /^A clue X outside the grid indicates that X must appear in the N-th cell in that direction, where N is the digit in the cell immediately next to the clue\.?$/i
+const SHARED_CELLS_RULE = /^Shaded cells must share the same digit across all four puzzles\. All shared cells are given\.?$/i
+const OTHER_QUARTET_CLUES_NOTE = /^\(The other three clues: Skyscrapers, Sandwich, and X-Triplet Average\)$/i
+const ALTERNATING_PARITY_RULE = /^Digits along red lines alternate between odd and even\.?$/i
+const INEQUALITY_RULE = /^Inequality signs between two cells point towards the smaller digit\.?$/i
+const ELEVATORS_RULE = /^Elevators: Digits in elevators \(grey rectangles\) tell how many digits can be seen in that column, looking up from the bottom\. Larger digits hide smaller digits from view\. Digits do not repeat in elevators\.?$/i
+const NUMBERED_ROOMS_RULE = /^Numbered Rooms?: A clue outside the grid indicates the digit which has to be placed in the Nth cell in the corresponding direction, where N is the digit placed in the first cell in that direction\.?$/i
+
 function readGermanWhispers(lines: unknown, minDifference: number): VariantRule[] {
   if (!Array.isArray(lines) || !lines.length || lines.length > 128) {
     return reject('This SudokuPad German Whispers puzzle is missing its line paths.')
@@ -358,6 +369,11 @@ function isDynamicFogDescription(clause: string) {
 }
 
 function normalizeClassicRuleHeadings(clauses: string[]) {
+  if (clauses[0] === '**Sudoku, Elevators, Numbered Rooms**') {
+    clauses = clauses.slice(1).map(clause => clause.replace(/^-\s*/, ''))
+    clauses[0] = clauses[0]?.replace(/^Standard 9x9 sudoku: The digits 1 through 9 appear in every row, column, and box without repetition\.?$/i,
+      'Standard 9x9 sudoku rules apply.') ?? clauses[0]
+  }
   const normalized: string[] = []
   for (let index = 0; index < clauses.length; index++) {
     const clause = clauses[index]
@@ -479,6 +495,16 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasWindoku = false
   let hasXSudoku = false
   let hasSameParityLines = false
+  let numberedRoomHeading = false
+  let hasNumberedRoom = false
+  let hasElevators = false
+  let sharedCellsHeading = false
+  let hasSharedCells = false
+  let hasOtherQuartetCluesNote = false
+  let alternatingParityHeading = false
+  let hasAlternatingParityLines = false
+  let inequalityHeading = false
+  let hasInequality = false
   let hasDynamicFog = false
   let hasDynamicFogDescription = false
   let hasGermanWhispersHeading = false
@@ -548,6 +574,29 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasWindoku = true
     } else if (X_SUDOKU_RULE.test(clause) && !hasXSudoku) {
       hasXSudoku = true
+    } else if (clause === 'Numbered Room:' && !numberedRoomHeading) {
+      numberedRoomHeading = true
+    } else if (OUTSIDE_CLUE_RULE.test(clause) && numberedRoomHeading && !hasNumberedRoom) {
+      hasNumberedRoom = true
+    } else if (NUMBERED_ROOMS_RULE.test(clause) && !hasNumberedRoom) {
+      numberedRoomHeading = true
+      hasNumberedRoom = true
+    } else if (ELEVATORS_RULE.test(clause) && !hasElevators) {
+      hasElevators = true
+    } else if (clause === 'Shared Cells:' && !sharedCellsHeading) {
+      sharedCellsHeading = true
+    } else if (SHARED_CELLS_RULE.test(clause) && sharedCellsHeading && !hasSharedCells) {
+      hasSharedCells = true
+    } else if (OTHER_QUARTET_CLUES_NOTE.test(clause) && hasSharedCells && !hasOtherQuartetCluesNote) {
+      hasOtherQuartetCluesNote = true
+    } else if (clause === 'Odd/Even lines:' && !alternatingParityHeading) {
+      alternatingParityHeading = true
+    } else if (ALTERNATING_PARITY_RULE.test(clause) && alternatingParityHeading && !hasAlternatingParityLines) {
+      hasAlternatingParityLines = true
+    } else if (clause === 'Inequality:' && !inequalityHeading) {
+      inequalityHeading = true
+    } else if (INEQUALITY_RULE.test(clause) && inequalityHeading && !hasInequality) {
+      hasInequality = true
     } else if (SAME_PARITY_LINE_RULE.test(clause) && !hasSameParityLines) {
       hasSameParityLines = true
     } else if (AVERAGE_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasAverageArrow) {
@@ -560,6 +609,11 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       // The connected components use orthogonal adjacency. The two-color
       // assignments are player progress and are stored in the shade layer.
     } else return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
+  }
+  if (numberedRoomHeading !== hasNumberedRoom || sharedCellsHeading !== hasSharedCells ||
+    alternatingParityHeading !== hasAlternatingParityLines || inequalityHeading !== hasInequality ||
+    hasOtherQuartetCluesNote && !hasSharedCells) {
+    return reject('This SudokuPad export has incomplete Numbered Room, shared-cell, parity-line, or inequality rules.')
   }
   if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
@@ -585,7 +639,30 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   }
   let remainingOverlays = data.overlays
   let remainingUnderlays = data.underlays
+  let remainingLines = data.lines
+  let authoredArtwork: AuthoredMark[] = []
   let whisperArrowLine: Record<string, unknown> | undefined
+  if (hasElevators) {
+    const parsed = readSudokuPadElevators(remainingUnderlays)
+    rules.push(...parsed.rules)
+    remainingUnderlays = parsed.remainingUnderlays
+    authoredArtwork.push(...parsed.artwork)
+  }
+  if (hasNumberedRoom || hasSharedCells || hasAlternatingParityLines || hasInequality) {
+    if ((hasAlternatingParityLines || hasInequality) &&
+      (hasSameParityLines || hasXSudoku || hasThermometers || hasSlowThermometers || hasFastThermometers ||
+        hasBulblessThermometers || germanWhispersMinDifference !== undefined)) {
+      return reject('This SudokuPad export combines line rules this importer cannot separate.')
+    }
+    const parsed = readSudokuPadNumberedRoomMarkings(remainingOverlays, remainingLines, remainingUnderlays, {
+      hasNumberedRoom, hasAlternatingParityLines, hasSharedCells, hasInequality,
+    })
+    rules.push(...parsed.rules)
+    remainingOverlays = parsed.unusedOverlays
+    remainingLines = parsed.remainingLines
+    remainingUnderlays = parsed.remainingUnderlays
+    authoredArtwork.push(...parsed.artwork)
+  }
   if (hasColoredGroups) {
     rules.push({ type: 'colored-groups', clueCells: readColoredGroupCircles(remainingOverlays) })
     remainingOverlays = undefined
@@ -629,6 +706,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   hasAntiKing ||= data.metadata.antiking === true
   hasAntiKnight ||= data.metadata.antiknight === true
   if (hasSameParityLines && (hasXSudoku || hasThermometers || hasSlowThermometers || hasFastThermometers || hasBulblessThermometers) ||
+    hasAlternatingParityLines && hasSameParityLines ||
     germanWhispersMinDifference !== undefined && (hasSameParityLines || hasXSudoku || hasThermometers || hasSlowThermometers ||
       hasFastThermometers || hasBulblessThermometers)) {
     return reject('This SudokuPad export combines line rules this importer cannot separate.')
@@ -647,7 +725,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     }
     rules.push(dots)
   }
-  const thermometerLines = Array.isArray(data.lines) ? data.lines.filter(record) : []
+  const thermometerLines = Array.isArray(remainingLines) ? remainingLines.filter(record) : []
   const hasTypedStandardThermometers = thermometerLines.some(line => line.type === 'thermometer' || line.slow === false)
   hasFastThermometers ||= thermometerLines.some(line => line.type === 'fast-thermometer' || line.minStep !== undefined)
   hasSlowThermometers ||= thermometerLines.some(line => line.type === 'slow-thermometer' || line.slow === true)
@@ -665,7 +743,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     const defaultType = types.length === 1 ? types[0] : 'thermometer'
     const requireExplicitTypes = types.length > 1
     rules.push(...readThermometers(
-      data.lines, data.underlays, defaultType, requireExplicitTypes, hasStandardThermometers, hasSlowThermometers,
+      remainingLines, remainingUnderlays, defaultType, requireExplicitTypes, hasStandardThermometers, hasSlowThermometers,
       hasFastThermometers, fastMinimumStep, hasBulblessThermometers,
     ))
   }
@@ -676,9 +754,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     }
     if (germanWhispersMinDifference !== undefined) rules.push(...readGermanWhispers(
       whisperArrowLine ? [whisperArrowLine] : data.lines, germanWhispersMinDifference))
-    else if (hasXSudoku && Array.isArray(data.lines) && data.lines.length) readDiagonalLines(data.lines)
-    else if (hasSameParityLines) rules.push(...readSameParityLines(data.lines))
-    else if (data.lines !== undefined && (!Array.isArray(data.lines) || data.lines.length)) {
+    else if (hasXSudoku && Array.isArray(remainingLines) && remainingLines.length) readDiagonalLines(remainingLines)
+    else if (hasSameParityLines) rules.push(...readSameParityLines(remainingLines))
+    else if (remainingLines !== undefined && (!Array.isArray(remainingLines) || remainingLines.length)) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
     }
   }
@@ -703,10 +781,49 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     : typeof data.metadata.t === 'string' ? data.metadata.t : undefined
   const author = typeof data.metadata.author === 'string' ? data.metadata.author : undefined
   const solution = rawSolution
+  if (solution) for (const rule of rules) {
+    if (rule.type === 'numbered-room') {
+      const first = Number(solution[rule.cells[0]])
+      if (Number(solution[rule.cells[first - 1]]) !== rule.digit) {
+        return reject('This SudokuPad authored solution does not satisfy its Numbered Room clue.')
+      }
+    } else if (rule.type === 'parity-line') {
+      if (rule.cells.some((cell, index) => index > 0 &&
+        Number(solution[rule.cells[index - 1]]) % 2 === Number(solution[cell]) % 2)) {
+        return reject('This SudokuPad authored solution does not alternate parity along a red line.')
+      }
+    } else if (rule.type === 'inequality' && Number(solution[rule.less]) >= Number(solution[rule.greater])) {
+      return reject('This SudokuPad authored solution does not satisfy an inequality sign.')
+    } else if (rule.type === 'elevator') {
+      const elevatorDigits = rule.cells.map(cell => Number(solution[cell]))
+      if (new Set(elevatorDigits).size !== elevatorDigits.length) {
+        return reject('This SudokuPad authored solution repeats a digit in its Elevators.')
+      }
+      for (const cell of rule.cells) {
+        const row = Math.floor(cell / 9)
+        const column = cell % 9
+        const cells = rule.direction === 'south' ? Array.from({ length: 9 }, (_, index) => (8 - index) * 9 + column)
+          : rule.direction === 'north' ? Array.from({ length: 9 }, (_, index) => index * 9 + column)
+          : rule.direction === 'east' ? Array.from({ length: 9 }, (_, index) => row * 9 + 8 - index)
+          : Array.from({ length: 9 }, (_, index) => row * 9 + index)
+        let tallest = 0
+        let visible = 0
+        for (const visibleCell of cells) {
+          const digit = Number(solution[visibleCell])
+          if (digit > tallest) {
+            tallest = digit
+            visible++
+          }
+        }
+        if (Number(solution[cell]) !== visible) return reject('This SudokuPad authored solution does not satisfy an Elevator clue.')
+      }
+    }
+  }
   return {
     ...imported,
     ...(typeof title === 'string' && title && { title }),
     ...(typeof author === 'string' && author && { sizedAuthor: author }),
     ...(solution && { authoredSolution: solution }),
+    ...(authoredArtwork.length && { authoredArtwork }),
   }
 }

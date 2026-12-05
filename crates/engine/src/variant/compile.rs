@@ -215,6 +215,11 @@ impl VariantPuzzle {
                         .row_indexers
                         .push(CompiledRowIndexer::compile(index, cells)?);
                 }
+                PuzzleRule::Elevator { cells, direction } => {
+                    compiled
+                        .lines
+                        .extend(LineConstraint::compile_elevator_rule(index, cells, *direction)?);
+                }
                 PuzzleRule::GlobalEntropy { groups } => {
                     let groups = if groups.is_empty() {
                         [0b000000111, 0b000111000, 0b111000000]

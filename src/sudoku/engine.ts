@@ -118,6 +118,7 @@ export type VariantRule =
   | { type: 'x-sum'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'little-killer'; direction: DiagonalDirection; cells: readonly number[]; sum: number }
   | { type: 'skyscrapers'; direction: ClueDirection; cells: readonly number[]; count: number }
+  | { type: 'elevator'; direction: ClueDirection; cells: readonly number[] }
 
 export type VariantPuzzle = {
   version: 1

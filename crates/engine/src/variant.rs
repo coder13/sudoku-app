@@ -909,6 +909,13 @@ rules! {
         /// Number of digits visible from the clue.
         count: u8,
     }
+    /// Each marked digit equals the number of taller records visible from one side of its row or column.
+    Elevator => "elevator" {
+        /// Cells whose digits give their line's visibility count; these digits must not repeat.
+        cells: Vec<usize>,
+        /// Side from which visibility is counted.
+        direction: ClueDirection,
+    }
 }
 
 /// A set of cells whose distinct digits must add to a target.

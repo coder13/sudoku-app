@@ -10,6 +10,10 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-horse-pill-armor.scl` preserves ChinStrap's published [Horse Pill Armor DLC](https://sudokupad.app/hl4ylsm0pi). Its 11 × 11 padded export has a 9 × 9 Sudoku grid, two fixed Numbered Room clues, and four Pill Arrows whose digits can come from Numbered Rooms. The import keeps the authored solution and drawing. Its regression checks the published route and each arrow total.
 
+`sudokupad-clue-quartet-numbered-room.scl` preserves the published [Clue Quartet - Numbered Room](https://sudokupad.app/6hzqsmnuuj). It has seven Numbered Room clues, five alternating-parity lines, two inequalities, and shaded shared cells. The regression checks the published link, every clue path, the authored solution, and the shared-cell drawing.
+
+`sudokupad-going-up.scl` preserves FullDeck and Missing a Few Cards' published [Going Up?](https://sudokupad.app/mdp/going-up). It combines seven bottom-up Elevator clues with nine Numbered Rooms. The regression checks the authored solution, unique Elevator digits, clue artwork, and the published link.
+
 `sudokupad-halvers-region-sum.scl` preserves Adrian's published [Just another region sum with halvers sudoku](https://sudokupad.app/zn4iidzkab). Its nine Region Sum lines compare half-values in Halver cells with digit values in other cells. The import keeps every ordered path, author, and authored solution. Tests cover the published link, player marks, saved progress, sharing, and the engine's unique Halver assignment.
 `sudokupad-simon.scl` preserves [Simon](https://sudokupad.app/t6j44ydzgr) by pieguy from [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000IRG). It keeps the source box layout, four colored line rules, two Kropki dots, and the authored completion.
 `sudokupad-6x6-quadruple-arrows-parity-thermometers.scl` preserves Gincal's [Double, Double, Toil and Trouble](https://sudokupad.app/xurpsi8h5e) from [Logic Masters](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000RFC). It keeps the 2 × 3 boxes, two arrows, one thermometer, two Parity Lines, and both Quadruple digit multisets. The regression validates the published solution.
@@ -1831,6 +1835,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 `sudokupad-4x4-slow-sudoku.scl` preserves the published [4x4 slow sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000GAZ). It has six slow thermometers, with two pairs sharing bulb cells. The regression checks the published solution and all six ordered paths. [SudokuPad source](https://sudokupad.app/lfjhgr0z5v)
 
 `sudokupad-4x4-day-3-thermometers.scl` preserves SharpFox's published [Day 3: Thermometers](https://sudokupad.app/feu2753g2g). It has three ordered thermometers, two positive white Kropki dots, and an authored completion. The regression checks the public link and rejects a black dot because the source declares only white dots.
+
+`sudokupad-4x4-oddmometer.scl` preserves Euphoric Colors' published [Oddmometer #1 (4x4)](https://sudokupad.app/sw2fmemusl). Two thermometers share a tip, and two gray circles away from the thermometer paths require odd digits. The regression checks the numeric authored solution and rejects missing or even circles.
 
 `sudokupad-4x4-kropki.scl` preserves BlueToast001's published [Kropki Quadruple: Tutorial (1/4)](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000SU8) at [a6punvcs3r](https://sudokupad.app/a6punvcs3r). The source has three positive black dots, two positive white dots, and an authored completion. Its title includes “Quadruple,” but its published rules define Kropki only. The regression checks the exact dot pairs and Worker route.
 
