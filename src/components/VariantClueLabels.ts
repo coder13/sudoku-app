@@ -1,5 +1,5 @@
 import { sizedSumEndCells, sizedSumEndLabel } from '../sudoku/sized-linked-double-arrow'
-import type { SizedConstraintRule, VariantPuzzle, VariantRule } from '../sudoku/engine'
+import type { SizedConstraintRule, SizedDisplayRule, VariantPuzzle, VariantRule } from '../sudoku/engine'
 import { extraRegionName, palindromePartner, quadrupleCells, sumLabel } from '../sudoku/variants'
 import { regionSumParts, sizedRegionSumParts } from '../sudoku/region-sum'
 import { fractionalRegionWeights } from '../sudoku/fractional-regions'
@@ -9,7 +9,7 @@ import { cloneLayout } from '../sudoku/clone'
 const x = (cell: number, size = 9) => cell % size
 const y = (cell: number, size = 9) => Math.floor(cell / size)
 
-export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid: SizedGrid) {
+export function sizedRuleClueLabels(rules: readonly SizedDisplayRule[], grid: SizedGrid) {
   const { size } = grid
   const labels: Set<string>[] = Array.from({ length: size * size }, () => new Set())
   const at = (cell: number) => `row ${y(cell, size) + 1}, column ${x(cell, size) + 1}`
@@ -38,6 +38,8 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
           ? `Killer cage total ${sum}; this cell is ignored by the cage rule`
           : `Killer cage total ${sum}; this cell counts toward it`)
       }
+    } else if (rule.type === 'algebraic-cage') {
+      for (const cell of rule.cells) labels[cell].add('Algebraic Killer cage total ' + rule.label + '; the cage digits cannot repeat')
     } else if (rule.type === 'product-cage') {
       for (const cell of rule.cells) labels[cell].add(`product cage with product ${rule.product}`)
     } else if (rule.type === 'digit-count') {

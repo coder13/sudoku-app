@@ -363,6 +363,14 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
       }
       const label = (index: number) => rule.choiceLabels?.[index] ?? `${rule.family} clue ${index + 1}`
       const clueName = (index: number) => label(index).replace(/^Double the /, '').replace(/^Double /, '')
+      if (rule.family === 'shared-algebraic-killer-total') {
+        const choiceLabel = rule.choiceLabels?.[selected]
+        const match = choiceLabel && /^([A-Za-z][A-Za-z0-9_]*) = (\d+)$/.exec(choiceLabel)
+        forcedInterpretations.push(match ? 'The shared value ' + match[1] + ' must be ' + match[2] + '.' :
+          'The placed digits determine the shared Killer cage value.')
+        alternativeIndex++
+        continue
+      }
       const excluded = rule.choices.map((_, index) => index).filter(index => index !== selected)
       forcedInterpretations.push(
         `For the ${rule.family.split('-').map(part => part[0].toUpperCase() + part.slice(1)).join(' ')} clues, ` +

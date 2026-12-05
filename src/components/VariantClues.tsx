@@ -1,6 +1,6 @@
 import { sizedSumEndKey, sizedSumEndLabel, sizedXSumSide } from '../sudoku/sized-linked-double-arrow'
 import { memo, useId, useMemo, type CSSProperties } from 'react'
-import type { SizedConstraintRule, SizedLinkedDoubleArrow, SizedSumEnd, SizedXSumDot, SizedDifferenceRule, SizedVariantPosition, VariantRule } from '../sudoku/engine'
+import type { SizedConstraintRule, SizedDisplayRule, SizedLinkedDoubleArrow, SizedSumEnd, SizedXSumDot, SizedDifferenceRule, SizedVariantPosition, VariantRule } from '../sudoku/engine'
 import { isQuadrupleRule, quadrupleCells, sumLabel } from '../sudoku/variants'
 import { coloredLineOverlapLanes, lineSkipsCells, sharedPalindromeEdges, sharedRegionSumEnds } from '../sudoku/line-geometry'
 import { sizedRegionSumParts } from '../sudoku/region-sum'
@@ -91,7 +91,7 @@ function AmbiguousLinesClue({ lines }: {
   </g>
 }
 
-function ExtremumMarks({ rules, size = 9 }: { rules: readonly (VariantRule | SizedConstraintRule)[]; size?: number }) {
+function ExtremumMarks({ rules, size = 9 }: { rules: readonly (VariantRule | SizedDisplayRule)[]; size?: number }) {
   const marks = new Map<number, Set<'minimum' | 'maximum'>>()
   for (const rule of rules) if (rule.type === 'minimum' || rule.type === 'maximum') {
     for (const cell of rule.cells) {
@@ -242,7 +242,7 @@ function QuadrupleClue({ digits, topLeft, size = 9, sum, lettered }: {
   </g>
 }
 
-export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedConstraintRule[]; size: number; values?: string }) {
+export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedDisplayRule[]; size: number; values?: string }) {
   const marker = useId()
   let renbanNumber = 0, regionSumNumber = 0
   const colored = rules.flatMap<{
@@ -319,6 +319,10 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
       {rule.cages.map(({ cells, sum }) => <g key={Math.min(...cells)} data-killer-cage={sum}>
         <Cage cells={cells} captionWidth={cageCaptionWidth(sum, size)} captionInset={cageLabelInset(Math.min(...cells), rules, size)} size={size} />
       </g>)}
+    </g>)}
+    {rules.map((rule, index) => rule.type === 'algebraic-cage' && <g key={index} data-algebraic-cage={rule.label}>
+      <Cage cells={rule.cells} captionWidth={cageCaptionWidth(rule.label, size)}
+        captionInset={cageLabelInset(Math.min(...rule.cells), rules, size)} size={size} />
     </g>)}
     {rules.map((rule, index) => rule.type === 'diagonal' && <DiagonalClue key={index} diagonal={rule.diagonal} size={size} />)}
     {rules.map((rule, index) => rule.type === 'crust' && <g key={index} className="variant-crust">
@@ -487,7 +491,7 @@ function pairCenter(a: number, b: number, offset = 0, size = 9) {
 }
 
 /** Reserve the circle at the caption cell's top-left intersection. */
-export function cageLabelInset(cell: number, rules: readonly (VariantRule | SizedConstraintRule)[], size = 9) {
+export function cageLabelInset(cell: number, rules: readonly (VariantRule | SizedDisplayRule)[], size = 9) {
   return rules.some(rule => (rule.type === 'quadruple' || rule.type === 'quadruple-sum') && rule.topLeft + size + 1 === cell) ? .34 : .1
 }
 
