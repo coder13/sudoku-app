@@ -20,6 +20,7 @@ export type CoachCrustDefinition = {
 const publishedCrustSolutions: Partial<Record<CoachCrustDefinition['source'], string>> = {
   M6gG: '436521213465541236364152625314152643',
   BKR7: '583967241264781395672195438891534672715342986936428517148259763427613859359876124',
+  F1aa: '693714852148257963285379641569138427472683519951426738837562194726941385314895276',
 }
 
 const reviewedCrustExports = new Map<string, CoachCrustDefinition['source']>([
