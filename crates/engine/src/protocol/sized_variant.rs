@@ -77,6 +77,10 @@ enum SizedRule {
         ends: [usize; 2],
         cells: Vec<usize>,
     },
+    SplitPea {
+        ends: [usize; 2],
+        cells: Vec<usize>,
+    },
     AllArrowsGiven {},
     LinkedDoubleArrow {
         ends: [crate::SizedSumEnd; 2],
@@ -300,6 +304,7 @@ impl TryFrom<Rule> for SizedConstraint {
             Rule::Sized(SizedRule::DoubleArrow { ends, cells }) => {
                 Self::DoubleArrow { ends, cells }
             }
+            Rule::Sized(SizedRule::SplitPea { ends, cells }) => Self::SplitPea { ends, cells },
             Rule::Sized(SizedRule::LinkedDoubleArrow { ends, cells }) => {
                 Self::LinkedDoubleArrow { ends, cells }
             }

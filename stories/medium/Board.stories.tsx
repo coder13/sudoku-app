@@ -1088,6 +1088,28 @@ export const SixDoubleArrows: Story = {
     ),
   ],
 }
+export const SixSplitPeaLines: Story = {
+  args: {
+    content: {
+      grid: { size: 6, boxRows: 2, boxColumns: 3 },
+      givens: '0'.repeat(36),
+      values: '631452254163362541415236526314143625',
+      sizedRules: [
+        { type: 'split-pea', ends: [25, 6], cells: [26, 20, 13, 7] },
+        { type: 'split-pea', ends: [6, 30], cells: [12, 18, 24] },
+        { type: 'split-pea', ends: [30, 35], cells: [31, 32, 33, 34] },
+      ],
+    },
+    interaction: { selected: [6] },
+  },
+  decorators: [
+    (Story) => (
+      <Width width={350}>
+        <Story />
+      </Width>
+    ),
+  ],
+}
 export const LinkedDoubleArrowXSum: Story = {
   args: {
     content: {

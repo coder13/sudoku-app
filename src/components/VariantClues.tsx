@@ -257,6 +257,8 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
   const lanes = coloredLineOverlapLanes(colored.map(({ rule }) => rule), size)
   const doubleArrows = rules.filter(rule => rule.type === 'double-arrow')
   const doubleArrowEnds = new Set(doubleArrows.flatMap(rule => rule.ends))
+  const splitPeas = rules.filter(rule => rule.type === 'split-pea')
+  const splitPeaEnds = new Set(splitPeas.flatMap(rule => rule.ends))
   const dots = kropkiDots(rules, size)
   const diamondEdges = new Map(rules.flatMap(rule => rule.type === 'row-column-sum'
     ? rule.pairs.map(pair => [pairKey(...pair, size), pair] as const) : []))
@@ -391,6 +393,14 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
       </g>)}
     {doubleArrowEnds.size > 0 && <g className="variant-between-endpoints" data-double-arrow-ends>
       {[...doubleArrowEnds].map(cell =>
+        <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
+    </g>}
+    {splitPeas.map(({ ends: [start, finish], cells }, index) =>
+      <g key={index} data-split-pea>
+        <EndpointLine cells={[start, ...cells, finish]} size={size} />
+      </g>)}
+    {splitPeaEnds.size > 0 && <g className="variant-between-endpoints" data-split-pea-ends>
+      {[...splitPeaEnds].map(cell =>
         <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
     </g>}
     {[...dots].flatMap(([edge, marks]) => {
