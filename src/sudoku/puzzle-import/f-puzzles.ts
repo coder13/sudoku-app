@@ -1,7 +1,7 @@
 import lzString from 'lz-string'
 import type { SizedConstraintRule, VariantRule } from '../engine.ts'
 import { isFogDefinition, type FogDefinition } from '../fog.ts'
-import { gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership } from '../grid.ts'
+import { gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, type SizedGrid } from '../grid.ts'
 import { closedRegionSumCells } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
 import { MAX_DECODED_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, standardRegion } from './shared.ts'
@@ -19,7 +19,7 @@ const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antikin
   'line', 'minimum', 'maximum', 'xv', 'negative', 'betweenline'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
-const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'circle', 'line', 'extraregion'])
+const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'palindrome', 'littlekillersum', 'circle', 'line', 'extraregion'])
 const FPUZZLES_JIGSAW_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'diagonal+', 'diagonal-', 'antiknight', 'clone', 'thermometer', 'arrow', 'difference', 'ratio', 'negative', 'xv', 'cage', 'highlightConflicts', 'rectangle', 'odd', 'even', 'quadruple', 'text', 'killercage', 'line', 'circle'])
 const PLAIN_RULES = /^\s*(?:(?:normal|standard) (?:classic )?sudoku rules apply[.!]?)?\s*$/i
 const FP_JIGSAW_BASE = /^(?:normal|standard) irregular(?: ([34567])\s*[×x]\s*\1)? sudoku rules apply(?:[.:]\s*fill each row, column and region with the digits 1[-–]([34567])\.|[.!])$/i
@@ -109,6 +109,10 @@ const PLAIN_EIGHT_RULES = /^\s*(?:normal|standard) 8\s*[×x]\s*8 sudoku rules ap
 const FP_EIGHT_THERMOMETER_RULE = /(?:(?:Thermos?:|Thermo's:)\s*)?Digits (?:on (?:a )?thermos? increase from the bulb to the tip|have to strictly count up from the bulb)\.?/ig
 const FP_EIGHT_ARROW_RULE = /In addition, circled cells give the sum of all the cells on their arrow\. For example, if the digits on an arrow were 2 and 3, the circled cell would have to be 5\. Digits on arrows may repeat\.?/ig
 const FP_EIGHT_KILLER_RULE = /Digits in (?:the )?cages? (?:must )?sum to (?:the )?cages? total\.?/ig
+const FP_EIGHT_DIAGONALS_RULE = /On the main diagonals digits do not repeat\.?/ig
+const FP_EIGHT_PALINDROME_RULE = /Digits on a gr[ae]y line form a palindrome, i\.e\. they read the same forward and backward\.?/ig
+const FP_EIGHT_LITTLE_KILLER_RULE = /Digits on a marked diagonal sum to the little killer clue outside the grid\.\s*\(If there is no conflict with other rules, digits on such a diagonal may repeat\.\)/ig
+const FP_EIGHT_NATURAL_ARROW_RULE = /Digits on an arrow sum to the digit in the circle from which the arrow emerges\./ig
 const FP_EIGHT_COSMETIC_THERMO_RULE = /The colou?red thermos? are strictly for cosmetic purposes,? and do not affect the puzzle[!.]?/ig
 const FP_EIGHT_DISJOINT_GROUPS_RULE = /Disjoint Groups:\s*Cells that appear in the same position relative to their default regions must not contain the same number\.?/ig
 const FP_MINI_THERMOMETER_RULE = /Thermometers?:\s*Digits along a thermometer must strictly increase from the bulb end\.?/ig
@@ -349,20 +353,27 @@ function fpEightRuleset(value: unknown) {
     oddDeclared: false, evenDeclared: false, ...FP_NO_KROPKI_DECLARATIONS,
     thermometersDeclared: false, arrowsDeclared: false, arrowBaseDeclared: false, killerDeclared: false, standardBaseDeclared: false,
     extraRegionCount: undefined as number | undefined, labeledDifferenceDeclared: false, disjointGroupsDeclared: false,
+    diagonalsDeclared: false, palindromesDeclared: false, littleKillerDeclared: false,
   }
   if (value === undefined || value === null || value === '') return noDeclarations
   if (typeof value !== 'string') return
   const normalized = value.replace(/\r\n?/g, '\n').replace(/^[ \t]*[-*•][ \t]*/gm, '')
-  const base = /^\s*(?:(?:normal|standard)(?:\s+8\s*[×x]\s*8)?(?:\s+arrow)?|8\s*[×x]\s*8) sudoku rules apply[.!]?\s*/i.exec(normalized)
+  const base = /^\s*(?:(?:normal|standard)(?:\s+irregular)?(?:\s+8\s*[×x]\s*8)?(?:\s+arrow)?|8\s*[×x]\s*8) sudoku rules apply[.!]?\s*/i.exec(normalized)
   if (!base) return
   let declarationsText = normalized.slice(base[0].length)
-  const baseDetails = /\(Place the digits 1 to 8 with no repeats in each row, column, and 2x4 box\.\)/ig
+  const baseDetails = /\(Place the digits 1 to 8 with no repeats in each row, column, and 2x4 box\.\)|i\.e\. each row, column and region has to contain the digits from 1 to 8\.?/ig
   const baseDetailCount = declarationsText.match(baseDetails)?.length ?? 0
   if (baseDetailCount > 1) return
   declarationsText = declarationsText.replace(baseDetails, ' ').replace(/^\s*\d+[.)]\s*/gm, ' ')
   const parity = fpParityDeclarations(declarationsText)
   if (!parity) return
   let remainder = parity.remainder
+  const diagonalsDeclared = remainder.match(FP_EIGHT_DIAGONALS_RULE) ?? []
+  const palindromesDeclared = remainder.match(FP_EIGHT_PALINDROME_RULE) ?? []
+  const littleKillerDeclared = remainder.match(FP_EIGHT_LITTLE_KILLER_RULE) ?? []
+  if (diagonalsDeclared.length > 1 || palindromesDeclared.length > 1 || littleKillerDeclared.length > 1) return
+  remainder = remainder.replace(FP_EIGHT_DIAGONALS_RULE, ' ').replace(FP_EIGHT_PALINDROME_RULE, ' ')
+    .replace(FP_EIGHT_LITTLE_KILLER_RULE, ' ')
   const regionCounts: number[] = []
   remainder = remainder.replace(/Regions?:\s*(?:The )?digits (?:can't|cannot|must not) repeat in the (\d+) extra regions?\.?/ig,
     (_match, count: string) => { regionCounts.push(Number(count)); return ' ' })
@@ -381,7 +392,7 @@ function fpEightRuleset(value: unknown) {
     remainder = remainder.replace(pattern, () => { count++; return ' ' })
     return count
   }
-  const arrowsDeclared = strip(FP_EIGHT_ARROW_RULE) + strip(FP_JIGSAW_ARROW) + strip(FP_JIGSAW_NATURAL_ARROW)
+  const arrowsDeclared = strip(FP_EIGHT_ARROW_RULE) + strip(FP_JIGSAW_ARROW) + strip(FP_EIGHT_NATURAL_ARROW_RULE)
   const thermometersDeclared = strip(FP_EIGHT_THERMOMETER_RULE)
   const killerDeclared = strip(FP_EIGHT_KILLER_RULE)
   const cosmeticThermos = strip(FP_EIGHT_COSMETIC_THERMO_RULE)
@@ -396,7 +407,10 @@ function fpEightRuleset(value: unknown) {
     thermometersDeclared: thermometersDeclared === 1, arrowsDeclared: arrowsDeclared === 1, arrowBaseDeclared,
     killerDeclared: killerDeclared === 1,
     standardBaseDeclared: true, extraRegionCount, labeledDifferenceDeclared,
-    disjointGroupsDeclared: disjointGroups === 1 }
+    disjointGroupsDeclared: disjointGroups === 1,
+    diagonalsDeclared: diagonalsDeclared.length === 1,
+    palindromesDeclared: palindromesDeclared.length === 1,
+    littleKillerDeclared: littleKillerDeclared.length === 1 }
 }
 
 function fpEightExtraRegions(value: unknown, size: number): Extract<VariantRule, { type: 'extra-house' }>[] {
@@ -2061,12 +2075,20 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const fogCages = fpFogCageData(data.cage, size)
   const fog = fpFog(data, size, fogCages)
   const mini = size === MINI_GRID.size
+  const eight = size === 8
+  const eightSourceRules = eight ? fpEightRuleset(data.ruleset) : undefined
+  const defaultEightRegions = eight ? Array.from({ length: 64 }, (_, index) =>
+    Math.floor(Math.floor(index / 8) / 2) * 2 + Math.floor((index % 8) / 4)) : undefined
   const eightLabels = size === 8 && data.grid.every((row: unknown) => Array.isArray(row) && row.length === 8)
     ? data.grid.flatMap((row: unknown[]) => row.map((cell: unknown) => record(cell) ? cell.region : undefined))
     : []
-  const explicitEightRegions = eightLabels.length === 64 && eightLabels.every((label): label is number =>
-    typeof label === 'number' && Number.isInteger(label) && label >= 0 && label < 8)
-    ? eightLabels as number[] : undefined
+  const validEightRegion = (label: unknown): label is number => typeof label === 'number' && Number.isInteger(label) && label >= 0 && label < 8
+  const explicitEightRegions = eightLabels.length === 64 && eightLabels.every(validEightRegion)
+    ? eightLabels
+    : eightSourceRules?.standardBaseDeclared && eightLabels.length === 64 &&
+        eightLabels.every(label => label === undefined || validEightRegion(label))
+      ? eightLabels.map((label, index) => label === undefined ? defaultEightRegions![index] : label)
+      : undefined
   const irregularEight = explicitEightRegions !== undefined && !rectangularGridFromRegions(8, explicitEightRegions)
   const miniLabels = mini ? data.grid.flatMap((row, rowIndex) => Array.isArray(row) ? row.map((cell, columnIndex) =>
     record(cell) && cell.region !== undefined ? cell.region : Math.floor(rowIndex / 2) * 2 + Math.floor(columnIndex / 2)) : []) : []
@@ -2094,10 +2116,9 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   }
   const boxJigsawDefaults = jigsaw && (size === 4 || size === 6) &&
     (Boolean(fortressCells) || fpUsesBoxRegionDefaults(data.grid, size))
-  const eight = size === 8
   const fields = fortressCells
     ? new Set([...FPUZZLES_JIGSAW_FIELDS, 'maximum', 'disabledlogic'])
-    : regularSix ? FPUZZLES_SIX_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS
+    : regularSix ? FPUZZLES_SIX_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS
       : size === 9 ? FPUZZLES_NINE_FIELDS : mini ? FPUZZLES_MINI_FIELDS : FPUZZLES_FIELDS
   for (const [key, value] of Object.entries(data)) {
     if (key === 'disabledlogic') {
@@ -2118,8 +2139,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const nineSourceRules = size === 9
     ? mountElbrus ? { ...nineRuleset(undefined)!, killerDeclared: true } : nineRuleset(data.ruleset)
     : undefined
-  const simpleSourceRules = mini ? fpMiniRuleset(data.ruleset) : eight ? fpEightRuleset(data.ruleset) : undefined
-  const eightSourceRules = eight ? simpleSourceRules as ReturnType<typeof fpEightRuleset> : undefined
+  const simpleSourceRules = mini ? fpMiniRuleset(data.ruleset) : eight ? eightSourceRules : undefined
   if (!coloredClone && hasData(data.ruleset) && (typeof data.ruleset !== 'string' ||
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
     !(mini && simpleSourceRules !== undefined) && !(eight && simpleSourceRules !== undefined) &&
@@ -2155,12 +2175,13 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       }
       // F-Puzzles omits labels for default regions. Keep row defaults on 3×3, 5×5, and 7×7.
       // For 4×4 and 6×6 Jigsaw grids, infer boxes only when row defaults are invalid.
-      const region = defaultRowRegions ? Math.floor(index / size)
-        : jigsaw && boxJigsawDefaults && size === 4 ? gridRegionIndex({ size: 4, boxRows: 2, boxColumns: 2 }, index)
-          : jigsaw && boxJigsawDefaults && size === 6 ? gridRegionIndex({ size: 6, boxRows: 2, boxColumns: 3 }, index)
-            : jigsaw ? Math.floor(index / size)
-              : mini ? Math.floor(index / 8) * 2 + Math.floor(index % 4 / 2)
-                : eight ? undefined : standardRegion(index)
+      const region = eight ? eightSourceRules?.standardBaseDeclared ? defaultEightRegions![index] : undefined
+        : defaultRowRegions ? Math.floor(index / size)
+          : jigsaw && boxJigsawDefaults && size === 4 ? gridRegionIndex({ size: 4, boxRows: 2, boxColumns: 2 }, index)
+            : jigsaw && boxJigsawDefaults && size === 6 ? gridRegionIndex({ size: 6, boxRows: 2, boxColumns: 3 }, index)
+              : jigsaw ? Math.floor(index / size)
+                : mini ? Math.floor(index / 8) * 2 + Math.floor(index % 4 / 2)
+                  : standardRegion(index)
       labels.push(cell.region === undefined ? region : cell.region)
       digits.push(cell.given ? String(cell.value) : '0')
     }
@@ -2172,7 +2193,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const regular = fromFPuzzlesSixBySix(data, digits.join(''), fog)
     if (regular) return regular
   }
-  if (jigsaw && isJigsawSize(size)) return fromFPuzzlesJigsaw(data, size, labels, digits.join(''), fog)
+  if (jigsaw && isJigsawSize(size) && !eight) return fromFPuzzlesJigsaw(data, size, labels, digits.join(''), fog)
   if (mini) {
     if (!hasMiniBoxes(labels)) throw new Error('Mini Sudoku import requires four 2 × 2 boxes.')
     if (['diagonal+', 'diagonal-'].some(key => hasData(data[key]))) {
@@ -2216,11 +2237,17 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const rules: VariantRule[] = []
   if (eight) {
     const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer', true) : []
+    const palindromePaths = hasData(data.palindrome) ? fpLinePaths(data.palindrome, size, 'palindrome', true) : []
     const arrows = fpJigsawArrows(data.arrow, size)
+    const littleKillerRules = fpLittleKillerClues(data.littlekillersum, size)
     const extraRegions = fpEightExtraRegions(data.extraregion, size)
     if (!eightSourceRules || eightSourceRules.thermometersDeclared !== Boolean(thermometerPaths.length) ||
       eightSourceRules.arrowBaseDeclared && !eightSourceRules.arrowsDeclared ||
       eightSourceRules.arrowsDeclared !== Boolean(arrows.length) ||
+      eightSourceRules.diagonalsDeclared !== (data['diagonal+'] === true && data['diagonal-'] === true) ||
+      (data['diagonal+'] === true) !== (data['diagonal-'] === true) ||
+      eightSourceRules.palindromesDeclared !== Boolean(palindromePaths.length) ||
+      eightSourceRules.littleKillerDeclared !== Boolean(littleKillerRules.length) ||
       eightSourceRules.killerDeclared !== hasData(data.killercage) ||
       eightSourceRules.standardBaseDeclared && eightSourceRules.extraRegionCount !== undefined &&
         eightSourceRules.extraRegionCount !== extraRegions.length) {
@@ -2234,7 +2261,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       data.difference.some(clue => !record(clue) || !Object.hasOwn(clue, 'value')))) {
       throw new Error('This 8 × 8 f-puzzles export has labeled dots that do not match its ruleset.')
     }
-    rules.push(...thermometers, ...arrows, ...parity.rules, ...dotRules, ...extraRegions)
+    rules.push(...thermometers, ...palindromePaths.map(cells => ({ type: 'palindrome' as const, cells })),
+      ...arrows, ...parity.rules, ...dotRules, ...extraRegions)
   }
   if (size === 9) {
     if (!fpSuccessMessage(data) && !mountElbrus) throw new Error('This f-puzzles export has unsupported success-message metadata.')
@@ -2348,15 +2376,15 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     if (cages.length) rules.push({ type: 'killer-cages', cages })
   }
   if (eight) {
-    const explicitRegions = labels.every((label): label is number => typeof label === 'number' && Number.isInteger(label) && label >= 0)
+    const explicitRegions = labels.every((label): label is number => typeof label === 'number' && Number.isInteger(label) && label >= 0 && label < 8)
       ? labels as number[] : undefined
-    const noRegions = labels.every(label => label === undefined)
-    const defaultRegions = noRegions && eightSourceRules?.standardBaseDeclared
-      ? Array.from({ length: 64 }, (_, index) => Math.floor(Math.floor(index / 8) / 2) * 2 + Math.floor((index % 8) / 4))
-      : undefined
-    const grid = rectangularGridFromRegions(8, explicitRegions ?? defaultRegions ?? [])
-    if (!grid) throw new Error('This 8 × 8 puzzle has an invalid box layout.')
-    const booleanRules = fpSizedBooleanRules(data, 8, grid.boxRows, grid.boxColumns)
+    if (!explicitRegions) throw new Error('This 8 × 8 puzzle has an invalid region layout.')
+    const rectangular = rectangularGridFromRegions(8, explicitRegions)
+    const grid: SizedGrid = rectangular ?? { size: 8, regions: regionsFromMembership(explicitRegions, 8) }
+    if (!rectangular && !isJigsawGrid(grid)) throw new Error('This 8 × 8 puzzle has an invalid region layout.')
+    const boxRows = 'boxRows' in grid ? grid.boxRows : 2
+    const boxColumns = 'boxColumns' in grid ? grid.boxColumns : 4
+    const booleanRules = fpSizedBooleanRules(data, 8, boxRows, boxColumns)
     if (eightSourceRules?.disjointGroupsDeclared && data.disjointgroups !== true) {
       throw new Error('This 8 × 8 f-puzzles export has Disjoint Groups that do not match its ruleset.')
     }
