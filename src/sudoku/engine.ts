@@ -261,6 +261,7 @@ export type SizedOutsideTextRule = {
   type: 'outside-text'; direction: 'north-east' | 'south-east' | 'south-west' | 'north-west'; cells: readonly number[]; label: string
   firstThreeDigits?: readonly number[]
 }
+export type SizedSourceNoteRule = { type: 'source-note'; title: string; description: string }
 export type ChaosConstructionRule = { type: 'chaos-construction'; boundaryClues?: readonly (readonly [number, number])[] }
 export type EquationOperator = 'join' | 'add' | 'subtract' | 'multiply' | 'divide' | 'equals'
 export type SizedLineType =
@@ -282,6 +283,7 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'anti-sum'; sum: number; except?: readonly (readonly [number, number])[] }
   | { type: 'row-column-sum'; pairs: readonly (readonly [number, number])[]; requireUnmarked?: boolean }
   | { type: 'row-equation'; cells: readonly number[]; operators: readonly EquationOperator[] }
+  | SizedSourceNoteRule
   | { type: 'fractional-regions'; pieces: readonly { quarters: readonly number[]; color: string }[] }
   | { type: 'double-arrow'; ends: readonly [number, number]; cells: readonly number[] }
   | { type: 'all-arrows-given' }

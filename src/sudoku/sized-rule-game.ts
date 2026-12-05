@@ -70,6 +70,9 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
           rule.displayRules.every((item: unknown) => !!item && typeof item === 'object' && !Array.isArray(item) &&
             (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleList(rule.displayRules, grid))
     }
+    if (rule.type === 'source-note') return Object.keys(rule).length === 3 && size === 9 &&
+      typeof rule.title === 'string' && !!rule.title.trim() && rule.title.length <= 72 &&
+      typeof rule.description === 'string' && !!rule.description.trim() && rule.description.length <= 320
     if (rule.type === 'outside-text') {
       const cells = Array.isArray(rule.cells) ? rule.cells as number[] : []
       if (Object.keys(rule).some(key => !['type', 'direction', 'cells', 'label', 'firstThreeDigits'].includes(key)) ||
@@ -470,7 +473,7 @@ export async function runSizedRuleAlternatives<T extends EngineRequest>(
 }
 
 export function sizedRulePosition(grid: SizedGrid, { rules }: Pick<SizedRuleGame, 'rules'>, values: string): SizedConstraintPosition {
-  return { ...sizedClassicPosition(grid, values), rules: rules.filter(rule => rule.type !== 'outside-text'),
+  return { ...sizedClassicPosition(grid, values), rules: rules.filter(rule => rule.type !== 'outside-text' && rule.type !== 'source-note'),
     ...('notation' in grid && grid.notation === 'zero-based' && { zeroBased: true }) }
 }
 
@@ -478,7 +481,7 @@ export function sizedRulePosition(grid: SizedGrid, { rules }: Pick<SizedRuleGame
 export function sizedRuleSourceIndex(rules: SizedRuleGame['rules'], engineIndex: number) {
   let index = -1
   for (let sourceIndex = 0; sourceIndex < rules.length; sourceIndex++) {
-    if (rules[sourceIndex].type === 'outside-text') continue
+    if (rules[sourceIndex]!.type === 'outside-text' || rules[sourceIndex]!.type === 'source-note') continue
     if (++index === engineIndex) return sourceIndex
   }
   throw new RangeError('The sized engine returned an unknown rule index.')
@@ -762,6 +765,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
       clues.add(`The outside clue lists the lengths of consecutive runs of selected digits (${rule.digits.join(', ')}) in its row or column. Separate two runs with at least one digit outside that set (${otherDigits.join(', ')}).`)
     }
     else if (rule.type === 'row-equation') clues.add('Each marked row equation must be true. Multiplication and division come before addition and subtraction; evaluate operations of equal precedence from left to right. Adjacent digits joined without an operator form one multi-digit number.')
+    else if (rule.type === 'source-note') clues.add(rule.description)
     else if (rule.type === 'fractional-regions') clues.add(FRACTIONAL_REGIONS_DESCRIPTION)
     else if (rule.type === 'skyscrapers') clues.add('Each outside clue shows how many buildings are visible from that side of its row or column. A digit is visible when it is taller than every digit between it and that side.')
     else if (rule.type === 'xv') clues.add('Digits joined by V add to 5. Digits joined by X add to 10.')
@@ -787,6 +791,7 @@ const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = 
   'x-sum-dot': 'X-Sum Totals', 'row-equation': 'Row Equations', 'fractional-regions': 'Fractional Regions',
   'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',
   'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',
+  'source-note': 'Puzzle Instructions',
 }
 
 function sizedRuleTitle(type: SizedConstraintRule['type']) {
@@ -803,7 +808,7 @@ export function sizedRuleSections(grid: SizedGrid, rules: SizedRuleGame['rules']
   }]
   const byId = new Map(sections.map(section => [section.id, section]))
   for (const rule of rules) {
-    const title = rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows'
+    const title = rule.type === 'source-note' ? rule.title : rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows'
       ? 'Quadruple Arrows' : rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total'
       ? 'Little Killer' : rule.type === 'constraint-alternatives' && rule.family === 'counting-circles'
         ? 'Counting Circles' : sizedRuleTitle(rule.type)
