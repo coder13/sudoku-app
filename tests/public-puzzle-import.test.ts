@@ -75,6 +75,22 @@ test('published SudokuPad Gauntlet imports its compact legacy export', async ({ 
   assert.deepEqual(requests, ['/api/v1/import/sudokupad/HjmmTp4M6t', endpoint])
 })
 
+test('compact SudokuPad data uses ambiguous-line dispatch on 9×9 grids', async () => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-group-theory.scl', import.meta.url), 'utf8').trim()
+  const compactSource = lzString.decompressFromBase64(code.slice(3))
+  assert.ok(compactSource)
+
+  const imported = await detectPuzzle(`sudokupad-data:${compactSource}`)
+  assert.equal(imported.title, 'Photocopied Series #4: Group Theory')
+  assert.equal(imported.authoredSolution, '548196372629734518137528649954281736813647295762953481275319864381462957496875123')
+  const [ambiguous] = imported.variant?.puzzle.rules ?? []
+  assert.ok(ambiguous && ambiguous.type === 'ambiguous-lines')
+  assert.equal(ambiguous.lines.length, 8)
+  assert.deepEqual(ambiguous.lines.filter(line => line.closed).map(line => line.cells), [
+    [16, 17, 8, 7], [23, 33, 24],
+  ])
+})
+
 test('F-Puzzles short IDs resolve only through a validated TinyURL redirect', async ({ mock }) => {
   const code = 'N4IgzglgXgpi+Bc/BO='
   const fetcher = mock.method(globalThis, 'fetch', async () =>
