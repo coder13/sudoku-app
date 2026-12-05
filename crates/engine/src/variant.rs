@@ -629,6 +629,15 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default))]
         ratio_two: MarkedPairs,
     }
+    /// Match each marked cell to the hidden Kropki-dot count in its region.
+    KropkiCounter => "kropki-counter" {
+        /// Cells whose digits count hidden white dots in their region.
+        square_cells: Vec<usize>,
+        /// Cells whose digits count all black dots in their region.
+        circle_cells: Vec<usize>,
+        /// Printed white dots, which do not count as hidden dots.
+        shown_white_pairs: Vec<[usize; 2]>,
+    }
     /// Forbid consecutive digits on each red Kropki edge.
     AntiKropki => "anti-kropki" {
         /// Orthogonally adjacent pairs that cannot differ by one.
@@ -1209,6 +1218,7 @@ pub struct CompiledVariant {
     rule_proofs: OnceLock<logical::RuleProofIndex>,
     allowed_digits: [u16; CELLS],
     pairs: Vec<PairConstraint>,
+    kropki_counters: Vec<CompiledKropkiCounter>,
     lines: Vec<LineConstraint>,
     sandwich_regions: Vec<CompiledSandwichRegion>,
     modular_sums: Vec<ModularSum>,
@@ -1236,6 +1246,12 @@ pub struct CompiledVariant {
     digit_restriction_clues: Vec<DigitRestrictionClue>,
     extra_rule_cells: u128,
     kropki_marks: std::ops::Range<usize>,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct CompiledKropkiCounter {
+    pub(super) cells: [usize; 9],
+    pub(super) patterns: Vec<[u8; 9]>,
 }
 
 impl CompiledVariant {

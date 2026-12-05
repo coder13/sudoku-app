@@ -233,6 +233,10 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'digit-restriction':
         for (const cell of rule.cells) labels[cell].push(`${rule.shape} shape, only digits ${rule.digits.join(', ')}`)
         break
+      case 'kropki-counter':
+        for (const cell of rule.squareCells) labels[cell].push('Kropki Counter white square, digit equals hidden white dots in its region')
+        for (const cell of rule.circleCells) labels[cell].push('Kropki Counter white circle, digit equals all black dots in its region')
+        break
       case 'entropy-window-group': {
         const [low, high] = rule.group === 'low' ? [1, 3] : rule.group === 'middle' ? [4, 6] : [7, 9]
         for (const cell of rule.cells) labels[cell].push(`Global Entropy 2 by 2 window, digits ${low} to ${high} appear twice`)

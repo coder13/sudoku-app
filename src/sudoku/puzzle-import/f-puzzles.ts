@@ -17,6 +17,7 @@ const FPUZZLES_MINI_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow'
 const FPUZZLES_NINE_FIELDS = new Set([...FPUZZLES_FIELDS, 'antiknight', 'antiking', 'disjointgroups', 'nonconsecutive',
   'thermometer', 'arrow', 'palindrome', 'quadruple', 'circle', 'littlekillersum', 'sandwichsum', 'text', 'cage', 'disabledlogic',
   'line', 'minimum', 'maximum', 'xv', 'negative', 'betweenline'])
+const FPUZZLES_NINE_KROPKI_COUNTER_FIELDS = new Set([...FPUZZLES_NINE_FIELDS, 'rectangle'])
 const FPUZZLES_SIX_FIELDS = new Set([...FPUZZLES_FIELDS, 'arrow', 'thermometer', 'palindrome', 'line', 'text'])
 const FPUZZLES_SIX_NO_RULESET_FIELDS = new Set([...FPUZZLES_BASE_FIELDS, 'odd', 'even', 'arrow'])
 const FPUZZLES_EIGHT_FIELDS = new Set([...FPUZZLES_FIELDS, 'thermometer', 'arrow', 'palindrome', 'littlekillersum', 'circle', 'line', 'extraregion'])
@@ -45,6 +46,7 @@ const FP_KROPKI_WHITE = [
   /cells separated by a white dot must be consecutive\.?/ig,
   /A white dot separates two digits that are consecutive\.?/ig,
   /(?:digits|cells) separated by a white dot contain consecutive digits\.?/ig,
+  /(?:digits|cells) separated by a white dot must contain consecutive digits\.?/ig,
   /(?:digits|cells) on either side of a white dot (?:are|must be) consecutive\.?/ig,
   /(?:digits|cells) linked with a white dot are consecutive\.?/ig,
   /(?:digits|cells) sep(?:a|e)rated (?:by|with) a white dot (?:are|must be) consecutive(?: \(difference of 1\))?\.?/ig,
@@ -269,6 +271,22 @@ function fpKropkiRuleset(text: string): FPKropkiDeclarations | undefined {
     allDotsGiven && !whiteDeclared && !blackDeclared || notAllDotsGiven && !whiteDeclared && !blackDeclared) return
   return { whiteDeclared: whiteDeclared || genericKropki, blackDeclared: blackDeclared || genericKropki,
     allDotsGiven, hasRules: header || whiteDeclared || blackDeclared || allDotsGiven || notAllDotsGiven, remainder }
+}
+
+function fpKropkiCounterRuleset(value: unknown): FPKropkiDeclarations | undefined {
+  if (typeof value !== 'string') return
+  const lines = value.split(/\r?\n/).map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (lines.length !== 7 ||
+    !/^Irregular sudoku rules apply\. Place the digits 1 to 9 in each row, column, and region\.$/i.test(lines[0]) ||
+    !/^Clones: Each colored shape is a clone\. Digits must appear in identical positions in each copy of a clone\.$/i.test(lines[1]) ||
+    !/^Kropki counter: Digits in cells containing a big white square indicate how many \(hidden\) white kropki dots are in that region\.(?: For example, if R[1-9]C[1-9] is a [1-9], there are exactly [1-9] white dots in the region that contain the cell R[1-9]C[1-9]\.)?$/i.test(lines[3]) ||
+    !/^Digits in cells containing a big white circle indicate how many \(hidden or shown\) black kropki dots are in that region\. All squares and circles are given\.$/i.test(lines[4]) ||
+    !/^The location of white\/black dots in a region is to be determined by the solver\.$/i.test(lines[5]) ||
+    !/^To clarify: white\/black kropki dot on the border of regions do not count in any region\. Adjacent 1 and 2 count as both white and black kropki dots\.$/i.test(lines[6])) return
+  const dots = fpKropkiRuleset(lines[2])
+  if (!dots?.hasRules || !dots.whiteDeclared || !dots.blackDeclared || dots.allDotsGiven ||
+    dots.remainder.replace(/[\s.,;:()\-–—]/g, '')) return
+  return dots
 }
 
 type FPDotRule = Extract<VariantRule, { type: 'kropki' | 'labeled-dots' }>
@@ -1057,17 +1075,39 @@ function fpXSumTextClues(data: Record<string, unknown>, size: number, declared: 
 function fpCloneRules(data: Record<string, unknown>, size: number): Extract<VariantRule, { type: 'clone' }>[] {
   if (data.clone === undefined) return []
   if (!Array.isArray(data.clone)) throw new Error('This f-puzzles export has invalid Clone clues.')
-  return data.clone.map(clue => {
+  return data.clone.flatMap(clue => {
     if (!record(clue) || Object.keys(clue).some(key => key !== 'cells' && key !== 'cloneCells') ||
       !Array.isArray(clue.cells) || !clue.cells.length || !Array.isArray(clue.cloneCells) || clue.cells.length !== clue.cloneCells.length) {
       throw new Error('This f-puzzles export has invalid Clone clues.')
     }
     const copies = clue.cloneCells.map(cell => fpCellIndex(cell, size))
     const original = clue.cells.map(cell => fpCellIndex(cell, size))
-    if (new Set(original).size !== original.length || new Set(copies).size !== copies.length ||
-      original.some((cell, index) => cell === copies[index])) throw new Error('This f-puzzles export has invalid Clone clues.')
-    return { type: 'clone', groups: original.map((cell, index) => [cell, copies[index]]) }
+    if (new Set(original).size !== original.length || new Set(copies).size !== copies.length) {
+      throw new Error('This f-puzzles export has invalid Clone clues.')
+    }
+    if (original.every((cell, index) => cell === copies[index])) return []
+    if (original.some((cell, index) => cell === copies[index])) throw new Error('This f-puzzles export has invalid Clone clues.')
+    return [{ type: 'clone' as const, groups: original.map((cell, index) => [cell, copies[index]]) }]
   })
+}
+
+function fpKropkiCounterCells(value: unknown, shape: 'square' | 'circle', size: number) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > size ** 2) {
+    throw new Error('This Kropki Counter export must show every square and circle marker.')
+  }
+  const cells = value.map(marker => {
+    if (!record(marker) || Object.keys(marker).length !== 6 ||
+      Object.keys(marker).some(key => !['cells', 'baseC', 'outlineC', 'fontC', 'width', 'height'].includes(key)) ||
+      !Array.isArray(marker.cells) || marker.cells.length !== 1 || marker.width !== 0.5 || marker.height !== 0.5 ||
+      typeof marker.baseC !== 'string' || !/^#ffffff$/i.test(marker.baseC) ||
+      typeof marker.outlineC !== 'string' || !/^#000000$/i.test(marker.outlineC) ||
+      typeof marker.fontC !== 'string' || !/^#000000$/i.test(marker.fontC)) {
+      throw new Error(`This f-puzzles ${shape} is not a Kropki Counter marker.`)
+    }
+    return fpCellIndex(marker.cells[0], size)
+  })
+  if (new Set(cells).size !== cells.length) throw new Error(`This f-puzzles export repeats a Kropki Counter ${shape}.`)
+  return cells
 }
 
 function antiSumFromClause(clause: string, size: number) {
@@ -2113,6 +2153,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const regularSix = size === 6 && (fpRulesetMissing(data.ruleset) || sixSourceRuleset !== undefined) &&
     (!hasSixRegionData || sixSourceRuleset?.explicitStandardBoxes === true && sixRegionValuesMatchBoxes)
   const fortressCells = isJigsawSize(size) && size !== 8 ? fpFortressCells(data, size) : undefined
+  const kropkiCounterRules = size === 9 ? fpKropkiCounterRuleset(data.ruleset) : undefined
   const defaultRowRegions = size === 3 || size === 5 || size === 7
   const jigsaw = defaultRowRegions || Boolean(fortressCells) || (size === 8 ? irregularEight
     : isJigsawSize(size) && (size !== 4 || !hasMiniBoxes(miniLabels)) && !regularSix)
@@ -2124,7 +2165,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const fields = fortressCells
     ? new Set([...FPUZZLES_JIGSAW_FIELDS, 'maximum', 'disabledlogic'])
     : regularSix ? FPUZZLES_SIX_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS
-      : size === 9 ? FPUZZLES_NINE_FIELDS : mini ? FPUZZLES_MINI_FIELDS : FPUZZLES_FIELDS
+      : size === 9 ? kropkiCounterRules ? FPUZZLES_NINE_KROPKI_COUNTER_FIELDS : FPUZZLES_NINE_FIELDS
+        : mini ? FPUZZLES_MINI_FIELDS : FPUZZLES_FIELDS
   for (const [key, value] of Object.entries(data)) {
     if (key === 'disabledlogic') {
       if (fpDisabledLogic(value)) continue
@@ -2139,7 +2181,10 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     }
     if (!fields.has(key) && hasData(value)) throw new Error(`This f-puzzles rule is not supported yet (${key}).`)
   }
-  const coloredClone = size === 9 && hasColoredCloneRuleset(data.ruleset)
+  const coloredCloneRuleset = size === 9 && hasColoredCloneRuleset(data.ruleset)
+  const coloredCounterArtwork = Boolean(kropkiCounterRules && data.grid.flat().some(cell =>
+    record(cell) && (cell.c !== undefined || cell.cArray !== undefined)))
+  const coloredClone = coloredCloneRuleset || coloredCounterArtwork
   const mountElbrus = size === 9 && fpMountElbrus(data)
   const nineSourceRules = size === 9
     ? mountElbrus ? { ...nineRuleset(undefined)!, killerDeclared: true } : nineRuleset(data.ruleset)
@@ -2149,7 +2194,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
     !(mini && simpleSourceRules !== undefined) && !(eight && simpleSourceRules !== undefined) &&
     !(eight && PLAIN_EIGHT_RULES.test(data.ruleset)) && !(jigsaw && knownJigsawRuleset(data.ruleset, size)) &&
-    !(size === 9 && nineSourceRules !== undefined) && !mountElbrus)) {
+    !(size === 9 && (nineSourceRules !== undefined || kropkiCounterRules !== undefined)) && !mountElbrus)) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   }
   const labels: unknown[] = []
@@ -2325,8 +2370,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       xvAllGivenDeclared: nineSourceRules?.xvAllGivenDeclared ?? false,
     })
     const { oddRules, evenRules } = fpParityData(data, size)
-    const dotRules = fpDotRules(data, size, nineSourceRules?.kropki)
-    const antiKropkiRules = fpAntiKropkiRules(data.circle, size, nineSourceRules?.antiKropkiDeclared ?? false)
+    const dotRules = fpDotRules(data, size, kropkiCounterRules ?? nineSourceRules?.kropki)
+    const antiKropkiRules = kropkiCounterRules ? [] : fpAntiKropkiRules(data.circle, size, nineSourceRules?.antiKropkiDeclared ?? false)
     const parityDeclared = Boolean(nineSourceRules?.oddDeclared || nineSourceRules?.evenDeclared)
     const conflictingParityCells = oddRules.some(odd => odd.type === 'parity' && evenRules.some(even => even.type === 'parity' &&
       odd.cells.some(cell => even.cells.includes(cell))))
@@ -2352,6 +2397,12 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     }
     rules.push(...styledLines.rules, ...minimumRules, ...maximumRules, ...thermometerRules, ...arrowRules, ...palindromeRules, ...betweenRules, ...quadrupleRules, ...oddRules, ...evenRules,
       ...dotRules, ...antiKropkiRules, ...xSumRules, ...xvRules)
+    if (kropkiCounterRules) {
+      const squareCells = fpKropkiCounterCells(data.rectangle, 'square', size)
+      const circleCells = fpKropkiCounterCells(data.circle, 'circle', size)
+      const shownWhitePairs = dotRules.flatMap(rule => rule.type === 'kropki' ? rule.consecutive?.pairs ?? [] : [])
+      rules.push({ type: 'kropki-counter', squareCells, circleCells, shownWhitePairs })
+    }
   }
   rules.push(...fpCloneRules(data, size))
   rules.push(...fpLittleKillerClues(data.littlekillersum, size))
@@ -2361,7 +2412,8 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   }
   if (data['diagonal+'] === true) rules.push({ type: 'diagonal', diagonal: 'anti' })
   if (data['diagonal-'] === true) rules.push({ type: 'diagonal', diagonal: 'main' })
-  const authoredClone = coloredCells && coloredCloneShapes(coloredCells)
+  const coloredArtwork = coloredCells && coloredCloneShapes(coloredCells)
+  const authoredClone = coloredCloneRuleset ? coloredArtwork : undefined
   if (authoredClone) rules.push(...authoredClone.rules)
   if (mountElbrus) {
     rules.push({ type: 'killer-cages', cages: fpMountElbrusCages(data) }, { type: 'doublers' })
@@ -2419,7 +2471,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const authoredSolution = solutionField ?? gridSolution
   return {
     ...imported,
-    ...(authoredClone && { givenCellColors: authoredClone.givenCellColors }),
+    ...(coloredArtwork && { givenCellColors: coloredArtwork.givenCellColors }),
     ...(title && { title }),
     ...(author && { sizedAuthor: author }),
     ...(authoredSolution && { authoredSolution }),

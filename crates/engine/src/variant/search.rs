@@ -923,6 +923,44 @@ impl CompiledVariant {
         }
     }
 
+    fn restrict_kropki_counters(&self, position: &mut SearchPosition) -> bool {
+        let mut changed = false;
+        for counter in &self.kropki_counters {
+            let domains: [u16; 9] = std::array::from_fn(|index| {
+                let cell = counter.cells[index];
+                match position.board[cell] {
+                    0 => position.masks[cell],
+                    digit => digit_bit(digit),
+                }
+            });
+            let mut supported = [0u16; 9];
+            let mut found = false;
+            for pattern in &counter.patterns {
+                if pattern
+                    .iter()
+                    .zip(domains)
+                    .all(|(&digit, domain)| domain & digit_bit(digit) != 0)
+                {
+                    found = true;
+                    for (mask, &digit) in supported.iter_mut().zip(pattern) {
+                        *mask |= digit_bit(digit);
+                    }
+                }
+            }
+            if !found {
+                position.invalid = true;
+                return changed;
+            }
+            for (&cell, &mask) in counter.cells.iter().zip(&supported) {
+                if position.board[cell] == 0 && position.masks[cell] != mask {
+                    position.masks[cell] = mask;
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
     fn restrict_domains(&self, position: &mut SearchPosition, mode: SearchMode<'_>) {
         // Verification can join rules with the same assignment. Public
         // candidates and logical gates keep their per-rule support.
@@ -966,6 +1004,12 @@ impl CompiledVariant {
                         position.masks[cell] = mask;
                         changed = true;
                     }
+                }
+            }
+            if !self.kropki_counters.is_empty() {
+                changed |= self.restrict_kropki_counters(position);
+                if position.invalid {
+                    return;
                 }
             }
             for line in &self.lines {
@@ -1534,6 +1578,78 @@ mod exact_house_tests {
                 .analyze(&[0; CELLS], &[0; CELLS], 1),
             Ok(Analysis::Conflict)
         );
+    }
+}
+
+#[cfg(test)]
+mod kropki_counter_tests {
+    use super::*;
+    use crate::{MarkedPairs, PuzzleRule, RegionLayout, VariantPuzzle, parse_givens};
+
+    const PUBLISHED_SOLUTION: &str =
+        "376241985195678234284539617612384579937165428758423196421796853863952741549817362";
+
+    #[test]
+    fn region_counter_digits_restrict_supported_assignments() {
+        let mut puzzle = VariantPuzzle::classic([0; CELLS]);
+        puzzle.rules.push(PuzzleRule::KropkiCounter {
+            square_cells: vec![10],
+            circle_cells: vec![1],
+            shown_white_pairs: vec![[0, 1]],
+        });
+
+        let compiled = puzzle.compile().unwrap();
+        let candidates = compiled.candidates(&[0; CELLS], &[0; CELLS]).unwrap();
+        assert_eq!(
+            crate::hints::digits(candidates[10]).collect::<Vec<_>>(),
+            (1..=7).collect::<Vec<_>>(),
+        );
+        assert_eq!(
+            crate::hints::digits(candidates[1]).collect::<Vec<_>>(),
+            (1..=4).collect::<Vec<_>>(),
+        );
+    }
+
+    #[test]
+    fn published_kropki_counter_completion_satisfies_all_regions_and_dots() {
+        let mut puzzle = VariantPuzzle::classic([0; CELLS]);
+        puzzle.regions = RegionLayout::Jigsaw {
+            regions: vec![
+                vec![0, 1, 2, 10, 11, 19, 20, 28, 29],
+                vec![3, 4, 5, 6, 7, 12, 13, 21, 30],
+                vec![8, 14, 15, 16, 17, 23, 24, 25, 26],
+                vec![9, 18, 27, 36, 37, 45, 46, 47, 48],
+                vec![22, 31, 38, 39, 40, 41, 42, 49, 58],
+                vec![32, 33, 34, 35, 43, 44, 53, 62, 71],
+                vec![50, 59, 67, 68, 73, 74, 75, 76, 77],
+                vec![51, 52, 60, 61, 69, 70, 78, 79, 80],
+                vec![54, 55, 56, 57, 63, 64, 65, 66, 72],
+            ],
+        };
+        puzzle.rules = vec![
+            PuzzleRule::Kropki {
+                consecutive: MarkedPairs {
+                    pairs: vec![[72, 73]],
+                    negative: false,
+                },
+                ratio_two: MarkedPairs {
+                    pairs: vec![[64, 65]],
+                    negative: false,
+                },
+            },
+            PuzzleRule::KropkiCounter {
+                square_cells: vec![9, 80, 56, 11, 43, 49, 30, 17, 76],
+                circle_cells: vec![18, 54, 0, 71, 51, 5, 76],
+                shown_white_pairs: vec![[72, 73]],
+            },
+            PuzzleRule::Clone {
+                groups: vec![vec![66, 10], vec![67, 11]],
+            },
+        ];
+
+        let compiled = puzzle.compile().unwrap();
+        let solution = parse_givens(PUBLISHED_SOLUTION).unwrap();
+        assert_eq!(compiled.solve(&solution, &[0; CELLS], 100), Ok(solution));
     }
 }
 

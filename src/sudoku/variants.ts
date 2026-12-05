@@ -759,6 +759,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
+  'kropki-counter': ['type', 'squareCells', 'circleCells', 'shownWhitePairs'],
   'anti-kropki': ['type', 'pairs'],
   'adjacent-total': ['type', 'cells', 'sum'],
   xv: ['type', 'five', 'ten'],
@@ -1045,6 +1046,20 @@ function isPlayableRule(rule: VariantRule): boolean {
       (marks.negative === undefined || typeof marks.negative === 'boolean') &&
       (marks.pairs === undefined || Array.isArray(marks.pairs) &&
         marks.pairs.every((pair) => validCells(pair, 2) && pair.length === 2)))
+    case 'kropki-counter': {
+      const validMarks = (cells: readonly number[]) => validCells(cells, 1) && new Set(cells).size === cells.length
+      if (!validMarks(rule.squareCells) || !validMarks(rule.circleCells) ||
+        rule.squareCells.length + rule.circleCells.length === 0 || !Array.isArray(rule.shownWhitePairs) ||
+        rule.shownWhitePairs.length > 144) return false
+      const seen = new Set<number>()
+      return rule.shownWhitePairs.every(pair => {
+        if (!validCells(pair, 2) || pair.length !== 2 || !cellsShareEdge(pair[0], pair[1])) return false
+        const key = Math.min(pair[0], pair[1]) * 81 + Math.max(pair[0], pair[1])
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+    }
     case 'anti-kropki': return Array.isArray(rule.pairs) && rule.pairs.length > 0 && rule.pairs.length <= 144 &&
       rule.pairs.every((pair, index) => validCells(pair, 2) && pair.length === 2 &&
         cellsShareEdge(pair[0], pair[1]) && rule.pairs.slice(0, index).every(prior =>
@@ -1108,6 +1123,14 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   if (rules?.some(rule => rule.type === 'kurodoko' && rule.clueCells.some((cell: number) => givens[cell] === '0'))) return false
   if (regions?.type === 'partial' && rules?.some(rule => rule.type === 'region-sum' &&
     rule.cells.some((cell: number) => !regions.regions.some(region => region.includes(cell))))) return false
+  const kropkiCounter = rules?.find((rule): rule is Extract<VariantRule, { type: 'kropki-counter' }> => rule.type === 'kropki-counter')
+  if (kropkiCounter) {
+    if (rules?.filter(rule => rule.type === 'kropki-counter').length !== 1 || regions?.type === 'partial') return false
+    const regionByCell = Array<number | undefined>(81)
+    if (regions?.type === 'jigsaw') regions.regions.forEach((region, index) => region.forEach(cell => { regionByCell[cell] = index }))
+    else for (let cell = 0; cell < 81; cell++) regionByCell[cell] = Math.floor(cell / 27) * 3 + Math.floor(cell % 9 / 3)
+    if ([...kropkiCounter.squareCells, ...kropkiCounter.circleCells].some(cell => regionByCell[cell] === undefined)) return false
+  }
   const kind = variantIdForPuzzle(puzzle as VariantPuzzle)
   return fog === undefined ? kind !== 'classic' && (id === 'mixed' || kind === id) : id === 'mixed' && isFogDefinition(fog)
 }
@@ -1147,6 +1170,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   minimum: 'Minimum',
   maximum: 'Maximum',
   'labeled-dots': 'Numbered dots',
+  'kropki-counter': 'Kropki Counter',
   'extra-house': 'Extra regions',
   'distinct-cells': 'Shaded groups',
   'inside-grid': 'Inside Grid',
@@ -1490,6 +1514,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         if (rule.ratioTwo?.negative) descriptions.push('For cells sharing an edge without a Kropki dot, neither digit can be twice the other.')
         break
       }
+      case 'kropki-counter':
+        descriptions.push('Each big square digit equals the number of hidden white Kropki dots inside its region.')
+        descriptions.push('Each big circle digit equals the number of black Kropki dots inside its region, including shown dots.')
+        descriptions.push('All square and circle markers are shown.')
+        descriptions.push('A Kropki dot on a region boundary counts in neither region. Adjacent 1 and 2 count as both white and black dots.')
+        break
       case 'anti-kropki':
         descriptions.push('Digits joined by a red dot cannot be consecutive.')
         break
