@@ -1,5 +1,5 @@
 use super::{
-    CompiledVariant, cells_in,
+    CompiledVariant, CountingCirclesConstraint, cells_in,
     lines::renban_sum::{ContainedJoin, contained_joins},
 };
 use crate::{
@@ -1127,6 +1127,12 @@ impl CompiledVariant {
                     }
                 }
             }
+            for clue in &self.counting_circles {
+                changed |= self.restrict_counting_circles(position, clue);
+                if position.invalid {
+                    return;
+                }
+            }
             for square in &self.magic_squares {
                 match square.restrict(&position.board, &mut position.masks) {
                     Ok(restricted) => changed |= restricted,
@@ -1158,6 +1164,43 @@ impl CompiledVariant {
                 break;
             }
         }
+    }
+
+    fn restrict_counting_circles(
+        &self,
+        position: &mut SearchPosition,
+        clue: &CountingCirclesConstraint,
+    ) -> bool {
+        let mut changed = false;
+        for digit in 1..=9 {
+            let bit = digit_bit(digit);
+            let placed = clue.cells.iter().filter(|&&cell| position.board[cell] == digit).count();
+            let possible: Vec<_> = clue.cells.iter().copied().filter(|&cell| {
+                position.board[cell] == 0 && position.masks[cell] & bit != 0
+            }).collect();
+            if placed > usize::from(digit) ||
+                placed > 0 && placed + possible.len() < usize::from(digit) {
+                position.invalid = true;
+                return changed;
+            }
+            if placed == 0 && possible.len() < usize::from(digit) || placed == usize::from(digit) {
+                for cell in possible {
+                    position.masks[cell] &= !bit;
+                    changed = true;
+                }
+            } else if placed > 0 && placed + possible.len() == usize::from(digit) {
+                for cell in possible {
+                    let supported = position.masks[cell] & bit;
+                    changed |= position.masks[cell] != supported;
+                    position.masks[cell] = supported;
+                }
+            }
+            if clue.cells.iter().any(|&cell| position.board[cell] == 0 && position.masks[cell] == 0) {
+                position.invalid = true;
+                return changed;
+            }
+        }
+        changed
     }
 
     fn restrict_zippers(&self, position: &mut SearchPosition) -> bool {

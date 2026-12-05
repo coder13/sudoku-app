@@ -160,7 +160,7 @@ function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOddEvenMa
   return markers
 }
 
-function readCountingCircleOverlays(overlays: unknown, size: number) {
+export function readCountingCircleOverlays(overlays: unknown, size: number) {
   const fail = (): never => { throw new Error('The SudokuPad Counting Circles are missing or unsupported.') }
   if (!Array.isArray(overlays) || !overlays.length || overlays.length > 256) return fail()
   const cells: number[] = []

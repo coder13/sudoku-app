@@ -347,7 +347,9 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
     ? { ...puzzle, fog: { ...variant.fog, initialCells: [...variant.fog.initialCells].sort((a, b) => a - b) } }
     : puzzle
   const rules = definition.rules?.map(rule => {
-    if (rule.type === 'digit-restriction') return { ...rule, cells: [...rule.cells].sort((a, b) => a - b) }
+    if (rule.type === 'digit-restriction' || rule.type === 'counting-circles') {
+      return { ...rule, cells: [...rule.cells].sort((a, b) => a - b) }
+    }
     if (rule.type === 'neighbor-match') return { ...rule, clues: [...rule.clues].sort((a, b) => a.cell - b.cell) }
     if (rule.type === 'renban' && rule.ignoredCells?.length) {
       return { ...rule, ignoredCells: [...rule.ignoredCells].sort((a, b) => a - b) }

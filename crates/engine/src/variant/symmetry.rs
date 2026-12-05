@@ -227,7 +227,7 @@ impl SquareTransform {
                     super::Diagonal::Anti
                 };
             }
-            ExtraHouse { cells } | Parity { cells, .. } | DigitRestriction { cells, .. } => {
+            ExtraHouse { cells } | Parity { cells, .. } | DigitRestriction { cells, .. } | CountingCircles { cells } => {
                 self.unordered(cells)
             }
             DistinctCells { cells, color } => {

@@ -174,6 +174,12 @@ pub enum DigitRestrictionShape {
     Square,
 }
 
+#[derive(Clone, Debug)]
+pub(super) struct CountingCirclesConstraint {
+    pub rule: usize,
+    pub cells: Vec<usize>,
+}
+
 /// A shade contradiction found in a player position.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VariantShadeError {
@@ -580,6 +586,11 @@ rules! {
         digits: Vec<u8>,
         /// Shape used to draw this clue.
         shape: DigitRestrictionShape,
+    }
+    /// In the marked cells, a digit appears either zero times or as many times as its digit.
+    CountingCircles => "counting-circles" {
+        /// Cells marked by Counting Circles.
+        cells: Vec<usize>,
     }
     /// Require corresponding cells in cloned shapes to contain matching digits.
     Clone => "clone" {
@@ -1234,6 +1245,7 @@ pub struct CompiledVariant {
     pair_clue_memberships: [Vec<usize>; CELLS],
     parity_clues: Vec<ParityClue>,
     digit_restriction_clues: Vec<DigitRestrictionClue>,
+    counting_circles: Vec<CountingCirclesConstraint>,
     extra_rule_cells: u128,
     kropki_marks: std::ops::Range<usize>,
 }
