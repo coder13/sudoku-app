@@ -121,12 +121,28 @@ test('imports the current Group Theory puzzle at its reused SudokuPad link', asy
     return new Response('Not found.', { status: 404 })
   })
 
-  const linked = await detectPuzzle('https://sudokupad.app/dwa3x2ld09')
+  let linked: Awaited<ReturnType<typeof detectPuzzle>> | undefined
+  const preview = await prepareImportedPuzzle('https://sudokupad.app/dwa3x2ld09', [], {
+    deferRating: true,
+    onDecoded: imported => { linked = imported },
+  })
   const archived = await detectPuzzle(groupTheoryCode)
+  assert.ok(linked)
   assert.equal(linked.format, 'SudokuPad')
   assert.equal(linked.title, 'Photocopied Series #4: Group Theory')
   assert.equal(linked.authoredSolution, groupTheorySolution)
   assert.deepEqual(linked.variant, archived.variant)
+  assert.deepEqual(preview.game.variant?.puzzle, archived.variant?.puzzle)
+  assert.equal(preview.game.variant?.solution, groupTheorySolution)
+
+  const played = enter(preview.game, [0], 'value', 5)
+  const restored = readGame(played.id, JSON.stringify(played))
+  assert.ok(restored)
+  assert.deepEqual(restored.variant, played.variant)
+  assert.deepEqual(parsePuzzleExport(puzzleExportText(played)).variant, {
+    id: 'mixed',
+    puzzle: archived.variant?.puzzle,
+  })
   assert.deepEqual(requests, [
     '/api/v1/import/sudokupad/dwa3x2ld09',
     'https://sudokupad.app/api/puzzle/dwa3x2ld09',
