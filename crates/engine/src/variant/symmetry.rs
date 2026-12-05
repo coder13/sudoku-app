@@ -546,6 +546,10 @@ impl SquareTransform {
                 }
                 clues.sort_unstable();
             }
+            Elevator { cells, direction } => {
+                self.unordered(cells);
+                *direction = self.direction(*direction);
+            }
             Sandwich {
                 cells, direction, ..
             }

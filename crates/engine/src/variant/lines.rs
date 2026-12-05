@@ -51,6 +51,9 @@ enum LineKind {
         pill: Vec<PillDigitIndices>,
         shaft: Vec<PillDigitIndices>,
     },
+    Elevator {
+        marker_index: usize,
+    },
     Sum(u16),
     Renban,
     ConsecutiveRun {
@@ -559,6 +562,53 @@ enum OutsideClue {
 }
 
 impl LineConstraint {
+    pub(super) fn compile_elevator_rule(
+        rule_index: usize,
+        markers: &[usize],
+        direction: ClueDirection,
+    ) -> Result<Vec<Self>, VariantDefinitionError> {
+        let invalid = VariantDefinitionError::InvalidRule(rule_index);
+        if markers.is_empty() || markers.len() > 9 || cell_mask(markers).is_none() {
+            return Err(invalid);
+        }
+        let vertical = matches!(direction, ClueDirection::North | ClueDirection::South);
+        if !vertical && !matches!(direction, ClueDirection::East | ClueDirection::West) {
+            return Err(invalid);
+        }
+        let line_keys = markers.iter().map(|cell| if vertical { cell % 9 } else { cell / 9 });
+        if line_keys.collect::<std::collections::HashSet<_>>().len() != markers.len() {
+            return Err(invalid);
+        }
+        let mut lines = Vec::with_capacity(markers.len() + 1);
+        for &marker in markers {
+            let row = marker / 9;
+            let column = marker % 9;
+            let cells = match direction {
+                ClueDirection::North => (0..9).map(|index| index * 9 + column).collect::<Vec<_>>(),
+                ClueDirection::South => (0..9).rev().map(|index| index * 9 + column).collect::<Vec<_>>(),
+                ClueDirection::East => (0..9).rev().map(|index| row * 9 + index).collect::<Vec<_>>(),
+                ClueDirection::West => (0..9).map(|index| row * 9 + index).collect::<Vec<_>>(),
+                _ => return Err(invalid),
+            };
+            let marker_index = cells.iter().position(|cell| *cell == marker).ok_or(invalid)?;
+            lines.push(Self {
+                cells,
+                kind: LineKind::Elevator { marker_index },
+                technique: VariantTechnique::Skyscrapers,
+                rule_index,
+            });
+        }
+        if markers.len() > 1 {
+            lines.push(Self {
+                cells: markers.to_vec(),
+                kind: LineKind::DistinctCells,
+                technique: VariantTechnique::DistinctCells,
+                rule_index,
+            });
+        }
+        Ok(lines)
+    }
+
     /// Candidate exclusions a player can read directly from the edge, without
     /// enumerating the possible rows for an outside clue.
     pub(super) fn simple_outside_conflict(
@@ -1330,6 +1380,23 @@ impl LineConstraint {
             LineKind::NumberedRoom { digit } => numbered_room_support(domains, support, *digit),
             LineKind::NumberedRoomPillArrow { pill, shaft } => {
                 numbered_room_pill_arrow_support(domains, support, pill, shaft)
+            }
+            LineKind::Elevator { marker_index } => {
+                for target in 1..=9 {
+                    let bit = digit_bit(target);
+                    if domains[*marker_index] & bit == 0 {
+                        continue;
+                    }
+                    let mut constrained = domains.to_vec();
+                    constrained[*marker_index] = bit;
+                    OutsideClue::Skyscrapers(target).record_support(
+                        DIGITS,
+                        [0, 0],
+                        &constrained,
+                        support,
+                        &mut HashMap::new(),
+                    );
+                }
             }
             LineKind::Sum(total) => sum_support(domains, 1 << total, support),
             LineKind::Renban => renban_support::<9, 512>(domains, support),
@@ -2948,6 +3015,28 @@ mod fixed_outside_tests {
                 assert_eq!(support, [0; 9]);
             }
         }
+    }
+
+    #[test]
+    fn elevator_counts_visibility_from_its_marker_and_rejects_wrong_marker_digit() {
+        let lines = LineConstraint::compile_elevator_rule(0, &[72], ClueDirection::South).unwrap();
+        assert_eq!(lines.len(), 1);
+        let line = &lines[0];
+        assert_eq!(line.cells, (0..9).rev().map(|row| row * 9).collect::<Vec<_>>());
+
+        // From the bottom, 4, 5, and 8 are visible before 9. The other heights
+        // are hidden behind 9, so the bottom marker must contain 4.
+        let visible_column = [4, 5, 8, 9, 7, 6, 3, 2, 1];
+        let domains = visible_column.map(digit_bit);
+        let mut support = [0; 9];
+        line.support(&domains, &mut support);
+        assert_eq!(support, domains);
+
+        let mut wrong_marker = domains;
+        wrong_marker[0] = digit_bit(3);
+        support.fill(0);
+        line.support(&wrong_marker, &mut support);
+        assert_eq!(support, [0; 9]);
     }
 }
 

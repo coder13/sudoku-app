@@ -64,11 +64,12 @@ function readNumberedRoomOverlays(overlays: unknown, hasNumberedRoom: boolean, h
         continue
       }
       if (Object.keys(overlay).some(key =>
-        !['center', 'width', 'height', 'text', 'fontSize', 'color', 'rounded'].includes(key)) ||
+        !['center', 'width', 'height', 'text', 'fontSize', 'fs', 'color', 'rounded'].includes(key)) ||
         !Array.isArray(overlay.center) || overlay.center.length !== 2 ||
         !overlay.center.every(value => typeof value === 'number' && Number.isFinite(value)) ||
         overlay.width !== 1 || overlay.height !== 1 || !Number.isInteger(overlay.text) || overlay.text < 1 || overlay.text > 9 ||
-        overlay.fontSize !== 32 || overlay.color !== '#000000' || overlay.rounded !== true) {
+        (overlay.fontSize ?? overlay.fs) !== 32 || overlay.fontSize !== undefined && overlay.fs !== undefined ||
+        overlay.color !== '#000000' || overlay.rounded !== true) {
         return reject('This SudokuPad export has an unsupported Numbered Room clue.')
       }
       const [row, column] = overlay.center as number[]
