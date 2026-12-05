@@ -834,6 +834,10 @@ function readZipperZipperLines(lines: unknown, underlays: unknown, size: number)
 }
 
 function sudokuPadRuleClauses(text: string) {
+  text = text.replace(
+    /Cells separated by a black dot have a 1:2 ratio and cells separated by a white dot are consecutive \(Not all dots are given\.\) Cells separated by X sum to ten and cells separated by V sum to 5\./i,
+    'Digits separated by a white dot are consecutive. Digits separated by a black dot have a 1:2 ratio. Not all dots are given. XV-Pairs: Cells joined by an X or V must sum to 10(X) or 5(V).',
+  )
   const lines = text.trim().split(/\r?\n/)
   if (lines.length > 1 && lines.every(line => /^\s*-\s*\S/.test(line))) {
     return lines.map(line => line.replace(/^\s*-\s*/, '').trim().replace(/\s+/g, ' '))
@@ -842,7 +846,7 @@ function sudokuPadRuleClauses(text: string) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
   if (!lines.some(line => /^-{3,}/.test(line))) {
-    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a (?:gray )?(?:circle|square)|Digits (?:strictly increase along a thermometer|along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot)|The digits in each killer cage|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
+    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|XV-Pairs|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a (?:gray )?(?:circle|square)|Digits (?:strictly increase along a thermometer|along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot)|The digits in each killer cage|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
       .map(part => {
@@ -892,6 +896,7 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
     }
     if (!record(overlay) || Object.keys(overlay).some(key => !shapeKeys.includes(key)) ||
       overlay.fontSize !== undefined && (typeof overlay.fontSize !== 'number' || !Number.isFinite(overlay.fontSize) || overlay.fontSize <= 0) ||
+      overlay.fs !== undefined && (typeof overlay.fs !== 'number' || !Number.isFinite(overlay.fs) || overlay.fs <= 0 || overlay.fs > 64) ||
       overlay['stroke-width'] !== undefined && (typeof overlay['stroke-width'] !== 'number' || !Number.isFinite(overlay['stroke-width']) || overlay['stroke-width'] <= 0) ||
       overlay['stroke-linejoin'] !== undefined && overlay['stroke-linejoin'] !== 'round' &&
         overlay['stroke-linejoin'] !== 'bevel' && overlay['stroke-linejoin'] !== 'miter' ||
@@ -968,9 +973,10 @@ export function readKropkiDots(overlays: unknown, size: number,
   const consecutive: [number, number][] = [], ratioTwo: [number, number][] = []
   for (const overlay of overlays) {
     if (!record(overlay) || Object.keys(overlay).some(key =>
-      !['stroke', 'center', 'width', 'height', 'rounded', 'text', 'color', 'backgroundColor', 'borderColor', 'thickness', 'angle'].includes(key)) ||
+      !['stroke', 'center', 'width', 'height', 'rounded', 'text', 'color', 'backgroundColor', 'borderColor', 'thickness', 'angle', 'fs'].includes(key)) ||
       overlay.rounded !== true || typeof overlay.width !== 'number' || overlay.width !== overlay.height ||
       overlay.width <= 0 || overlay.width > .5 || overlay.text !== undefined && overlay.text !== '' ||
+      overlay.fs !== undefined && (typeof overlay.fs !== 'number' || !Number.isFinite(overlay.fs) || overlay.fs <= 0 || overlay.fs > 64) ||
       overlay.angle !== undefined && overlay.angle !== 0 ||
       overlay.stroke !== undefined && overlay.stroke !== 'none' || !Array.isArray(overlay.center) ||
       overlay.center.length !== 2 || !overlay.center.every(point => typeof point === 'number')) {
@@ -1721,6 +1727,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   // text identifies what they mean, and the bulb determines direction.
   const base = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once each)? in every row, column,? and (\d+)[x×](\d+) box\.?$/i.exec(rulesText[0])
   const eachBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
+  const placeEachBoxBase = /^Place 1\s*[–-]\s*(\d+) in each row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const normalBoxBase = /^Normal (\d+)[x×](\d+) sudoku: Place the digits 1\s*[–-]\s*(\d+) in every row, column, and box\.$/i.exec(rulesText[0])
   const explicitBoxBase = /^Normal sudoku rules apply\. Put the digits 1\s*[–-]\s*(\d+) in every row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const standardBase = /^Normal sudoku rules apply\.$/i.test(rulesText[0]) && (
@@ -1984,6 +1991,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     : eachBoxBase
     ? [eachBoxBase[1], eachBoxBase[2], eachBoxBase[3]].every(value => Number(value) === size) &&
       matchesBoxDimensions(eachBoxBase[4], eachBoxBase[5])
+    : placeEachBoxBase
+    ? Number(placeEachBoxBase[1]) === size && matchesBoxDimensions(placeEachBoxBase[2], placeEachBoxBase[3])
     : base
     ? base.slice(1, 4).every(part => Number(part) === size) &&
       matchesBoxDimensions(base[4], base[5])
