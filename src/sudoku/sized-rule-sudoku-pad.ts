@@ -835,6 +835,14 @@ function readZipperZipperLines(lines: unknown, underlays: unknown, size: number)
 
 function sudokuPadRuleClauses(text: string) {
   text = text.replace(
+    /Digits in cells joined by an X sum to 10\.\s*Digits in cells joined by an V sum to 5\.\s*Not all Xs or Vs are necessarily given\./i,
+    'XV-Pairs: Cells joined by an X or V must sum to 10(X) or 5(V).',
+  )
+  text = text.replace(
+    /Adjacent digits along a green Whisper (\d+) line must differ by at least \1\./i,
+    (_, difference: string) => `German whispers: adjacent digits on a green line must differ by at least ${difference}.`,
+  )
+  text = text.replace(
     /Cells separated by a black dot have a 1:2 ratio and cells separated by a white dot are consecutive \(Not all dots are given\.\) Cells separated by X sum to ten and cells separated by V sum to 5\./i,
     'Digits separated by a white dot are consecutive. Digits separated by a black dot have a 1:2 ratio. Not all dots are given. XV-Pairs: Cells joined by an X or V must sum to 10(X) or 5(V).',
   )
@@ -1660,7 +1668,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const sourceRules = metadata.rules.trim()
   const boxlessBase = /^Place the digits 1\s*[-–]\s*(\d+) once in every row and column\.$/i.exec(sourceRules.split(/\r?\n/)[0])
   const noRegionBase = size === 6 && Array.isArray(regions) && regions.length === 0 && Number(boxlessBase?.[1]) === size
-  const zeroBase = /^(?:(?:Normal|Standard) (\d+)\s*[x×]\s*(\d+) sudoku rules apply, using the digits 0\s*[-–]\s*(\d+)\.\s*Place the digits 0\s*[-–]\s*\3 once in every row, column,? and (\d+)\s*[x×]\s*(\d+) (?:box|region)\.|(\d+)\s*[x×]\s*(\d+) sudoku rules apply\.\s*Place the digits 0\s*[-–]\s*(\d+) once in every row, once in every column, and once in every (\d+)\s*[x×]\s*(\d+) box\.)(?:\s+|$)/i.exec(sourceRules)
+  const zeroBase = /^(?:(?:Normal|Standard) (\d+)\s*[x×]\s*(\d+) sudoku rules apply, using the digits 0\s*[-–]\s*(\d+)\.\s*Place the digits 0\s*[-–]\s*\3 once in every row, column,? and (?:bold\s+outlined\s+)?(\d+)\s*[x×]\s*(\d+) (?:box|region)\.|(\d+)\s*[x×]\s*(\d+) sudoku rules apply\.\s*Place the digits 0\s*[-–]\s*(\d+) once in every row, once in every column, and once in every (\d+)\s*[x×]\s*(\d+) box\.)(?:\s+|$)/i.exec(sourceRules)
   const zeroRows = Number(zeroBase?.[1] ?? zeroBase?.[6])
   const zeroColumns = Number(zeroBase?.[2] ?? zeroBase?.[7])
   const zeroMaximum = Number(zeroBase?.[3] ?? zeroBase?.[8])
