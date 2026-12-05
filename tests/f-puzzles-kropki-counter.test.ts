@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import lzString from 'lz-string'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
 import { isPlayablePuzzle } from '../src/sudoku/variants.ts'
+import { useWasmWorker } from './helpers/wasm-worker.ts'
+
+useWasmWorker()
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-kropki-counter.json', import.meta.url), 'utf8')) as { code: string }
+const publishedSolution = '376241985195678234284539617612384579937165428758423196421796853863952741549817362'
 type Marker = { cells: string[]; width: number; height: number; baseC: string; outlineC: string; fontC: string }
 const source = JSON.parse(lzString.decompressFromBase64(fixture.code.slice(4))!) as Record<string, unknown> & {
   rectangle: Marker[]; circle: Marker[]
@@ -22,7 +27,7 @@ test('imports the published SudokuPad Kropki Counter with irregular regions and 
   const puzzle = imported.variant?.puzzle
   assert.ok(puzzle)
   assert.equal(imported.title, 'Kropki counter')
-  assert.equal(imported.authoredSolution, '376241985195678234284539617612384579937165428758423196421796853863952741549817362')
+  assert.equal(imported.authoredSolution, publishedSolution)
   assert.equal(puzzle.regions?.type, 'jigsaw')
   assert.equal(puzzle.regions?.type === 'jigsaw' && puzzle.regions.regions.length, 9)
   assert.equal(puzzle.regions?.type === 'jigsaw' && puzzle.regions.regions.every(region => region.length === 9), true)
@@ -45,6 +50,13 @@ test('imports the published SudokuPad Kropki Counter with irregular regions and 
   assert.notEqual(regionAt.get(72), regionAt.get(73), 'the white dot crosses a region boundary')
   assert.equal(counter.squareCells.filter(cell => regionAt.has(cell)).length, counter.squareCells.length)
   assert.equal(counter.circleCells.filter(cell => regionAt.has(cell)).length, counter.circleCells.length)
+})
+
+test('imports the published Kropki Counter through validated Preview', async () => {
+  const preview = await prepareImportedPuzzle(fixture.code, [], { deferRating: true })
+  assert.equal(preview.game.title, 'Kropki counter')
+  assert.equal(preview.game.variant?.solution, publishedSolution)
+  assert.ok(preview.game.variant?.puzzle.rules?.some(rule => rule.type === 'kropki-counter'))
 })
 
 test('rejects Kropki Counter artwork that does not match the declared marker shapes', async () => {
