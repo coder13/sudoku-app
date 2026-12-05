@@ -2083,12 +2083,17 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     ? data.grid.flatMap((row: unknown[]) => row.map((cell: unknown) => record(cell) ? cell.region : undefined))
     : []
   const validEightRegion = (label: unknown): label is number => typeof label === 'number' && Number.isInteger(label) && label >= 0 && label < 8
+  const noEightRegionLabels = eightLabels.length === 64 && eightLabels.every(label => label === undefined)
+  const canUseDefaultEightRegions = eightSourceRules?.standardBaseDeclared && eightLabels.length === 64 &&
+    eightLabels.every(label => label === undefined || validEightRegion(label))
+  const completedEightRegions = canUseDefaultEightRegions
+    ? eightLabels.map((label, index) => label === undefined ? defaultEightRegions![index] : label)
+    : undefined
+  const useDefaultEightRegions = completedEightRegions !== undefined && (noEightRegionLabels ||
+    !rectangularGridFromRegions(8, completedEightRegions))
   const explicitEightRegions = eightLabels.length === 64 && eightLabels.every(validEightRegion)
     ? eightLabels
-    : eightSourceRules?.standardBaseDeclared && eightLabels.length === 64 &&
-        eightLabels.every(label => label === undefined || validEightRegion(label))
-      ? eightLabels.map((label, index) => label === undefined ? defaultEightRegions![index] : label)
-      : undefined
+    : useDefaultEightRegions ? completedEightRegions : undefined
   const irregularEight = explicitEightRegions !== undefined && !rectangularGridFromRegions(8, explicitEightRegions)
   const miniLabels = mini ? data.grid.flatMap((row, rowIndex) => Array.isArray(row) ? row.map((cell, columnIndex) =>
     record(cell) && cell.region !== undefined ? cell.region : Math.floor(rowIndex / 2) * 2 + Math.floor(columnIndex / 2)) : []) : []
@@ -2175,7 +2180,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       }
       // F-Puzzles omits labels for default regions. Keep row defaults on 3×3, 5×5, and 7×7.
       // For 4×4 and 6×6 Jigsaw grids, infer boxes only when row defaults are invalid.
-      const region = eight ? eightSourceRules?.standardBaseDeclared ? defaultEightRegions![index] : undefined
+      const region = eight ? useDefaultEightRegions ? defaultEightRegions![index] : undefined
         : defaultRowRegions ? Math.floor(index / size)
           : jigsaw && boxJigsawDefaults && size === 4 ? gridRegionIndex({ size: 4, boxRows: 2, boxColumns: 2 }, index)
             : jigsaw && boxJigsawDefaults && size === 6 ? gridRegionIndex({ size: 6, boxRows: 2, boxColumns: 3 }, index)
@@ -2378,7 +2383,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   if (eight) {
     const explicitRegions = labels.every((label): label is number => typeof label === 'number' && Number.isInteger(label) && label >= 0 && label < 8)
       ? labels as number[] : undefined
-    if (!explicitRegions) throw new Error('This 8 × 8 puzzle has an invalid region layout.')
+    if (!explicitRegions) throw new Error('This 8 × 8 puzzle has an invalid box layout.')
     const rectangular = rectangularGridFromRegions(8, explicitRegions)
     const grid: SizedGrid = rectangular ?? { size: 8, regions: regionsFromMembership(explicitRegions, 8) }
     if (!rectangular && !isJigsawGrid(grid)) throw new Error('This 8 × 8 puzzle has an invalid region layout.')

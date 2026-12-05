@@ -77,3 +77,15 @@ test('rejects 8×8 exports when a declared Palindrome, diagonal, or Little Kille
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, 'diagonal-': false })), /rules that do not match/)
   await assert.rejects(detectPuzzle(JSON.stringify({ ...source, littlekillersum: [] })), /rules that do not match/)
 })
+
+test('rejects an incomplete regular 8×8 region map', async () => {
+  const grid: Array<Array<Record<string, unknown>>> = Array.from({ length: 8 }, (_, row) =>
+    Array.from({ length: 8 }, (_, column) => ({ region: Math.floor(row / 2) * 2 + Math.floor(column / 4) })))
+  delete grid[0][0].region
+
+  await assert.rejects(detectPuzzle(JSON.stringify({
+    size: 8,
+    ruleset: 'Normal 8x8 Sudoku rules apply.',
+    grid,
+  })), /invalid box layout/)
+})
