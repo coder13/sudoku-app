@@ -942,6 +942,23 @@ export const SixWithCombinedRules: Story = {
     ),
   ],
 }
+export const NabnerJourneyman: Story = {
+  args: {
+    content: {
+      grid: { size: 6, boxRows: 2, boxColumns: 3 },
+      givens: '000004000060000500000000000000200000',
+      values: '000004000060000500000000000000200000',
+      sizedRules: [
+        { type: 'nabner', cells: [30, 24, 18], color: '#C9C883' },
+        { type: 'nabner', cells: [12, 7, 2], color: '#C9C883' },
+        { type: 'nabner', cells: [13, 8, 3], color: '#C9C883' },
+        { type: 'nabner', cells: [9, 16, 23], color: '#C9C883' },
+        { type: 'nabner', cells: [10, 17], color: '#C9C883' },
+        { type: 'nabner', cells: [15, 22, 29], color: '#C9C883' },
+      ],
+    },
+  },
+}
 export const EightWithTallBoxes: Story = {
   args: {
     content: {

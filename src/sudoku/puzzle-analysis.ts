@@ -26,7 +26,7 @@ export const ANALYSIS_GROUPS = [
   { title: 'Lines and matching digits', techniques: [
     'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer', 'slow-thermometer', 'bulbless-thermometer',
     'whispers', 'same-parity-line', 'parity-line', 'entropic', 'modular', 'ambiguous-line', 'digit-order', 'renban',
-    'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban',
+    'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban', 'sized-nabner',
   ] },
   { title: 'Cages and sums', techniques: [
     'xv', 'adjacent-total', 'cage-combinations', 'alternative-cage', 'pill-arrow', 'numbered-room-pill-arrow', 'product-arrow', 'average-arrow', 'arrow', 'region-sum',

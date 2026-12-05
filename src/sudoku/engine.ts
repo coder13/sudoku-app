@@ -277,6 +277,7 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | Extract<VariantRule, { type: 'digit-restriction' }>
   | { type: 'anti-knight' | 'anti-king' }
   | { type: 'zipper'; cells: readonly number[] }
+  | { type: 'nabner'; cells: readonly number[]; color?: string }
   | { type: 'entropic'; cells: readonly number[]; groups: readonly (readonly number[])[] }
   | SizedDifferenceRule | SizedLabeledDotsRule | SizedLinkedDoubleArrow | SizedXSumDot | SizedCornerKropkiRule | SizedNonogramRule | SizedSkyscrapersRule
   | SizedProductCageRule | SizedDigitCountRule | SizedConstraintAlternativesRule | SizedSumModuloRule | SizedOutsideTextRule

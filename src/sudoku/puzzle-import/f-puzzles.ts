@@ -1,7 +1,7 @@
 import lzString from 'lz-string'
 import type { SizedConstraintRule, VariantRule } from '../engine.ts'
 import { isFogDefinition, type FogDefinition } from '../fog.ts'
-import { gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, type SizedGrid } from '../grid.ts'
+import { CLASSIC_GRID, gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, type SizedGrid } from '../grid.ts'
 import { closedRegionSumCells } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
 import { MAX_DECODED_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, standardRegion } from './shared.ts'
@@ -121,6 +121,10 @@ const FP_MINI_WHISPERS_RULE = /Whisper:\s*adjacent digits along a green line dif
 const FP_MINI_QUADRUPLE_RULE = /Digits in the circle clues must appear at least once in the surrounding four cells\.?/ig
 const FP_MINI_XV_RULE = /Digits separated by a V sum to 5\.?\s*(?:Not all V clues are necessarily given\.?)?/ig
 const PLAIN_MINI_RULES = /^\s*(?:normal|standard) 4\s*[×x]\s*4 sudoku rules apply[.!]?\s*$/i
+const FP_NABNER_DESCRIPTION = /^Nabner Lines?: (?:Shown as a gold line, no two digits along a Nabner line can be consecutive, regardless of their position on the line\. Digits may not repeat on Nabner lines|Any two digits on a Nabner line must differ by at least 2)\.$/i
+const FP_NABNER_BLACK_KROPKI = /^Kropki dots: Digits in cells joined by a black dot have a ratio of 1:2\.$/i
+const FP_BOXED_BULLET = /^The digits 1 to (\d+) must be placed in each row, column and (\d+)\s*[x×](\d+) box without repetition\.$/i
+const FP_NINE_NABNER_RULESET = /^Normal Sudoku Rules Apply\. Along green lines, digits may not repeat and consecutive digits may not appear\.$/i
 
 function fpCellIndex(value: unknown, size = 9) {
   const match = typeof value === 'string' ? /^R([1-9])C([1-9])$/i.exec(value) : null
@@ -128,6 +132,102 @@ function fpCellIndex(value: unknown, size = 9) {
     throw new Error('This f-puzzles export contains an invalid cell reference.')
   }
   return (Number(match[1]) - 1) * size + Number(match[2]) - 1
+}
+
+function fpNabnerRuleClauses(text: unknown) {
+  if (typeof text !== 'string') return []
+  const clauses = text.trim().replace(/^(Nabner Lines?:)[ \t]*\r?\n[ \t]*-[ \t]+/gim, '$1 ')
+    .split(/\r?\n+/).map(part => part.trim().replace(/^-\s+/, '').replace(/\s+/g, ' '))
+  const [base, dimensions] = clauses
+  const boxed = /^Normal Sudoku rules apply:$/i.test(base ?? '') && FP_BOXED_BULLET.exec(dimensions ?? '')
+  if (boxed) {
+    const [, size, width, height] = boxed
+    clauses.splice(0, 2, `Normal ${size}x${size} sudoku rules apply: Place the digits 1-${size} once each in every row, column, and ${height}x${width} box.`)
+  }
+  return clauses
+}
+
+function fpNabnerRuleset(text: unknown) {
+  const [base, ...clauses] = fpNabnerRuleClauses(text)
+  if (!/^Normal 6x6 sudoku rules apply: Place the digits 1-6 once each in every row, column, and 2x3 box\.$/i.test(base ?? '') ||
+    clauses.filter(clause => FP_NABNER_DESCRIPTION.test(clause)).length !== 1 ||
+    clauses.some(clause => !FP_NABNER_DESCRIPTION.test(clause) && !FP_NABNER_BLACK_KROPKI.test(clause)) ||
+    clauses.filter(clause => FP_NABNER_BLACK_KROPKI.test(clause)).length > 1) return
+  return { blackKropki: clauses.some(clause => FP_NABNER_BLACK_KROPKI.test(clause)) }
+}
+
+function fpNineNabnerRuleset(text: unknown) {
+  return typeof text === 'string' && FP_NINE_NABNER_RULESET.test(text.trim())
+}
+
+function fpNabnerBlackKropki(data: Record<string, unknown>, size: number): [number, number][] {
+  if (!Array.isArray(data.ratio) || data.ratio.length === 0 || data.ratio.length > 128) {
+    throw new Error('This f-puzzles export has invalid black Kropki dots.')
+  }
+  const pairs = data.ratio.map(mark => {
+    if (!record(mark) || Object.keys(mark).some(key => key !== 'cells' && key !== 'value') ||
+      !Array.isArray(mark.cells) || mark.cells.length !== 2 ||
+      mark.value !== undefined && mark.value !== '' && mark.value !== 2 && mark.value !== '2') {
+      throw new Error('This f-puzzles export has an invalid black Kropki dot.')
+    }
+    return [fpCellIndex(mark.cells[0], size), fpCellIndex(mark.cells[1], size)] as [number, number]
+  })
+  const pairKeys = pairs.map(([a, b]) => Math.min(a, b) * size ** 2 + Math.max(a, b))
+  if (new Set(pairKeys).size !== pairs.length || pairs.some(([a, b]) =>
+    Math.abs(Math.floor(a / size) - Math.floor(b / size)) + Math.abs(a % size - b % size) !== 1)) {
+    throw new Error('This f-puzzles export has an invalid black Kropki dot.')
+  }
+  return pairs
+}
+
+function fpNabnerRules(data: Record<string, unknown>, size: number): Extract<SizedConstraintRule, { type: 'nabner' }>[] {
+  if (!Array.isArray(data.nabner) || data.nabner.length === 0 || data.nabner.length > 128) {
+    throw new Error('This f-puzzles export has invalid Nabner lines.')
+  }
+  const rules: Extract<SizedConstraintRule, { type: 'nabner' }>[] = []
+  for (const clue of data.nabner) {
+    if (!record(clue) || Object.keys(clue).length !== 1 || !Array.isArray(clue.lines) || clue.lines.length === 0 ||
+      rules.length + clue.lines.length > 128) throw new Error('This f-puzzles export has an invalid Nabner clue.')
+    for (const path of clue.lines) {
+      if (!Array.isArray(path) || path.length < 2 || path.length > Math.ceil(size / 2)) {
+        throw new Error('This f-puzzles export has an invalid Nabner path length.')
+      }
+      const cells = path.map(cell => fpCellIndex(cell, size))
+      if (new Set(cells).size !== cells.length || cells.some((cell, index) => index > 0 &&
+        Math.max(Math.abs(Math.floor(cell / size) - Math.floor(cells[index - 1] / size)), Math.abs(cell % size - cells[index - 1] % size)) !== 1)) {
+        throw new Error('This f-puzzles export has an invalid Nabner path.')
+      }
+      rules.push({ type: 'nabner', cells })
+    }
+  }
+  if (!Array.isArray(data.line) || data.line.length === 0 || data.line.length > 128) {
+    throw new Error('This f-puzzles export is missing its Nabner line drawings.')
+  }
+  const byPath = new Map(rules.map(rule => [rule.cells.join(','), rule]))
+  const drawn = new Set<string>()
+  for (const mark of data.line) {
+    if (!record(mark) || mark.fromConstraint !== 'Nabner' || Object.keys(mark).some(key =>
+      !['lines', 'outlineC', 'width', 'fromConstraint'].includes(key)) ||
+      typeof mark.outlineC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(mark.outlineC) ||
+      mark.width !== 0.25 || !Array.isArray(mark.lines) || mark.lines.length === 0) {
+      throw new Error('This f-puzzles export has an invalid Nabner line drawing.')
+    }
+    for (const path of mark.lines) {
+      if (!Array.isArray(path)) throw new Error('This f-puzzles export has an invalid Nabner line drawing.')
+      const cells = path.map(cell => fpCellIndex(cell, size))
+      const forward = cells.join(',')
+      const reverse = [...cells].reverse().join(',')
+      const key = byPath.has(forward) ? forward : reverse
+      const rule = byPath.get(key)
+      if (!rule || drawn.has(key) || rule.color !== undefined && rule.color.toLowerCase() !== mark.outlineC.toLowerCase()) {
+        throw new Error('This f-puzzles export has a drawing that does not match its Nabner clues.')
+      }
+      rule.color = mark.outlineC
+      drawn.add(key)
+    }
+  }
+  if (drawn.size !== rules.length) throw new Error('This f-puzzles export is missing a Nabner line drawing.')
+  return rules
 }
 
 type FPFogCageData = { cells: number[]; allFogMarkers: boolean }
@@ -1268,7 +1368,34 @@ function fpRowColumnSum(data: Record<string, unknown>, clauses: readonly string[
   return { type: 'row-column-sum', pairs, ...(statements[0][1] && { requireUnmarked: true }) }
 }
 
+function fromFPuzzlesNabnerSixBySix(
+  data: Record<string, unknown>,
+  givens: string,
+  fog: FogDefinition | undefined,
+  nabnerRuleset: { blackKropki: boolean },
+): ImportResult {
+  if (data.nabner === undefined || hasData(data.ratio) !== nabnerRuleset.blackKropki) {
+    throw new Error('This f-puzzles export has rule metadata that does not match its ruleset.')
+  }
+  if (!fpSuccessMessage(data)) throw new Error('This f-puzzles export has unsupported cages alongside Nabner lines.')
+  const grid = { size: 6, boxRows: 2, boxColumns: 3 } as const
+  const rules: SizedConstraintRule[] = fpNabnerRules(data, 6)
+  if (nabnerRuleset.blackKropki) {
+    rules.push({ type: 'kropki', ratioTwo: { pairs: fpNabnerBlackKropki(data, 6) } })
+  }
+  if (!isSizedRuleList(rules, grid)) throw new Error('This f-puzzles export has invalid sized rules.')
+  const solution = Array.isArray(data.solution) && data.solution.length === 36 &&
+    data.solution.every(digit => /^[1-6]$/.test(String(digit)))
+    ? data.solution.map(String).join('') : undefined
+  return { givens, grid, sizedRules: rules, ...(fog && { sizedFog: fog }),
+    ...(typeof data.title === 'string' && data.title.trim() && { title: data.title.trim().slice(0, 72) }),
+    ...(typeof data.author === 'string' && data.author.trim() && { sizedAuthor: data.author.trim().slice(0, 72) }),
+    ...(solution && { authoredSolution: solution }) }
+}
+
 function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string, fog?: FogDefinition): ImportResult | undefined {
+  const nabnerRuleset = fpNabnerRuleset(data.ruleset)
+  if (nabnerRuleset) return fromFPuzzlesNabnerSixBySix(data, givens, fog, nabnerRuleset)
   const rulesetMissing = fpRulesetMissing(data.ruleset)
   const sourceRuleset = rulesetMissing ? { declarationsText: '', explicitStandardBoxes: false } : fpSixRuleset(data.ruleset)
   const hasRegionMetadata = Array.isArray(data.grid) && data.grid.flat().some(cell => record(cell) && cell.region !== undefined)
@@ -2072,6 +2199,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     throw new Error('Import supports 3 × 3 through 8 × 8 Jigsaw, plus 9 × 9 f-puzzles grids.')
   }
   const size = data.size
+  const nineNabnerRuleset = size === 9 && fpNineNabnerRuleset(data.ruleset)
   const fogCages = fpFogCageData(data.cage, size)
   const fog = fpFog(data, size, fogCages)
   const mini = size === MINI_GRID.size
@@ -2098,30 +2226,37 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   const miniLabels = mini ? data.grid.flatMap((row, rowIndex) => Array.isArray(row) ? row.map((cell, columnIndex) =>
     record(cell) && cell.region !== undefined ? cell.region : Math.floor(rowIndex / 2) * 2 + Math.floor(columnIndex / 2)) : []) : []
   const sixSourceRuleset = size === 6 && typeof data.ruleset === 'string' ? fpSixRuleset(data.ruleset) : undefined
+  const sixNabnerRuleset = size === 6 ? fpNabnerRuleset(data.ruleset) : undefined
   const sixRegionValues = size === 6 ? data.grid.flatMap((row: unknown) =>
     Array.isArray(row) ? row.map(cell => record(cell) ? cell.region : undefined) : []) : []
   const hasSixRegionData = sixRegionValues.some(value => value !== undefined)
   // The source writes 2 × 3 as box width × height; its region hints confirm three rows by two columns.
-  const sixBoxGrid = sixSourceRuleset?.explicitStandardBoxes
-    ? { size: 6, boxRows: 3, boxColumns: 2 } as const
-    : { size: 6, boxRows: 2, boxColumns: 3 } as const
+  const sixBoxGrid = sixNabnerRuleset
+    ? { size: 6, boxRows: 2, boxColumns: 3 } as const
+    : sixSourceRuleset?.explicitStandardBoxes
+      ? { size: 6, boxRows: 3, boxColumns: 2 } as const
+      : { size: 6, boxRows: 2, boxColumns: 3 } as const
   const sixRegionValuesMatchBoxes = sixRegionValues.every((value, cell) =>
     value === undefined || value === gridRegionIndex(sixBoxGrid, cell))
-  if (sixSourceRuleset?.explicitStandardBoxes && hasSixRegionData && !sixRegionValuesMatchBoxes) {
+  if ((sixSourceRuleset?.explicitStandardBoxes || sixNabnerRuleset) && hasSixRegionData && !sixRegionValuesMatchBoxes) {
     throw new Error('This f-puzzles export has region data that conflicts with its explicit 2 × 3 box rules.')
   }
-  const regularSix = size === 6 && (fpRulesetMissing(data.ruleset) || sixSourceRuleset !== undefined) &&
-    (!hasSixRegionData || sixSourceRuleset?.explicitStandardBoxes === true && sixRegionValuesMatchBoxes)
+  const regularSix = size === 6 && (fpRulesetMissing(data.ruleset) || sixSourceRuleset !== undefined || sixNabnerRuleset !== undefined) &&
+    (!hasSixRegionData || (sixSourceRuleset?.explicitStandardBoxes === true || sixNabnerRuleset !== undefined) && sixRegionValuesMatchBoxes)
   const fortressCells = isJigsawSize(size) && size !== 8 ? fpFortressCells(data, size) : undefined
   const defaultRowRegions = size === 3 || size === 5 || size === 7
   const jigsaw = defaultRowRegions || Boolean(fortressCells) || (size === 8 ? irregularEight
     : isJigsawSize(size) && (size !== 4 || !hasMiniBoxes(miniLabels)) && !regularSix)
-  if (hasData(data.cage) && size !== 9 && !jigsaw && !fogCages.allFogMarkers) {
+  if (hasData(data.cage) && size !== 9 && !jigsaw && !fogCages.allFogMarkers && !sixNabnerRuleset) {
     throw new Error('This f-puzzles export has unsupported cage artwork.')
   }
   const boxJigsawDefaults = jigsaw && (size === 4 || size === 6) &&
     (Boolean(fortressCells) || fpUsesBoxRegionDefaults(data.grid, size))
-  const fields = fortressCells
+  const fields = nineNabnerRuleset
+    ? new Set([...FPUZZLES_BASE_FIELDS, 'nabner', 'line'])
+    : sixNabnerRuleset
+    ? new Set([...FPUZZLES_BASE_FIELDS, 'nabner', 'line', ...(sixNabnerRuleset.blackKropki ? ['ratio'] : [])])
+    : fortressCells
     ? new Set([...FPUZZLES_JIGSAW_FIELDS, 'maximum', 'disabledlogic'])
     : regularSix ? FPUZZLES_SIX_FIELDS : eight ? FPUZZLES_EIGHT_FIELDS : jigsaw ? FPUZZLES_JIGSAW_FIELDS
       : size === 9 ? FPUZZLES_NINE_FIELDS : mini ? FPUZZLES_MINI_FIELDS : FPUZZLES_FIELDS
@@ -2149,7 +2284,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     !PLAIN_RULES.test(data.ruleset) && !regularSix && !(mini && PLAIN_MINI_RULES.test(data.ruleset)) &&
     !(mini && simpleSourceRules !== undefined) && !(eight && simpleSourceRules !== undefined) &&
     !(eight && PLAIN_EIGHT_RULES.test(data.ruleset)) && !(jigsaw && knownJigsawRuleset(data.ruleset, size)) &&
-    !(size === 9 && nineSourceRules !== undefined) && !mountElbrus)) {
+    !(size === 9 && nineSourceRules !== undefined) && !nineNabnerRuleset && !mountElbrus)) {
     throw new Error('This f-puzzles export contains custom rules text. Import requires rules the app can read from the board.')
   }
   const labels: unknown[] = []
@@ -2197,6 +2332,18 @@ function fromFPuzzlesData(data: unknown): ImportResult {
   if (size === 6) {
     const regular = fromFPuzzlesSixBySix(data, digits.join(''), fog)
     if (regular) return regular
+  }
+  if (nineNabnerRuleset) {
+    if (!fpSuccessMessage(data)) throw new Error('This f-puzzles export has unsupported success-message metadata.')
+    const sizedRules = fpNabnerRules(data, 9)
+    if (!isSizedRuleList(sizedRules, CLASSIC_GRID)) throw new Error('This f-puzzles export has invalid sized rules.')
+    const authoredSolution = Array.isArray(data.solution) && data.solution.length === 81 &&
+      data.solution.every(digit => /^[1-9]$/.test(String(digit))) ? data.solution.map(String).join('') : undefined
+    return { givens: digits.join(''), grid: CLASSIC_GRID, sizedRules,
+      ...(fog && { sizedFog: fog }),
+      ...(typeof data.title === 'string' && data.title.trim() && { title: data.title.trim().slice(0, 72) }),
+      ...(typeof data.author === 'string' && data.author.trim() && { sizedAuthor: data.author.trim().slice(0, 72) }),
+      ...(authoredSolution && { authoredSolution }) }
   }
   if (jigsaw && isJigsawSize(size) && !eight) return fromFPuzzlesJigsaw(data, size, labels, digits.join(''), fog)
   if (mini) {

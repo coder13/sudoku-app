@@ -369,6 +369,11 @@ export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | und
         if (candidate === digit || Math.abs(candidate - digit) >= activeLength) excluded |= 1 << (candidate - 1)
       }
     }
+    if (rule.type === 'nabner' && rule.cells.includes(cell) && rule.cells.includes(other)) {
+      for (let candidate = 1; candidate <= size; candidate++) {
+        if (Math.abs(candidate - digit) < 2) excluded |= 1 << (candidate - 1)
+      }
+    }
     if (rule.type === 'difference' && (rule.cells[0] === cell && rule.cells[1] === other ||
       rule.cells[1] === cell && rule.cells[0] === other)) {
       const lower = digit - rule.difference, upper = digit + rule.difference

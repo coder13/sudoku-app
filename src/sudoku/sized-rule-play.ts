@@ -7,7 +7,7 @@ import { gridDiagonalCells, gridValueOffset, rowColumnSumTotal, type SizedGrid }
 import { expandSizedRuleAlternativeBranches, expandSizedRuleAlternatives, runSizedRuleAlternatives, sizedRulePosition, sizedRuleSourceIndex, type SizedRuleGame } from './sized-rule-game.ts'
 import { positionDigit, positionText } from './digit-symbols.ts'
 
-export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
+export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-nabner', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
 
 function kropkiPairRule({ relation, negative, value }: SizedKropkiPair) {
   const white = relation === 'consecutive'
@@ -139,6 +139,9 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
   } else if (rule.type === 'renban') {
     description = `The ${rule.cells.length} cells on this line contain different consecutive digits in any order.`
     reason = 'Remove each candidate that cannot be used in its cell in any consecutive set that fits the line.'
+  } else if (rule.type === 'nabner') {
+    description = 'Any two digits on a Nabner line must differ by at least 2.'
+    reason = 'Remove candidates that fit no set of different, nonconsecutive digits across the whole line.'
   } else if (rule.type === 'region-sum') {
     const irregular = 'regions' in grid
     description = rule.groupByRegion
@@ -245,6 +248,7 @@ function contradictionHint(rules: SizedRuleGame['rules'], { assumption, placemen
       conflict = rule.type === 'parity' ? 'A marked cell has no digit of the required parity.'
         : rule.type === 'extra-house' ? 'The extra region cannot contain each digit once.'
         : rule.type === 'renban' ? 'No set of different consecutive digits fits the Renban line.'
+        : rule.type === 'nabner' ? 'No set of different, nonconsecutive digits fits the Nabner line.'
           : rule.type === 'difference' ? `No pair of digits differs by exactly ${rule.difference} across the marker.`
             : rule.type === 'region-sum' ? 'No total fits every part of this Region Sum line.'
               : rule.type === 'whispers' ? 'No neighboring digits meet the minimum difference on this Whispers line.'

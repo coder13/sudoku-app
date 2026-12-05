@@ -372,6 +372,10 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
         return <circle className="variant-zipper-center" data-zipper-center cx={cx} cy={cy} r=".12" />
       })()}
     </g>)}
+    {rules.map((rule, index) => rule.type === 'nabner' && <g key={index} className="variant-nabner" data-nabner-line
+      style={{ color: rule.color ?? 'var(--nabner-line-ink)' }}>
+      <polyline points={points(rule.cells, size)} />
+    </g>)}
     {colored.map(({ rule, number, color }, index) => rule.type === 'renban'
       ? <RenbanClue key={index} {...rule} number={number} size={size} />
       : <RegionSumClue key={index} rule={rule} color={color} number={number} size={size} />)}
