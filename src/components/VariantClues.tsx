@@ -35,6 +35,15 @@ function DigitRestrictionClue({ shape, cells, size = 9 }: Extract<VariantRule, {
   </g>
 }
 
+function KropkiCounterClue({ squareCells, circleCells }: Extract<VariantRule, { type: 'kropki-counter' }>) {
+  return <g className="variant-kropki-counter">
+    {squareCells.map(cell => <rect key={`square-${cell}`} data-kropki-counter="square" data-cell={cell}
+      x={x(cell) + .09} y={y(cell) + .09} width=".82" height=".82" />)}
+    {circleCells.map(cell => <circle key={`circle-${cell}`} data-kropki-counter="circle" data-cell={cell}
+      cx={center(cell)[0]} cy={center(cell)[1]} r=".43" />)}
+  </g>
+}
+
 function EntropyWindowGroupClue({ cells, group }: Extract<VariantRule, { type: 'entropy-window-group' }>) {
   const [first] = cells
   const cx = first % 9 + 1
@@ -839,6 +848,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           </g>
         case 'digit-restriction':
           return <DigitRestrictionClue key={index} {...rule} />
+        case 'kropki-counter':
+          return <KropkiCounterClue key={index} {...rule} />
         case 'entropy-window-group':
           return <EntropyWindowGroupClue key={index} {...rule} />
         case 'forbidden-entropic-connection': {

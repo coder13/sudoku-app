@@ -264,6 +264,10 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }
           return { ...rule, consecutive: reflectMarks(rule.consecutive), ratioTwo: reflectMarks(rule.ratioTwo) }
         }
+        case 'kropki-counter': return { ...rule,
+          squareCells: rule.squareCells.map(cell),
+          circleCells: rule.circleCells.map(cell),
+          shownWhitePairs: rule.shownWhitePairs.map(([a, b]) => [cell(a), cell(b)] as const) }
         case 'anti-kropki': return { ...rule, pairs: rule.pairs.map(([a, b]) => [cell(a), cell(b)] as const) }
         case 'adjacent-total': return { ...rule, cells: [cell(rule.cells[0]), cell(rule.cells[1])] as const }
         case 'doublers': case 'halvers': return rule

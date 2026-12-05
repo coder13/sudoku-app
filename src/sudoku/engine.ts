@@ -71,6 +71,7 @@ export type VariantRule =
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean }
   | SizedLabeledDotsRule
   | { type: 'kropki'; consecutive?: MarkedPairs; ratioTwo?: MarkedPairs }
+  | { type: 'kropki-counter'; squareCells: readonly number[]; circleCells: readonly number[]; shownWhitePairs: readonly (readonly [number, number])[] }
   | { type: 'anti-kropki'; pairs: readonly (readonly [number, number])[] }
   | { type: 'xv'; five?: MarkedPairs; ten?: MarkedPairs }
   | { type: 'adjacent-total'; cells: readonly [number, number]; sum: number }

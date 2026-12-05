@@ -455,6 +455,20 @@ impl SquareTransform {
                 self.markers(consecutive);
                 self.markers(ratio_two);
             }
+            KropkiCounter {
+                square_cells,
+                circle_cells,
+                shown_white_pairs,
+            } => {
+                self.unordered(square_cells);
+                self.unordered(circle_cells);
+                for pair in shown_white_pairs.iter_mut() {
+                    pair[0] = self.cell(pair[0]);
+                    pair[1] = self.cell(pair[1]);
+                    pair.sort_unstable();
+                }
+                shown_white_pairs.sort_unstable();
+            }
             AntiKropki { pairs } => {
                 for pair in pairs.iter_mut() {
                     pair[0] = self.cell(pair[0]);
