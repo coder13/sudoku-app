@@ -132,6 +132,28 @@ export const HalverMarkingNarrow: Story = {
   render: () => <Width width={340}><HalverMarkingBoard /></Width>,
 }
 
+const nudgeExamplePuzzle: VariantPuzzle = { version: 1, givens: EMPTY, rules: [
+  { type: 'nudges' },
+] }
+
+function NudgeMarkingBoard() {
+  const [marks, setMarks] = useState(() => '0'.repeat(81))
+  const markAt = (cell: number, mark: 'not-modifier' | 'modifier' | 'unknown') => {
+    const value = mark === 'unknown' ? '0' : mark === 'not-modifier' ? '1' : '2'
+    setMarks(current => current.slice(0, cell) + value + current.slice(cell + 1))
+  }
+  return <div>
+    <p>Mark each Nudge as you find one in each row, column, and box.</p>
+    <BoardExample variantPuzzle={nudgeExamplePuzzle} givens={EMPTY} values={EMPTY} doublerMarks={marks}
+      selected={[3]} onValueModifierMark={markAt} showGuides />
+  </div>
+}
+
+export const NudgeMarking: Story = { render: () => <NudgeMarkingBoard /> }
+export const NudgeMarkingNarrow: Story = {
+  render: () => <Width width={340}><NudgeMarkingBoard /></Width>,
+}
+
 function CountingCirclesBoard() {
   const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
   useEffect(() => {

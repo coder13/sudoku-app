@@ -178,6 +178,7 @@ const reference = (cell: number) => `row ${y(cell) + 1}, column ${x(cell) + 1}`
 
 export function variantCellLabels(rules: readonly VariantRule[], regions?: VariantPuzzle['regions']) {
   const labels: string[][] = Array.from({ length: 81 }, () => [])
+  const usesNudgeValues = rules.some(rule => rule.type === 'nudges')
   for (const set of cloneLayout(rules).sets) for (const cell of set.cells) labels[cell].push(
     `Clone ${set.label}, same digit as ${set.cells.filter(other => other !== cell).map(reference).join('; ')}`)
   for (const [index, rule] of rules.entries()) {
@@ -251,12 +252,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'diagonal': {
         const main = rule.diagonal === 'main'
         for (let i = 0; i < 9; i++) {
-          labels[main ? i * 10 : i * 8 + 8].push(main ? 'top-left diagonal' : 'top-right diagonal')
+          labels[main ? i * 10 : i * 8 + 8].push(`${main ? 'top-left' : 'top-right'} diagonal${usesNudgeValues ? ', Nudge values must differ' : ''}`)
         }
         break
       }
       case 'distinct-cells':
-        for (const cell of rule.cells) labels[cell].push('Shaded group, all digits differ')
+        for (const cell of rule.cells) labels[cell].push(usesNudgeValues ? 'Shaded group, all values differ' : 'Shaded group, all digits differ')
         break
       case 'kurodoko':
         for (const cell of rule.clueCells) labels[cell].push('Kurodoko clue, counts visible light cells in its row and column, including itself, stopping at dark cells')
@@ -333,7 +334,7 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of new Set(rule.cells)) {
           const neighbors = new Set(rule.cells.flatMap((other, i) => i > 0
             ? other === cell ? [rule.cells[i - 1]] : rule.cells[i - 1] === cell ? [other] : [] : []))
-          labels[cell].push(`Whispers line, minimum difference ${rule.minDifference} with ${[...neighbors].map(reference).join(' and ')}`)
+          labels[cell].push(`Whispers line, minimum ${usesNudgeValues ? 'value' : 'digit'} difference ${rule.minDifference} with ${[...neighbors].map(reference).join(' and ')}`)
         }
         break
       case 'same-parity-line':
@@ -488,8 +489,10 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'kropki':
         for (const [marks, color] of [[rule.consecutive, 'white'], [rule.ratioTwo, 'black']] as const) {
           for (const [a, b] of marks?.pairs ?? []) {
-            labels[a].push(`${color} dot with ${reference(b)}`)
-            labels[b].push(`${color} dot with ${reference(a)}`)
+            const relation = color === 'white' ? 'consecutive' : 'in a 1:2 ratio'
+            const label = usesNudgeValues ? `${color} dot, values ${relation} with` : `${color} dot with`
+            labels[a].push(`${label} ${reference(b)}`)
+            labels[b].push(`${label} ${reference(a)}`)
           }
         }
         break

@@ -7,6 +7,7 @@ import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
 import { readSudokuPadHorsePillArmor } from './sudoku-pad-horse-pill-armor.ts'
 import { readSudokuPadDigital } from './sudoku-pad-digital.ts'
+import { isSudokuPadNudge, readSudokuPadNudge } from './sudoku-pad-nudge.ts'
 import { isSudokuPadForkingPaths, readSudokuPadForkingPaths } from './sudoku-pad-forking-paths.ts'
 import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
 import { isDeconstructionSudokuPadEnvelope, readDeconstructionSudokuPad } from '../deconstruction.ts'
@@ -47,6 +48,7 @@ export function fromSudokuPad(code: string): ImportResult {
       return { givens: puzzle.givens, title: puzzle.title, deconstruction: { code } }
     }
     if (record(data)) {
+      if (isSudokuPadNudge(data)) return readSudokuPadNudge(data)
       const ambiguousLines = readSudokuPadAmbiguousLines(data)
       if (ambiguousLines) return ambiguousLines
       const digital = readSudokuPadDigital(data)

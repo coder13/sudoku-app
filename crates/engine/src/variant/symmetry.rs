@@ -214,7 +214,8 @@ impl SquareTransform {
     fn rule(self, rule: &mut PuzzleRule) {
         use PuzzleRule::*;
         match rule {
-            Doublers {} | Halvers {} => {}
+            Doublers {} | Halvers {} | Nudges {} => {}
+            ValueDistinct { cells, .. } => self.unordered(cells),
             Zipper { cells } => self.path(cells),
             Diagonal { diagonal } => {
                 let end = match diagonal {

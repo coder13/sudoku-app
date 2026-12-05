@@ -155,7 +155,7 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
     const allowChaosEdges = Boolean(grid.size === 6 && 'noRegions' in grid &&
       value.sized?.rules.some(rule => rule.type === 'chaos-construction'))
     const allowValueModifierMarks = Array.isArray(value.variant?.puzzle?.rules) &&
-      value.variant.puzzle.rules.some(rule => rule.type === 'doublers' || rule.type === 'halvers')
+      value.variant.puzzle.rules.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges')
     if (roll) {
       if (value.source !== 'imported' || value.grid || value.variant || value.algebraic || value.sized || !value.roll ||
         Object.keys(value.roll).some(key => !['code', 'solution'].includes(key)) ||

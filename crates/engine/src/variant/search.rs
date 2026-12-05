@@ -1,6 +1,7 @@
 use super::{
     CompiledVariant, cells_in,
     lines::renban_sum::{ContainedJoin, contained_joins},
+    pairs::NudgePairRelation,
 };
 use crate::{
     Analysis, Board, CELLS, DIGITS, PositionSnapshot, Random,
@@ -85,7 +86,7 @@ impl CompiledVariant {
         Ok(supported)
     }
 
-    /// Return candidates while honoring player cell colors and Doubler marks.
+    /// Return candidates while honoring player cell colors and value modifier marks.
     pub fn candidates_with_marks(
         &self,
         entries: &Board,
@@ -182,7 +183,7 @@ impl CompiledVariant {
         self.analyze_with_marks(entries, eliminations, shades, &[0; CELLS], max_nodes)
     }
 
-    /// Count solutions while honoring cell colors and Doubler marks.
+    /// Count solutions while honoring cell colors and value modifier marks.
     pub fn analyze_with_marks(
         &self,
         entries: &Board,
@@ -226,7 +227,7 @@ impl CompiledVariant {
         self.solve_unique_with_marks(entries, eliminations, shades, &[0; CELLS], max_nodes)
     }
 
-    /// Return a unique completion while honoring cell colors and Doubler marks.
+    /// Return a unique completion while honoring cell colors and value modifier marks.
     pub fn solve_unique_with_marks(
         &self,
         entries: &Board,
@@ -355,7 +356,7 @@ impl CompiledVariant {
         self.solve_with_marks(entries, eliminations, shades, &[0; CELLS], max_nodes)
     }
 
-    /// Find one completion while honoring cell colors and Doubler marks.
+    /// Find one completion while honoring cell colors and value modifier marks.
     pub fn solve_with_marks(
         &self,
         entries: &Board,
@@ -954,6 +955,14 @@ impl CompiledVariant {
                 if position.doubler_domains.contains(&0) {
                     return;
                 }
+                changed |= self.restrict_nudge_pairs(position);
+                if position.invalid || position.doubler_domains.contains(&0) {
+                    return;
+                }
+                changed |= self.restrict_value_distincts(position);
+                if position.invalid || position.doubler_domains.contains(&0) {
+                    return;
+                }
             }
             for pair in &self.pairs {
                 let domains = pair.cells.map(|cell| match position.board[cell] {
@@ -1469,6 +1478,125 @@ impl CompiledVariant {
         changed
     }
 
+    fn restrict_nudge_pairs(&self, position: &mut SearchPosition) -> bool {
+        let mut changed = false;
+        for pair in &self.nudge_pairs {
+            let mut digit_support = [0u16; 2];
+            let mut status_support = [0u8; 2];
+            for (end, &cell) in pair.cells.iter().enumerate() {
+                let digit_mask = match position.board[cell] {
+                    0 => position.masks[cell],
+                    digit => digit_bit(digit),
+                };
+                for digit in digits(digit_mask) {
+                    for status in [1u8, 2] {
+                        if position.doubler_domains[cell] & status == 0 {
+                            continue;
+                        }
+                        let value = digit + u8::from(status == 2);
+                        let other_cell = pair.cells[1 - end];
+                        let other_digits = match position.board[other_cell] {
+                            0 => position.masks[other_cell],
+                            other => digit_bit(other),
+                        };
+                        let supported = digits(other_digits).any(|other_digit| {
+                            [1u8, 2].into_iter().any(|other_status| {
+                                position.doubler_domains[other_cell] & other_status != 0
+                                    && nudge_pair_permits(
+                                        pair.relation,
+                                        value,
+                                        other_digit + u8::from(other_status == 2),
+                                    )
+                            })
+                        });
+                        if supported {
+                            digit_support[end] |= digit_bit(digit);
+                            status_support[end] |= status;
+                        }
+                    }
+                }
+            }
+            for (end, &cell) in pair.cells.iter().enumerate() {
+                if digit_support[end] == 0 || status_support[end] == 0 {
+                    position.invalid = true;
+                    return true;
+                }
+                if position.board[cell] == 0 {
+                    let next = position.masks[cell] & digit_support[end];
+                    changed |= next != position.masks[cell];
+                    position.masks[cell] = next;
+                } else if digit_support[end] & digit_bit(position.board[cell]) == 0 {
+                    position.invalid = true;
+                    return true;
+                }
+                let next = position.doubler_domains[cell] & status_support[end];
+                changed |= next != position.doubler_domains[cell];
+                position.doubler_domains[cell] = next;
+            }
+        }
+        changed
+    }
+
+    fn restrict_value_distincts(&self, position: &mut SearchPosition) -> bool {
+        let mut changed = false;
+        for cells in &self.value_distincts {
+            let options: Vec<Vec<(u8, u8, u8)>> = cells
+                .iter()
+                .map(|&cell| {
+                    let digit_mask = match position.board[cell] {
+                        0 => position.masks[cell],
+                        digit => digit_bit(digit),
+                    };
+                    let mut cell_options = Vec::new();
+                    for digit in digits(digit_mask) {
+                        for status in [1u8, 2] {
+                            if position.doubler_domains[cell] & status != 0 {
+                                cell_options.push((digit, status, digit + u8::from(status == 2)));
+                            }
+                        }
+                    }
+                    cell_options
+                })
+                .collect();
+            let value_domains: Vec<u16> = options
+                .iter()
+                .map(|cell_options| {
+                    cell_options
+                        .iter()
+                        .fold(0, |mask, &(_, _, value)| mask | (1 << (value - 1)))
+                })
+                .collect();
+            let mut digit_support = vec![0u16; cells.len()];
+            let mut status_support = vec![0u8; cells.len()];
+            for (index, cell_options) in options.iter().enumerate() {
+                for &(digit, status, value) in cell_options {
+                    if has_distinct_value_assignment(&value_domains, Some((index, value))) {
+                        digit_support[index] |= digit_bit(digit);
+                        status_support[index] |= status;
+                    }
+                }
+            }
+            for (index, &cell) in cells.iter().enumerate() {
+                if digit_support[index] == 0 || status_support[index] == 0 {
+                    position.invalid = true;
+                    return true;
+                }
+                if position.board[cell] == 0 {
+                    let next = position.masks[cell] & digit_support[index];
+                    changed |= next != position.masks[cell];
+                    position.masks[cell] = next;
+                } else if digit_support[index] & digit_bit(position.board[cell]) == 0 {
+                    position.invalid = true;
+                    return true;
+                }
+                let next = position.doubler_domains[cell] & status_support[index];
+                changed |= next != position.doubler_domains[cell];
+                position.doubler_domains[cell] = next;
+            }
+        }
+        changed
+    }
+
     fn doubler_branch_cells(&self, position: &SearchPosition) -> Option<Vec<usize>> {
         let mut best = None;
         for &house_index in &self.doubler_houses {
@@ -1498,6 +1626,62 @@ impl CompiledVariant {
         }
         best
     }
+}
+
+fn nudge_pair_permits(relation: NudgePairRelation, first: u8, second: u8) -> bool {
+    match relation {
+        NudgePairRelation::Consecutive => first.abs_diff(second) == 1,
+        NudgePairRelation::RatioTwo => first.max(second) == 2 * first.min(second),
+        NudgePairRelation::MinimumDifference(minimum) => first.abs_diff(second) >= minimum,
+    }
+}
+
+fn has_distinct_value_assignment(domains: &[u16], fixed: Option<(usize, u8)>) -> bool {
+    let (mut used, mut assigned) = (0u16, vec![false; domains.len()]);
+    if let Some((cell, value)) = fixed {
+        let bit = 1 << (value - 1);
+        if domains[cell] & bit == 0 {
+            return false;
+        }
+        used = bit;
+        assigned[cell] = true;
+    }
+
+    fn assign(domains: &[u16], assigned: &mut [bool], used: u16, count: usize) -> bool {
+        if count == domains.len() {
+            return true;
+        }
+        let mut selected = None;
+        let mut available = 0u16;
+        for (cell, &domain) in domains.iter().enumerate() {
+            if assigned[cell] {
+                continue;
+            }
+            let choices = domain & !used;
+            if choices == 0 {
+                return false;
+            }
+            if selected.is_none() || choices.count_ones() < available.count_ones() {
+                selected = Some(cell);
+                available = choices;
+            }
+        }
+        let Some(cell) = selected else {
+            return true;
+        };
+        assigned[cell] = true;
+        for value in 1..=10 {
+            let bit = 1 << (value - 1);
+            if available & bit != 0 && assign(domains, assigned, used | bit, count + 1) {
+                assigned[cell] = false;
+                return true;
+            }
+        }
+        assigned[cell] = false;
+        false
+    }
+
+    assign(domains, &mut assigned, used, usize::from(fixed.is_some()))
 }
 
 #[cfg(test)]
@@ -1803,5 +1987,122 @@ mod doubler_tests {
             PuzzleRule::Doublers {},
         ];
         assert!(high_weighted_total.compile().is_ok());
+    }
+}
+
+#[cfg(test)]
+mod nudge_tests {
+    use super::*;
+    use crate::{Diagonal, MarkedPairs, PuzzleRule, VariantPuzzle, parse_givens};
+
+    const SOLUTION: &str =
+        "491852637783469152256173498879516324514327869632948715965781243148235976327694581";
+    const NUDGE_CELLS: [usize; 9] = [8, 10, 21, 29, 43, 49, 60, 68, 72];
+
+    fn published_nudge() -> (CompiledVariant, Board) {
+        let solution = parse_givens(SOLUTION).unwrap();
+        let mut givens = [0; CELLS];
+        givens[54] = 9;
+        givens[60] = 2;
+        let mut puzzle = VariantPuzzle::classic(givens);
+        puzzle.rules = vec![
+            PuzzleRule::Nudges {},
+            PuzzleRule::DistinctCells {
+                cells: vec![34, 35, 43, 52, 53],
+                color: None,
+            },
+            PuzzleRule::DistinctCells {
+                cells: vec![6, 7, 8],
+                color: None,
+            },
+            PuzzleRule::DistinctCells {
+                cells: vec![14],
+                color: None,
+            },
+            PuzzleRule::Whispers {
+                cells: vec![38, 29, 19],
+                min_difference: 5,
+            },
+            PuzzleRule::Whispers {
+                cells: vec![42, 33, 25],
+                min_difference: 5,
+            },
+            PuzzleRule::Whispers {
+                cells: vec![57, 66],
+                min_difference: 5,
+            },
+            PuzzleRule::Whispers {
+                cells: vec![59, 68],
+                min_difference: 5,
+            },
+            PuzzleRule::Diagonal {
+                diagonal: Diagonal::Main,
+            },
+            PuzzleRule::Kropki {
+                consecutive: MarkedPairs {
+                    pairs: vec![[32, 41], [41, 42], [38, 39], [39, 40]],
+                    negative: false,
+                },
+                ratio_two: MarkedPairs {
+                    pairs: vec![[12, 21], [3, 12], [32, 33], [29, 30]],
+                    negative: false,
+                },
+            },
+            PuzzleRule::ValueDistinct {
+                clue_type: "whispers".into(),
+                cells: vec![19, 25, 29, 33, 38, 42, 57, 59, 66, 68],
+            },
+            PuzzleRule::ValueDistinct {
+                clue_type: "white-dots".into(),
+                cells: vec![32, 38, 39, 40, 41, 42],
+            },
+            PuzzleRule::ValueDistinct {
+                clue_type: "black-dots".into(),
+                cells: vec![3, 12, 21, 29, 30, 32, 33],
+            },
+            PuzzleRule::ValueDistinct {
+                clue_type: "cages".into(),
+                cells: vec![6, 7, 8, 14, 34, 35, 43, 52, 53],
+            },
+        ];
+        (puzzle.compile().unwrap(), solution)
+    }
+
+    fn authored_nudge_marks() -> Board {
+        let mut marks = [1; CELLS];
+        for cell in NUDGE_CELLS {
+            marks[cell] = 2;
+        }
+        marks
+    }
+
+    #[test]
+    fn published_nudge_completion_satisfies_transformed_value_rules() {
+        let (compiled, solution) = published_nudge();
+        assert_eq!(
+            compiled.analyze_with_marks(
+                &solution,
+                &[0; CELLS],
+                &[0; CELLS],
+                &authored_nudge_marks(),
+                100_000,
+            ),
+            Ok(Analysis::Unique)
+        );
+        assert_eq!(
+            compiled.analyze(&solution, &[0; CELLS], 100_000),
+            Ok(Analysis::Unique)
+        );
+    }
+
+    #[test]
+    fn nudge_marks_conflict_when_one_house_has_two_selected_cells() {
+        let (compiled, solution) = published_nudge();
+        let mut marks = authored_nudge_marks();
+        marks[0] = 2;
+        assert_eq!(
+            compiled.analyze_with_marks(&solution, &[0; CELLS], &[0; CELLS], &marks, 100_000),
+            Ok(Analysis::Conflict)
+        );
     }
 }

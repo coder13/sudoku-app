@@ -324,6 +324,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         return visible.size === 81 ? [rule] : []
       case 'doublers':
       case 'halvers':
+      case 'nudges':
         return [rule]
       case 'neighbor-match':
         return rule.clues.every(({ cell }) => {
