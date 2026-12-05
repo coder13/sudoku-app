@@ -142,6 +142,8 @@ const reviewedCoachNotes = new Map([
   ['9ZMr', 'a4e5582d8a656cbd9e403f147cbe616891b06e719dc87aff0662309a56b04ca2'],
   // 9uMo's note gives an estimate and points to optional hints; its constraints are encoded.
   ['9uMo', 'cab03510363a0162666c2be85b438b8ac7a97e30f856546dbd2a07accdd0d937'],
+  // GJBz's note says the puzzle is hard; its constraints are encoded.
+  ['GJBz', 'eb1a879944b184815f47dec5ade4951451f7cf090bfb48b414a2610b88abc7fe'],
 ])
 
 // Coach publishes the puzzle code and its author instructions separately.

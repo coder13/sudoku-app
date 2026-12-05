@@ -436,6 +436,45 @@ test('GEnq imports its encoded 6×6 rules when the exact note only sets a solve-
   await assert.rejects(detectPuzzle(url), /author instructions/)
 })
 
+test('GJBz imports its encoded 6×6 rules when the exact note describes its difficulty', async ({ mock }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/little-killer-between-GJBz.json', import.meta.url), 'utf8')) as {
+    source: string
+    metadata: {
+      sudoku_id: string; sudoku: string; name: string; description: string
+      blocked: boolean; custom_constraints: boolean
+    }
+  }
+  const { source, metadata: published } = fixture
+  let description = published.description
+  const publication = () => ({ ...published, description })
+  const page = () => '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: publication() }) + '</script>'
+  mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === source) return Promise.resolve(new Response(page()))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const response = await request('sudoku-coach/GJBz')
+  assert.deepEqual(await response.json(), { code: published.sudoku, coach: {
+    hasAuthorInstructions: false, title: published.name,
+  } })
+  const linked = await detectPuzzle(source)
+  const copiedCode = await detectPuzzle(published.sudoku)
+  assert.equal(linked.format, 'Sudoku Coach')
+  assert.equal(linked.title, published.name)
+  assert.deepEqual(linked.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(linked.sizedRules, copiedCode.sizedRules)
+  assert.equal(linked.sizedRules?.length, 5)
+
+  description += '\nThe puzzle also follows another rule.'
+  assert.deepEqual((await (await request('sudoku-coach/GJBz')).json()).coach, {
+    hasAuthorInstructions: true, title: published.name,
+  })
+  await assert.rejects(detectPuzzle(source), /author instructions/)
+})
+
 test('9ZMr imports the published Modular Curtain and its exact Difference markers', async ({ mock }) => {
   const { examples } = JSON.parse(readFileSync(new URL('./fixtures/modular-coach.json', import.meta.url), 'utf8')) as {
     examples: { url: string; title: string; description: string; code: string; solution: string }[]
