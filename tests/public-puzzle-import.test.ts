@@ -254,6 +254,16 @@ test('published 6×6 SudokuPad Blizzard preserves its Killer cages, palindrome l
   assert.deepEqual(linked, direct)
 })
 
+test('SudokuPad compact legacy data uses the same 6×6 rule dispatch as encoded exports', async () => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-blizzard.scl', import.meta.url), 'utf8').trim()
+  const compactSource = lzString.decompressFromBase64(code.slice(3))
+  assert.ok(compactSource)
+
+  const direct = await detectPuzzle(code)
+  const compact = await detectPuzzle(`sudokupad-data:${compactSource}`)
+  assert.deepEqual(compact, direct)
+})
+
 test('the Pages worker does not follow a redirect from a published provider', async ({ mock }) => {
   const fetcher = mock.method(globalThis, 'fetch', async () =>
     new Response(null, { status: 302, headers: { Location: 'https://another.example/puzzle' } }))
