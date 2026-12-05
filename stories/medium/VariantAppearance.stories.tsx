@@ -443,6 +443,27 @@ export const BulblessThermometers: Story = {
   },
 }
 
+export const AntiKropkiDots: Story = {
+  args: candidateGrid(
+    {
+      version: 1,
+      givens: '0'.repeat(81),
+      rules: [
+        { type: 'kropki', consecutive: { pairs: [[0, 1]] }, ratioTwo: { pairs: [[10, 11]] } },
+        { type: 'anti-kropki', pairs: [[10, 11]] },
+      ],
+    },
+    'White, black, and red Kropki dots'
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story: 'White dots require consecutive digits. Black dots require a 1:2 ratio. Red dots forbid consecutive digits. The second edge shows a black and red dot together.',
+      },
+    },
+  },
+}
+
 export const Sandwich: Story = {
   args: candidateGrid(sandwichMurphy.puzzle as VariantPuzzle, 'Sandwich Sudoku grid'),
   parameters: {

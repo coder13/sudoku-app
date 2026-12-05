@@ -1,10 +1,10 @@
 #![cfg(all(feature = "variants"))]
 
 use sudoku_app_engine::{
-    Analysis, ClueDirection, DEFAULT_VARIANT_SEARCH_NODES, Diagonal, DigitRestrictionShape,
-    KillerCage, LetteredQuadruple, MarkedPairs, Parity, PuzzleRule, RegionLayout,
-    VariantDefinitionError, VariantHouseKind, VariantPositionError, VariantPuzzle, analyze,
-    candidates, parse_givens,
+    Analysis, Candidate, ClueDirection, DEFAULT_VARIANT_SEARCH_NODES, Diagonal,
+    DigitRestrictionShape, KillerCage, LetteredQuadruple, MarkedPairs, Parity, PuzzleRule,
+    RegionLayout, VariantDefinitionError, VariantHouseKind, VariantPositionError, VariantPuzzle,
+    analyze, candidates, parse_givens,
 };
 
 const CLASSIC_SOLUTION: &str =
@@ -47,6 +47,70 @@ fn lockout_support_respects_both_ends_and_strict_outside_digits() {
             .candidates(&entries, &NO_REMOVALS)
             .is_ok()
     );
+}
+
+#[test]
+fn knight_pair_relations_allow_any_listed_relation_and_reject_invalid_edges() {
+    let mut puzzle = VariantPuzzle::classic(EMPTY);
+    puzzle.rules.push(PuzzleRule::KnightPairRelations {
+        pairs: vec![[9, 28]],
+    });
+    let compiled = puzzle.compile().unwrap();
+    let mut entries = EMPTY;
+    entries[9] = 5;
+    assert_eq!(
+        compiled.candidates(&entries, &NO_REMOVALS).unwrap()[28],
+        (1 << 3) | (1 << 4) | (1 << 5)
+    );
+    entries[28] = 2;
+    assert!(compiled.candidates(&entries, &NO_REMOVALS).is_err());
+
+    let givens = parse_givens(
+        "534678912672195348198342567859760420426850790713924856961537284287419635345286179",
+    )
+    .unwrap();
+    let mut example = VariantPuzzle::classic(givens);
+    example.rules.push(PuzzleRule::KnightPairRelations {
+        pairs: vec![[32, 43]],
+    });
+    let example = example.compile().unwrap();
+    let proofs = example
+        .deductions(
+            &EMPTY,
+            &NO_REMOVALS,
+            sudoku_app_engine::VariantTechnique::KnightPairRelations,
+        )
+        .unwrap();
+    assert!(
+        proofs.iter().any(|proof| proof.actions.contains(
+            &sudoku_app_engine::HintAction::Eliminate(Candidate { cell: 32, digit: 3 })
+        )),
+        "{proofs:?}"
+    );
+    #[cfg(feature = "teaching")]
+    assert_eq!(
+        sudoku_app_engine::variant_practice_examples(
+            sudoku_app_engine::VariantTechnique::KnightPairRelations
+        )
+        .unwrap()
+        .len(),
+        3
+    );
+
+    puzzle.rules = vec![PuzzleRule::KnightPairRelations {
+        pairs: vec![[0, 10]],
+    }];
+    assert!(matches!(
+        puzzle.compile(),
+        Err(VariantDefinitionError::InvalidRule(0))
+    ));
+    puzzle.rules = vec![PuzzleRule::KnightPairRelations {
+        pairs: vec![[9, 28], [28, 9]],
+    }];
+    assert!(matches!(
+        puzzle.compile(),
+        Err(VariantDefinitionError::InvalidRule(0))
+    ));
 }
 
 #[test]
@@ -172,6 +236,7 @@ fn killer_support_assigns_digits_to_cells_and_excludes_repeats() {
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     });
     let compiled = puzzle.compile().unwrap();
     assert!(
@@ -236,6 +301,7 @@ fn jigsaw_and_killer_rules_combine_on_the_same_position() {
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     });
     let compiled = puzzle.compile().unwrap();
     assert_eq!(
@@ -659,6 +725,7 @@ fn structured_positions_round_trip_with_rules_entries_and_removals() {
             ignored_cells: None,
         }],
         cover_grid: false,
+        allow_repeats: false,
     });
     position.entries[40] = 5;
     position.eliminations[3] = 1;

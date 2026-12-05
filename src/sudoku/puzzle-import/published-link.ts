@@ -1,6 +1,6 @@
 import { MAX_IMPORT_LENGTH, record } from './shared.ts'
 
-export async function fetchPublishedExport(source: 'sudoku-coach' | 'sudokupad', path: string) {
+export async function fetchPublishedExport(source: 'sudoku-coach' | 'sudokupad' | 'f-puzzles', path: string) {
   const response = await fetch(`/api/v1/import/${source}/${path}`, { signal: AbortSignal.timeout(20_000) })
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({}))

@@ -1,0 +1,8 @@
+{
+  "source": "https://sudoku.coach/en/s/CpDF",
+  "title": "False Alibi 2: Two suspects",
+  "author": "hanson [茅森月哥]",
+  "description": "**Purely logical and guessing is not required at anytime**\nDetective, we received a report that two suspects have swapped their alibi to confuse our case. Other alibi should be real.\n\nRandomly swapping two given numbers will give no solutions. There should only be one truth, that can only be revealed when you find both suspects right.\n\nFind the true two suspects among the greyed out given numbers, which are the ONLY pair of givens, that will give a UNIQUE solution after swapping. Find this unique solution to close the case.",
+  "solution": "426159738185732946739864251214387695398645127657291384963518472842976513571423869",
+  "puzzleCode": "SCv7_32_f2e9bl61hb1i0400q1vpjfaah58p6d6nvm2erbf4i16ia239aa62rn8dv7rtagj137242sghfg737oso1l36mbivspbk6ur462d8f7hvitsnbdhnmddq2fbfc0nd1sk2g7triu85oep5td9jod4ju79gb3qnhlbf7bk6i2lbedsl1b1pl2n66s7bdnnguq7b6sr71oak1cefd7ftue5f00npgro4fp0btulgonoi3rji7ff734vc8boinp15su1f6duaglr5v8pe3qq8vqkvhm6n8gvm6fglnu4sojpa7rrdtchqs5am9ni4gobs9vb2pu4nlccn8jvbh7sit07nt3ssl0bvn6kojuc4vf8n36crel1ur1bk8fj54ift8vf1uslohuoau6tv0srkpr6e6qr7b2jearntrr3re2iv23thvbfankc0"
+}

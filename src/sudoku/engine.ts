@@ -38,7 +38,9 @@ type GenerationCommand =
 export type MarkedPairs = { pairs?: readonly (readonly [number, number])[]; negative?: boolean }
 type ClueDirection = 'north' | 'east' | 'south' | 'west'
 type DiagonalDirection = 'north-east' | 'south-east' | 'south-west' | 'north-west'
-export type AmbiguousLineInterpretation = 'entropic' | 'modular' | 'parity-line'
+export type PillDigitSource = { type: 'cell'; cell: number }
+  | { type: 'numbered-room'; cells: readonly number[] }
+export type AmbiguousLineInterpretation = 'entropic' | 'modular' | 'parity-line' | 'renban' | 'whispers' | 'region-sum'
 
 export type VariantRule =
   | { type: 'diagonal'; diagonal: 'main' | 'anti' }
@@ -46,12 +48,17 @@ export type VariantRule =
   | { type: 'distinct-cells'; cells: readonly number[]; color?: string }
   | { type: 'consecutive-run'; cells: readonly number[]; color?: string; fromBulb?: boolean }
   | { type: 'inside-grid'; rows: readonly (readonly number[])[] }
-  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean }
+  | { type: 'killer-cages'; cages: readonly { cells: readonly number[]; sum: number; showSum?: boolean; ignoredCells?: readonly number[] }[]; coverGrid?: boolean; allowRepeats?: true }
+  | { type: 'doublers' }
+  | { type: 'halvers' }
+  | { type: 'zipper'; cells: readonly number[] }
+  | { type: 'killer-nonogram'; rows: readonly (readonly number[])[]; columns: readonly (readonly number[])[]; cellValues: string; shadedCells: readonly number[] }
   | { type: 'alternative-cages'; cages: readonly { cells: readonly number[]; sums: readonly [number, number] }[] }
   | { type: 'magic-square'; cells: readonly number[] }
   | { type: 'unknown-cage-sums'; cages: readonly (readonly number[])[]; consecutivePairs: readonly (readonly [number, number])[] }
   | { type: 'row-indexer'; cells: readonly number[] }
   | { type: 'distant-neighbors'; markedCells: readonly number[] }
+  | { type: 'knight-pair-relations'; pairs: readonly (readonly [number, number])[] }
   | { type: 'quadruple'; topLeft: number; digits: readonly number[] }
   | { type: 'lettered-quadruples'; clues: readonly import('./lettered-quadruples.ts').LetteredQuadruple[] }
   | { type: 'quadruple-sum'; topLeft: number; digits: readonly number[] }
@@ -64,6 +71,7 @@ export type VariantRule =
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean }
   | SizedLabeledDotsRule
   | { type: 'kropki'; consecutive?: MarkedPairs; ratioTwo?: MarkedPairs }
+  | { type: 'anti-kropki'; pairs: readonly (readonly [number, number])[] }
   | { type: 'xv'; five?: MarkedPairs; ten?: MarkedPairs }
   | { type: 'adjacent-total'; cells: readonly [number, number]; sum: number }
   | { type: 'thermometer'; cells: readonly number[] }
@@ -79,7 +87,8 @@ export type VariantRule =
   | { type: 'ambiguous-lines'; lines: readonly {
       cells: readonly number[]
       interpretations: readonly AmbiguousLineInterpretation[]
-      exactly: 2
+      exactly: 1 | 2
+      closed?: boolean
     }[] }
   | { type: 'same-parity-line' | 'parity-line'; cells: readonly number[] }
   | { type: 'global-entropy'; groups?: readonly (readonly number[])[] }
@@ -99,8 +108,11 @@ export type VariantRule =
   | { type: 'average-arrow'; circle: number; cells: readonly number[] }
   | { type: 'product-arrow'; circle: number; cells: readonly number[] }
   | { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number]; cells: readonly number[]; fromTens?: boolean; fromHundreds?: boolean }
+  | { type: 'numbered-room'; cells: readonly number[]; digit: number }
+  | { type: 'numbered-room-pill-arrow'; pill: readonly PillDigitSource[]; shaft: readonly PillDigitSource[] }
   | { type: 'region-sum'; cells: readonly number[]; groupByRegion?: boolean; segments?: readonly (readonly number[])[] }
   | { type: 'sandwich'; direction: ClueDirection; cells: readonly number[]; sum: number }
+  | { type: 'sandwich-region'; cells: readonly number[]; clues: readonly { direction: ClueDirection; cells: readonly number[] }[] }
   | { type: 'border-sum'; direction: ClueDirection; cells: readonly number[]; sum: number }
   | { type: 'terrain-sandwich'; direction: ClueDirection; cells: readonly number[]; maximum: number; transforms: readonly { multiplier: number; offset: number }[] }
   | { type: 'x-sum'; direction: ClueDirection; cells: readonly number[]; sum: number }
@@ -153,6 +165,7 @@ export type VariantPosition = {
   entries?: string
   eliminations?: readonly number[]
   shades?: string
+  doublerMarks?: string
 }
 
 export type VariantVisibility = {
@@ -248,6 +261,7 @@ export type SizedOutsideTextRule = {
   type: 'outside-text'; direction: 'north-east' | 'south-east' | 'south-west' | 'north-west'; cells: readonly number[]; label: string
   firstThreeDigits?: readonly number[]
 }
+export type SizedSourceNoteRule = { type: 'source-note'; title: string; description: string }
 export type ChaosConstructionRule = { type: 'chaos-construction'; boundaryClues?: readonly (readonly [number, number])[] }
 export type EquationOperator = 'join' | 'add' | 'subtract' | 'multiply' | 'divide' | 'equals'
 export type SizedLineType =
@@ -267,11 +281,13 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | { type: 'entropic'; cells: readonly number[]; groups: readonly (readonly number[])[] }
   | SizedDifferenceRule | SizedLabeledDotsRule | SizedLinkedDoubleArrow | SizedXSumDot | SizedCornerKropkiRule | SizedNonogramRule | SizedSkyscrapersRule
   | SizedProductCageRule | SizedDigitCountRule | SizedConstraintAlternativesRule | SizedSumModuloRule | SizedOutsideTextRule
-  | { type: 'anti-sum'; sum: number }
+  | { type: 'anti-sum'; sum: number; except?: readonly (readonly [number, number])[] }
   | { type: 'row-column-sum'; pairs: readonly (readonly [number, number])[]; requireUnmarked?: boolean }
   | { type: 'row-equation'; cells: readonly number[]; operators: readonly EquationOperator[] }
+  | SizedSourceNoteRule
   | { type: 'fractional-regions'; pieces: readonly { quarters: readonly number[]; color: string }[] }
   | { type: 'double-arrow'; ends: readonly [number, number]; cells: readonly number[] }
+  | { type: 'all-arrows-given' }
   | { type: 'crust'; clues: readonly { direction: 'north' | 'east' | 'south' | 'west'; cells: readonly number[]; sum: number; crossed?: number }[]; sharedRegion?: readonly [number, number]; fixedEdges?: readonly (readonly [number, number])[] }
   | ChaosConstructionRule
 export type SizedConstraintPosition = SizedClassicPosition & { zeroBased?: true; rules: readonly SizedConstraintRule[] }

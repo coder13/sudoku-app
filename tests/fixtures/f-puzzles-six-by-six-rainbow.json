@@ -1,0 +1,219 @@
+{
+  "source": "https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006WZ",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=yg9agewr",
+  "sudokuPadSource": "https://sudokupad.app/fpuzN4IgzglgXgpiBcA2ANCALhNAbO8SIA9EACAJQEMIA7AIwHsB3YgZQFcATOga1ZFXNZoAFnQBOCEAEFBrALZUAYqLoBzPiFGscYGGgkA5MbPJYWHbq2KbtxcgAc7WAJ4AdKm%2BIBaYgGEYWLDBiHTsYUXI0GHZiBkwhWxihTBhiTjRiWVYwdJoUgGM6Kh08wQgANxg3D28AEQgVTCDqSHYU4XzyFRgg4ydiKjp00RhQiKqqL2I6hrQgk0KVYnaloTC6WV0wjKyclOpbMDyYKnZqRbFW0WJchqoqM9t05ZotGnHJgBVV4gAzOlYrpBZI4UlhqN1iIUVikVKIINFyMNiHYTNR2MoNnMTsQ8uQJrkrDByNFlmByBtiPt6MJUhBhnkMIUwOpYfCEABtdnAAC%2ByB5fN5%2FKF3IAusguYLJQLpTyxRKZVLhXLhQqFcrFRqBerVSrZWL0KtRLJ1ptxPAuSAwVRuhz2SBSABWHwAZnUjp8ACYQCKRaLUCireiTRzQFabea7aQPT4HW7nT5EN7fXzLeDmRH7QAWBNup2xn2C1PW9Oc%2B3xzNxmNu6OJgspsMlyPZiuoUjZ2Otp21336rgQAJhXFdEMgI4BEv2gCMnrd09drenLanVYXOdb0fzhbHgQ59rzbsQM9bh%2Fn9sPS9Ih47Z5zydA24npHjXtb8dPT58F%2BzL6zLrdze9P0QFOH4fjCY4jhHB9dzbHxJ0reC71Hfwd3NG94M7ODAJTaC0KjLDV0QrcUMfeNr1gzccJImDowvRdsPvai8KvXMqyQ3DIydd8nQrdimMjN9Ky9Pjxxg78hMA%2FUwxHBtbTLNd7Q3JNUH%2BbBwR8CQAGIAHZJF03T1FidhhAQAAGAA6B1C1kjN3XI7NuxUwQww0vAdL0jzDPhEz4AsqzfSAA%3D%3D%3D",
+  "title": "6x6 Rainbow Sudoku",
+  "code": "N4IgzglgXgpiBcA2ANCALhNAbO8SIA9EACAJQEMIA7AIwHsB3YgZQFcATOga1ZFXNZoAFnQBOCEAEFBrALZUAYqLoBzPiFGscYGGgkA5MbPJYWHbq2KbtxcgAc7WAJ4AdKm+IBaYgGEYWLDBiHTsYUXI0GHZiBkwhWxihTBhiTjRiWVYwdJoUgGM6Kh08wQgANxg3D28AEQgVTCDqSHYU4XzyFRgg4ydiKjp00RhQiKqqL2I6hrQgk0KVYnaloTC6WV0wjKyclOpbMDyYKnZqRbFW0WJchqoqM9t05ZotGnHJgBVV4gAzOlYrpBZI4UlhqN1iIUVikVKIINFyMNiHYTNR2MoNnMTsQ8uQJrkrDByNFlmByBtiPt6MJUhBhnkMIUwOpYfCEABtdnAAC+yB5fN5/KF3IAusguYLJQLpTyxRKZVLhXLhQqFcrFRqBerVSrZWL0KtRLJ1ptxPAuSAwVRuhz2SBSABWHwAZnUjp8ACYQCKRaLUCireiTRzQFabea7aQPT4HW7nT5EN7fXzLeDmRH7QAWBNup2xn2C1PW9Oc+3xzNxmNu6OJgspsMlyPZiuoUjZ2Otp21336rgQAJhXFdEMgI4BEv2gCMnrd09drenLanVYXOdb0fzhbHgQ59rzbsQM9bh/n9sPS9Ih47Z5zydA24npHjXtb8dPT58F+zL6zLrdze9P0QFOH4fjCY4jhHB9dzbHxJ0reC71Hfwd3NG94M7ODAJTaC0KjLDV0QrcUMfeNr1gzccJImDowvRdsPvai8KvXMqyQ3DIydd8nQrdimMjN9Ky9Pjxxg78hMA/UwxHBtbTLNd7Q3JNUH+bBwR8CQAGIAHZJF03T1FidhhAQAAGAA6B1C1kjN3XI7NuxUwQww0vAdL0jzDPhEz4AsqzfSAA===",
+  "puzzle": {
+    "size": 6,
+    "title": "6x6 Rainbow Sudoku",
+    "author": "AutumnFrog",
+    "ruleset": "Normal Sudoku rules apply\n\n - Cells seperated with a white dot must be consecutive\n\n - Digits inside the cages may not repeat\n\n - Digits along the therometer must be in ascending order beginning at the bulb\n\n - The four simple lines on the grid are palindromes and can be read the same in both directions",
+    "grid": [
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "thermometer": [
+      {
+        "lines": [
+          [
+            "R5C3",
+            "R5C2"
+          ]
+        ]
+      }
+    ],
+    "palindrome": [
+      {
+        "lines": [
+          [
+            "R2C5",
+            "R3C6"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R4C6",
+            "R5C5"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R3C4",
+            "R3C5",
+            "R2C6"
+          ]
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R4C4",
+            "R4C5",
+            "R5C6"
+          ]
+        ]
+      }
+    ],
+    "killercage": [
+      {
+        "cells": [
+          "R1C2",
+          "R1C3",
+          "R1C4",
+          "R1C5",
+          "R1C6",
+          "R2C5"
+        ]
+      },
+      {
+        "cells": [
+          "R5C5",
+          "R6C2",
+          "R6C3",
+          "R6C4",
+          "R6C5",
+          "R6C6"
+        ]
+      },
+      {
+        "cells": [
+          "R3C2",
+          "R3C3",
+          "R3C4",
+          "R4C2",
+          "R4C3",
+          "R4C4"
+        ]
+      }
+    ],
+    "difference": [
+      {
+        "cells": [
+          "R4C1",
+          "R3C1"
+        ]
+      },
+      {
+        "cells": [
+          "R6C1",
+          "R5C1"
+        ]
+      },
+      {
+        "cells": [
+          "R2C1",
+          "R1C1"
+        ]
+      },
+      {
+        "cells": [
+          "R3C5",
+          "R4C5"
+        ]
+      },
+      {
+        "cells": [
+          "R2C4",
+          "R1C4"
+        ]
+      },
+      {
+        "cells": [
+          "R6C5",
+          "R5C5"
+        ]
+      },
+      {
+        "cells": [
+          "R5C3",
+          "R5C4"
+        ]
+      },
+      {
+        "cells": [
+          "R3C3",
+          "R3C2"
+        ]
+      },
+      {
+        "cells": [
+          "R4C2",
+          "R3C2"
+        ]
+      }
+    ],
+    "line": [
+      {
+        "lines": [
+          [
+            "R3C6",
+            "R2C5"
+          ]
+        ],
+        "outlineC": "#7A7A7A",
+        "width": 0.5
+      },
+      {
+        "lines": [
+          [
+            "R5C5",
+            "R4C6"
+          ]
+        ],
+        "outlineC": "#7A7A7A",
+        "width": 0.5
+      }
+    ]
+  }
+}

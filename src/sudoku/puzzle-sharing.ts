@@ -1,5 +1,6 @@
 import { isCollectionReference, type CollectionReference } from './collection-reference.ts'
 import type { Game } from './game.ts'
+import { isFogDefinition, type FogDefinition } from './fog.ts'
 import { CLASSIC_GRID, isGridText, isSizedGrid, type SizedGrid } from './grid.ts'
 import { isSizedRuleAuthor, isSizedRuleList, type SizedRuleGame } from './sized-rule-game.ts'
 import { isAlgebraicCageList, type AlgebraicCage } from './algebraic-cages.ts'
@@ -11,6 +12,7 @@ import { validAuthoredArtwork, type AuthoredMark } from './authored-artwork.ts'
 import { isRollPositionText, readRollCode } from './roll-import.ts'
 import { validChaosRegionEdgeMarks, type ChaosRegionEdgeMarks } from './chaos-construction.ts'
 import { isDeconstructionText, readDeconstructionCode, validDeconstructionPosition } from './deconstruction.ts'
+import { validTwoWrongGivens, type TwoWrongGivens } from './two-wrong-givens.ts'
 
 export type SharedPuzzleDefinition = {
   version: 1
@@ -20,19 +22,22 @@ export type SharedPuzzleDefinition = {
   deconstruction?: { code: string }
   grid?: SizedGrid
   sizedRules?: SizedRuleGame['rules']
+  sizedFog?: FogDefinition
   sizedAuthor?: string
   algebraic?: { rules: readonly AlgebraicCage[] } | { sudokuPad: string }
-  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
+  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog' | 'author'>
   whispersGuide?: true
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
+  twoWrongGivens?: TwoWrongGivens
   collection?: CollectionReference
-  progress?: { entries: string; shades?: string; regionEdges?: ChaosRegionEdgeMarks; boxOrigins?: readonly number[]; emptyCells?: readonly number[] }
+  progress?: { entries: string; shades?: string; doublerMarks?: string; regionEdges?: ChaosRegionEdgeMarks; boxOrigins?: readonly number[]; emptyCells?: readonly number[] }
 }
 
 type SharedPuzzlePayload = SharedPuzzleDefinition & {
   sixRules?: SharedPuzzleDefinition['sizedRules']
   sixAuthor?: string
+  sixFog?: SharedPuzzleDefinition['sizedFog']
 }
 
 export function isSharedPuzzleId(value: unknown): value is string {
@@ -62,28 +67,44 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     : game.algebraic ? { rules: game.algebraic.rules } : undefined
   const isChaosConstruction = game.grid?.size === 6 && 'noRegions' in game.grid &&
     game.sized?.rules.some(rule => rule.type === 'chaos-construction')
-  const hasShadeRule = game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups') ?? false
+  const hasKillerNonogram = game.variant?.puzzle.rules?.some(rule => rule.type === 'killer-nonogram') ?? false
+  const hasValueModifier = game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') ?? false
+  const hasShadeRule = game.variant?.puzzle.rules?.some(rule =>
+    rule.type === 'kurodoko' || rule.type === 'colored-groups' || rule.type === 'killer-nonogram') ?? false
   const shades = game.position.shades ?? '0'.repeat(game.givens.length)
   const hasShadeProgress = hasShadeRule && /[12]/.test(shades)
   const hasProgress = isChaosConstruction && (/[1-9]/.test(game.position.entries) || Object.keys(game.position.regionEdges ?? {}).length > 0)
-  const progress = hasShadeProgress ? {
+  const hasSizedFogProgress = Boolean(game.grid && game.sized?.fog && /[1-9]/.test(game.position.entries))
+  const hasKillerNonogramProgress = hasKillerNonogram && (/[1-9]/.test(game.position.entries) || hasShadeProgress)
+  const hasValueModifierProgress = hasValueModifier && /[12]/.test(game.position.doublerMarks ?? '')
+  const baseProgress = hasKillerNonogramProgress ? {
+    entries: game.position.entries,
+    ...(hasShadeProgress && { shades }),
+  } : hasShadeProgress ? {
     entries: '0'.repeat(game.givens.length), shades,
   } : hasProgress ? {
     entries: game.position.entries,
     ...(game.position.regionEdges && { regionEdges: game.position.regionEdges }),
-  } : undefined
+  } : hasSizedFogProgress ? { entries: game.position.entries } : undefined
+  const progress = hasValueModifierProgress ? {
+    ...(baseProgress ?? { entries: '0'.repeat(game.givens.length) }),
+    ...(game.position.doublerMarks && /[12]/.test(game.position.doublerMarks) && { doublerMarks: game.position.doublerMarks }),
+  } : baseProgress
   return {
     version: 1, title: game.title, givens: game.givens, grid: game.grid,
-    variant: variant && { id: variant.id, puzzle: { ...variant.puzzle, givens: game.givens }, ...(variant.fog && { fog: variant.fog }) },
+    variant: variant && { id: variant.id, puzzle: { ...variant.puzzle, givens: game.givens }, ...(variant.fog && { fog: variant.fog }), ...(variant.author && { author: variant.author }) },
     collection,
     ...(game.whispersGuide && { whispersGuide: true }),
     ...(game.givenCellColors && { givenCellColors: game.givenCellColors }),
     ...(game.authoredArtwork && { authoredArtwork: game.authoredArtwork }),
+    ...(game.twoWrongGivens && { twoWrongGivens: game.twoWrongGivens }),
     ...(progress && { progress }),
     ...(algebraic && { algebraic }),
     ...(game.sized && (game.grid?.size === 6 && 'boxRows' in game.grid
-      ? { sixRules: game.sized.rules, ...(game.sized.author && { sixAuthor: game.sized.author }) }
-      : { sizedRules: game.sized.rules, ...(game.sized.author && { sizedAuthor: game.sized.author }) })),
+      ? { sixRules: game.sized.rules, ...(game.sized.author && { sixAuthor: game.sized.author }),
+        ...(game.sized.fog && { sixFog: game.sized.fog }) }
+      : { sizedRules: game.sized.rules, ...(game.sized.author && { sizedAuthor: game.sized.author }),
+        ...(game.sized.fog && { sizedFog: game.sized.fog }) })),
   }
 }
 
@@ -148,12 +169,13 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
   const data = value as Partial<SharedPuzzlePayload>
   const allowedKeys = [
     'version', 'title', 'givens', 'roll', 'deconstruction', 'variant', 'collection', 'grid', 'algebraic', 'sixRules', 'sixAuthor',
-    'sizedRules', 'sizedAuthor', 'whispersGuide', 'givenCellColors', 'authoredArtwork',
+    'sixFog', 'sizedRules', 'sizedAuthor', 'sizedFog', 'whispersGuide', 'givenCellColors', 'authoredArtwork', 'twoWrongGivens',
     'progress',
     ...(source === 'export' ? ['format'] : []),
   ]
   if (Object.keys(data).some(key => !allowedKeys.includes(key))) throw new Error(unsupported)
-  const { version, title, givens, roll, deconstruction, variant, collection, grid, algebraic, sixRules, sixAuthor, whispersGuide, givenCellColors, authoredArtwork, progress } = data
+  const { version, title, givens, roll, deconstruction, variant, collection, grid, algebraic, sixRules, sixAuthor, sixFog, sizedFog: regularFog, whispersGuide,
+    givenCellColors, authoredArtwork, twoWrongGivens, progress } = data
   if (deconstruction !== undefined) {
     const code = deconstruction && typeof deconstruction === 'object' && !Array.isArray(deconstruction) &&
       Object.keys(deconstruction).length === 1 && typeof deconstruction.code === 'string' ? deconstruction.code : undefined
@@ -183,41 +205,78 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     }
     return { version, title, givens, roll: { code } }
   }
-  const legacy = sixRules !== undefined || sixAuthor !== undefined
+  const legacy = sixRules !== undefined || sixAuthor !== undefined || sixFog !== undefined
   const sizedRules = legacy ? sixRules : data.sizedRules
   const sizedAuthor = legacy ? sixAuthor : data.sizedAuthor
+  const sizedFog = legacy ? sixFog : regularFog
   if (version !== 1 || typeof title !== 'string' || !title.trim() || title.length > 72 ||
     (grid !== undefined && (!isSizedGrid(grid) || variant !== undefined)) || !isGridText(givens, grid ?? CLASSIC_GRID) ||
     (algebraic !== undefined && (grid?.size !== 4 || !validSharedAlgebraic(algebraic))) ||
-    (legacy && (grid?.size !== 6 || data.sizedRules !== undefined || data.sizedAuthor !== undefined)) ||
+    (legacy && (grid?.size !== 6 || data.sizedRules !== undefined || data.sizedAuthor !== undefined || data.sizedFog !== undefined)) ||
     (grid && (grid.size !== 4 || 'regions' in grid) && sizedRules === undefined) ||
     (sizedRules !== undefined && (!grid || algebraic !== undefined || !isSizedRuleList(sizedRules, grid) ||
       (grid.size === 4 && !('regions' in grid) && !sizedRules.length))) ||
     (sizedAuthor !== undefined && (!sizedRules || !isSizedRuleAuthor(sizedAuthor))) ||
+    (sizedFog !== undefined && (!grid || !sizedRules || !isFogDefinition(sizedFog, grid.size))) ||
     (progress !== undefined && !validSharedProgress(progress, givens, grid,
-      Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')), variant)) ||
-    (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog']) || !isPuzzleVariantId(variant.id) ||
+      Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')), variant,
+      Boolean(sizedFog))) ||
+    (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog', 'author']) || !isPuzzleVariantId(variant.id) ||
+      variant.author !== undefined && (typeof variant.author !== 'string' || !variant.author.length || variant.author.length > 72) ||
       !isPlayablePuzzle(variant.id, variant.puzzle, variant.fog) || variant.puzzle.givens !== givens)) ||
     (whispersGuide !== undefined && (whispersGuide !== true || variant?.id !== 'whispers' || !whispersLinkCounts(variant.puzzle))) ||
     (givenCellColors !== undefined && (variant?.fog !== undefined ||
       !validGivenCellColors(givenCellColors, variant, grid))) ||
-    (authoredArtwork !== undefined && ((grid !== undefined ? grid.size !== 9 : !variant || variant.fog !== undefined) ||
+    (authoredArtwork !== undefined && ((grid !== undefined ? grid.size !== 9 : variant?.fog !== undefined) ||
       !validAuthoredArtwork(authoredArtwork))) ||
+    (twoWrongGivens !== undefined && (grid !== undefined || variant !== undefined || algebraic !== undefined ||
+      sizedRules !== undefined || !validTwoWrongGivens(twoWrongGivens, givens) ||
+      twoWrongGivens.confirmedPair === undefined && progress !== undefined)) ||
     (collection !== undefined && !isCollectionReference(collection))) {
     throw new Error(unsupported)
   }
-  return { version, title, givens, variant, collection, grid, sizedRules, sizedAuthor,
+  return { version, title, givens, variant, collection, grid, sizedRules, sizedAuthor, ...(sizedFog && { sizedFog }),
     ...(algebraic && { algebraic }), ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }),
-    ...(authoredArtwork && { authoredArtwork }), ...(progress && { progress }) }
+    ...(authoredArtwork && { authoredArtwork }), ...(twoWrongGivens && { twoWrongGivens }), ...(progress && { progress }) }
 }
 
 function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, chaos: boolean,
-  variant: SharedPuzzleDefinition['variant']): value is NonNullable<SharedPuzzleDefinition['progress']> {
+  variant: SharedPuzzleDefinition['variant'], sizedFog: boolean): value is NonNullable<SharedPuzzleDefinition['progress']> {
   const rules = variant?.puzzle?.rules
   const kurodokoRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'kurodoko' }> =>
     Boolean(rule && typeof rule === 'object' && rule.type === 'kurodoko' && Array.isArray(rule.clueCells))) : []
   const coloredGroupsRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'colored-groups' }> =>
     Boolean(rule && typeof rule === 'object' && rule.type === 'colored-groups' && Array.isArray(rule.clueCells))) : []
+  const killerNonogramRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'killer-nonogram' }> =>
+    Boolean(rule && typeof rule === 'object' && rule.type === 'killer-nonogram')) : []
+  const valueModifierRule = Array.isArray(rules) && rules.some(rule => rule && typeof rule === 'object' &&
+    (rule.type === 'doublers' || rule.type === 'halvers'))
+  if (valueModifierRule && givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
+    const progress = value as Record<string, unknown>
+    const entries = progress.entries
+    const shades = progress.shades
+    const doublerMarks = progress.doublerMarks
+    const hasShadeRule = Array.isArray(rules) && rules.some(rule => rule && typeof rule === 'object' &&
+      ['aqre', 'kurodoko', 'colored-groups', 'killer-nonogram'].includes(String(rule.type)))
+    if (!hasOnlyKeys(progress, ['entries', 'shades', 'doublerMarks']) || typeof entries !== 'string' || !/^[0-9]{81}$/.test(entries) ||
+      [...entries].some((digit, cell) => givens[cell] !== '0' && digit !== '0') ||
+      shades !== undefined && (!hasShadeRule || typeof shades !== 'string' || !/^[012]{81}$/.test(shades) || !/[12]/.test(shades)) ||
+      doublerMarks !== undefined && (typeof doublerMarks !== 'string' || !/^[012]{81}$/.test(doublerMarks) || !/[12]/.test(doublerMarks)) ||
+      !/[1-9]/.test(entries) && !(typeof shades === 'string' && /[12]/.test(shades)) &&
+        !(typeof doublerMarks === 'string' && /[12]/.test(doublerMarks))) return false
+    return true
+  }
+  if (killerNonogramRules.length === 1 && kurodokoRules.length === 0 && coloredGroupsRules.length === 0 &&
+    givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
+    const progress = value as Record<string, unknown>
+    const entries = progress.entries
+    const shades = progress.shades
+    if (!hasOnlyKeys(progress, ['entries', 'shades']) || typeof entries !== 'string' || !/^[0-9]{81}$/.test(entries) ||
+      [...entries].some((digit, cell) => givens[cell] !== '0' && digit !== '0') ||
+      shades !== undefined && (typeof shades !== 'string' || !/^[012]{81}$/.test(shades) || !/[12]/.test(shades)) ||
+      !/[1-9]/.test(entries) && !(typeof shades === 'string' && /[12]/.test(shades))) return false
+    return true
+  }
   const hasOneShadeRule = (kurodokoRules.length === 1 && coloredGroupsRules.length === 0) ||
     (coloredGroupsRules.length === 1 && kurodokoRules.length === 0)
   if (hasOneShadeRule && givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
@@ -227,6 +286,12 @@ function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | u
       typeof shades !== 'string' || !/^[012]{81}$/.test(shades) || !/[12]/.test(shades) ||
       kurodokoRules.length === 1 && kurodokoRules[0].clueCells.some(cell => shades[cell] === '2')) return false
     return true
+  }
+  if (sizedFog && grid && value && typeof value === 'object' && !Array.isArray(value)) {
+    const progress = value as Record<string, unknown>
+    const entries = progress.entries
+    return hasOnlyKeys(progress, ['entries']) && isGridText(entries, grid) && /[1-9]/.test(entries) &&
+      [...entries].every((digit, cell) => givens[cell] === '0' || digit === '0')
   }
   if (!chaos || grid?.size !== 6 || !('noRegions' in grid) || !value || typeof value !== 'object' || Array.isArray(value)) return false
   const progress = value as Record<string, unknown>

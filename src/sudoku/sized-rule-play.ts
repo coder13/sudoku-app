@@ -109,8 +109,12 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
     description = `The four cells around the circle must include ${new Intl.ListFormat('en').format(rule.digits.map(String))}.`
     reason = 'Remove each candidate that leaves no way to fit the printed digits in separate cells while avoiding repeats in shared houses.'
   } else if (rule.type === 'killer-cages') {
-    description = cage ? `The digits in this cage add up to ${cage.sum} and cannot repeat.` : 'Digits in a cage add to its total and cannot repeat.'
-    reason = 'Remove the candidates that cannot be part of a set of different digits with this total.'
+    description = rule.allowRepeats
+      ? cage ? `The digits in this cage add up to ${cage.sum}. Repeats are allowed.` : 'Digits in each cage add to its total. Repeats are allowed.'
+      : cage ? `The digits in this cage add up to ${cage.sum} and cannot repeat.` : 'Digits in a cage add to its total and cannot repeat.'
+    reason = rule.allowRepeats
+      ? 'Remove the candidates that cannot fit the total in this cage.'
+      : 'Remove the candidates that cannot be part of a set of different digits with this total.'
   } else if (rule.type === 'extra-house') {
     description = `Every digit from 1 to ${size} appears once in this extra region.`
     reason = 'Remove candidates that cannot appear in an assignment of different digits across this region.'
@@ -256,8 +260,9 @@ function contradictionHint(rules: SizedRuleGame['rules'], { assumption, placemen
     const rule = rules[sizedRuleSourceIndex(rules, failure.rule)]
     const cage = rule.type === 'killer-cages' ? rule.cages[failure.cage] : undefined
     if (cage) locations.push(...cage.cells)
-    conflict = cage ? `The cage at ${reference(Math.min(...cage.cells))} cannot reach ${cage.sum} with different digits.`
-      : 'A cage cannot reach its total with different digits.'
+    conflict = cage ? `The cage at ${reference(Math.min(...cage.cells))} cannot reach ${cage.sum}${rule.type === 'killer-cages' && !rule.allowRepeats ? ' with different digits' : ''}.`
+      : rule.type === 'killer-cages' && !rule.allowRepeats ? 'A cage cannot reach its total with different digits.'
+        : 'A cage cannot reach its total.'
   } else if (failure.type === 'row-column-sum') {
     if (failure.cells) {
       locations.push(...failure.cells)
@@ -342,6 +347,24 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
     const remaining = new Set(activeBranches.map(branch => branch.choices[alternativeIndex]))
     if (remaining.size === 1 && remaining.size < rule.choices.length) {
       const selected = [...remaining][0]
+      if (rule.family === 'quad-arrows') {
+        forcedInterpretations.push('The remaining Quad Arrow totals are the only assignment that fits the digits placed.')
+        alternativeIndex++
+        continue
+      }
+      if (rule.family === 'shared-little-killer-total') {
+        const total = rule.choices[selected].find(choice => choice.type === 'little-killer')
+        if (total?.type === 'little-killer') forcedInterpretations.push(`The shared Little Killer total must be ${total.sum}.`)
+        alternativeIndex++
+        continue
+      }
+      if (rule.family === 'counting-circles') {
+        const digits = rule.choices[selected].flatMap(choice => choice.type === 'digit-count' ? [choice.digit] : [])
+        forcedInterpretations.push(`The digits in the circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
+          'Each digit appears in as many circles as the digit says.')
+        alternativeIndex++
+        continue
+      }
       const label = (index: number) => rule.choiceLabels?.[index] ?? `${rule.family} clue ${index + 1}`
       const clueName = (index: number) => label(index).replace(/^Double the /, '').replace(/^Double /, '')
       const excluded = rule.choices.map((_, index) => index).filter(index => index !== selected)
@@ -355,7 +378,7 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
   }
   const interpretationDescription = forcedInterpretations.length
     ? forcedInterpretations.join(' ')
-    : 'This move holds under every doubled-clue interpretation that remains possible.'
+    : 'This move holds under every remaining clue interpretation.'
   const interpretationReason = forcedInterpretations.length
     ? `${forcedInterpretations.join(' ')} Keep the move because it follows under each remaining interpretation.`
     : 'Keep the move because no remaining clue interpretation rules it out.'

@@ -28,7 +28,7 @@ function assertClassicCompletion(givens: string, solution: string, source: strin
 }
 
 test('published completions satisfy every preserved Sudoku Coach fixture combination', async () => {
-  assert.equal(sources.size, 81)
+  assert.equal(sources.size, 85)
   const standaloneSeen = new Set<string>()
   const ruleFamilies = new Set<string>()
   const ruleInventories = new Set<string>()
@@ -61,8 +61,8 @@ test('published completions satisfy every preserved Sudoku Coach fixture combina
   }
 
   assert.deepEqual([...standaloneSeen].sort(), [...standaloneCoachSolutionSources].sort())
-  assert.equal(ruleInventories.size, 52, 'the Coach corpus retains 52 distinct rule-family combinations')
-  assert.equal(ruleFamilies.size, 34, 'the Coach corpus covers 34 imported rule families')
+  assert.equal(ruleInventories.size, 55, 'the Coach corpus retains 55 distinct rule-family combinations')
+  assert.equal(ruleFamilies.size, 37, 'the Coach corpus covers 37 imported rule families')
 })
 
 test('published Sudoku Coach variant sources pass full import preview verification', async () => {
@@ -84,7 +84,7 @@ test('published Sudoku Coach variant sources pass full import preview verificati
     }
     checked++
   }
-  assert.equal(checked, 59)
+  assert.equal(checked, 62)
 })
 
 test('every published 9 × 9 Coach combination preserves its completion under all eight symmetries', async () => {
@@ -97,7 +97,7 @@ test('every published 9 × 9 Coach combination preserves its completion under al
       transformed++
     }
   }
-  assert.equal(transformed, 472)
+  assert.equal(transformed, 496)
 })
 
 test('all published 9 × 9 Coach combinations survive actual library reload with progress and undo history', async () => {
@@ -163,7 +163,7 @@ test('all published 9 × 9 Coach combinations survive actual library reload with
       expectedGames.set(game.id, game)
       restoredCount++
     }
-    assert.equal(restoredCount, 59)
+    assert.equal(restoredCount, 62)
 
     const reloaded = (await import('../src/sudoku/storage.ts?coach-combinations-library-reload')).roomStore.getSnapshot()
     assert.equal(reloaded.games.length, expectedGames.size, 'every imported Coach combination remains in the library')

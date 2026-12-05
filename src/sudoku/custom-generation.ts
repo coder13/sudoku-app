@@ -391,6 +391,7 @@ function clueCells(clue: VariantRule | VariantClueLayout): readonly number[] {
     case 'clone': return clue.groups.flat()
     case 'quadruple': return quadrupleCells(clue.topLeft)
     case 'kropki': return [...clue.consecutive?.pairs ?? [], ...clue.ratioTwo?.pairs ?? []].flat()
+    case 'anti-kropki': return clue.pairs.flat()
     case 'xv': return [...clue.five?.pairs ?? [], ...clue.ten?.pairs ?? []].flat()
     case 'killer-cages': return clue.cages.flatMap(cage => 'cells' in cage ? cage.cells : cage)
     default: return 'cells' in clue ? clue.cells : []

@@ -3,7 +3,8 @@ import { insideGridColumns, validInsideGridRows } from './inside-grid.ts'
 import { isHexColor } from './imported-colors.ts'
 import { isFogDefinition, FOG_RULE, type FogDefinition } from './fog.ts'
 import { DIFFICULTY_OPTIONS, currentDifficulty, difficultyOptionLabel, type DifficultyPreference } from './difficulty.ts'
-import type { Difficulty, SizedConstraintRule, VariantClueLayout, VariantHouse, VariantPuzzle, VariantRule } from './engine.ts'
+import type { Difficulty, PillDigitSource, SizedConstraintRule, VariantClueLayout, VariantHouse, VariantPuzzle, VariantRule } from './engine.ts'
+import { validKillerNonogramRule } from './killer-nonogram.ts'
 import { lineGroupMask } from './line-groups.ts'
 import { lineSkipsCells } from './line-geometry.ts'
 import { regionSumParts } from './region-sum.ts'
@@ -82,7 +83,7 @@ export const VARIANTS = {
   },
   'region-sum': {
     name: 'Region Sum Lines',
-    rule: 'Each blue line has parts with the same total. Region borders divide the line unless its listed groups say otherwise. Different lines can have different totals.',
+    rule: 'Each blue line has parts with the same total of values. Region borders divide the line unless its listed groups say otherwise. Different lines can have different totals.',
   },
   'little-killer': {
     name: 'Little Killer',
@@ -152,6 +153,14 @@ export const PUZZLE_VARIANTS = {
     name: 'Pill Arrows',
     rule: 'The arrow digits add to the number in the pill, read from hundreds to ones or tens to ones.',
   },
+  'numbered-room': {
+    name: 'Numbered Rooms',
+    rule: 'The digit in the first cell from an outside clue selects a position in that row or column. The selected cell must match the outside clue.',
+  },
+  'numbered-room-pill-arrow': {
+    name: 'Numbered Room Pill Arrows',
+    rule: 'Each pill digit comes from a cell or a Numbered Room. The arrow shaft digits add to the number in the pill, read from left to right or top to bottom.',
+  },
   'average-arrow': {
     name: 'Average Arrow',
     rule: 'The digit in each circle equals the average of the digits along its arrow.',
@@ -213,7 +222,7 @@ export function variantHouseFillCells(rule: VariantRule): readonly number[] {
 export type VariantId = keyof typeof VARIANTS
 export type PlayableVariant = Exclude<VariantId, 'classic'>
 export type PuzzleVariantId = keyof typeof PUZZLE_VARIANTS | 'mixed'
-export type VariantGame = { id: Exclude<PuzzleVariantId, 'classic'>; puzzle: VariantPuzzle; solution: string; fog?: FogDefinition }
+export type VariantGame = { id: Exclude<PuzzleVariantId, 'classic'>; puzzle: VariantPuzzle; solution: string; fog?: FogDefinition; author?: string }
 
 /** Variant rules that automatic solving tools can include. Empty selections use classic Sudoku rules. */
 export const VARIANT_TOOL_OPTIONS = [
@@ -285,7 +294,7 @@ function toolForRule(rule: VariantRule): VariantToolId | null {
   if (rule.type === 'inside-grid') return 'inside-grid'
   if (rule.type === 'minimum' || rule.type === 'maximum') return 'minimum-maximum'
   if (rule.type === 'labeled-dots') return 'numbered-dots'
-  if (rule.type === 'terrain-sandwich') return 'sandwich'
+  if (rule.type === 'terrain-sandwich' || rule.type === 'sandwich-region') return 'sandwich'
   return variantToolIds.has(rule.type) ? rule.type as VariantToolId : null
 }
 
@@ -523,11 +532,11 @@ const exclusionIndexes = new WeakMap<readonly VariantRule[], ReturnType<typeof i
 function indexExclusions(rules: readonly VariantRule[]) {
   const byCell = Array<CellExclusionRule[] | undefined>(81)
   const edgeRules: EdgeExclusionRule[] = []
-  const kropki: Extract<VariantRule, { type: 'kropki' | 'labeled-dots' }>[] = []
+  const kropki: Extract<VariantRule, { type: 'kropki' | 'labeled-dots' | 'anti-kropki' }>[] = []
   let clones: ReturnType<typeof cloneLayout>['at'] | undefined
   for (const rule of rules) {
     switch (rule.type) {
-      case 'kropki': case 'labeled-dots': kropki.push(rule); continue
+      case 'kropki': case 'labeled-dots': case 'anti-kropki': kropki.push(rule); continue
       case 'xv': case 'non-consecutive': case 'minimum': case 'maximum': edgeRules.push(rule); continue
       case 'clone': clones ??= cloneLayout(rules).at; continue
       case 'entropic': case 'modular': case 'renban': case 'consecutive-run': case 'adjacent-total': case 'palindrome': case 'whispers': case 'same-parity-line': case 'parity-line': case 'fast-thermometer':
@@ -647,6 +656,15 @@ function validCells(list: unknown, min: number) {
     new Set(list).size === list.length && list.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < 81)
 }
 
+function validNumberedRoom(cells: unknown): cells is readonly number[] {
+  if (!Array.isArray(cells) || cells.length !== 9 || !validCells(cells, 9)) return false
+  const row = Math.floor(cells[0] / 9), column = cells[0] % 9
+  return cells.every((cell, index) => cell === row * 9 + index) ||
+    cells.every((cell, index) => cell === row * 9 + 8 - index) ||
+    cells.every((cell, index) => cell === index * 9 + column) ||
+    cells.every((cell, index) => cell === (8 - index) * 9 + column)
+}
+
 function validIgnoredCells(ignored: unknown, cells: readonly number[]) {
   if (ignored === undefined) return true
   if (!validCells(ignored, 0)) return false
@@ -676,6 +694,7 @@ function validAuthoredRegions(regions: unknown, partial: boolean): boolean {
 const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'little-killer': ['type', 'cells', 'direction', 'sum'],
   sandwich: ['type', 'cells', 'direction', 'sum'],
+  'sandwich-region': ['type', 'cells', 'clues'],
   'border-sum': ['type', 'cells', 'direction', 'sum'],
   'terrain-sandwich': ['type', 'cells', 'direction', 'maximum', 'transforms'],
   'x-sum': ['type', 'cells', 'direction', 'sum'],
@@ -703,6 +722,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'alternative-cages': ['type', 'cages'],
   'row-indexer': ['type', 'cells'],
   'distant-neighbors': ['type', 'markedCells'],
+  'knight-pair-relations': ['type', 'pairs'],
   'anti-knight': ['type'],
   'anti-king': ['type'],
   'non-consecutive': ['type', 'except'],
@@ -730,9 +750,16 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'average-arrow': ['type', 'circle', 'cells'],
   'product-arrow': ['type', 'circle', 'cells'],
   'pill-arrow': ['type', 'pill', 'cells', 'fromTens', 'fromHundreds'],
+  'numbered-room': ['type', 'cells', 'digit'],
+  'numbered-room-pill-arrow': ['type', 'pill', 'shaft'],
   'killer-cages': ['type', 'cages', 'coverGrid'],
+  doublers: ['type'],
+  halvers: ['type'],
+  zipper: ['type', 'cells'],
+  'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
   kropki: ['type', 'consecutive', 'ratioTwo'],
+  'anti-kropki': ['type', 'pairs'],
   'adjacent-total': ['type', 'cells', 'sum'],
   xv: ['type', 'five', 'ten'],
 }
@@ -746,6 +773,19 @@ function isPlayableRule(rule: VariantRule): boolean {
       Number.isInteger(rule.sum) && validOutsideRay(rule.cells, rule.direction, true) && rule.sum >= rule.cells.length && rule.sum <= rule.cells.length * 9
     case 'sandwich': return Object.keys(rule).every(key => ['type', 'cells', 'direction', 'sum'].includes(key)) &&
       Number.isInteger(rule.sum) && rule.sum >= 0 && rule.sum <= 35 && validOutsideRay(rule.cells, rule.direction)
+    case 'sandwich-region': {
+      if (!validCells(rule.cells, 7) || rule.cells.length !== 7 ||
+        !Array.isArray(rule.clues) || rule.clues.length !== 2 ||
+        !rule.clues.every((clue: { direction: string; cells: readonly number[] }) => clue && typeof clue === 'object' &&
+          Object.keys(clue).every(key => key === 'direction' || key === 'cells') &&
+          validOutsideRay(clue.cells, clue.direction) &&
+          ['north', 'east', 'south', 'west'].includes(clue.direction))) return false
+      const [first, second] = rule.clues as readonly { direction: string; cells: readonly number[] }[]
+      const firstVertical = first.direction === 'north' || first.direction === 'south'
+      const secondVertical = second.direction === 'north' || second.direction === 'south'
+      return firstVertical !== secondVertical &&
+        first.cells.filter(cell => second.cells.includes(cell)).length === 1
+    }
     case 'border-sum': return Number.isInteger(rule.sum) && rule.sum >= 6 && rule.sum <= 24 &&
       validOutsideRay(rule.cells, rule.direction)
     case 'terrain-sandwich': return Object.keys(rule).every(key => ['type', 'cells', 'direction', 'maximum', 'transforms'].includes(key)) &&
@@ -860,6 +900,19 @@ function isPlayableRule(rule: VariantRule): boolean {
           (boxes[Math.floor(cell / 27) * 3 + Math.floor(cell % 9 / 3)]++ === 0)) &&
         boxes.every(count => count === 1)
     }
+    case 'knight-pair-relations': {
+      if (!Array.isArray(rule.pairs) || rule.pairs.length === 0 || rule.pairs.length > 224) return false
+      const keys: string[] = []
+      for (const pair of rule.pairs) {
+        if (!Array.isArray(pair) || pair.length !== 2 || !validCells(pair, 2)) return false
+        const [a, b] = pair
+        const rowDistance = Math.abs(Math.floor(a / 9) - Math.floor(b / 9))
+        const columnDistance = Math.abs(a % 9 - b % 9)
+        if (!((rowDistance === 1 && columnDistance === 2) || (rowDistance === 2 && columnDistance === 1))) return false
+        keys.push([a, b].sort((left, right) => left - right).join(':'))
+      }
+      return new Set(keys).size === keys.length
+    }
     case 'anti-knight': case 'anti-king': return true
     case 'non-consecutive': return rule.except === undefined || Array.isArray(rule.except) && rule.except.every(pair =>
       validCells(pair, 2) && pair.length === 2 && cellsShareEdge(pair[0], pair[1]))
@@ -876,11 +929,17 @@ function isPlayableRule(rule: VariantRule): boolean {
     case 'entropic': case 'modular': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && Array.isArray(rule.cells) && rule.cells.length > 0 &&
       rule.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81)
     case 'ambiguous-lines': return Object.keys(rule).every(key => key === 'type' || key === 'lines') &&
-      Array.isArray(rule.lines) && rule.lines.length > 0 && rule.lines.length <= 81 && rule.lines.every(line =>
-        line && typeof line === 'object' && Object.keys(line).every(key => ['cells', 'interpretations', 'exactly'].includes(key)) &&
-        validCells(line.cells, 3) && line.exactly === 2 && Array.isArray(line.interpretations) &&
-        line.interpretations.length === 3 && new Set(line.interpretations).size === 3 &&
-        ['entropic', 'modular', 'parity-line'].every(type => line.interpretations.includes(type)))
+      Array.isArray(rule.lines) && rule.lines.length > 0 && rule.lines.length <= 81 && rule.lines.every(line => {
+        if (!line || typeof line !== 'object' || Object.keys(line).some(key =>
+          !['cells', 'interpretations', 'exactly', 'closed'].includes(key)) || !validCells(line.cells, 3) ||
+          !Array.isArray(line.interpretations) || line.interpretations.length !== 3 ||
+          new Set(line.interpretations).size !== 3 || line.closed !== undefined && typeof line.closed !== 'boolean') return false
+        const legacy = line.exactly === 2 && line.closed !== true &&
+          ['entropic', 'modular', 'parity-line'].every(type => line.interpretations.includes(type))
+        const reconstruction = line.exactly === 1 &&
+          ['renban', 'whispers', 'region-sum'].every(type => line.interpretations.includes(type))
+        return legacy || reconstruction
+      })
     case 'whispers': return Array.isArray(rule.cells) && rule.cells.length >= 2 && rule.cells.length <= 82 &&
       rule.cells.every((cell, i) => Number.isInteger(cell) && cell >= 0 && cell < 81 && (i === 0 || cell !== rule.cells[i - 1])) &&
       Number.isInteger(rule.minDifference) && rule.minDifference >= 1 && rule.minDifference <= 8
@@ -920,12 +979,41 @@ function isPlayableRule(rule: VariantRule): boolean {
         first % 9 === second % 9 && second % 9 === third % 9 &&
         Math.abs(Math.floor(first / 9) - Math.floor(second / 9)) === 1 && Math.abs(Math.floor(second / 9) - Math.floor(third / 9)) === 1
     }
+    case 'numbered-room': return Object.keys(rule).every(key => ['type', 'cells', 'digit'].includes(key)) &&
+      Number.isInteger(rule.digit) && rule.digit >= 1 && rule.digit <= 9 && validNumberedRoom(rule.cells)
+    case 'numbered-room-pill-arrow': {
+      if (Object.keys(rule).some(key => !['type', 'pill', 'shaft'].includes(key)) ||
+        !Array.isArray(rule.pill) || ![2, 3].includes(rule.pill.length) ||
+        !Array.isArray(rule.shaft) || rule.shaft.length < 1 || rule.shaft.length > 120) return false
+      const sources: unknown[] = [...rule.pill, ...rule.shaft]
+      const directCells: number[] = []
+      const validSource = (source: unknown): source is PillDigitSource => {
+        if (!source || typeof source !== 'object' || Array.isArray(source)) return false
+        const item = source as Record<string, unknown>
+        if (item.type === 'cell') {
+          if (Object.keys(item).some(key => key !== 'type' && key !== 'cell') ||
+            !Number.isInteger(item.cell) || Number(item.cell) < 0 || Number(item.cell) >= 81) return false
+          directCells.push(Number(item.cell))
+          return true
+        }
+        return item.type === 'numbered-room' && Object.keys(item).every(key => key === 'type' || key === 'cells') &&
+          validNumberedRoom(item.cells)
+      }
+      if (!sources.every(validSource)) return false
+      const validSources = sources as PillDigitSource[]
+      return new Set(directCells).size === directCells.length &&
+        validSources.some(source => source.type === 'numbered-room')
+    }
     case 'killer-cages': return (rule.coverGrid === undefined || typeof rule.coverGrid === 'boolean') &&
       Array.isArray(rule.cages) && rule.cages.length > 0 && rule.cages.every((cage) =>
       cage && Object.keys(cage).every(key => ['cells', 'sum', 'showSum', 'ignoredCells'].includes(key)) && validCells(cage.cells, 1) &&
-      Number.isInteger(cage.sum) && cage.sum >= 1 && cage.sum <= 45 &&
+      Number.isInteger(cage.sum) && cage.sum >= 1 && cage.sum <= 90 &&
       (cage.showSum === undefined || typeof cage.showSum === 'boolean') && validIgnoredCells(cage.ignoredCells, cage.cells) &&
       cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
+    case 'doublers': return true
+    case 'halvers': return true
+    case 'zipper': return validCells(rule.cells, 3)
+    case 'killer-nonogram': return validKillerNonogramRule(rule)
     case 'alternative-cages': {
       if (!Array.isArray(rule.cages) || !rule.cages.length) return false
       const cages = rule.cages as readonly { cells: readonly number[]; sums: readonly [number, number] }[]
@@ -957,6 +1045,11 @@ function isPlayableRule(rule: VariantRule): boolean {
       (marks.negative === undefined || typeof marks.negative === 'boolean') &&
       (marks.pairs === undefined || Array.isArray(marks.pairs) &&
         marks.pairs.every((pair) => validCells(pair, 2) && pair.length === 2)))
+    case 'anti-kropki': return Array.isArray(rule.pairs) && rule.pairs.length > 0 && rule.pairs.length <= 144 &&
+      rule.pairs.every((pair, index) => validCells(pair, 2) && pair.length === 2 &&
+        cellsShareEdge(pair[0], pair[1]) && rule.pairs.slice(0, index).every(prior =>
+          prior[0] !== pair[0] || prior[1] !== pair[1]) &&
+        rule.pairs.slice(0, index).every(prior => prior[0] !== pair[1] || prior[1] !== pair[0]))
     case 'adjacent-total': return validCells(rule.cells, 2) && rule.cells.length === 2 && cellsShareEdge(rule.cells[0], rule.cells[1]) &&
       Number.isInteger(rule.sum) && rule.sum >= 3 && rule.sum <= 17
     case 'xv': return [rule.five, rule.ten].every(marks => marks === undefined ||
@@ -1001,7 +1094,16 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   // The interchange decoders bound the encoded and decoded input sizes.
   if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
     rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
-    rules.filter(rule => rule.type === 'kurodoko').length > 1)) return false
+    rules.filter(rule => rule.type === 'kurodoko').length > 1 ||
+    rules.filter(rule => rule.type === 'doublers' || rule.type === 'halvers').length > 1)) return false
+  const hasDoublers = rules?.some(rule => rule.type === 'doublers') ?? false
+  const hasHalvers = rules?.some(rule => rule.type === 'halvers') ?? false
+  if (hasHalvers && (regions !== undefined && regions.type !== 'boxes' || rules?.some(rule =>
+    ['killer-cages', 'killer-nonogram', 'alternative-cages', 'magic-square', 'unknown-cage-sums', 'zipper',
+      'xv', 'adjacent-total', 'arrow', 'average-arrow', 'product-arrow', 'pill-arrow', 'sandwich',
+      'sandwich-region', 'border-sum', 'terrain-sandwich', 'little-killer', 'x-sum'].includes(rule.type)))) return false
+  if (rules?.some(rule => rule.type === 'killer-cages' && rule.cages.some((cage: { sum: number }) =>
+    cage.sum > (hasDoublers ? 90 : 45)))) return false
   if (rules !== undefined && rules.filter(rule => rule.type === 'colored-groups').length > 1) return false
   if (rules?.some(rule => rule.type === 'kurodoko' && rule.clueCells.some((cell: number) => givens[cell] === '0'))) return false
   if (regions?.type === 'partial' && rules?.some(rule => rule.type === 'region-sum' &&
@@ -1018,6 +1120,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'ambiguous-lines': 'Ambiguous Lines',
   'little-killer': VARIANTS['little-killer'].name,
   sandwich: VARIANTS.sandwich.name,
+  'sandwich-region': 'Sandwich Region',
   'border-sum': PUZZLE_VARIANTS['border-sum'].name,
   'terrain-sandwich': 'Terrain Sandwich',
   'x-sum': VARIANTS['x-sum'].name,
@@ -1036,6 +1139,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'alternative-cages': PUZZLE_VARIANTS['alternative-cages'].name,
   'row-indexer': PUZZLE_VARIANTS['row-indexer'].name,
   'distant-neighbors': 'Distant Neighbors',
+  'knight-pair-relations': 'Knight Pair Relations',
   renban: PUZZLE_VARIANTS.renban.name,
   'adjacent-total': PUZZLE_VARIANTS['adjacent-total'].name,
   xv: PUZZLE_VARIANTS.xv.name,
@@ -1050,6 +1154,10 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'consecutive-run': 'Consecutive Lines',
   diagonal: VARIANTS.diagonal.name,
   'killer-cages': VARIANTS['killer-cages'].name,
+  doublers: 'Doublers',
+  halvers: 'Halvers',
+  zipper: 'Zipper Lines',
+  'killer-nonogram': 'Killer Nonogram',
   'anti-knight': VARIANTS['anti-knight'].name,
   thermometer: VARIANTS.thermometer.name,
   'slow-thermometer': PUZZLE_VARIANTS['slow-thermometer'].name,
@@ -1059,7 +1167,10 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'average-arrow': PUZZLE_VARIANTS['average-arrow'].name,
   'product-arrow': PUZZLE_VARIANTS['product-arrow'].name,
   'pill-arrow': PUZZLE_VARIANTS['pill-arrow'].name,
+  'numbered-room': PUZZLE_VARIANTS['numbered-room'].name,
+  'numbered-room-pill-arrow': PUZZLE_VARIANTS['numbered-room-pill-arrow'].name,
   kropki: VARIANTS.kropki.name,
+  'anti-kropki': 'Anti-Kropki',
   whispers: PUZZLE_VARIANTS.whispers.name,
   'same-parity-line': PUZZLE_VARIANTS['same-parity-line'].name,
   'parity-line': PUZZLE_VARIANTS['parity-line'].name,
@@ -1112,11 +1223,17 @@ function describedVariantRules(puzzle: VariantPuzzle) {
   return rules.map((rule, index) => {
     const descriptions: string[] = []
     switch (rule.type) {
+      case 'knight-pair-relations':
+        descriptions.push('For every marked pair a knight’s move apart, at least one condition holds: the digits match, differ by 1, sum to 10, or one is double the other.')
+        break
       case 'little-killer':
         descriptions.push(VARIANTS['little-killer'].rule, outsideClueLabel(rule))
         break
       case 'sandwich':
         descriptions.push(VARIANTS.sandwich.rule, outsideClueLabel(rule))
+        break
+      case 'sandwich-region':
+        descriptions.push('The seven marked cells and the two Sandwich totals contain digits 1–9 once each. Each question mark is the sum of the digits between 1 and 9 in its row or column.')
         break
       case 'border-sum':
         descriptions.push(PUZZLE_VARIANTS['border-sum'].rule, outsideClueLabel(rule))
@@ -1166,13 +1283,16 @@ function describedVariantRules(puzzle: VariantPuzzle) {
           entropic: 'Entropic',
           modular: 'Modular',
           'parity-line': 'Alternating-Parity',
+          renban: 'Renban',
+          whispers: 'German Whispers',
+          'region-sum': 'Equal-Sum',
         }
         const format = new Intl.ListFormat('en', { type: 'conjunction' })
         const lineOffset = rules.slice(0, index).reduce((count, prior) =>
           count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
         rule.lines.forEach((line, lineIndex) => {
           const interpretations = format.format(line.interpretations.map(type => name[type]))
-          descriptions.push(`Ambiguous line ${lineOffset + lineIndex + 1}: exactly ${line.exactly} of ${interpretations} apply to the whole line.`)
+          descriptions.push(`Ambiguous line ${lineOffset + lineIndex + 1}: exactly ${line.exactly} of ${interpretations} apply to the whole line${line.closed ? ', including the closing link' : ''}.`)
         })
         break
       }
@@ -1184,6 +1304,12 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'pill-arrow':
         descriptions.push(PUZZLE_VARIANTS['pill-arrow'].rule)
+        break
+      case 'numbered-room':
+        descriptions.push(PUZZLE_VARIANTS['numbered-room'].rule)
+        break
+      case 'numbered-room-pill-arrow':
+        descriptions.push(PUZZLE_VARIANTS['numbered-room-pill-arrow'].rule)
         break
       case 'average-arrow':
         descriptions.push(PUZZLE_VARIANTS['average-arrow'].rule)
@@ -1238,6 +1364,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'colored-groups':
         descriptions.push(PUZZLE_VARIANTS['colored-groups'].rule)
+        break
+      case 'killer-nonogram':
+        descriptions.push('Shade cells to match the row and column Nonogram clues. Each group of orthogonally connected shaded cells forms a Killer cage, and its total equals the printed small values in those cells.')
         break
       case 'renban':
         descriptions.push(PUZZLE_VARIANTS.renban.rule)
@@ -1361,6 +1490,20 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         if (rule.ratioTwo?.negative) descriptions.push('For cells sharing an edge without a Kropki dot, neither digit can be twice the other.')
         break
       }
+      case 'anti-kropki':
+        descriptions.push('Digits joined by a red dot cannot be consecutive.')
+        break
+      case 'doublers':
+        descriptions.push('There is one Doubler in each row, column, and box. The nine Doubler cells contain the digits 1–9 once each. A Doubler digit counts twice in Killer cage totals and Zipper Line pairs.')
+        break
+      case 'halvers':
+        descriptions.push('There is one Halver in each row, column, and box. The nine Halver cells contain the digits 1–9 once each. A Halver cell has half its digit value. Every other cell has its digit value. Region Sum lines use these values.')
+        break
+      case 'zipper':
+        descriptions.push(rule.cells.length % 2
+          ? 'Digits the same distance from the center add to the center digit. Count a Doubler digit twice on this line.'
+          : 'Digits the same distance from the center have the same total as the two middle digits. Count a Doubler digit twice on this line.')
+        break
       default:
         if (isVariantId(rule.type)) descriptions.push(VARIANTS[rule.type].rule)
     }
@@ -1393,7 +1536,7 @@ export function variantRuleSections(puzzle: VariantPuzzle, fog?: FogDefinition):
 }
 
 function hasPairClues(rules: VariantPuzzle['rules'], layouts: readonly VariantClueLayout[]) {
-  return rules?.some(rule => rule.type === 'kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality')
+  return rules?.some(rule => rule.type === 'kropki' || rule.type === 'anti-kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality')
     || layouts.some(layout => layout.type === 'adjacent-total' || layout.type === 'inequality' || layout.type === 'markers')
 }
 
@@ -1407,12 +1550,14 @@ export function hasMatchingAndPairClues(rules: VariantPuzzle['rules'], layouts: 
 
 export function hasPrintedKropki(rules: VariantPuzzle['rules']) {
   return Boolean(rules?.some(rule => rule.type === 'kropki' &&
-    (rule.consecutive?.pairs?.length || rule.ratioTwo?.pairs?.length)))
+    (rule.consecutive?.pairs?.length || rule.ratioTwo?.pairs?.length)) ||
+    rules?.some(rule => rule.type === 'anti-kropki' && rule.pairs.length))
 }
 
 export function validVariantSave(variant: unknown, givens: string): variant is VariantGame {
   if (!variant || typeof variant !== 'object') return false
-  const { id, puzzle, solution, fog } = variant as VariantGame
+  const { id, puzzle, solution, fog, author } = variant as VariantGame
   return isPlayablePuzzle(id, puzzle, fog) && puzzle.givens === givens && typeof solution === 'string' &&
-    /^[1-9]{81}$/.test(solution) && [...givens].every((digit, cell) => digit === '0' || digit === solution[cell])
+    /^[1-9]{81}$/.test(solution) && [...givens].every((digit, cell) => digit === '0' || digit === solution[cell]) &&
+    (author === undefined || typeof author === 'string' && author.length > 0 && author.length <= 72)
 }

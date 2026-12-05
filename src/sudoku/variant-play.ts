@@ -1,4 +1,4 @@
-import { playVariantPuzzle } from './fog.ts'
+import { playVariantPuzzle, sizedFogView } from './fog.ts'
 import { activeRenbanCells, puzzleForVariantTools, type VariantToolId } from './variants.ts'
 import { currentDifficulty, difficultyIndex } from './difficulty.ts'
 import { EngineError, runEngine, type Difficulty, type EngineRunner, type TechniqueCatalog, type VariantClueLayout, type VariantGenerationRequest, type VariantPosition, type VariantPuzzle } from './engine.ts'
@@ -64,7 +64,7 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
   const hasMiracleArrows = puzzle?.extendedLogic && puzzle.givens === EMPTY && rules.some(rule => rule.type === 'arrow')
   const hasGroupLine = rules.some(rule => rule.type === 'entropic' || rule.type === 'modular')
   const hasGroupPairs = hasGroupLine && (rules.some(rule =>
-    rule.type === 'kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
+    rule.type === 'kropki' || rule.type === 'anti-kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
     layouts?.some(layout => layout.type === 'markers' || layout.type === 'adjacent-total' || layout.type === 'inequality'))
   if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasSlowThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
 
@@ -166,13 +166,14 @@ export async function tryVariantRecipe(id: PlayableVariant, difficulty: Difficul
 }
 
 export function variantPosition(
-  variant: VariantGame, position?: { entries: string; eliminations?: readonly number[]; shades?: string },
+  variant: VariantGame, position?: { entries: string; eliminations?: readonly number[]; shades?: string; doublerMarks?: string },
 ): VariantPosition {
   const puzzle = playVariantPuzzle(variant, position?.entries) ?? variant.puzzle
   const entries = variant.fog && position
     ? [...position.entries].map((digit, cell) => puzzle.givens[cell] === '0' ? digit : '0').join('')
     : position?.entries
   const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko' || rule.type === 'colored-groups')
+  const hasValueModifierLayer = puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers')
   const shades = hasShadeLayer ? (() => {
     const initial = Array(puzzle.givens.length).fill('0')
     for (const rule of puzzle.rules ?? []) {
@@ -187,11 +188,17 @@ export function variantPosition(
     return initial.join('')
   })() : undefined
   return { puzzle, entries, eliminations: position?.eliminations,
-    ...(hasShadeLayer && { shades }) }
+    ...(hasShadeLayer && { shades }),
+    ...(hasValueModifierLayer && position?.doublerMarks && { doublerMarks: position.doublerMarks }) }
 }
 
 export async function playCandidates(game: Game, run: EngineRunner = runEngine, variantRules?: readonly VariantToolId[]) {
-  if (game.sized && game.grid) return sizedRuleCandidates(game.sized, game.grid, valuesOf(game), game.position.eliminations, run)
+  if (game.sized && game.grid) {
+    const rules = game.sized.fog
+      ? sizedFogView(game.grid, game.sized, game.position.entries, game.givens)?.sizedRules ?? game.sized.rules
+      : game.sized.rules
+    return sizedRuleCandidates({ ...game.sized, rules }, game.grid, valuesOf(game), game.position.eliminations, run)
+  }
   if (game.algebraic) return algebraicCandidates(game.algebraic, valuesOf(game), game.position.eliminations, run)
   if (game.grid) return miniCandidates(valuesOf(game), game.position.eliminations, run)
   if (!game.variant) return run({ type: 'notes', values: valuesOf(game) })

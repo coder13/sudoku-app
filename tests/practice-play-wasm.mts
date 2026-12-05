@@ -67,3 +67,21 @@ test('variant practice playlists keep the trainer rules and can continue in Play
     assert.equal(await match({ values: game.givens }, opening.actions), technique)
   }
 })
+
+test('Knight Pair Relations practice starts with a verified relation deduction', async () => {
+  assert.ok(hasVariantPracticePuzzles('knight-pair-relations'))
+  const first = await generateVariantPracticePuzzle('knight-pair-relations', 42, [], runEngine)
+  const second = await generateVariantPracticePuzzle('knight-pair-relations', 42, [first.puzzle], runEngine)
+  assert.notDeepEqual(second.puzzle, first.puzzle)
+  assert.ok(first.rating.counts['knight-pair-relations'] > 0)
+  assert.ok(second.rating.counts['knight-pair-relations'] > 0)
+  const id = variantIdForPuzzle(first.puzzle)
+  const game = { ...makeGame('variant-practice', 'Knight Pair Relations practice', first.puzzle.givens, 'generated'),
+    practiceTechnique: 'knight-pair-relations', variant: { id, puzzle: first.puzzle, solution: first.solution } }
+  const opening = (await puzzleHints(game)).choices[0]
+  assert.equal(opening?.technique, 'knight-pair-relations')
+  assert.match(opening.evidence.variant.description, /knight’s move/)
+  assert.match(opening.evidence.variant.reason, /would need|no partner/)
+  const match = actionHistoryMatcher(game.variant, runEngine, undefined, undefined, 'knight-pair-relations')
+  assert.equal(await match({ values: game.givens }, opening.actions), 'knight-pair-relations')
+})

@@ -49,13 +49,13 @@ export function readDoubleTheCluesSudokuPad(data: Record<string, unknown>): Doub
     '(N.B. the word \'odd\' should be interpreted as \'an unknown odd number\')',
   ].join('')
   if (metadata.rules.trim().replace(/\r\n/g, '\n') !== expectedRuleText ||
-    Object.keys(data).some(key => !['id', 'metadata', 'cages', 'cellSize', 'cells', 'regions', 'lines', 'underlays', 'overlays', 'a'].includes(key)) ||
+    Object.keys(data).some(key => !['id', 'metadata', 'cages', 'cellSize', 'cells', 'regions', 'lines', 'underlays', 'overlays', 'a', 'arrows'].includes(key)) ||
     !Array.isArray(data.cells) || data.cells.length !== 6 || data.cells.some(row => !Array.isArray(row) || row.length !== 6) ||
     data.cells.flat().some(cell => !record(cell) || Object.keys(cell).length ||
       (cell.value !== undefined && cell.value !== null)) ||
     !Array.isArray(data.regions) || data.regions.length !== 6 || data.regions.some(region => !Array.isArray(region) || region.length !== 6) ||
     !Array.isArray(data.cages) || data.cages.length !== 2 || !Array.isArray(data.overlays) || !Array.isArray(data.underlays) ||
-    !Array.isArray(data.a) || data.a.length !== 3 || typeof metadata.title !== 'string' ||
+    (Array.isArray(data.a) === Array.isArray(data.arrows)) || ((data.arrows ?? data.a) as unknown[]).length !== 3 || typeof metadata.title !== 'string' ||
     metadata.title !== 'Double The Clues, Double The Fun' || metadata.author !== 'ThePedallingPianist' ||
     typeof metadata.solution !== 'string' || metadata.solution.length !== 36 || !/^[1-6]{36}$/.test(metadata.solution)) {
     throw new Error('This SudokuPad doubled-clue export has unsupported or incomplete source data.')
@@ -162,14 +162,24 @@ export function readDoubleTheCluesSudokuPad(data: Record<string, unknown>): Doub
     data.underlays[0].height === .816 && data.underlays[0].text === 'odd' && data.underlays[0].color === '#000000' &&
     data.underlays[0].rounded === true
   if (!oddMarker) throw new Error('This SudokuPad doubled-clue export is missing the odd Little Killer clue.')
-  const arrows = data.a
+  const arrows = (data.arrows ?? data.a) as unknown[]
   const rays = arrows.map(value => {
-    if (!record(value) || Object.keys(value).some(key => !['wp', 'hl', 'c', 'th'].includes(key)) ||
-      value.hl !== .18 && value.hl !== .2 || value.c !== '#000000' || value.th !== 3 || !Array.isArray(value.wp) ||
-      value.wp.length !== 2 || value.wp.some(point => !Array.isArray(point) || point.length !== 2 || point.some(item => typeof item !== 'number'))) {
+    if (!record(value)) throw new Error('This SudokuPad doubled-clue export has an unsupported Little Killer arrow.')
+    const compact = ['wp', 'hl', 'c', 'th']
+    const expanded = ['wayPoints', 'headLength', 'color', 'thickness']
+    const keys = Object.keys(value)
+    const isCompact = keys.length === compact.length && compact.every(key => Object.hasOwn(value, key))
+    const isExpanded = keys.length === expanded.length && expanded.every(key => Object.hasOwn(value, key))
+    const wayPoints = isCompact ? value.wp : value.wayPoints
+    const headLength = isCompact ? value.hl : value.headLength
+    const color = isCompact ? value.c : value.color
+    const thickness = isCompact ? value.th : value.thickness
+    if ((!isCompact && !isExpanded) || headLength !== .18 && headLength !== .2 || color !== '#000000' || thickness !== 3 ||
+      !Array.isArray(wayPoints) || wayPoints.length !== 2 ||
+      wayPoints.some(point => !Array.isArray(point) || point.length !== 2 || point.some(item => typeof item !== 'number'))) {
       throw new Error('This SudokuPad doubled-clue export has an unsupported Little Killer arrow.')
     }
-    const [a, b] = value.wp as [[number, number], [number, number]]
+    const [a, b] = wayPoints as [[number, number], [number, number]]
     if (!(b[0] > a[0] && Math.abs(b[1] - a[1]) > 0)) throw new Error('This Little Killer arrow has an unsupported direction.')
     const boundaryColumn = Math.round(b[1])
     const direction = b[1] > a[1] ? 'south-east' as const : 'south-west' as const

@@ -2,8 +2,8 @@ use super::{ExampleSeed, seed};
 use crate::variant::AlternativeCage as AlternativeCageSpec;
 use crate::{
     AmbiguousLine, AmbiguousLineInterpretation, ClueDirection, ConditionalNeighborAlternative,
-    Diagonal, KillerCage, LetteredQuadruple, MarkedPairs, Parity as CellParity, PuzzleRule,
-    VariantPosition, VariantPuzzle, VariantTechnique, parse_givens,
+    Diagonal, KillerCage, LetteredQuadruple, MarkedPairs, Parity as CellParity,
+    PillDigitSource, PuzzleRule, VariantPosition, VariantPuzzle, VariantTechnique, parse_givens,
 };
 
 // Published SudokuWiki Pattern Overlay Jigsaw example, shape 14. The packed
@@ -60,6 +60,7 @@ pub(super) fn pattern_overlay_jigsaw() -> VariantPosition {
         entries,
         eliminations,
         shades: [0; 81],
+        doubler_marks: [0; 81],
     }
 }
 
@@ -1355,6 +1356,32 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::AntiKnight {}],
             ),
         ],
+        KnightPairRelations => [
+            seed(
+                "534678912672195348198342567859760420426850790713924856961537284287419635345286179",
+                32,
+                3,
+                [PuzzleRule::KnightPairRelations {
+                    pairs: vec![[32, 43]],
+                }],
+            ),
+            seed(
+                "534678912672195348198342567859760420426850790713924856961537284287419635345286179",
+                35,
+                1,
+                [PuzzleRule::KnightPairRelations {
+                    pairs: vec![[35, 42]],
+                }],
+            ),
+            seed(
+                "534678912672195348198342567859761423426853791713924856961037280287019630345286179",
+                66,
+                5,
+                [PuzzleRule::KnightPairRelations {
+                    pairs: vec![[66, 49]],
+                }],
+            ),
+        ],
         NonConsecutive => [
             seed(
                 "038520000502000410940137050690002580004000037007000102719080000000701849480200300",
@@ -1859,6 +1886,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(8, &[41, 50])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -1868,6 +1896,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(12, &[27, 36, 45])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -1877,6 +1906,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(25, &[66, 67, 58, 59])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
         ],
@@ -1975,6 +2005,40 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                     from_hundreds: false,
                 }],
             ),
+        ],
+        NumberedRoom => [
+            seed(
+                "310206789209873156876159324637428591592631478481795632728314965960587213153962847",
+                2,
+                4,
+                [PuzzleRule::NumberedRoom {
+                    cells: (0..9).collect(),
+                    digit: 5,
+                }],
+            ),
+            seed(
+                "315246789209873156076159020637428591592631478081795632728314965964587213153962847",
+                18,
+                4,
+                [PuzzleRule::NumberedRoom {
+                    cells: (0..9).map(|row| row * 9).collect(),
+                    digit: 8,
+                }],
+            ),
+            seed(
+                "015206789209873156876159324637428591592631478081795632728314965964587213153962847",
+                0,
+                4,
+                [PuzzleRule::NumberedRoom {
+                    cells: (0..9).rev().collect(),
+                    digit: 3,
+                }],
+            ),
+        ],
+        NumberedRoomPillArrow => [
+            numbered_room_pill_seed(0),
+            numbered_room_pill_seed(1),
+            numbered_room_pill_seed(2),
         ],
         Lockout => [
             seed(
@@ -2658,6 +2722,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                         cage(13, &[42, 43]),
                     ],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -2667,6 +2732,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 [PuzzleRule::KillerCages {
                     cages: vec![cage(20, &[17, 26, 35, 44]), cage(24, &[53, 62, 71, 80])],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
             seed(
@@ -2681,6 +2747,7 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                         cage(9, &[17, 26]),
                     ],
                     cover_grid: false,
+                    allow_repeats: false,
                 }],
             ),
         ],
@@ -2982,6 +3049,7 @@ fn ambiguous_practice_line(cells: Vec<usize>) -> AmbiguousLine {
         ]
         .into(),
         exactly: 2,
+        closed: None,
     }
 }
 
@@ -2999,5 +3067,43 @@ fn arrow_house_seed<const N: usize>(
             circle: path[0],
             cells: path[1..].to_vec(),
         }),
+    )
+}
+
+fn numbered_room_pill_seed(orientation: u8) -> ExampleSeed {
+    let (room, givens, digit_cell) = match orientation {
+        0 => (
+            (0..9).collect(),
+            "130268759269571348078309126817625493092813675653794812725136984986457231341982567",
+            9,
+        ),
+        1 => (
+            (0..9).map(|row| row * 9).collect(),
+            "130268759269571348078309126817625493092813675653794812725136984986457231341982567",
+            9,
+        ),
+        _ => (
+            (0..9).rev().collect(),
+            "630289751281576349079301628967825413012963875853714962725638194198457236346192587",
+            9,
+        ),
+    };
+    let (target, partner) = (18, 19);
+    seed(
+        givens,
+        target,
+        4,
+        [PuzzleRule::NumberedRoomPillArrow {
+            pill: vec![
+                PillDigitSource::NumberedRoom { cells: room },
+                PillDigitSource::Cell {
+                    cell: digit_cell,
+                },
+            ],
+            shaft: vec![
+                PillDigitSource::Cell { cell: target },
+                PillDigitSource::Cell { cell: partner },
+            ],
+        }],
     )
 }

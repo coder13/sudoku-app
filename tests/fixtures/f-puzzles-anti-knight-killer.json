@@ -1,0 +1,271 @@
+{
+  "source": "https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=232cnf5s",
+  "sudokuPadSource": "https://sudokupad.app/yj5lbk20uw",
+  "title": "Anti-Knight Killer Sudoku",
+  "author": "trivial171",
+  "code": "N4IgzglgXgpiBcBOANCALhNAbO8QEEA7DAWgGlCIBzACzQAIyIscAnegZQFcATAewDWXEKgCGXNDT6sE6VhABuEUVgCMAdlUiQrLjjAw0sgCo0IYeufqj6ABy5QoOegHdMNemDSjCPUax5GZjZOXkEua196IlIKajpQ/iF6XX0AOgAdQiyABSxRAGMYa3oeakxLQnoYQo8ilno+ADN6SWKqeR40+gBRWpS+F2R6Ar4sLgBbQmGfQL4JLAhCGECAZnoAIwBPenWNvgAPegmuLxG+YlEl6v7m1ppisqpMC1VhtI/hxGqDwuwdi5FTKEACSVTa9A6EB4wzarGK/mKYD4E2KBVEVBgFjAXFYrHmvhWmx2fjAD0Ci2WYG6pke5TQFjckmuNnRmOOpwYOImrT492KhEmGxg7Bc8jQaBgVWuEK4tlsIpIOCaDFGrGW7DuELZMG6ABF6RYJqIdoQ+Ax4QrRAwmWYqqyMbqssYXHz6lhsTBbP5rUTtiUBJRaGgAORGvgKYoAClEFmuBQeYDAAEoRj4zaqLt4ZQ9PKJUaV6WltFCeAgANrl4AAX2QNbrtfrTcbLYbAF1kFXW82G72ezWO12+92R8PB/3RxP252p7OR+PJ4uxzOl/2QAoVFxcG8QM9I4QEGhdDB5yvh+e5wuL6uW22OyAfBhA/EjPAj1vUAJgiKdRXQO6wArEAACUACYAGFQO0MDwNWaDVkg+DYJAe8N3GXAQFAgAGEBGxAACgJggAWaCIIAViQkjUGAhCKNQzcMNUCi8II+ByxAojEOozi4OosiuJA/i4Po9DZCY3C63wmAWEAtiOPAqj5IoviFOg/i6NQNCtzEnCWOkj1CIANlU6jjOUkD1HAjT1wYsSAA4JP/fTZPY4DLMM6C7PAjzqMQbyUM02y8FUKC9JkwjLMQTzwKikTtLwdRHKk8K5OA4zEtM8CHMy2LAtE4LQvvZFxgwC4gJ8kBzMU7KQCi1BeJADLMO0LRUCauqQBq1rmtQCqGqq7QGqg1BuvMprFIqjqaq67RzIaxSmuGkBJu0Dq+u0Jbupqga2o27QFtW7QKvMmb6v27R2qOwa9pG7Rttm67evO1BTtqi6bpALaPqa8yOsUhqPLbasgA===",
+  "puzzle": {
+    "size": 9,
+    "title": "Anti-Knight Killer Sudoku",
+    "author": "trivial171",
+    "ruleset": "This is a puzzle with standard Killer Sudoku and Anti-Knight Sudoku rules.\n\nPlace a digit in each cell of the grid. Each row, column, and outlined 3 by 3 box must contain each of the digits 1, ..., 9 exactly once.\nIn the grid, there are some cages surrounded by dashed lines. The digits within a cage must sum to the number written in the upper-left corner of the cage. Digits may not repeat within a cage.\nTwo cells separated by a knight's move (as in chess) cannot contain the same digit.",
+    "grid": [
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "value": 1,
+          "given": true
+        },
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "antiknight": true,
+    "killercage": [
+      {
+        "cells": [
+          "R2C2",
+          "R2C3",
+          "R3C2",
+          "R3C3"
+        ],
+        "value": "20"
+      },
+      {
+        "cells": [
+          "R2C4",
+          "R2C5",
+          "R3C4",
+          "R3C5"
+        ],
+        "value": "15"
+      },
+      {
+        "cells": [
+          "R4C2",
+          "R4C3",
+          "R5C2",
+          "R5C3"
+        ],
+        "value": "15"
+      },
+      {
+        "cells": [
+          "R4C4",
+          "R4C5",
+          "R5C4",
+          "R5C5"
+        ],
+        "value": "10"
+      },
+      {
+        "cells": [
+          "R6C4",
+          "R6C5",
+          "R7C5"
+        ],
+        "value": "18"
+      },
+      {
+        "cells": [
+          "R7C6",
+          "R8C6",
+          "R9C6"
+        ],
+        "value": "12"
+      },
+      {
+        "cells": [
+          "R7C9",
+          "R8C9"
+        ],
+        "value": "7"
+      },
+      {
+        "cells": [
+          "R6C7",
+          "R6C8",
+          "R6C9"
+        ],
+        "value": "12"
+      }
+    ],
+    "solution": [
+      "6",
+      "5",
+      "4",
+      "8",
+      "9",
+      "3",
+      "7",
+      "2",
+      "1",
+      "7",
+      "9",
+      "8",
+      "1",
+      "2",
+      "6",
+      "3",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "5",
+      "7",
+      "4",
+      "6",
+      "9",
+      "8",
+      "8",
+      "1",
+      "5",
+      "3",
+      "4",
+      "7",
+      "2",
+      "6",
+      "9",
+      "9",
+      "6",
+      "3",
+      "2",
+      "1",
+      "8",
+      "5",
+      "4",
+      "7",
+      "2",
+      "4",
+      "7",
+      "9",
+      "6",
+      "5",
+      "8",
+      "1",
+      "3",
+      "4",
+      "7",
+      "9",
+      "6",
+      "3",
+      "2",
+      "1",
+      "8",
+      "5",
+      "5",
+      "3",
+      "6",
+      "4",
+      "8",
+      "1",
+      "9",
+      "7",
+      "2",
+      "1",
+      "8",
+      "2",
+      "7",
+      "5",
+      "9",
+      "4",
+      "3",
+      "6"
+    ]
+  }
+}

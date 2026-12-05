@@ -9,7 +9,7 @@ export const CLASSIC_SINGLES = ['full-house', 'hidden-single-box', 'naked-single
 export const ANALYSIS_GROUPS = [
   { title: 'Singles', techniques: CLASSIC_SINGLES },
   { title: 'Candidate restrictions', techniques: [
-    'parity', 'digit-restriction', 'row-indexer', 'anti-knight', 'anti-king', 'non-consecutive', 'inequality',
+    'parity', 'digit-restriction', 'row-indexer', 'anti-knight', 'knight-pair-relations', 'anti-king', 'non-consecutive', 'inequality',
     'conditional-neighbor', 'distinct-cells', 'kropki', 'non-consecutive-bivalue',
     'non-consecutive-trivalue', 'global-entropy', 'quadruple',
     'sized-parity', 'sized-diagonal', 'sized-extra-house', 'sized-minimum', 'sized-maximum',
@@ -29,7 +29,7 @@ export const ANALYSIS_GROUPS = [
     'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban', 'sized-nabner',
   ] },
   { title: 'Cages and sums', techniques: [
-    'xv', 'adjacent-total', 'cage-combinations', 'alternative-cage', 'pill-arrow', 'product-arrow', 'average-arrow', 'arrow', 'region-sum',
+    'xv', 'adjacent-total', 'cage-combinations', 'alternative-cage', 'pill-arrow', 'numbered-room-pill-arrow', 'product-arrow', 'average-arrow', 'arrow', 'region-sum',
     'cage-house-sum', 'algebraic-cage-bounds', 'sized-xv', 'sized-anti-sum', 'sized-killer-cages',
     'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum',
   ] },
@@ -50,7 +50,7 @@ export const ANALYSIS_GROUPS = [
     'unique-rectangle-4', 'unique-rectangle-5', 'unique-rectangle-6',
     'hidden-rectangle', 'unique-loop',
   ] },
-  { title: 'Outside clues', techniques: ['little-killer', 'skyscrapers', 'sandwich', 'border-sum', 'x-sum', 'sized-sandwich'] },
+  { title: 'Outside clues', techniques: ['numbered-room', 'little-killer', 'skyscrapers', 'sandwich', 'border-sum', 'x-sum', 'sized-sandwich'] },
   { title: 'Clue interactions', techniques: [
     'whispers-house-support', 'inside-grid', 'kropki-house-support', 'lettered-quadruples',
     'entropy-quadruple', 'renban-house-support', 'group-line-house-support',

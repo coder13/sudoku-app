@@ -5,6 +5,7 @@ import { hasUniquenessProof } from '../src/sudoku/game.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
+import { coachCode } from './helpers/coach-code.ts'
 import { assertVariantCompletion } from './helpers/variant-truth.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
 
@@ -41,4 +42,35 @@ test('Windoku V reaches a verified Preview with its jigsaw rules and window artw
   assert.ok(preview.game.variant.solution)
   assert.equal(hasUniquenessProof(preview.game), true)
   assertVariantCompletion(preview.game.variant.puzzle, preview.game.variant.solution)
+})
+
+test('styled rectangular Coach shape layers import as generic cosmetic tile artwork', async () => {
+  const code = coachCode({
+    givenDigits: '0'.repeat(81),
+    givenConstraints: [{
+      type: 'cosmeticShape',
+      settings: {
+        gridSnapToCentres: true, opacity: 70, colour: '#123456', shapeSize: 100, borderThickness: 0,
+      },
+      segments: [{ cells: [[2.5, 3.5]], parameters: { shape: 'rect' } }],
+    }],
+  })
+  const imported = await detectPuzzle(code)
+
+  assert.equal(imported.variant?.puzzle.rules.length ?? 0, 0)
+  assert.deepEqual(imported.authoredArtwork, [{
+    type: 'tile', center: [2.5, 3.5], size: 1, rotation: 0, color: '#123456', opacity: 70,
+  }])
+})
+
+test('Coach rectangular shape artwork rejects unsupported positioning settings', async () => {
+  const code = coachCode({
+    givenDigits: '0'.repeat(81),
+    givenConstraints: [{
+      type: 'cosmeticShape', settings: { gridSnapToCorners: true, colour: '#123456' },
+      segments: [{ cells: [[2.5, 3.5]], parameters: { shape: 'rect' } }],
+    }],
+  })
+
+  await assert.rejects(detectPuzzle(code), /unsupported or invalid digit restrictions/)
 })

@@ -24,7 +24,11 @@ export async function buildBrowserEngine(profile = appEngineProfile, outputDirec
     const length = engine.run_request()
     const response = new Uint8Array(engine.memory.buffer, engine.response_buffer(), length)
     const { value, error } = JSON.parse(new TextDecoder().decode(response))
-    if (!value) throw new Error(error ?? `The engine returned no result for ${type}.`)
+    if (!value) {
+      const detail = error ?? `The engine returned no result for ${type}.`
+      const technique = typeof options.technique === 'string' ? ` (technique: ${options.technique})` : ''
+      throw new Error(`${detail}${technique}`)
+    }
     return value
   }
 

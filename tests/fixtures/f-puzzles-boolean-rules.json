@@ -1,0 +1,7 @@
+{
+  "source": "https://f-puzzles.com/",
+  "exporter": "F-Puzzles 1.11.3",
+  "title": "Boolean rule export",
+  "code": "N4IgzglgXgpiBcBOANCATgVwDYzDALgiAHID2aAtgIZYAEAyhgCakDWGtmOYtVADnywBPAHQhUAczQQmCANpzgAX2TLVKtZo3b1AXWSKdW9SePL9h00etWLZm/b0HHL63Ycfbzz66eXfru5WwYH6IFQAdvgQrBEQEgAWhPD4mDCokdGsEBESCKkY6SBMEGAAVqQ5+FKkGHxg+WmoEaQRAMateG0Y0QBucClpSkA=",
+  "rules": ["anti-knight", "anti-king", "disjoint-groups", "non-consecutive"]
+}

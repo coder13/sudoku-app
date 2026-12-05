@@ -135,6 +135,7 @@ fn renban_history_bridges_nine_digit_houses_and_positive_white_dots() {
                 ignored_cells: None,
             }],
             cover_grid: false,
+            allow_repeats: false,
         },
     ] {
         for two_cell in [
@@ -160,6 +161,7 @@ fn renban_history_bridges_nine_digit_houses_and_positive_white_dots() {
                 ignored_cells: None,
             }],
             cover_grid: false,
+            allow_repeats: false,
         },
         line(&[39, 40]),
     ]);

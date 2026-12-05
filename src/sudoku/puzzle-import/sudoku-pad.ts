@@ -5,6 +5,9 @@ import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
+import { readSudokuPadHorsePillArmor } from './sudoku-pad-horse-pill-armor.ts'
+import { readSudokuPadDigital } from './sudoku-pad-digital.ts'
+import { isSudokuPadForkingPaths, readSudokuPadForkingPaths } from './sudoku-pad-forking-paths.ts'
 import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
 import { isDeconstructionSudokuPadEnvelope, readDeconstructionSudokuPad } from '../deconstruction.ts'
 import { record } from './shared.ts'
@@ -32,6 +35,9 @@ export function fromSudokuPad(code: string): ImportResult {
   if (FP_CODE.test(code)) return fromFPuzzles(code.replace(FP_CODE, ''), 'SudokuPad')
   if (/^(scl|ctc)/i.test(code)) {
     const data = decodeSudokuPadEnvelope(code)
+    if (isSudokuPadForkingPaths(data)) return readSudokuPadForkingPaths(data)
+    if (record(data) && (data.id === 'sxsm_ChinStrap_318d071f97b30885a289f7176a572720' ||
+      record(data.metadata) && data.metadata.title === 'Horse Pill Armor DLC')) return readSudokuPadHorsePillArmor(data)
     if (isRollSudokuPadEnvelope(data)) {
       const puzzle = decodeRollSudokuPad(data)
       return { givens: puzzle.position.digits.join(''), title: puzzle.title, roll: { code }, authoredSolution: puzzle.authoredSolution }
@@ -43,6 +49,23 @@ export function fromSudokuPad(code: string): ImportResult {
     if (record(data)) {
       const ambiguousLines = readSudokuPadAmbiguousLines(data)
       if (ambiguousLines) return ambiguousLines
+      const digital = readSudokuPadDigital(data)
+      if (digital) return digital
+    }
+    if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
+      record(data.metadata) && data.metadata.title === 'Zipper Zipper') {
+      return readSizedRuleSudokuPad(data)
+    }
+    if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
+      record(data.metadata) && typeof data.metadata.rules === 'string' &&
+      /(?:^|\n)-?Halvers:/i.test(data.metadata.rules)) {
+      return readSizedRuleSudokuPad(data)
+    }
+    if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
+      record(data.metadata) && typeof data.metadata.rules === 'string' &&
+      (/\bDouble Arrows:/i.test(data.metadata.rules) ||
+        /A digit in a circle indicates exactly how many circles contain that digit\./i.test(data.metadata.rules))) {
+      return { ...readSizedRuleSudokuPad(data) }
     }
     if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) {
       return readClassicSudokuPad(data)
@@ -82,6 +105,24 @@ export const sudokuPad = {
       const path = url.pathname.slice(1).replace(/\/$/, '')
       const pathCode = decodeURIComponent(path)
       const code = pathCode || url.searchParams.get('puzzleid') || ''
+      if (host === 'sudokupad.svencodes.com' || host === 'app.crackingthecryptic.com') {
+        const directPuzzle = /^puzzle\/(.+)$/i.exec(pathCode)
+        if (directPuzzle) return fromSudokuPad(directPuzzle[1])
+        const linkedSudoku = /^sudoku\/(.+)$/i.exec(pathCode)?.[1]
+        if (linkedSudoku && publishedId.test(linkedSudoku) && !/%2f/i.test(path)) {
+          return fromSudokuPad((await fetchPublishedExport('sudokupad', linkedSudoku)).code)
+        }
+        const linkedEndless = /^ctclegacy\/([A-Za-z0-9_-]{1,64})$/i.exec(pathCode)
+        if (linkedEndless) {
+          return fromSudokuPad((await fetchPublishedExport('sudokupad', `endless/${linkedEndless[1]}`)).code)
+        }
+      }
+      if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && !/%2f/i.test(path)) {
+        const linkedPuzzle = /^sudoku\/(.+)$/i.exec(pathCode)?.[1]
+        if (linkedPuzzle && publishedId.test(linkedPuzzle)) {
+          return fromSudokuPad((await fetchPublishedExport('sudokupad', linkedPuzzle)).code)
+        }
+      }
       if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && code === chaosConstructionSevenId) return chaosConstructionSeven()
       if ((host === 'sudokupad.app' || host === 'beta.sudokupad.app') && !/%2f/i.test(path) && publishedId.test(code) &&
         !/^(?:scl|ctc|scf|fpuz)/i.test(code)) return fromSudokuPad((await fetchPublishedExport('sudokupad', code)).code)

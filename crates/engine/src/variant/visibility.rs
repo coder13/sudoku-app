@@ -105,6 +105,9 @@ impl VariantPosition {
                     consecutive.negative &= visibility.complete_kropki;
                     ratio_two.negative &= visibility.complete_kropki;
                 }
+                PuzzleRule::AntiKropki { .. } if visibility.complete_kropki && !visible => {
+                    return Err(HiddenMarkers);
+                }
                 PuzzleRule::Xv { five, ten } => {
                     if visibility.complete_xv && !visible {
                         return Err(HiddenMarkers);

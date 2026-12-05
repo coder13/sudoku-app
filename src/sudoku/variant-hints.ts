@@ -124,6 +124,21 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         : `${at(cells[known])} must be ${onlyCandidate(domains[known])}. Remove that digit from ${at(cells[1 - known])}.`
       return { description: `${pair} are ${step}.`, reason }
     }
+    case 'knight-pair-relations': {
+      const target = focus.length === 1 ? focus[0] : undefined
+      const targetIndex = target ? cells.indexOf(target.cell) : -1
+      const partnerIndex = targetIndex < 0 ? -1 : 1 - targetIndex
+      const partners = target ? DIGITS.filter(digit => digit === target.digit ||
+        Math.abs(digit - target.digit) === 1 || digit + target.digit === 10 ||
+        Math.max(digit, target.digit) === 2 * Math.min(digit, target.digit)) : []
+      const available = partners.filter(digit => domains[partnerIndex] & (1 << (digit - 1)))
+      return {
+        description: `${pair} are a marked pair a knight’s move apart. Their digits must match, differ by 1, sum to 10, or have a 2-to-1 ratio.`,
+        reason: target && partnerIndex >= 0 && available.length === 0
+          ? `If ${at(target.cell)} is ${target.digit}, ${at(cells[partnerIndex])} would need ${alternatives.format(partners.map(String))}. None of those digits remains there.`
+          : 'Each crossed-out candidate has no partner in the other cell that satisfies any of the four relations.',
+      }
+    }
     case 'parity':
       return { description: `${at(a)} must be ${rule.parity}.`, reason: rule.parity === 'odd'
         ? 'Only 1, 3, 5, 7, and 9 fit an odd cell.' : 'Only 2, 4, 6, and 8 fit an even cell.' }
@@ -191,25 +206,27 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     }
     case 'kropki': {
       const dots = rules.filter(r => r?.type === 'kropki')
+      const antiDots = rules.filter(r => r?.type === 'anti-kropki')
       const white = dots.some(r => hasMarkedPair(r.consecutive?.pairs, a, b))
       const black = dots.some(r => hasMarkedPair(r.ratioTwo?.pairs, a, b))
+      const red = antiDots.some(r => hasMarkedPair(r.pairs, a, b))
       let description: string
-      if (white && black) description = 'Both dots apply. Only 1 and 2 differ by one with one digit double the other.'
-      else if (white) description = `The white dot between ${pair} requires digits that differ by one.`
-      else if (black) description = `The black dot between ${pair} requires one digit to be twice the other.`
-      else {
-        const missing = []
-        if (dots.some(r => r.consecutive?.negative)) missing.push('There is no white dot, so these digits cannot differ by one.')
-        if (dots.some(r => r.ratioTwo?.negative)) missing.push('There is no black dot, so neither digit can be twice the other.')
-        description = missing.join(' ')
-      }
+      const relations = [
+        white && 'The white dot requires digits that differ by one.',
+        black && 'The black dot requires one digit to be twice the other.',
+        red && 'The red dot forbids consecutive digits.',
+      ].filter(Boolean)
+      if (!white && dots.some(r => r.consecutive?.negative)) relations.push('There is no white dot, so these digits cannot differ by one.')
+      if (!black && dots.some(r => r.ratioTwo?.negative)) relations.push('There is no black dot, so neither digit can be twice the other.')
+      description = relations.join(' ')
       const fixed = domains.findIndex(mask => onlyCandidate(mask) !== null)
-      if ((white || black) && fixed >= 0) {
+      if ((white || black || red) && fixed >= 0) {
         const digit = onlyCandidate(domains[fixed])!
         const partners = DIGITS.filter(other => (!white || Math.abs(digit - other) === 1)
-          && (!black || digit === 2 * other || other === 2 * digit))
+          && (!black || digit === 2 * other || other === 2 * digit)
+          && (!red || Math.abs(digit - other) !== 1))
         const choices = new Intl.ListFormat('en', { type: 'disjunction' }).format(partners.map(String))
-        return { description, reason: `${at(cells[fixed])} must be ${digit}. Across the dot, only ${choices} can match it.` }
+        return { description, reason: `${at(cells[fixed])} must be ${digit}. Across the dot, only ${choices || 'no digit'} can match it.` }
       }
       return { description, reason: 'Each crossed-out digit has no partner in the other cell that fits the dot rules.' }
     }
@@ -318,6 +335,25 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
       return { description: 'The arrow adds to the ' + number + ' number with ' + order + '.',
         reason: 'A crossed-out candidate fits no arrow sum that matches the pill.' }
     }
+    case 'numbered-room': {
+      const first = rule.cells[0]
+      const selected = onlyCandidate(domains[0])
+      return {
+        description: `The first cell in the Numbered Room is ${at(first)}. Its digit selects a position from this end; that cell must be ${rule.digit}.`,
+        reason: selected === null
+          ? 'Count from the outside end using the first digit. The selected cell must match the outside clue.'
+          : `If ${at(first)} is ${selected}, count ${selected} cells from the outside end. The last one must be ${rule.digit}.`,
+      }
+    }
+    case 'numbered-room-pill-arrow': {
+      const describe = (source: typeof rule.pill[number]) => source.type === 'cell'
+        ? at(source.cell) : `the Numbered Room from ${at(source.cells[0])}`
+      const pill = rule.pill.map((source, index) => `${['hundreds', 'tens', 'ones'].slice(-rule.pill.length)[index]} from ${describe(source)}`)
+      return {
+        description: `The arrow shaft adds to the pill number: ${pill.join(', ')}.`,
+        reason: 'A crossed-out candidate leaves no set of source digits and shaft digits that gives the pill number.',
+      }
+    }
     case 'entropic': case 'modular': {
       const sumRule = rules[1]
       const sum = sumRule?.type === 'adjacent-total' ? sumRule.sum : sumRule?.type === 'xv'
@@ -350,8 +386,18 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         entropic: 'Entropic',
         modular: 'Modular',
         'parity-line': 'Alternating-Parity',
+        renban: 'Renban',
+        whispers: 'German Whispers',
+        'region-sum': 'Equal-Sum',
       }
       const interpretations = line?.interpretations ?? ['entropic', 'modular', 'parity-line']
+      if (interpretations.includes('renban')) {
+        const required = conjunction.format(interpretations.map(type => names[type]))
+        return {
+          description: `This line must satisfy exactly one of ${required}.`,
+          reason: `Check each rule across the whole path, including its closing link when it forms a loop. A valid assignment must satisfy one rule only; if two or more apply, the line breaks the clue.`,
+        }
+      }
       const pairs = AMBIGUOUS_LINE_INTERPRETATION_PAIRS.map(([left, right]) => `${names[left]} + ${names[right]}`)
       const pairList = conjunction.format(pairs)
       const removedCandidates = focus.filter(({ cell }) => cells.includes(cell))
@@ -1133,12 +1179,19 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
       const house = houseLabel(evidence.house)
       const [a, b] = evidence.pair
       const rules = evidence.rules.map(index => puzzle.rules?.[index]).filter(rule => rule?.type === 'kropki')
+      const anti = evidence.rules.map(index => puzzle.rules?.[index]).filter(rule => rule?.type === 'anti-kropki')
       const white = rules.some(rule => hasMarkedPair(rule.consecutive?.pairs, a, b))
       const black = rules.some(rule => hasMarkedPair(rule.ratioTwo?.pairs, a, b))
-      const dot = white && black ? 'The white and black dots' : white ? 'The white dot' : 'The black dot'
-      const rule = white && black ? 'The two digits must be 1 and 2.'
-        : white ? 'The two digits must be consecutive.' : 'One digit must be double the other.'
-      description = `${dot} join${white && black ? '' : 's'} ${nameCell(a)} and ${nameCell(b)} in ${house}. ${rule}`
+      const red = anti.some(rule => hasMarkedPair(rule.pairs, a, b))
+      const colors = [white && 'white', black && 'black', red && 'red']
+        .filter((color): color is string => Boolean(color))
+      const dot = `The ${new Intl.ListFormat('en', { type: 'conjunction' }).format(colors)} dot${colors.length > 1 ? 's' : ''}`
+      const rule = [
+        white && 'The digits must be consecutive.',
+        black && 'One digit must be double the other.',
+        red && 'The digits cannot be consecutive.',
+      ].filter(Boolean).join(' ')
+      description = `${dot} ${colors.length > 1 ? 'join' : 'joins'} ${nameCell(a)} and ${nameCell(b)} in ${house}. ${rule}`
       cells = evidence.cells
       const pairDigits = (mask: number) => new Intl.ListFormat('en').format(DIGITS
         .filter(digit => mask & (1 << (digit - 1))).map(String))

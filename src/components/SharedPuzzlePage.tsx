@@ -1,4 +1,4 @@
-import { fogView } from '../sudoku/fog'
+import { FOG_RULE, fogView, sizedFogView } from '../sudoku/fog'
 import { Link } from '@tanstack/react-router'
 import { Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -44,7 +44,9 @@ export function SharedPuzzlePage({ id, games, linked, syncReady }: { id: string;
   }, [id, attempt, hasCopy, valid])
 
   const puzzle = existing ?? preview?.game
-  const fog = fogView(puzzle?.variant)
+  const fog = fogView(puzzle?.variant) ?? (puzzle?.grid && puzzle.sized
+    ? sizedFogView(puzzle.grid, puzzle.sized, undefined, puzzle.givens)
+    : undefined)
   const holdingForSync = linked && !syncReady && !existing
   const failure = valid ? error : 'This puzzle link is invalid.'
   return (
@@ -80,7 +82,7 @@ export function SharedPuzzlePage({ id, games, linked, syncReady }: { id: string;
                 variantPuzzle: puzzle.variant?.puzzle,
                 fog: fog,
                 algebraicCages: puzzle.algebraic?.rules,
-                sizedRules: puzzle.sized?.rules,
+                sizedRules: fog && 'sizedRules' in fog ? fog.sizedRules : puzzle.sized?.rules,
               }}
               appearance={{
                 label: 'Puzzle preview',
@@ -101,14 +103,15 @@ export function SharedPuzzlePage({ id, games, linked, syncReady }: { id: string;
             {puzzle.sized?.author && <p>By {puzzle.sized.author}</p>}
             {puzzle.sized && puzzle.grid && (
               <ul className="import-preview-rules">
-                {sizedRuleDescriptions(puzzle.grid, puzzle.sized.rules).map((rule) => (
+                {(fog && 'sizedRules' in fog ? [FOG_RULE, ...sizedRuleDescriptions(puzzle.grid, fog.sizedRules)]
+                  : sizedRuleDescriptions(puzzle.grid, puzzle.sized.rules)).map((rule) => (
                   <li key={rule}>{rule}</li>
                 ))}
               </ul>
             )}
             {puzzle.variant && (
               <ul className="import-preview-rules">
-                {variantRuleDescriptions(fog?.puzzle ?? puzzle.variant.puzzle, puzzle.variant.fog).map((rule) => (
+                {variantRuleDescriptions(fog && 'puzzle' in fog ? fog.puzzle : puzzle.variant.puzzle, puzzle.variant.fog).map((rule) => (
                   <li key={rule}>{rule}</li>
                 ))}
               </ul>

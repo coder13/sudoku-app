@@ -15,7 +15,8 @@ import { parsePuzzleExport, puzzleDefinitionForSharing, puzzleExportText } from 
 import { readGame } from '../src/sudoku/storage.ts'
 import { syncRequest } from '../src/sudoku/sync-engine.ts'
 import { syncDatabase } from './helpers/sync-database.ts'
-import { isPlayablePuzzle } from '../src/sudoku/variants.ts'
+import { isPlayablePuzzle, variantRuleDescriptions } from '../src/sudoku/variants.ts'
+import { outsideClueLayout } from '../src/sudoku/outside-clues.ts'
 import { coachCode } from './helpers/coach-code.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
 
@@ -129,6 +130,139 @@ const fixture = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-authore
 const magicSquareFixture = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-magic-square.json', import.meta.url), 'utf8')) as {
   issue: number; code: string; solution: string
 }
+const underpromotionFixture = JSON.parse(readFileSync(new URL('./fixtures/coach-underpromotion.json', import.meta.url), 'utf8')) as {
+  title: string; code: string; solution: string; sourceDescription: string
+}
+const outsideBoxFixture = JSON.parse(readFileSync(new URL('./fixtures/coach-outside-of-the-box-9J9J.json', import.meta.url), 'utf8')) as {
+  issue: number; code: string; puzzleCode: string; title: string; sourceDescription: string; solution: string
+}
+const tunnelThermometerFixture = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-tunnel-thermometer-7TN4.json', import.meta.url), 'utf8')) as {
+  issue: number; code: string; title: string; sourceDescription: string; solution: string; url: string
+}
+
+test('Coach Underpromotion square marks import as artwork and playable rules', async () => {
+  const imported = await detectPuzzle(underpromotionFixture.code)
+  const artwork = imported.authoredArtwork ?? []
+  const tiles = artwork.filter(mark => mark.type === 'tile')
+
+  assert.equal(imported.title, underpromotionFixture.title)
+  assert.equal(tiles.length, 33)
+  assert.equal(tiles.filter(mark => mark.type === 'tile' && mark.borderColor !== undefined).length, 33)
+  assert.equal(Object.keys(imported.givenCellColors ?? {}).length, 33)
+  assert.deepEqual(tiles.flatMap(mark => mark.type === 'tile' && mark.borderColor !== undefined
+    ? [(mark.center[1] - .5) * 9 + mark.center[0] - .5] : []).sort((a, b) => a - b),
+  Object.keys(imported.givenCellColors ?? {}).map(Number).sort((a, b) => a - b))
+  const pairRule = imported.variant?.puzzle.rules.find(rule => rule.type === 'knight-pair-relations')
+  assert.ok(pairRule && pairRule.type === 'knight-pair-relations')
+  assert.equal(pairRule.pairs.length, 42)
+  assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  assert.ok(variantRuleDescriptions(imported.variant.puzzle).some(description =>
+    description.includes('knight’s move') && description.includes('sum to 10')))
+  assert.match(underpromotionFixture.sourceDescription, /sum to 10/)
+  assert.equal(underpromotionFixture.solution.length, 81)
+  for (const [a, b] of pairRule.pairs) {
+    const left = Number(underpromotionFixture.solution[a])
+    const right = Number(underpromotionFixture.solution[b])
+    assert.ok(left === right || Math.abs(left - right) === 1 || left + right === 10 || Math.max(left, right) === 2 * Math.min(left, right))
+  }
+  assert.ok(validAuthoredArtwork(artwork))
+  const { game } = await prepareImportedPuzzle(underpromotionFixture.code, [], { deferRating: true })
+  assert.deepEqual(game.authoredArtwork, artwork)
+  assert.equal(Object.keys(game.givenCellColors ?? {}).length, 33)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.authoredArtwork, artwork)
+  assert.deepEqual(shared.variant?.puzzle.rules.find(rule => rule.type === 'knight-pair-relations'), pairRule)
+})
+
+test('#666 imports unknown Sandwich totals as part of the marked digit set', async () => {
+  assert.equal(outsideBoxFixture.code, '9J9J')
+  assert.equal(outsideBoxFixture.solution.length, 81)
+  assert.match(outsideBoxFixture.sourceDescription, /two of the cells of the extra region/)
+  const data = await decodeSudokuCoachPayload(outsideBoxFixture.puzzleCode)
+  const constraints = data.givenConstraints as Record<string, unknown>[]
+  const region = constraints.find(constraint => constraint.type === 'region')
+  const sandwich = constraints.find(constraint => constraint.type === 'sandwich')
+  const questionMarks = constraints.find(constraint => constraint.type === 'cosmeticText')
+  assert.deepEqual((region?.segments as { cells: number[] }[])?.[0]?.cells, [18, 4, 26, 7, 54, 62, 6])
+  assert.deepEqual(sandwich?.segments, [])
+  assert.deepEqual((questionMarks?.segments as { cells: number[][] }[])?.map(segment => segment.cells[0]), [[1.5, -0.5], [-0.5, 6.5]])
+  const imported = await detectPuzzle(outsideBoxFixture.puzzleCode)
+  const rule = imported.variant?.puzzle.rules?.find(rule => rule.type === 'sandwich-region')
+  assert.ok(rule && rule.type === 'sandwich-region')
+  assert.deepEqual(rule.cells, [18, 4, 26, 7, 54, 62, 6])
+  assert.deepEqual(rule.clues, [
+    { direction: 'south', cells: [1, 10, 19, 28, 37, 46, 55, 64, 73] },
+    { direction: 'east', cells: [54, 55, 56, 57, 58, 59, 60, 61, 62] },
+  ])
+  assert.equal(imported.title, outsideBoxFixture.title)
+  assert.equal(imported.authoredSolution, outsideBoxFixture.solution)
+  assert.equal(imported.authoredSolutionOnly, true)
+  assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  assert.ok(variantRuleDescriptions(imported.variant.puzzle).some(description =>
+    description.includes('seven marked cells') && description.includes('two Sandwich totals')))
+  assert.deepEqual(outsideClueLayout([rule]).clues.map(clue => clue.label), ['?', '?'])
+  assert.equal(outsideClueLayout([rule]).clues.length, 2)
+  assert.match(outsideBoxFixture.sourceDescription, /sandwich sums of unknown numbers/)
+  assert.equal(outsideBoxFixture.solution.length, 81)
+})
+
+test('#662 imports the complete tunnel thermometer and source artwork', async () => {
+  const imported = await detectPuzzle(tunnelThermometerFixture.code)
+  const rules = imported.variant?.puzzle.rules ?? []
+  const thermometers = rules.filter(rule => rule.type === 'thermometer' || rule.type === 'bulbless-thermometer')
+  const clone = rules.find(rule => rule.type === 'clone')
+  const artwork = imported.authoredArtwork ?? []
+
+  assert.equal(imported.title, tunnelThermometerFixture.title)
+  assert.deepEqual(rules.map(rule => rule.type), [
+    'anti-knight', 'anti-king', 'thermometer', 'bulbless-thermometer', 'bulbless-thermometer',
+    'bulbless-thermometer', 'clone',
+  ])
+  assert.deepEqual(thermometers.map(rule => rule.type), [
+    'thermometer', 'bulbless-thermometer', 'bulbless-thermometer', 'bulbless-thermometer',
+  ])
+  assert.deepEqual(thermometers.map(rule => rule.type === 'thermometer' || rule.type === 'bulbless-thermometer' ? rule.cells : []), [
+    [1, 2, 10], [63, 73, 74], [58, 49, 59], [31, 23, 24],
+  ])
+  assert.deepEqual(clone, { type: 'clone', groups: [[10, 63], [74, 58], [59, 31]] })
+  const lines = artwork.filter(mark => mark.type === 'line')
+  assert.equal(lines.length, 6)
+  assert.deepEqual(lines.map(mark => mark.type === 'line' ? mark.points : []), [
+    [[.5, 7.5], [1.5, 8.5], [2.5, 8.5]], [[4.5, 6.5], [4.5, 5.5], [5.5, 6.5]],
+    [[4.5, 3.5], [5.5, 2.5], [6.5, 2.5]], [[1.5, 4.5], [1.5, 5.5], [2.5, 4.5]],
+    [[7.5, 1.5], [8.5, 2.5], [7.5, 2.5]], [[7.5, 4.5], [8.5, 4.5]],
+  ])
+  const doors = artwork.filter(mark => mark.type === 'text')
+  assert.equal(doors.length, 10)
+  assert.deepEqual(doors.map(mark => mark.center), [
+    [1.5, 1.5], [.5, 7.5], [2.5, 8.5], [4.5, 6.5], [5.5, 6.5],
+    [4.5, 3.5], [1.5, 4.5], [7.5, 1.5], [7.5, 2.5], [7.5, 4.5],
+  ])
+  assert.ok(validAuthoredArtwork(artwork))
+  assert.equal(sameAuthoredArtwork(artwork, [...artwork]), true)
+  assert.equal(imported.authoredSolution, tunnelThermometerFixture.solution)
+  assert.equal(imported.authoredSolutionOnly, true)
+  assert.ok(imported.variant && isPlayablePuzzle(imported.variant.id, imported.variant.puzzle))
+  assert.match(tunnelThermometerFixture.sourceDescription, /same digit value it entered with/)
+
+  const { game } = await prepareImportedPuzzle(tunnelThermometerFixture.code, [], { deferRating: true })
+  assert.deepEqual(game.authoredArtwork, artwork)
+  assert.deepEqual(game.variant?.puzzle.rules, rules)
+  const sharedExport = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(sharedExport.authoredArtwork, artwork)
+  assert.deepEqual(sharedExport.variant?.puzzle.rules, rules)
+
+  const { sqlite, fetcher } = syncDatabase()
+  try {
+    const api = syncRequest(undefined, fetcher)
+    const { id } = await api<{ id: string }>('shares', 'POST', puzzleDefinitionForSharing(game))
+    const shared = await api<{ authoredArtwork: typeof artwork; variant: typeof game.variant }>(`shares/${id}`)
+    assert.deepEqual(shared.authoredArtwork, artwork)
+    assert.deepEqual(shared.variant?.puzzle.rules, rules)
+  } finally {
+    sqlite.close()
+  }
+})
 
 test('#423 imports the authored Magic Square and unnumbered nine-cell cages', async () => {
   const imported = await detectPuzzle(magicSquareFixture.code)

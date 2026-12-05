@@ -2,6 +2,7 @@ import { difficultyIndex } from './difficulty.ts'
 import type { Difficulty, VariantClueLayout, VariantGenerationRequest, VariantPuzzle, VariantRule } from './engine.ts'
 import seedBank from './variant-seeds.json' with { type: 'json' }
 import { clueDelta } from './outside-clues.ts'
+import { killerNonogramRuns } from './killer-nonogram.ts'
 import { quadrupleCells, WINDOKU_REGIONS, type PlayableVariant } from './variants.ts'
 
 export type VariantSeed = {
@@ -164,6 +165,12 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         case 'killer-cages':
           return { ...rule, cages: rule.cages.map((cage) => ({ ...cage, cells: cage.cells.map(cell),
             ...(cage.ignoredCells && { ignoredCells: cage.ignoredCells.map(cell) }) })) }
+        case 'killer-nonogram': {
+          const shadedCells = rule.shadedCells.map(cell).sort((a, b) => a - b)
+          const cellValues = Array<string>(81)
+          for (let index = 0; index < 81; index++) cellValues[cell(index)] = rule.cellValues[index]
+          return { ...rule, ...killerNonogramRuns(shadedCells), cellValues: cellValues.join(''), shadedCells }
+        }
         case 'row-indexer': return { ...rule, cells: rule.cells.map(cell) }
         case 'parity': case 'digit-restriction': case 'extra-house': case 'distinct-cells': case 'consecutive-run': return { ...rule, cells: rule.cells.map(cell) }
         case 'entropy-window-group': return { ...rule, cells: rule.cells.map(cell).sort((a, b) => a - b) as [number, number, number, number] }
@@ -186,6 +193,12 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         })) }
         case 'digit-order': return { ...rule, cells: rule.cells.map(cell) }
         case 'distant-neighbors': return { ...rule, markedCells: rule.markedCells.map(cell) }
+        case 'knight-pair-relations': return {
+          ...rule,
+          pairs: rule.pairs
+            .map(([a, b]) => [cell(a), cell(b)].sort((left, right) => left - right) as [number, number])
+            .sort((left, right) => left[0] - right[0] || left[1] - right[1]),
+        }
         case 'lettered-quadruples': return { ...rule, clues: rule.clues.map(clue => ({
           ...clue, topLeft: Math.min(...quadrupleCells(clue.topLeft).map(cell)),
         })) }
@@ -209,6 +222,13 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
           const cells = rule.cells.map(cell), step = cells[1] - cells[0]
           return { ...rule, cells, direction: step === 1 ? 'east' : step === -1 ? 'west' : step === 9 ? 'south' : 'north' }
         }
+        case 'sandwich-region': return { ...rule,
+          cells: rule.cells.map(cell).sort((a, b) => a - b),
+          clues: rule.clues.map(clue => {
+            const cells = clue.cells.map(cell), step = cells[1] - cells[0]
+            const direction: typeof clue.direction = step === 1 ? 'east' : step === -1 ? 'west' : step === 9 ? 'south' : 'north'
+            return { cells, direction }
+          }) }
         case 'clone': return { ...rule, groups: rule.groups.map(group => group.map(cell)) }
         case 'inequality': return { ...rule, less: cell(rule.less), greater: cell(rule.greater) }
         case 'minimum': case 'maximum': return { ...rule, cells: rule.cells.map(cell) }
@@ -218,6 +238,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         })) }
         case 'non-consecutive': return { ...rule, ...(rule.except && { except: rule.except.map(([a, b]) => [cell(a), cell(b)] as const) }) }
         case 'entropic': case 'modular': case 'whispers': case 'same-parity-line': case 'parity-line': return { ...rule, cells: rule.cells.map(cell) }
+        case 'zipper': return { ...rule, cells: rule.cells.map(cell) }
         case 'palindrome': case 'region-sum': return { ...rule, cells: rule.cells.map(cell),
           ...(rule.segments && { segments: rule.segments.map(path => path.map(cell)) }) }
         case 'renban': return { ...rule, cells: rule.cells.map(cell),
@@ -231,12 +252,21 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
             : [cell(rule.pill[0]), cell(rule.pill[1]), cell(rule.pill[2])] as const
           return { ...rule, pill, cells: rule.cells.map(cell) }
         }
+        case 'numbered-room': return { ...rule, cells: rule.cells.map(cell) }
+        case 'numbered-room-pill-arrow': {
+          const transformSource = (source: typeof rule.pill[number]) => source.type === 'cell'
+            ? { ...source, cell: cell(source.cell) }
+            : { ...source, cells: source.cells.map(cell) }
+          return { ...rule, pill: rule.pill.map(transformSource), shaft: rule.shaft.map(transformSource) }
+        }
         case 'kropki': {
           const reflectMarks = (marks: typeof rule.consecutive) =>
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }
           return { ...rule, consecutive: reflectMarks(rule.consecutive), ratioTwo: reflectMarks(rule.ratioTwo) }
         }
+        case 'anti-kropki': return { ...rule, pairs: rule.pairs.map(([a, b]) => [cell(a), cell(b)] as const) }
         case 'adjacent-total': return { ...rule, cells: [cell(rule.cells[0]), cell(rule.cells[1])] as const }
+        case 'doublers': case 'halvers': return rule
         case 'xv': {
           const reflectMarks = (marks: typeof rule.five) =>
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }

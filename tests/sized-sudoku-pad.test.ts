@@ -8,7 +8,11 @@ import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharin
 import { readGame } from '../src/sudoku/storage.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { readSizedRuleSudokuPad, readSudokuPadXSumDots } from '../src/sudoku/sized-rule-sudoku-pad.ts'
+import { restoreSizedRuleGame, sizedRuleDescriptions, sizedRuleSections } from '../src/sudoku/sized-rule-game.ts'
+import { fogRevealPlacements, revealedFogCells } from '../src/sudoku/fog.ts'
+import { readClassicSudokuPad } from '../src/sudoku/puzzle-import/sudoku-pad-classic.ts'
 import { MemoryStorage } from './helpers/memory-storage.ts'
+import { syncDatabase } from './helpers/sync-database.ts'
 
 const metadata = {
   title: 'Shared totals',
@@ -67,7 +71,15 @@ const betweenLinesCode = readFileSync(new URL('./fixtures/sized-sudokupad-betwee
 const mountainClimbingCode = readFileSync(new URL('./fixtures/sudokupad-mountain-climbing.scl', import.meta.url), 'utf8').trim()
 const xSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-white-dots.scl', import.meta.url), 'utf8').trim()
 const blackXSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-black.scl', import.meta.url), 'utf8').trim()
+const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
+const simplyArrowsCode = readFileSync(new URL('./fixtures/sudokupad-simply-arrows.scl', import.meta.url), 'utf8').trim()
+const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
+const entropyZigzagCode = readFileSync(new URL('./fixtures/sudokupad-entropy-zigzag.scl', import.meta.url), 'utf8').trim()
+const afternoonSnackCode = readFileSync(new URL('./fixtures/sudokupad-mini-afternoon-snack.scl', import.meta.url), 'utf8').trim()
+const warmUpCode = readFileSync(new URL('./fixtures/sudokupad-4x4-warm-up.scl', import.meta.url), 'utf8').trim()
 const weightedLibraCode = readFileSync(new URL('./fixtures/sudoku-pad-weighted-libra.scl', import.meta.url), 'utf8').trim()
+const sixtyFourCode = readFileSync(new URL('./fixtures/sudokupad-sixty-four.scl', import.meta.url), 'utf8').trim()
+const zipperZipperCode = readFileSync(new URL('./fixtures/sudokupad-zipper-zipper.scl', import.meta.url), 'utf8').trim()
 const pointingKnightsCode = readFileSync(new URL('./fixtures/sudokupad-3-pointing-knights.fpuz', import.meta.url), 'utf8').trim()
 const entropyLineExamples = JSON.parse(readFileSync(new URL('./fixtures/sudokupad-entropy-lines.json', import.meta.url), 'utf8')) as {
   examples: { id: string; title: string; code: string }[]
@@ -276,6 +288,231 @@ test('published 6 × 6 SudokuPad imports keep their combined rules and authored 
   } }), /authored rules this importer cannot verify/)
 })
 
+test('published Mini Kropki and German Whispers imports keep their source rules', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/0ofttjtwvv')
+    return Response.json({ code: afternoonSnackCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/0ofttjtwvv')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Afternoon snack')
+  assert.equal(imported.sizedAuthor, 'gUBBLOR')
+  assert.equal(imported.givens, '0'.repeat(16))
+  assert.deepEqual(imported.grid, { size: 4, boxRows: 2, boxColumns: 2 })
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'whispers', cells: [8, 5, 6, 3], minDifference: 2 },
+    { type: 'whispers', cells: [11, 14], minDifference: 2 },
+    { type: 'whispers', cells: [0, 1], minDifference: 2 },
+    { type: 'kropki', ratioTwo: { pairs: [[5, 6]] } },
+  ])
+  assert.equal(imported.authoredSolution, '1432324141232314')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the published solution satisfies all three Whisper paths and the black dot')
+
+  const game = makeGame('sudokupad-mini-afternoon-snack', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('published Mini The warm-up imports its Quadruple, parity, and Renban rules', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/i0rhb8e13a')
+    return Response.json({ code: warmUpCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/i0rhb8e13a')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'The warm-up')
+  assert.equal(imported.sizedAuthor, 'FireTruckFuel')
+  assert.equal(imported.givens, '0'.repeat(16))
+  assert.deepEqual(imported.grid, { size: 4, boxRows: 2, boxColumns: 2 })
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'parity-line', cells: [12, 13, 9] },
+    { type: 'parity-line', cells: [14, 15, 11] },
+    { type: 'renban', cells: [1, 0, 4] },
+    { type: 'renban', cells: [3, 2, 6] },
+    { type: 'quadruple', topLeft: 5, digits: [1, 1, 3, 3] },
+  ])
+  assert.equal(imported.authoredSolution, '3421213443121243')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the published solution satisfies each line and Quadruple clue')
+
+  const game = makeGame('sudokupad-mini-the-warm-up', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('published 6 × 6 Quads and a Parity Line imports and keeps its solution when saved or shared', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/jy5ta2n8p9')
+    return Response.json({ code: sixBySixQuadsParityCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/jy5ta2n8p9')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, '6x6 Quads and a Parity Line')
+  assert.equal(imported.sizedAuthor, 'Rail Man')
+  assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.equal(imported.givens, '0'.repeat(36))
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'parity-line', cells: [24, 18, 13, 8, 9, 16, 23, 29] },
+    { type: 'thermometer', cells: [30, 31] },
+    { type: 'thermometer', cells: [35, 34] },
+    { type: 'quadruple', topLeft: 13, digits: [4, 5, 6] },
+    { type: 'quadruple', topLeft: 15, digits: [1, 2, 3] },
+    { type: 'quadruple', topLeft: 4, digits: [4, 5, 6] },
+    { type: 'quadruple', topLeft: 0, digits: [1, 2, 3] },
+    { type: 'quadruple', topLeft: 26, digits: [1, 3, 4, 6] },
+  ])
+  assert.equal(imported.authoredSolution, '234165615243342516156324423651561432')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the authored solution satisfies every imported rule')
+
+  const game = makeGame('sudokupad-6x6-quads-parity-line', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('published Entropy Zigzag imports its full 6 × 6 mixed rule set', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/ua0shvo1dt')
+    return Response.json({ code: entropyZigzagCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/ua0shvo1dt')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Entropy Zigzag')
+  assert.equal(imported.sizedAuthor, 'Tinnifer')
+  assert.equal(imported.givens, '0'.repeat(36))
+  assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(imported.sizedRules, [
+    { type: 'anti-king' },
+    { type: 'killer-cages', cages: [{ cells: [4, 5], sum: 6 }, { cells: [24, 30], sum: 6 }] },
+    { type: 'entropic', cells: [32, 25, 19, 12, 6, 1], groups: [[1, 2], [3, 4], [5, 6]] },
+    { type: 'kropki', consecutive: { pairs: [[34, 35]] } },
+  ])
+  assert.equal(imported.authoredSolution, '634251125364561423342615213546456132')
+  assert.ok(imported.grid && imported.sizedRules && imported.authoredSolution)
+
+  const direct = await detectPuzzle(entropyZigzagCode)
+  assert.deepEqual(direct.sizedRules, imported.sizedRules)
+  assert.equal(direct.authoredSolution, imported.authoredSolution)
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules,
+    solution: imported.authoredSolution,
+    author: imported.sizedAuthor,
+  }, imported.grid, imported.givens)
+  assert.ok(sized, 'the authored solution satisfies every imported rule')
+  const game = makeGame('sudokupad-entropy-zigzag', imported.title!, imported.givens, 'imported', Date.now(), imported.grid)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('published SudokuPad Sixty-Four imports its irregular grid and complete rule set', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/blobz/sixty-four')
+    return Response.json({ code: sixtyFourCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/blobz/sixty-four')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Sixty-Four')
+  assert.equal(imported.sizedAuthor, 'Blobz')
+  assert.equal(imported.givens, '0'.repeat(64))
+  assert.deepEqual(imported.grid, {
+    size: 8,
+    regions: [
+      [0, 1, 8, 9, 16, 17, 24, 25],
+      [32, 33, 40, 41, 48, 49, 56, 57],
+      [2, 3, 4, 5, 10, 11, 12, 13],
+      [18, 19, 26, 27, 34, 35, 42, 43],
+      [50, 51, 52, 53, 58, 59, 60, 61],
+      [20, 21, 28, 29, 36, 37, 44, 45],
+      [6, 7, 14, 15, 22, 23, 30, 31],
+      [38, 39, 46, 47, 54, 55, 62, 63],
+    ],
+  })
+  const slowThermometers = imported.sizedRules?.filter(rule => rule.type === 'slow-thermometer') ?? []
+  assert.deepEqual(slowThermometers.map(rule => rule.cells), [
+    [10, 17, 25, 33, 41, 50, 43, 35, 26],
+    [22, 29, 36, 37, 38, 46, 54],
+  ])
+  const killer = imported.sizedRules?.find(rule => rule.type === 'killer-cages')
+  assert.ok(killer)
+  assert.deepEqual(killer.cages, [
+    { cells: [0, 1], sum: 8 },
+    { cells: [2, 3, 4], sum: 18 },
+    { cells: [11, 12, 13, 19, 21], sum: 25 },
+  ])
+  const kropki = imported.sizedRules?.find(rule => rule.type === 'kropki')
+  assert.ok(kropki)
+  assert.deepEqual(kropki.ratioTwo, { pairs: [[50, 51], [54, 55]] })
+  assert.equal(imported.authoredSolution, '3548621748153726715426386281734583274561543618722763518416728453')
+
+  const sized = restoreSizedRuleGame({
+    rules: imported.sizedRules!,
+    solution: imported.authoredSolution!,
+    author: imported.sizedAuthor,
+  }, imported.grid!, imported.givens)
+  assert.ok(sized, 'the published solution satisfies every imported rule')
+  const game = makeGame('sudokupad-sixty-four', imported.title!, imported.givens, 'imported', Date.now(), imported.grid!)
+  game.sized = sized
+  const reloaded = readGame(game.id, JSON.stringify(game))
+  assert.ok(reloaded)
+  assert.deepEqual(reloaded.sized, sized)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.grid, imported.grid)
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
+  assert.equal(shared.sizedAuthor, imported.sizedAuthor)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
 test('#396 imports the published Anti-King and Region Sum combination with its solution annotation', async () => {
   const imported = await detectPuzzle(weightedLibraCode)
   assert.equal(imported.format, 'SudokuPad')
@@ -418,6 +655,63 @@ test('#439 parses the published 6 × 6 10K product cage and corner requirement',
     { type: 'product-cage', cells: [8, 10, 13, 14, 15, 16, 22, 26, 27, 28], product: 10_000, color: '#ffbfffff' },
     { type: 'digit-count', cells: [0, 5, 30, 35], digit: 3, minimum: 1 },
   ])
+})
+
+test('imports and shares the saved Clockwork SCL export', async () => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-clockwork-counting-circles.scl', import.meta.url), 'utf8').trim()
+  const imported = await detectPuzzle(code)
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Clockwork')
+  assert.equal(imported.sizedAuthor, 'shamShaman')
+  assert.equal(imported.givens, '000010000080000020000000000000000000700000003000090000008000200060001040000050000')
+  assert.equal(imported.authoredSolution, '623514897584379621971268354219436785745182963836795412158643279367921548492857136')
+  assert.deepEqual(imported.grid, { size: 9, boxRows: 3, boxColumns: 3 })
+
+  const rule = imported.sizedRules?.find(rule => rule.type === 'constraint-alternatives' && rule.family === 'counting-circles')
+  assert.ok(rule?.type === 'constraint-alternatives')
+  assert.equal(rule.choices.length, 23)
+  const circleMarks = rule.displayRules?.find(mark => mark.type === 'digit-restriction')
+  assert.ok(circleMarks?.type === 'digit-restriction')
+  assert.deepEqual(circleMarks, {
+    type: 'digit-restriction',
+    cells: [0, 4, 8, 25, 15, 11, 19, 36, 72, 55, 65, 80, 69, 61, 76, 37, 47, 48, 30, 32, 50, 33, 43],
+    digits: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    shape: 'circle',
+  })
+
+  const circleCounts = Array(9).fill(0) as number[]
+  for (const cell of circleMarks.cells) circleCounts[Number(imported.authoredSolution![cell]) - 1]++
+  const circleDigits = circleCounts.flatMap((count, index) => count ? [index + 1] : [])
+  assert.deepEqual(circleDigits, [1, 4, 5, 6, 7])
+  assert.deepEqual(circleCounts, [1, 0, 0, 4, 5, 6, 7, 0, 0])
+  const matchingBranches = rule.choices.filter(branch => {
+    const restriction = branch.find(choice => choice.type === 'digit-restriction')
+    const counts = branch.filter(choice => choice.type === 'digit-count')
+    return restriction?.type === 'digit-restriction' && restriction.digits.join(',') === circleDigits.join(',') &&
+      counts.map(choice => choice.digit).sort((a, b) => a - b).every((digit, index) => digit === circleDigits[index]) &&
+      counts.length === circleDigits.length
+  })
+  assert.equal(matchingBranches.length, 1)
+  const selectedRestriction = matchingBranches[0].find(choice => choice.type === 'digit-restriction')
+  assert.ok(selectedRestriction?.type === 'digit-restriction')
+  assert.deepEqual(selectedRestriction.digits, circleDigits)
+
+  const description = 'A digit in a circle indicates exactly how many circles contain that digit.'
+  assert.ok(sizedRuleDescriptions(imported.grid!, imported.sizedRules!).includes(description))
+  assert.equal(sizedRuleSections(imported.grid!, imported.sizedRules!).find(section => section.id === 'constraint-alternatives')?.title, 'Counting Circles')
+
+  const sized = restoreSizedRuleGame({ rules: imported.sizedRules!, solution: imported.authoredSolution! }, imported.grid!, imported.givens)
+  assert.ok(sized, 'the saved solution satisfies one exact Counting Circles digit set')
+  assert.equal(restoreSizedRuleGame({ rules: [{ type: 'digit-count', cells: circleMarks.cells, digit: 2, minimum: 2, maximum: 2 }],
+    solution: imported.authoredSolution! }, imported.grid!, imported.givens), undefined,
+  'saved solutions must satisfy exact digit counts')
+  const game = makeGame('sudokupad-counting-circles', imported.title!, imported.givens, 'imported', Date.now(), imported.grid!)
+  game.sized = sized
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, sized)
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.sizedRules, imported.sizedRules)
 })
 
 test('#439 parses an exact zero-product cage on a zero-based grid', async () => {
@@ -634,15 +928,48 @@ test('compact SudokuPad retains empty cells, escaped metadata, and drawing layer
   const decoded = decodeSudokuPadEnvelope(encoded) as Record<string, unknown>
   assert.deepEqual(decoded.cells, [[{}, { value: 3 }, {}, {}]])
   assert.deepEqual(decoded.metadata, { author: "A'B", rules: 'First\nSecond' })
+  const titledCages = decodeSudokuPadEnvelope('scl' + lzString.compressToBase64(
+    "{id:'compact',metadata:{t:'Sixty-Four',author:'Blobz'},ce:[[,,]],ca:[{ce:[[0,0],[0,1]],v:8,unique:t}]}"
+  )) as Record<string, unknown>
+  assert.deepEqual(titledCages.metadata, { title: 'Sixty-Four', author: 'Blobz' })
+  assert.deepEqual(titledCages.cages, [{ cells: [[0, 0], [0, 1]], value: 8, unique: true }])
   assert.deepEqual(decoded.underlays, [{ center: [0.5, 0.5], rounded: true, backgroundColor: '#000000' }])
   assert.deepEqual(decoded.overlays, [{ center: [1, 0.5], borderColor: '#ffffff', backgroundColor: '#001122' }])
 
   for (const malformed of [
     "{ce:[[,,,]],cells:[]}",
     "{ce:[[,,,]],ca:[{v:'title: A'},{v:'title: B'}]}",
+    "{ce:[[,,,]],metadata:{author:'A'},ca:[{v:'author: B'}]}",
+    "{ce:[[,,,]],metadata:'bad',ca:[]}",
     "{ce:[[,,,]],ce:[]}",
     "{ce:[[,,,]]}junk",
   ]) assert.throws(() => decodeSudokuPadEnvelope('scl' + lzString.compressToBase64(malformed)), /does not contain a supported puzzle export/)
+})
+
+test('published Zipper Zipper imports weighted Zipper lines and inferred Doublers', async () => {
+  const decoded = decodeSudokuPadEnvelope(zipperZipperCode) as { metadata: Record<string, string> }
+  assert.equal(decoded.metadata.title, 'Zipper Zipper')
+  assert.equal(decoded.metadata.author, 'Antiknight')
+  assert.equal(decoded.metadata.solution, '495217638671834925283695174716529483829463751534781296948376512357142869162958347')
+  const imported = await detectPuzzle(zipperZipperCode)
+  assert.equal(imported.title, 'Zipper Zipper')
+  assert.equal(imported.authoredSolution, decoded.metadata.solution)
+  assert.equal(imported.authoredSolutionOnly, true)
+  assert.equal(imported.variant?.puzzle.rules?.filter(rule => rule.type === 'zipper').length, 11)
+  assert.equal(imported.variant?.puzzle.rules?.some(rule => rule.type === 'doublers'), true)
+  assert.equal(imported.variant?.author, 'Antiknight')
+  assert.equal(imported.variant?.puzzle.rules?.some(rule => rule.type === 'kropki' && rule.consecutive?.pairs?.length === 1), true)
+  const game = makeGame('zipper-zipper', 'Zipper Zipper', imported.givens, 'imported')
+  game.variant = { ...imported.variant!, solution: imported.authoredSolution! }
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.equal(shared.variant?.author, 'Antiknight')
+
+  const source = decodeSudokuPadEnvelope(zipperZipperCode) as { metadata: Record<string, string>; lines: Record<string, unknown>[] }
+  const changedRule = { ...source, metadata: { ...source.metadata,
+    rules: source.metadata.rules.replace("Doublers aren't necessarily on Zipper lines.", 'Doublers are always on Zipper lines.') } }
+  await assert.rejects(detectPuzzle(encode(changedRule)), /authored rules this importer cannot verify/)
+  const changedLine = { ...source, lines: [{ ...source.lines[0], thickness: 9 }, ...source.lines.slice(1)] }
+  await assert.rejects(detectPuzzle(encode(changedLine)), /matching center markers/)
 })
 
 test('sized SudokuPad uses midpoint overlays for positive Kropki dots', async () => {
@@ -751,4 +1078,168 @@ test('SudokuPad imports classic 9 × 9 Nonconsecutive, Quadruple, and Killer clu
   ])
   await assert.rejects(detectPuzzle(encode({ ...data, metadata: { ...data.metadata, rules: data.metadata.rules + '\nThermometers must increase.' } })),
     /authored rules this importer cannot verify/)
+})
+
+test('the published Dynamic Fog and German Whispers puzzle imports with its reveal chain', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/f64t773m98')
+    return Response.json({ code: dynamicFogCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/f64t773m98')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'On your marks, Get set, Whisper')
+  assert.equal(imported.sizedAuthor, 'Sudoku Joker')
+  assert.equal(imported.authoredSolution, '128937465359468721674512398795123846831654972462789513217895634983246157546371289')
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  const whispers = imported.variant?.puzzle.rules?.filter(rule => rule.type === 'whispers')
+  assert.equal(whispers?.length, 13)
+  assert.ok(whispers?.every(rule => rule.type === 'whispers' && rule.minDifference === 5))
+  const fog = imported.variant?.fog
+  assert.deepEqual(fog?.initialCells, [10])
+  assert.equal(fog?.revealTriggers?.length, 83)
+
+  const solution = imported.authoredSolution!
+  const givens = imported.givens
+  const empty = '0'.repeat(81)
+  const enter = (entries: string, cell: number, digit: string) => entries.slice(0, cell) + digit + entries.slice(cell + 1)
+  const wrongDigit = String(Number(solution[10]) % 9 + 1)
+  assert.deepEqual([...revealedFogCells(fog!, enter(empty, 10, wrongDigit), solution, givens)].sort((a, b) => a - b), [10, 74])
+  assert.deepEqual(fogRevealPlacements(new Set([10, 74]), fog, empty, solution, givens), [10])
+
+  const first = enter(empty, 10, solution[10])
+  assert.deepEqual([...revealedFogCells(fog!, first, solution, givens)].sort((a, b) => a - b), [10, 40, 74])
+  assert.deepEqual(fogRevealPlacements(new Set([10, 40, 74]), fog, first, solution, givens), [40])
+  const second = enter(first, 40, solution[40])
+  assert.deepEqual([...revealedFogCells(fog!, second, solution, givens)].sort((a, b) => a - b), [10, 40, 70, 74])
+  assert.deepEqual(fogRevealPlacements(new Set([10, 40, 70, 74]), fog, second, solution, givens), [70])
+  const third = enter(second, 70, solution[70])
+  assert.equal(revealedFogCells(fog!, third, solution, givens).size, 81)
+
+  const { sqlite, fetcher: workerFetch } = syncDatabase()
+  try {
+    const definition = {
+      version: 1,
+      title: imported.title,
+      givens,
+      variant: {
+        id: imported.variant!.id,
+        puzzle: { version: 1, givens, rules: imported.variant!.puzzle.rules },
+        fog,
+      },
+    }
+    const created = await workerFetch('/api/v1/shares', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(definition),
+    })
+    assert.equal(created.status, 201, await created.clone().text())
+    const { id } = await created.json() as { id: string }
+    const reopened = await workerFetch(`/api/v1/shares/${id}`)
+    assert.equal(reopened.status, 200)
+    const reopenedDefinition = await reopened.json()
+    assert.deepEqual(reopenedDefinition, JSON.parse(JSON.stringify(definition)))
+    const shared = await detectPuzzle(JSON.stringify({ ...definition, format: 'sudoku-app-puzzle' }))
+    assert.deepEqual(shared.variant?.fog, fog)
+    assert.deepEqual(shared.variant?.puzzle.rules, imported.variant?.puzzle.rules)
+  } finally { sqlite.close() }
+
+  const decoded = decodeSudokuPadEnvelope(dynamicFogCode) as Record<string, unknown>
+  assert.throws(() => readClassicSudokuPad({
+    ...decoded,
+    triggereffect: [{ trigger: { type: 'cellvalue', cell: 'r2c2' }, effect: { type: 'foglight', cells: 'r2c2r2c2' } }],
+  }), /repeats a cell reference/)
+})
+
+test('the published Simply Arrows import keeps mixed arrows, Kropki dots, and Dynamic Fog', async ({ mock }) => {
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/1qsy5zo2ri')
+    return Response.json({ code: simplyArrowsCode })
+  })
+  const imported = await detectPuzzle('https://sudokupad.app/1qsy5zo2ri')
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Simply Arrows')
+  assert.equal(imported.sizedAuthor, 'Riccardo')
+  assert.equal(imported.givens, `${'0'.repeat(35)}7${'0'.repeat(45)}`)
+  assert.equal(imported.authoredSolution, '271498653689523714435176928964315287328647195157982436546239871893761542712854369')
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  const rules = imported.variant?.puzzle.rules ?? []
+  const arrows = rules.filter(rule => rule.type === 'arrow' || rule.type === 'pill-arrow')
+  assert.deepEqual(arrows, [
+    { type: 'pill-arrow', pill: [3, 12], cells: [2, 1, 0, 9, 18, 19, 20, 11, 10], fromTens: true },
+    { type: 'pill-arrow', pill: [30, 39], cells: [21, 22, 23, 14, 5, 4, 13], fromTens: true },
+    { type: 'pill-arrow', pill: [57, 66], cells: [49, 50, 41, 32, 31, 40], fromTens: true },
+    { type: 'arrow', circle: 59, cells: [58, 67] },
+    { type: 'arrow', circle: 76, cells: [77, 68] },
+    { type: 'arrow', circle: 60, cells: [69, 78] },
+    { type: 'arrow', circle: 80, cells: [71, 62, 52, 42, 33] },
+    { type: 'pill-arrow', pill: [25, 26], cells: [34, 43, 53, 44], fromTens: true },
+    { type: 'pill-arrow', pill: [45, 46], cells: [54, 55, 56], fromTens: true },
+  ])
+
+  const solution = imported.authoredSolution!
+  for (const arrow of arrows) {
+    const total = arrow.cells.reduce((sum, cell) => sum + Number(solution[cell]), 0)
+    const target = arrow.type === 'arrow' ? Number(solution[arrow.circle])
+      : Number(arrow.pill.map(cell => solution[cell]).join(''))
+    assert.equal(total, target, 'the published solution satisfies every arrow')
+  }
+  const kropki = rules.find(rule => rule.type === 'kropki')
+  assert.ok(kropki && kropki.type === 'kropki')
+  assert.deepEqual(kropki.consecutive?.pairs, [
+    [66, 67], [76, 77], [51, 52], [6, 7], [47, 56], [38, 47], [73, 74], [65, 74], [63, 72],
+  ])
+  assert.ok(kropki.consecutive?.pairs.every(([left, right]) =>
+    Math.abs(Number(solution[left]) - Number(solution[right])) === 1))
+
+  const fog = imported.variant?.fog
+  assert.deepEqual(fog?.initialCells, [
+    6, 7, 8, 15, 16, 17, 24, 25, 26, 27, 28, 29, 33, 34, 35, 36, 37, 38, 42, 43, 44, 45, 46, 47,
+    51, 52, 53, 54, 55, 56, 60, 61, 62, 63, 64, 65, 69, 70, 71, 72, 73, 74, 78, 79, 80,
+  ])
+  assert.equal(fog?.revealTriggers?.length, 87)
+  assert.ok(imported.variant)
+
+  const game = makeGame('sudokupad-simply-arrows', imported.title!, imported.givens, 'imported')
+  game.variant = { ...imported.variant!, solution: imported.authoredSolution! }
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.variant, game.variant)
+
+  const shared = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(shared.variant?.puzzle.rules, rules)
+  assert.deepEqual(shared.variant?.fog, fog)
+
+  const { sqlite, fetcher: workerFetch } = syncDatabase()
+  try {
+    const definition = {
+      version: 1,
+      title: imported.title,
+      givens: imported.givens,
+      variant: {
+        id: imported.variant!.id,
+        puzzle: { version: 1, givens: imported.givens, rules },
+        fog,
+      },
+    }
+    const created = await workerFetch('/api/v1/shares', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(definition),
+    })
+    assert.equal(created.status, 201, await created.clone().text())
+    const { id } = await created.json() as { id: string }
+    const reopened = await workerFetch(`/api/v1/shares/${id}`)
+    assert.equal(reopened.status, 200)
+    assert.deepEqual(await reopened.json(), JSON.parse(JSON.stringify(definition)))
+  } finally { sqlite.close() }
+
+  const decoded = decodeSudokuPadEnvelope(simplyArrowsCode) as Record<string, unknown>
+  const cages = decoded.cages as { cells: number[][]; value: string }[]
+  assert.throws(() => readClassicSudokuPad({
+    ...decoded,
+    cages: [{ ...cages[0], cells: [...cages[0].cells, cages[0].cells[0]] }],
+  }), /repeats a cell/)
+  const metadata = decoded.metadata as { rules: string }
+  assert.throws(() => readClassicSudokuPad({
+    ...decoded,
+    metadata: { ...decoded.metadata as object, rules: metadata.rules.replace('only three red arrows', 'only two red arrows') },
+  }), /authored rules this importer cannot verify/)
 })

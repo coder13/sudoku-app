@@ -58,7 +58,9 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
       for (const cell of rule.cells) labels[cell].add(`${odd ? 'odd circle' : 'even square'}, digit must be ${allowed}`)
     } else if (rule.type === 'digit-restriction') {
       const allowed = new Intl.ListFormat('en', { type: 'disjunction' }).format(rule.digits.map(String))
-      for (const cell of rule.cells) labels[cell].add(`${rule.shape} digit restriction, allowed ${allowed}`)
+      const countingCircle = rule.shape === 'circle' && rule.digits.length === size &&
+        [...rule.digits].sort((a, b) => a - b).every((digit, index) => digit === index + 1)
+      for (const cell of rule.cells) labels[cell].add(countingCircle ? 'counting circle' : `${rule.shape} digit restriction, allowed ${allowed}`)
     } else if (rule.type === 'zipper') {
       const centerCell = rule.cells.length % 2 ? rule.cells[Math.floor(rule.cells.length / 2)] : undefined
       const total = centerCell === undefined ? 'has the same total as the other pairs' : `adds up to ${at(centerCell)}`
@@ -196,6 +198,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
           labels[b].push(`${clue} with ${reference(a)}`)
         }
         break
+      case 'anti-kropki':
+        for (const [a, b] of rule.pairs) {
+          labels[a].push(`red dot with ${reference(b)}`)
+          labels[b].push(`red dot with ${reference(a)}`)
+        }
+        break
       case 'inequality':
         labels[rule.less].push(`inequality, smaller than ${reference(rule.greater)}`)
         labels[rule.greater].push(`inequality, larger than ${reference(rule.less)}`)
@@ -280,6 +288,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
             : `Killer cage at ${corner}, total ${sum}; this cell counts toward the cage rule`)
         }
         break
+      case 'killer-nonogram':
+        for (let row = 0; row < 9; row++) for (let column = 0; column < 9; column++) {
+          const cell = row * 9 + column
+          labels[cell].push(`Killer Nonogram printed value ${rule.cellValues[cell]} contributes to the total of its shaded group`)
+        }
+        break
       case 'alternative-cages':
         for (const { cells, sums } of rule.cages) {
           const corner = reference(Math.min(...cells))
@@ -291,6 +305,13 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of rule.cells) {
           const row = y(cell) + 1
           labels[cell].push(`Row Indexer blue marker in row ${row}; its digit gives the row containing ${row} in this column`)
+        }
+        break
+      case 'knight-pair-relations':
+        for (const [a, b] of rule.pairs) {
+          const describe = (cell: number) => `Knight-pair relation with ${reference(cell)}: same digit, consecutive digits, sum 10, or one is double the other`
+          labels[a].push(describe(b))
+          labels[b].push(describe(a))
         }
         break
       case 'distant-neighbors':
@@ -342,14 +363,17 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         break
       }
       case 'ambiguous-lines': {
-        const names = { entropic: 'Entropic', modular: 'Modular', 'parity-line': 'Alternating-Parity' }
+        const names = {
+          entropic: 'Entropic', modular: 'Modular', 'parity-line': 'Alternating-Parity',
+          renban: 'Renban', whispers: 'German Whispers', 'region-sum': 'Equal-Sum',
+        }
         const format = new Intl.ListFormat('en', { type: 'conjunction' })
         const offset = rules.slice(0, index).reduce((count, prior) =>
           count + (prior.type === 'ambiguous-lines' ? prior.lines.length : 0), 0)
         rule.lines.forEach((line, lineIndex) => {
           const interpretations = format.format(line.interpretations.map(type => names[type]))
           for (const cell of new Set(line.cells)) labels[cell].push(
-            `Ambiguous line ${offset + lineIndex + 1}, exactly ${line.exactly} of ${interpretations} apply across the whole path`)
+            `Ambiguous line ${offset + lineIndex + 1}, exactly ${line.exactly} of ${interpretations} apply across the whole path${line.closed ? ', including its closing link' : ''}`)
         })
         break
       }
@@ -373,6 +397,17 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         const number = rules.slice(0, index + 1).filter(rule => rule.type === 'region-sum').length
         for (const [part, cells] of regionSumParts(rule, regions).entries()) for (const cell of cells) labels[cell].push(
           `Region Sum line ${number}, part ${part + 1}, same total as the other parts; ${rule.groupByRegion ? 'visits to each region are combined' : 'separate visits stay separate'}`)
+        break
+      }
+      case 'zipper': {
+        const centerCell = rule.cells.length % 2 ? rule.cells[Math.floor(rule.cells.length / 2)] : undefined
+        const total = centerCell === undefined ? 'has the same total as the other pairs' : `adds up to ${reference(centerCell)}`
+        if (centerCell !== undefined) labels[centerCell].push('Zipper center, gives the total for every pair; count twice if it is a Doubler')
+        for (let index = 0; index < Math.floor(rule.cells.length / 2); index++) {
+          const left = rule.cells[index], right = rule.cells[rule.cells.length - index - 1]
+          labels[left].push(`Zipper pair with ${reference(right)}, ${total}; count any Doubler digit twice`)
+          labels[right].push(`Zipper pair with ${reference(left)}, ${total}; count any Doubler digit twice`)
+        }
         break
       }
       case 'between': {
@@ -428,6 +463,29 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         })
         const number = rule.pill.length === 3 ? 'three-digit' : 'two-digit'
         for (const cell of rule.cells) labels[cell].push(`Pill Arrow path, sum equals the ${number} number in ${rule.pill.map(reference).join(', ')}`)
+        break
+      }
+      case 'numbered-room': {
+        const first = reference(rule.cells[0])
+        for (const cell of rule.cells) labels[cell].push(
+          `Numbered Room clue ${rule.digit}; ${first} selects a position from the outside end, which must contain ${rule.digit}`)
+        break
+      }
+      case 'numbered-room-pill-arrow': {
+        const places = rule.pill.length === 3 ? ['hundreds', 'tens', 'ones'] : ['tens', 'ones']
+        const pill = rule.pill.map((source, index) => source.type === 'cell'
+          ? `${places[index]} digit in ${reference(source.cell)}`
+          : `${places[index]} digit from the Numbered Room at ${reference(source.cells[0])}`)
+        for (const [index, source] of rule.pill.entries()) {
+          const clueCells = source.type === 'cell' ? [source.cell] : source.cells
+          for (const cell of clueCells) labels[cell].push(source.type === 'cell'
+            ? `Pill Arrow ${places[index]} digit`
+            : `Pill Arrow ${places[index]} digit from the Numbered Room at ${reference(source.cells[0])}`)
+        }
+        for (const source of rule.shaft) {
+          const clueCells = source.type === 'cell' ? [source.cell] : source.cells
+          for (const cell of clueCells) labels[cell].push(`Arrow shaft digit sums to the pill number from ${pill.join(', ')}`)
+        }
         break
       }
       case 'kropki':

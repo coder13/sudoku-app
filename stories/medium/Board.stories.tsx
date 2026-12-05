@@ -5,9 +5,10 @@ import { Board, type BoardAppearance, type BoardContent, type BoardInteraction, 
 import type { SizedConstraintRule, VariantPuzzle } from '../../src/sudoku/engine'
 import type { ImportedCellColors } from '../../src/sudoku/imported-colors'
 import { projectFogPuzzle } from '../../src/sudoku/fog'
-import { conflictsOf, enter, paintCandidates, valuesOf } from '../../src/sudoku/game'
+import { conflictsOf, EMPTY, enter, paintCandidates, valuesOf } from '../../src/sudoku/game'
 import { fiveJigsawForSeed, MINI_GRID, NINE_BOXLESS_GRID, SEVEN_BOXLESS_GRID, SIX_BOXLESS_GRID, type SizedGrid } from '../../src/sudoku/grid'
 import { decodeSudokuCoachPayload } from '../../src/sudoku/puzzle-import/sudoku-coach'
+import { killerNonogramShadeString } from '../../src/sudoku/killer-nonogram'
 import { coachNonogramRules } from '../../src/sudoku/coach-nonogram'
 import { coachSkyscrapersRules } from '../../src/sudoku/coach-skyscrapers'
 import { sizedGridName } from '../../src/sudoku/new-puzzle'
@@ -17,6 +18,7 @@ import { variantRuleDescriptions } from '../../src/sudoku/variants'
 import { decodeCoachSix, detectPuzzle } from '../../src/sudoku/puzzle-import.ts'
 import authoredLayers from '../../tests/fixtures/sudoku-coach-authored-layers.json'
 import coachNonogram from '../../tests/fixtures/sized-coach-nonogram.json'
+import coachKillerNonogram from '../../tests/fixtures/coach-killer-nonogram-8wWe.json'
 import coachSkyscrapers from '../../tests/fixtures/skyscrapers-coach-9W3o.json'
 import coachCrust from '../../tests/fixtures/sudoku-coach-crust.json'
 import coachTerrain from '../../tests/fixtures/coach-terrain.json'
@@ -27,12 +29,16 @@ import irregularFortress from '../../tests/fixtures/aspartagcus-irregular-fortre
 import coachDistantNeighbors from '../../tests/fixtures/sudoku-coach-distant-neighbors.json'
 import coachInsideDigitGroups from '../../tests/fixtures/little-killer-symmetrical-inside.json'
 import coachWrappedJigsaw from '../../tests/fixtures/coach-mini-wrapped-jigsaw.json'
+import coachWindoku from '../../tests/fixtures/sudoku-coach-windoku-v.json'
+import underpromotion from '../../tests/fixtures/coach-underpromotion.json'
 import coachEntropy from '../../tests/fixtures/entropic-coach.json'
 import coachLittleKillerBetween from '../../tests/fixtures/little-killer-between-GJBz.json'
 import zipperRegionSum from '../../tests/fixtures/zipper-region-sum.json'
 import doubledCluesCode from '../../tests/fixtures/sudokupad-double-clues.ctc?raw'
+import zipperZipperCode from '../../tests/fixtures/sudokupad-zipper-zipper.scl?raw'
 import xSumTwinsWhiteDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-white-dots.scl?raw'
 import xSumTwinsBlackDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-black.scl?raw'
+import countingCirclesCode from '../../tests/fixtures/sudokupad-clockwork-counting-circles.scl?raw'
 import { lessonDiagram, lessonValues } from '../../src/sudoku/lesson-diagram'
 import { inProgress, lessonExamples, starter } from '../support/fixtures'
 import { LessonFrame, Width } from '../support/frames'
@@ -64,19 +70,84 @@ type Story = Omit<StoryObj<typeof meta>, 'args'> & { args?: StoryArgs }
 type BoardExampleProps = Pick<BoardContent, 'givens' | 'values'> &
   Partial<Pick<BoardContent, 'variantPuzzle' | 'fog' | 'whispersGuide' | 'givenCellColors' | 'grid' | 'algebraicCages' | 'sizedRules' | 'aqreShades' | 'candidates' | 'position'>> &
   Partial<Pick<BoardContent, 'cellShades' | 'shadeCandidates'>> &
+  Partial<Pick<BoardContent, 'doublerMarks'>> &
   Partial<Pick<BoardAppearance, 'authoredArtwork' | 'showGuides' | 'label'>> &
-  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade' | 'onCellShade'>>
+  Partial<Pick<BoardInteraction, 'selected' | 'onCell' | 'onAqreShade' | 'onCellShade' | 'onDoublerMark' | 'onValueModifierMark'>>
 
 /** Keep Storybook fixture props flat while exercising Board's grouped public API. */
 function BoardExample({
-  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, candidates, position,
-  authoredArtwork, showGuides, label, selected, onCell, onAqreShade, onCellShade,
+  givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, doublerMarks, candidates, position,
+  authoredArtwork, showGuides, label, selected, onCell, onAqreShade, onCellShade, onDoublerMark, onValueModifierMark,
 }: BoardExampleProps) {
   return <Board
-    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, candidates, position }}
+    content={{ givens, values, variantPuzzle, fog, whispersGuide, givenCellColors, grid, algebraicCages, sizedRules, aqreShades, cellShades, shadeCandidates, doublerMarks, candidates, position }}
     appearance={{ authoredArtwork, showGuides, label }}
-    interaction={{ selected, onCell, onAqreShade, onCellShade }}
+    interaction={{ selected, onCell, onAqreShade, onCellShade, onDoublerMark, onValueModifierMark }}
   />
+}
+
+const doublerExamplePuzzle: VariantPuzzle = { version: 1, givens: EMPTY, rules: [
+  { type: 'killer-cages', cages: [{ cells: [3, 12, 21], sum: 24 }, { cells: [10, 11], sum: 9 }] },
+  { type: 'doublers' },
+] }
+
+function DoublerMarkingBoard() {
+  const [marks, setMarks] = useState(() => '0'.repeat(81))
+  const markAt = (cell: number, mark: 'not-doubler' | 'doubler' | 'unknown') => {
+    const value = mark === 'unknown' ? '0' : mark === 'not-doubler' ? '1' : '2'
+    setMarks(current => current.slice(0, cell) + value + current.slice(cell + 1))
+  }
+  return <div>
+    <p>Mark each cell as a Doubler or not a Doubler while you work out the Killer cage totals.</p>
+    <BoardExample variantPuzzle={doublerExamplePuzzle} givens={EMPTY} values={EMPTY} doublerMarks={marks}
+      selected={[3]} onDoublerMark={markAt} showGuides />
+  </div>
+}
+
+export const DoublerMarking: Story = { render: () => <DoublerMarkingBoard /> }
+export const DoublerMarkingNarrow: Story = {
+  render: () => <Width width={340}><DoublerMarkingBoard /></Width>,
+}
+
+const halverExamplePuzzle: VariantPuzzle = { version: 1, givens: EMPTY, rules: [
+  { type: 'region-sum', cells: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+  { type: 'halvers' },
+] }
+
+function HalverMarkingBoard() {
+  const [marks, setMarks] = useState(() => '0'.repeat(81))
+  const markAt = (cell: number, mark: 'not-modifier' | 'modifier' | 'unknown') => {
+    const value = mark === 'unknown' ? '0' : mark === 'not-modifier' ? '1' : '2'
+    setMarks(current => current.slice(0, cell) + value + current.slice(cell + 1))
+  }
+  return <div>
+    <p>Mark each Halver while you compare the values along each Region Sum line.</p>
+    <BoardExample variantPuzzle={halverExamplePuzzle} givens={EMPTY} values={EMPTY} doublerMarks={marks}
+      selected={[3]} onValueModifierMark={markAt} showGuides />
+  </div>
+}
+
+export const HalverMarking: Story = { render: () => <HalverMarkingBoard /> }
+export const HalverMarkingNarrow: Story = {
+  render: () => <Width width={340}><HalverMarkingBoard /></Width>,
+}
+
+function CountingCirclesBoard() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    void detectPuzzle(countingCirclesCode.trim()).then(setPuzzle)
+  }, [])
+  if (!puzzle?.grid || !puzzle.sizedRules) return <p>Loading the published Counting Circles puzzle…</p>
+  return <div>
+    <p>A digit in a circle indicates exactly how many circles contain that digit.</p>
+    <BoardExample givens={puzzle.givens} values={puzzle.givens} grid={puzzle.grid} sizedRules={puzzle.sizedRules} />
+  </div>
+}
+
+export const CountingCircles: Story = { render: () => <CountingCirclesBoard /> }
+export const CountingCirclesNarrow: Story = {
+  render: () => <CountingCirclesBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 
 function KurodokoBoard() {
@@ -144,6 +215,43 @@ export const ColoredGroupsShadingNarrow: Story = {
   render: () => <ColoredGroupsBoard />,
   decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
+
+function CoachKillerNonogramBoard({ finished = false }: { finished?: boolean }) {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  const [cellShades, setCellShades] = useState(() => '0'.repeat(81))
+  useEffect(() => {
+    void detectPuzzle(coachKillerNonogram.puzzleCode).then(setPuzzle)
+  }, [])
+  const rule = puzzle?.variant?.puzzle.rules?.find(rule => rule.type === 'killer-nonogram')
+  if (!puzzle || !rule || rule.type !== 'killer-nonogram') return <p>Loading the published Killer Nonogram…</p>
+
+  return <div>
+    <p>Shade cells to match the row and column clues. Once every shade is correct, the connected groups appear as Killer cages.</p>
+    <BoardExample variantPuzzle={puzzle.variant!.puzzle} givens={puzzle.givens}
+      values={finished ? puzzle.authoredSolution ?? puzzle.givens : puzzle.givens}
+      cellShades={finished ? killerNonogramShadeString(rule) : cellShades}
+      authoredArtwork={puzzle.authoredArtwork} selected={finished ? [] : [4]}
+      onCellShade={(cell, shade) => setCellShades(current => current.slice(0, cell) +
+        (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1))} />
+  </div>
+}
+
+export const CoachKillerNonogramUnfinished: Story = {
+  render: () => <CoachKillerNonogramBoard />,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('group', { name: 'Killer Nonogram cell shading' })
+    await expect(canvasElement.querySelectorAll('[data-killer-cage]').length).toBe(0)
+    const grid = canvasElement.querySelector('.board-body')
+    const controls = canvasElement.querySelector('.cell-shade-controls')
+    if (!grid || !controls) throw new Error('Killer Nonogram grid and shade controls must render')
+    await expect(controls.getBoundingClientRect().top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().bottom)
+  },
+}
+export const CoachKillerNonogramUnfinishedNarrow: Story = {
+  render: () => <CoachKillerNonogramBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
+}
+export const CoachKillerNonogramFinished: Story = { render: () => <CoachKillerNonogramBoard finished /> }
 
 function InvisibleRuleCellsBoard() {
   const givens = '0'.repeat(81)
@@ -239,6 +347,26 @@ export const DoubleTheCluesUnfinished: Story = {
   },
 }
 export const DoubleTheCluesFinished: Story = { render: () => <DoubledCluesBoard finished /> }
+
+const outsideBoxCells = [18, 4, 26, 7, 54, 62, 6]
+const outsideBoxPuzzle: VariantPuzzle = {
+  version: 1,
+  givens: '0'.repeat(81),
+  rules: [
+    { type: 'distinct-cells', cells: outsideBoxCells },
+    { type: 'sandwich-region', cells: outsideBoxCells, clues: [
+      { direction: 'south', cells: Array.from({ length: 9 }, (_, row) => row * 9 + 1) },
+      { direction: 'east', cells: Array.from({ length: 9 }, (_, column) => 54 + column) },
+    ] },
+  ],
+}
+
+export const SandwichRegionQuestionMarks: Story = {
+  render: () => <BoardExample givens={outsideBoxPuzzle.givens} values={outsideBoxPuzzle.givens} variantPuzzle={outsideBoxPuzzle} />,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('img', { name: /Unknown Sandwich total/ })).toBeInTheDocument()
+  },
+}
 
 function CoachInsideDigitGroupsBoard({ finished = false }: { finished?: boolean }) {
   const [puzzle, setPuzzle] = useState<{ givens: string; solution: string; grid: SizedGrid; rules: readonly SizedConstraintRule[] }>()
@@ -478,6 +606,22 @@ function ZipperRegionSumBoard({ finished = false }: { finished?: boolean }) {
 export const ZipperRegionSumUnfinished: Story = { render: () => <ZipperRegionSumBoard /> }
 export const ZipperRegionSumFinished: Story = { render: () => <ZipperRegionSumBoard finished /> }
 
+function WeightedZipperBoard({ finished = false }: { finished?: boolean }) {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    void detectPuzzle(zipperZipperCode.trim()).then(setPuzzle)
+  }, [])
+  if (!puzzle?.variant || !puzzle.authoredSolution) return <p>Loading the published Zipper Zipper puzzle…</p>
+  return <div>
+    <p>Mirrored pairs have the same total as the center. A Doubler digit counts twice.</p>
+    <BoardExample variantPuzzle={puzzle.variant.puzzle} givens={puzzle.givens}
+      values={finished ? puzzle.authoredSolution : puzzle.givens} showGuides />
+  </div>
+}
+
+export const WeightedZipperUnfinished: Story = { render: () => <WeightedZipperBoard /> }
+export const WeightedZipperFinished: Story = { render: () => <WeightedZipperBoard finished /> }
+
 const coachCrustEdgeCount = coachCrust.find(source => source.id === '9Z8C')!
 function CoachCrustBoard({ finished = false }: { finished?: boolean }) {
   const [puzzle, setPuzzle] = useState<{ givens: string; rules: NonNullable<Awaited<ReturnType<typeof detectPuzzle>>['sizedRules']> }>()
@@ -645,6 +789,24 @@ export const CoachAuthoredShapeArtwork: Story = {
   render: () => <CoachShapeArtworkExample />,
   decorators: [(Story) => <Width width={530}><Story /></Width>],
 }
+
+function CoachSquareMarkerArtworkExample() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    let active = true
+    void detectPuzzle(underpromotion.code).then(result => { if (active) setPuzzle(result) })
+    return () => { active = false }
+  }, [])
+  if (!puzzle) return <p>Loading the reviewed Sudoku Coach export…</p>
+  return <BoardExample showGuides label="Underpromotion square markers" givens={puzzle.givens} values={puzzle.givens}
+    variantPuzzle={puzzle.variant?.puzzle} authoredArtwork={puzzle.authoredArtwork} onCell={() => {}} />
+}
+
+export const CoachSquareMarkerArtwork: Story = {
+  render: () => <CoachSquareMarkerArtworkExample />,
+  decorators: [(Story) => <Width width={530}><Story /></Width>],
+}
+
 export const AuthoredCellFills: Story = {
   args: {
     content: {
@@ -870,6 +1032,33 @@ export const FiveJigsawHighlights: Story = {
     ),
   ],
 }
+
+function CoachWindokuJigsawHighlightsExample() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    let active = true
+    void detectPuzzle(coachWindoku.code).then(result => { if (active) setPuzzle(result) })
+    return () => { active = false }
+  }, [])
+  if (!puzzle?.variant) return <p>Loading the published 9×9 Jigsaw…</p>
+  return <Board
+    content={{
+      givens: puzzle.givens,
+      values: puzzle.givens,
+      variantPuzzle: puzzle.variant.puzzle,
+      givenCellColors: puzzle.givenCellColors,
+      candidates: Array(81).fill(0b111111111),
+    }}
+    appearance={{ authoredArtwork: puzzle.authoredArtwork, showGuides: false, highlightedDigit: 3 }}
+    interaction={{ selected: [40] }}
+  />
+}
+
+export const CoachWindokuJigsawHighlights: Story = {
+  render: () => <CoachWindokuJigsawHighlightsExample />,
+  decorators: [(Story) => <Width width={530}><Story /></Width>],
+}
+
 export const SevenJigsawThermometer: Story = {
   args: {
     content: {
@@ -1116,6 +1305,8 @@ export const FogFragments: Story = {
       fog: {
         entries: fogEntries,
         cells: fogCells,
+        givens: fogPuzzle.givens,
+        size: 9,
         puzzle: projectFogPuzzle(fogPuzzle, fogCells),
       },
       givens: fogPuzzle.givens,

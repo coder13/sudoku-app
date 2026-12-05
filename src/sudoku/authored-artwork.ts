@@ -1,15 +1,17 @@
 import type { ImportedCellColors } from './imported-colors.ts'
-import { sourceHash, withoutCoachProgress } from './puzzle-import/shared.ts'
+import { sourceHash, sourceHashPrefix, withoutCoachProgress } from './puzzle-import/shared.ts'
 
 type Point = readonly [x: number, y: number]
 type ArtworkColor = string | 'board-ink'
 
 export type AuthoredMark = { type: 'outline'; points: readonly Point[]; thickness: number }
   | { type: 'divider'; points: readonly Point[]; thickness: number }
+  | { type: 'line'; points: readonly Point[]; thickness: number; color: ArtworkColor }
   | { type: 'arrow'; points: readonly Point[]; thickness: number; color: ArtworkColor }
   | { type: 'cage-caption-offset'; cell: number; offset: number }
   | { type: 'disc'; center: Point; radius: number; color: string }
-  | { type: 'tile'; center: Point; size: number; rotation: number; color: ArtworkColor; opacity: number }
+  | { type: 'tile'; center: Point; size: number; rotation: number; color: ArtworkColor; opacity: number;
+      borderColor?: ArtworkColor; borderThickness?: number }
   | { type: 'text'; center: Point; text: string; size: number; color: ArtworkColor; opacity: number;
       outlineColor: string; outlineThickness: number; offsetY: number }
 
@@ -38,6 +40,9 @@ function artworkColor(value: unknown): value is ArtworkColor {
 export function validAuthoredArtwork(value: unknown): value is readonly AuthoredMark[] {
   return Array.isArray(value) && value.length > 0 && value.length <= 512 && value.every(mark => {
     if (!record(mark)) return false
+    if (mark.type === 'line') return Object.keys(mark).length === 4 && size(mark.thickness) &&
+      Array.isArray(mark.points) && mark.points.length >= 2 && mark.points.length <= 128 && mark.points.every(artworkPoint) &&
+      artworkColor(mark.color)
     if (mark.type === 'outline' || mark.type === 'divider' || mark.type === 'arrow') {
       const { points } = mark
       return Object.keys(mark).length === (mark.type === 'arrow' ? 4 : 3) && size(mark.thickness) &&
@@ -55,7 +60,11 @@ export function validAuthoredArtwork(value: unknown): value is readonly Authored
       typeof mark.offset === 'number' && Number.isFinite(mark.offset) && mark.offset >= 0 && mark.offset <= 1
     if (mark.type === 'disc') return Object.keys(mark).length === 4 && size(mark.radius) &&
       point(mark.center, false) && typeof mark.color === 'string' && /^#[0-9a-f]{6}$/i.test(mark.color)
-    if (mark.type === 'tile') return Object.keys(mark).length === 6 && artworkPoint(mark.center) &&
+    if (mark.type === 'tile') return Object.keys(mark).length === (mark.borderColor === undefined ? 6 : 8) &&
+      (mark.borderColor === undefined) === (mark.borderThickness === undefined) &&
+      (mark.borderColor === undefined || artworkColor(mark.borderColor) && typeof mark.borderThickness === 'number' &&
+        Number.isFinite(mark.borderThickness) && mark.borderThickness > 0 && mark.borderThickness <= .1) &&
+      artworkPoint(mark.center) &&
       typeof mark.size === 'number' && Number.isFinite(mark.size) && mark.size > 0 && mark.size <= 1 &&
       typeof mark.rotation === 'number' && Number.isFinite(mark.rotation) && Math.abs(mark.rotation) <= 360 &&
       typeof mark.opacity === 'number' && Number.isInteger(mark.opacity) && mark.opacity >= 0 && mark.opacity <= 255 &&
@@ -81,6 +90,8 @@ export function sameAuthoredArtwork(a?: readonly AuthoredMark[], b?: readonly Au
       mark.thickness === other.thickness && JSON.stringify(mark.points) === JSON.stringify(other.points)
     if (mark.type === 'arrow') return other.type === 'arrow' && mark.thickness === other.thickness &&
       mark.color === other.color && JSON.stringify(mark.points) === JSON.stringify(other.points)
+    if (mark.type === 'line') return other.type === 'line' && mark.thickness === other.thickness &&
+      mark.color === other.color && JSON.stringify(mark.points) === JSON.stringify(other.points)
     if (mark.type === 'cage-caption-offset') return other.type === mark.type &&
       mark.cell === other.cell && mark.offset === other.offset
     if (mark.type === 'disc') return other.type === 'disc' && mark.radius === other.radius &&
@@ -92,7 +103,8 @@ export function sameAuthoredArtwork(a?: readonly AuthoredMark[], b?: readonly Au
     if (mark.type !== 'tile' || other.type !== 'tile') return false
     return mark.size === other.size && mark.rotation === other.rotation &&
       mark.opacity === other.opacity && mark.color === other.color && mark.center[0] === other.center[0] &&
-      mark.center[1] === other.center[1]
+      mark.center[1] === other.center[1] && mark.borderColor === other.borderColor &&
+      mark.borderThickness === other.borderThickness
   })
 }
 
@@ -114,10 +126,15 @@ const reviewedShapeArtwork = new Map([
 ])
 const reviewedShapeArtworkConstraintCount = 7
 
-// Windoku V stores its four windows as translucent full-cell rectangles.
-// They communicate the window positions visually; the region rule and
-// jigsaw map remain the only engine constraints.
-const reviewedWindokuWindowArtwork = new Map([
+// 7GQB's exact square-mark layer is retained as artwork. The Coach importer
+// also turns those reviewed marks into the puzzle's knight-pair rule.
+const reviewedSquareMarkerArtwork = new Map([
+  ['1b522faa00bd4721d2454072da44f7dac880b966a4e0584af4d7c221aa7772f1', 'Underpromotion'],
+])
+const reviewedSquareMarkerArtworkConstraintCount = 1
+
+// Some published short-link titles are not stored in the copied puzzle data.
+const reviewedCoachArtworkTitles = new Map([
   ['7050c947c98423d80caa59c3059616d8245ee9f9389aa1ed10e551c8343d7fe2', 'Windoku V'],
 ])
 
@@ -183,6 +200,37 @@ export async function reviewedCoachFillTitle(data: Record<string, unknown>, fill
 
 export async function readReviewedCoachArtwork(code: string, constraints: readonly unknown[], payload: Record<string, unknown>) {
   let hash = await sourceHash(code, payload)
+  if (!hash || !reviewedSquareMarkerArtwork.has(hash)) {
+    const layers = payload.givenConstraints
+    if (Array.isArray(layers) && layers.length > reviewedSquareMarkerArtworkConstraintCount) {
+      const prefixHash = await sourceHashPrefix(code, payload, reviewedSquareMarkerArtworkConstraintCount)
+      if (prefixHash && reviewedSquareMarkerArtwork.has(prefixHash)) hash = prefixHash
+    }
+  }
+  const squareMarkerTitle = hash ? reviewedSquareMarkerArtwork.get(hash) : undefined
+  if (squareMarkerTitle) {
+    const layers = constraints.filter(layer => record(layer) && layer.type === 'cosmeticShape')
+    if (layers.length !== 1 || !record(layers[0]) || Object.keys(layers[0]).some(key =>
+      !['id', 'type', 'segments', 'settings'].includes(key)) || !record(layers[0].settings) ||
+      Object.keys(layers[0].settings).length !== 0 || !Array.isArray(layers[0].segments) ||
+      layers[0].segments.length !== 33) return
+    const artwork: AuthoredMark[] = []
+    const seen = new Set<string>()
+    for (const segment of layers[0].segments) {
+      if (!record(segment) || Object.keys(segment).some(key => key !== 'cells' && key !== 'parameters') ||
+        !Array.isArray(segment.cells) || segment.cells.length !== 1 || !point(segment.cells[0], false) ||
+        !record(segment.parameters) || Object.keys(segment.parameters).length !== 1 ||
+        segment.parameters.shape !== 'rect') return
+      const [x, y] = segment.cells[0]
+      const key = `${x},${y}`
+      if (seen.has(key)) return
+      seen.add(key)
+      artwork.push({ type: 'tile', center: [x, y], size: .6, rotation: 0, color: '#d4e3fa', opacity: 45,
+        borderColor: '#aab3c0', borderThickness: .012 })
+    }
+    if (seen.size !== 33 || !validAuthoredArtwork(artwork)) return
+    return { layers, artwork, title: squareMarkerTitle }
+  }
   // CS1G's three reviewed shape layers are followed by active rules. A new
   // supported companion appended after those rules must not make the known
   // drawing parse as an unsupported constraint.
@@ -298,37 +346,6 @@ export async function readReviewedCoachArtwork(code: string, constraints: readon
     return validAuthoredArtwork(artwork) ? { layers, artwork, title: textReview.title } : undefined
   }
   const reviewedTitle = hash && reviewedShapeArtwork.get(hash)
-  const windokuTitle = hash && reviewedWindokuWindowArtwork.get(hash)
-  if (windokuTitle) {
-    const layers = constraints.filter(layer => record(layer) && layer.type === 'cosmeticShape')
-    if (layers.length !== 1 || !record(layers[0])) return
-    const layer = layers[0]
-    const settings = layer.settings
-    if (Object.keys(layer).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
-      !record(settings) || settings.opacity !== 30 || settings.colour !== '#000000' ||
-      settings.shapeSize !== 100 || settings.borderThickness !== 0 ||
-      Object.keys(settings).some(key => !['opacity', 'colour', 'shapeSize', 'borderThickness'].includes(key)) ||
-      !Array.isArray(layer.segments) || layer.segments.length !== 36) return
-    const expected = new Set<number>()
-    for (const row of [1, 2, 3, 5, 6, 7]) for (const column of [1, 2, 3, 5, 6, 7]) {
-      expected.add(row * 9 + column)
-    }
-    const artwork: AuthoredMark[] = []
-    const actual = new Set<number>()
-    for (const segment of layer.segments) {
-      if (!record(segment) || Object.keys(segment).some(key => !['cells', 'parameters'].includes(key)) ||
-        !Array.isArray(segment.cells) || segment.cells.length !== 1 || !point(segment.cells[0], false) ||
-        !record(segment.parameters) || segment.parameters.shape !== 'rect' ||
-        Object.keys(segment.parameters).some(key => key !== 'shape')) return
-      const [x, y] = segment.cells[0]
-      const cell = (y - .5) * 9 + x - .5
-      if (!expected.has(cell) || actual.has(cell)) return
-      actual.add(cell)
-      artwork.push({ type: 'tile', center: [x, y], size: 1, rotation: 0, color: '#000000', opacity: 30 })
-    }
-    if (actual.size !== expected.size || !validAuthoredArtwork(artwork)) return
-    return { layers, artwork, title: windokuTitle }
-  }
   if (reviewedTitle) {
     const layers = constraints.filter(layer => record(layer) && layer.type === 'cosmeticShape')
     const expected = [
@@ -358,6 +375,11 @@ export async function readReviewedCoachArtwork(code: string, constraints: readon
     if (!validAuthoredArtwork(artwork)) return
     return { layers, artwork, title: reviewedTitle }
   }
+  const rectangularArtwork = readCoachCosmeticShapeArtwork(constraints)
+  if (rectangularArtwork) {
+    const title = hash && reviewedCoachArtworkTitles.get(hash)
+    return { ...rectangularArtwork, ...(title && { title }) }
+  }
   const drawn = constraints.filter(layer => record(layer) && (layer.type === 'cosmeticLine' || layer.type === 'cosmeticShape'))
   if (drawn.length !== 1 || !record(drawn[0])) return
   if (!hash) return
@@ -377,6 +399,65 @@ export async function readReviewedCoachArtwork(code: string, constraints: readon
     }
   })
   return validAuthoredArtwork(artwork) ? { layer, artwork, title: review.title, partialRegions: review.partialRegions } : undefined
+}
+
+/** Import explicitly styled rectangular Coach shapes as visual tile artwork. */
+export function readCoachCosmeticShapeArtwork(constraints: readonly unknown[]) {
+  const artwork: AuthoredMark[] = []
+  const layers: Record<string, unknown>[] = []
+  for (const candidate of constraints) {
+    if (!record(candidate) || candidate.type !== 'cosmeticShape' || !Array.isArray(candidate.segments) ||
+      !candidate.segments.length || !candidate.segments.every(segment => record(segment) &&
+        record(segment.parameters) && segment.parameters.shape === 'rect')) continue
+
+    const layer = candidate
+    const settings = layer.settings
+    const visualSettings = new Set(['opacity', 'colour', 'shapeSize', 'shapeRotation', 'borderColour', 'borderThickness'])
+    if (!record(settings) || !Object.keys(settings).some(key => visualSettings.has(key)) ||
+      Object.keys(layer).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
+      Object.keys(settings).some(key => ![
+        ...visualSettings, 'gridSnapToCentres',
+      ].includes(key)) ||
+      settings.gridSnapToCentres !== undefined && settings.gridSnapToCentres !== true ||
+      settings.gridSnapToCorners === true || settings.gridSnapToEdges === true) return
+
+    const color = settings.colour ?? '#000000'
+    const opacity = settings.opacity ?? 255
+    const size = typeof settings.shapeSize === 'number' ? settings.shapeSize / 100 : 1
+    const rotation = settings.shapeRotation ?? 0
+    const borderThickness = settings.borderThickness
+    const borderColor = settings.borderColour
+    if (!artworkColor(color) || color === 'board-ink' ||
+      typeof opacity !== 'number' || !Number.isInteger(opacity) || opacity < 0 || opacity > 255 ||
+      typeof size !== 'number' || !Number.isFinite(size) || size <= 0 || size > 1 ||
+      typeof rotation !== 'number' || !Number.isFinite(rotation) || Math.abs(rotation) > 360 ||
+      borderThickness !== undefined && (typeof borderThickness !== 'number' || !Number.isFinite(borderThickness) || borderThickness < 0 || borderThickness > 10) ||
+      borderThickness !== undefined && borderThickness > 0 && !artworkColor(borderColor) ||
+      borderThickness !== undefined && borderThickness > 0 && borderColor === 'board-ink' ||
+      (borderThickness === undefined || borderThickness === 0) && borderColor !== undefined) return
+
+    // Low-opacity, full-cell rectangles are background shading. Rotated or
+    // smaller rectangles can encode authored rules (for example, an Inside
+    // Grid), so leave those layers for their rule decoder.
+    if (size !== 1 || rotation !== 0 || opacity > 100 || borderThickness !== undefined && borderThickness !== 0) continue
+
+    const layerArtwork: AuthoredMark[] = []
+    if (!Array.isArray(layer.segments)) return
+    for (const segment of layer.segments) {
+      if (!record(segment) || Object.keys(segment).some(key => key !== 'cells' && key !== 'parameters') ||
+        !Array.isArray(segment.cells) || segment.cells.length !== 1 || !point(segment.cells[0], false) ||
+        !record(segment.parameters) || Object.keys(segment.parameters).some(key => key !== 'shape') ||
+        segment.parameters.shape !== 'rect') return
+      layerArtwork.push({ type: 'tile', center: segment.cells[0] as Point, size, rotation, color, opacity,
+        ...(typeof borderColor === 'string' && typeof borderThickness === 'number' && borderThickness > 0 && {
+          borderColor, borderThickness: borderThickness / 100,
+        }) })
+    }
+    if (!validAuthoredArtwork(layerArtwork)) return
+    artwork.push(...layerArtwork)
+    layers.push(layer)
+  }
+  return layers.length && validAuthoredArtwork(artwork) ? { layers, artwork } : undefined
 }
 
 /** Import a strictly cosmetic, grid-corner-snapped Coach line as board artwork. */

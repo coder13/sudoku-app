@@ -136,7 +136,7 @@ export function usePuzzleTechniqueReport(game: Game, enabled: boolean, solved = 
     ? hintEliminations(values, completeCandidateMasks(game), game.position.eliminations, grid?.size) : undefined,
     [enabled, values, grid?.size, game.position.center, game.position.corner, game.position.eliminations])
   const position = useMemo(() => enabled && game.variant ? variantPosition(game.variant, game.position) : undefined,
-    [enabled, game.variant, game.position.entries, game.position.eliminations, game.position.shades])
+    [enabled, game.variant, game.position.entries, game.position.eliminations, game.position.shades, game.position.doublerMarks])
   const positionProblem = useMemo(() => position && variantHintProblem(game, values, eliminations),
     [position, values, eliminations])
   const [metadata, setMetadata] = useState<{ variant: boolean; catalog?: TechniqueCatalog; error?: string }>()
@@ -157,7 +157,7 @@ export function usePuzzleTechniqueReport(game: Game, enabled: boolean, solved = 
   const techniques = sized ? SIZED_RULE_TECHNIQUES : algebraic ? algebraicTechniques : MINI_TECHNIQUES
   const definition = useMemo(() => enabled && grid ? JSON.stringify([grid, sized, algebraic]) : undefined, [enabled, grid, sized, algebraic])
   const key = useMemo(() => definition ? `sized:${definition}:${values}:${eliminations?.join(',') ?? ''}`
-    : techniqueScanKey(values, eliminations, position?.puzzle, undefined, techniqueOrder, position?.shades),
+    : techniqueScanKey(values, eliminations, position?.puzzle, undefined, techniqueOrder, position?.shades, position?.doublerMarks),
     [definition, values, eliminations, position, techniqueOrder])
   useEffect(() => {
     if (!enabled || solved || positionProblem) return
@@ -225,7 +225,7 @@ function StandardAnalysis({ game, active: activeOverride, onSelectTechnique, sna
       if (latestValues !== values) return latest
       const masks = hintEliminations(latestValues, completeCandidateMasks(latest), latest.position.eliminations)
       const latestPosition = latest.variant && variantPosition(latest.variant, latest.position)
-      if (techniqueScanKey(latestValues, masks, latestPosition?.puzzle, undefined, techniqueOrder, latestPosition?.shades) !== snapshotKey) return latest
+      if (techniqueScanKey(latestValues, masks, latestPosition?.puzzle, undefined, techniqueOrder, latestPosition?.shades, latestPosition?.doublerMarks) !== snapshotKey) return latest
       const attempt = latest.ratingAttempt
       const ratingAttempt = attempt && addAnalysisAssistance(attempt)
       return latest.analysisUsed && ratingAttempt === attempt ? latest

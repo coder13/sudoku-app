@@ -14,7 +14,8 @@ const format = 'Puzzle link'
 export type NativeImport = ImportResult & { format: typeof format }
 
 export async function importSharedPuzzle(id: string, signal?: AbortSignal): Promise<NativeImport> {
-  const { givens, variant, collection, title, grid, algebraic, sizedRules, sizedAuthor, deconstruction, whispersGuide, givenCellColors, authoredArtwork, progress } = await downloadSharedPuzzle(id, signal)
+  const { givens, variant, collection, title, grid, algebraic, sizedRules, sizedAuthor, sizedFog, deconstruction, whispersGuide,
+    givenCellColors, authoredArtwork, twoWrongGivens, progress } = await downloadSharedPuzzle(id, signal)
   if (deconstruction) return { givens, title, deconstruction, ...(progress && { progress: { ...progress,
     boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
     emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
@@ -23,8 +24,9 @@ export async function importSharedPuzzle(id: string, signal?: AbortSignal): Prom
   const sizing = algebraic && 'sudokuPad' in algebraic ? decodeSizedSudokuPad(algebraic.sudokuPad) : undefined
   if (sizing && sizing.givens !== givens) throw new Error('The SudokuPad definition does not match the shared givens.')
   const cages = sizing ? { rules: sizing.rules, source: sizing.source } : algebraic && 'rules' in algebraic ? algebraic : undefined
-  return { givens, variant, collection, title, grid, sizedRules, sizedAuthor, ...(cages && { algebraic: cages }),
+  return { givens, variant, collection, title, grid, sizedRules, sizedAuthor, ...(sizedFog && { sizedFog }), ...(cages && { algebraic: cages }),
     ...(whispersGuide && { whispersGuide }), ...(givenCellColors && { givenCellColors }), ...(authoredArtwork && { authoredArtwork }),
+    ...(twoWrongGivens && { twoWrongGivens }),
     ...(progress && { progress: { ...progress, boxOrigins: progress.boxOrigins ? [...progress.boxOrigins] : undefined,
       emptyCells: progress.emptyCells ? [...progress.emptyCells] : undefined,
       center: Array(givens.length).fill(0), corner: Array(givens.length).fill(0) } }),
@@ -55,11 +57,14 @@ export function readNativeLink(url: URL, ownOrigin: string | undefined): NativeI
   }
   if (url.hash.startsWith('#variant=')) {
     const shared = parseJSON(new URLSearchParams(url.hash.slice(1)).get('variant') ?? '', format)
-    if (!record(shared) || Object.keys(shared).some(key => !['id', 'puzzle', 'fog'].includes(key)) ||
-      !isPuzzleVariantId(shared.id) || shared.id === 'classic' || !isPlayablePuzzle(shared.id, shared.puzzle, shared.fog)) {
+    if (!record(shared) || Object.keys(shared).some(key => !['id', 'puzzle', 'fog', 'author'].includes(key)) ||
+      !isPuzzleVariantId(shared.id) || shared.id === 'classic' ||
+      shared.author !== undefined && (typeof shared.author !== 'string' || !shared.author.length || shared.author.length > 72) ||
+      !isPlayablePuzzle(shared.id, shared.puzzle, shared.fog)) {
       throw new Error('This link is missing a valid Sudoku variant.')
     }
-    const variant: NonNullable<ImportResult['variant']> = { id: shared.id, puzzle: shared.puzzle, ...(isFogDefinition(shared.fog) && { fog: shared.fog }) }
+    const variant: NonNullable<ImportResult['variant']> = { id: shared.id, puzzle: shared.puzzle,
+      ...(isFogDefinition(shared.fog) && { fog: shared.fog }), ...(typeof shared.author === 'string' && { author: shared.author }) }
     return { givens: variant.puzzle.givens, format, variant }
   }
   if (url.hash.startsWith('#puzzle=')) return { givens: parsePuzzle(url.href), format }

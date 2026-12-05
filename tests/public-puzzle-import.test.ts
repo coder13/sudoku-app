@@ -5,27 +5,161 @@ import worker from '../cloudflare/pages/_worker.js'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { coachCode } from './helpers/coach-code.ts'
+import { assertVariantCompletion } from './helpers/variant-truth.ts'
 
 const request = (path: string, options?: RequestInit) =>
   worker.fetch(new Request(`https://sudoku.example/api/v1/import/${path}`, options), {}, {})
 
-test('the worker extracts published codes only from fixed provider URLs', async (context) => {
+test('the worker resolves published codes and metadata only from fixed provider URLs', async (context) => {
+  const code = 'SCv4_y0a27b877Y778877Y778877Y778044Y33X44Y33X44Y330_R11I11I3R11I27I18I10R11I51I52R11I68I69R11I70I71R11I7I17R12I4I13I22I31I40I49I58I67I76R14I15I14P1R14I33I42P1R14I34I43P1R15I1I0P2R15I29I38P2R15I2I1P2R15I37I28P2R6I38I37P10R6I43I42P10R6I64I73P5R6I66I67P10R6I74I65P5R6I78I79P10R6I7I6P10_yyyyy0Ac80d0_0Ac80d0_0Ac80d0___y'
+  const publication = {
+    sudoku_id: '5NW', sudoku: code, name: 'Romeo and Juliet', author: 'Jan Feldmann',
+    description: '', blocked: false, custom_constraints: false,
+  }
   const responses = [
-    new Response('<script>var code = "SCv7_32_102aa"</script><meta content="SCv7_32_102aa">'),
+    new Response('<script>let mainInitData = []</script>'),
+    Response.json(publication),
     new Response(' sclN4TEST+K= '),
   ]
   const fetcher = context.mock.method(globalThis, 'fetch', async () => responses.shift()!)
-  assert.deepEqual(await (await request('sudoku-coach/Ab12')).json(), { code: 'SCv7_32_102aa' })
+  assert.deepEqual(await (await request('sudoku-coach/5NW')).json(), {
+    code, coach: { title: 'Romeo and Juliet', hasAuthorInstructions: false },
+  })
   assert.deepEqual(await (await request('sudokupad/abcde12345')).json(), { code: 'sclN4TEST+K=' })
   assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [
-    'https://sudoku.coach/en/s/Ab12', 'https://sudokupad.app/api/puzzle/abcde12345',
+    'https://sudoku.coach/en/s/5NW', 'https://sudoku.coach/beapi/get-sudoku/5NW',
+    'https://sudokupad.app/api/puzzle/abcde12345',
   ])
   assert.equal(fetcher.mock.calls[0].arguments[1]?.redirect, 'manual')
+  assert.equal(fetcher.mock.calls[1].arguments[1]?.redirect, 'manual')
   assert.equal((await request('other/Ab12')).status, 404)
   assert.equal((await request('sudoku-coach/Ab12/extra')).status, 404)
   assert.equal((await request('sudokupad/Ab%2f12')).status, 404)
   assert.equal((await request('sudokupad/Ab12', { method: 'POST' })).status, 405)
-  assert.equal(fetcher.mock.callCount(), 2)
+  assert.equal(fetcher.mock.callCount(), 3)
+})
+
+test('F-Puzzles short IDs resolve only through a validated TinyURL redirect', async ({ mock }) => {
+  const code = 'N4IgzglgXgpi+Bc/BO='
+  const fetcher = mock.method(globalThis, 'fetch', async () =>
+    new Response(null, { status: 302, headers: {
+      Location: `https://www.f-puzzles.com/?load=${code}`,
+    } }))
+  const response = await request('f-puzzles/yxfutgzs')
+  assert.deepEqual(await response.json(), { code })
+  assert.equal(fetcher.mock.calls[0].arguments[0], 'https://tinyurl.com/yxfutgzs')
+  assert.equal(fetcher.mock.calls[0].arguments[1]?.redirect, 'manual')
+  assert.equal((await request('f-puzzles/bad/id')).status, 404)
+  assert.equal((await request('f-puzzles/yxfutgzs', { method: 'POST' })).status, 405)
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  fetcher.mock.mockImplementation(async () =>
+    new Response(null, { status: 302, headers: { Location: 'https://attacker.example/?load=ABC' } }))
+  assert.equal((await request('f-puzzles/yxfutgzs')).status, 502)
+  fetcher.mock.mockImplementation(async () =>
+    new Response(null, { status: 302, headers: { Location: 'https://www.f-puzzles.com/?load=%3Cscript%3E' } }))
+  assert.equal((await request('f-puzzles/yxfutgzs')).status, 422)
+})
+
+test('F-Puzzles short IDs resolve TinyURL deprecated previews only to F-Puzzles exports', async ({ mock }) => {
+  const code = 'N4IgzglgXgpi+Bc/BO='
+  const shortUrl = 'https://tinyurl.com/yvquyxq9'
+  const previewUrl = 'https://tinyurl.com/preview/deprecated/yvquyxq9'
+  const destination = `https://www.f-puzzles.com/?load=${code}`
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url === shortUrl) return new Response(null, { status: 302, headers: {
+      Location: previewUrl, 'x-tinyurl-redirect-type': 'preview',
+    } })
+    if (url === previewUrl) return new Response(
+      `<noscript><meta http-equiv="refresh" content="0;url=${destination}"></noscript>`,
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const response = await request('f-puzzles/yvquyxq9')
+  assert.deepEqual(await response.json(), { code })
+  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [shortUrl, previewUrl])
+  assert.ok(fetcher.mock.calls.every(call => call.arguments[1]?.redirect === 'manual'))
+
+  fetcher.mock.mockImplementation(async (url: string) => {
+    if (url === shortUrl) return new Response(null, { status: 302, headers: {
+      Location: previewUrl, 'x-tinyurl-redirect-type': 'preview',
+    } })
+    return new Response(
+      '<noscript><meta http-equiv="refresh" content="0;url=https://attacker.example/?load=ABC"></noscript>',
+      { headers: { 'Content-Type': 'text/html' } })
+  })
+  assert.equal((await request('f-puzzles/yvquyxq9')).status, 502)
+})
+
+test('the published F-Puzzles ?id link imports its source export', async ({ mock }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-two-digit-arrows.json', import.meta.url), 'utf8'))
+  const shortIdEndpoint = 'https://tinyurl.com/yxfutgzs'
+  const codeUrl = `https://www.f-puzzles.com/?load=${fixture.code}`
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
+    if (path === '/api/v1/import/f-puzzles/yxfutgzs') {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    if (path === shortIdEndpoint) {
+      return new Response(null, { status: 302, headers: { Location: codeUrl } })
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const imported = await detectPuzzle(fixture.fPuzzlesSource)
+  assert.equal(imported.format, 'f-puzzles')
+  assert.equal(imported.givens.length, 81)
+  assert.equal(imported.givens, '0'.repeat(62) + '3' + '0'.repeat(18))
+  assert.equal(imported.variant?.puzzle.rules.length, 11)
+  const requestedUrls = fetcher.mock.calls.map(call => call.arguments[0])
+  assert.equal(requestedUrls.length, 2)
+  assert.ok(requestedUrls.includes('/api/v1/import/f-puzzles/yxfutgzs'))
+  assert.ok(requestedUrls.includes(shortIdEndpoint))
+})
+
+test('the published 6 × 6 F-Puzzles X-Sums link imports its source export', async ({ mock }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-six-by-six-xsums.json', import.meta.url), 'utf8'))
+  const shortIdEndpoint = 'https://tinyurl.com/yftuc9m7'
+  const codeUrl = `https://www.f-puzzles.com/?load=${fixture.code}`
+  const fetcher = mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
+    if (path === '/api/v1/import/f-puzzles/yftuc9m7') {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    if (path === shortIdEndpoint) {
+      return new Response(null, { status: 302, headers: { Location: codeUrl } })
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const imported = await detectPuzzle(fixture.fPuzzlesSource)
+  assert.equal(imported.format, 'f-puzzles')
+  assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.equal(imported.sizedRules?.length, 6)
+  assert.equal(imported.title, fixture.title)
+  assert.deepEqual(fetcher.mock.calls.map(call => call.arguments[0]), [
+    shortIdEndpoint, '/api/v1/import/f-puzzles/yftuc9m7',
+  ])
+})
+
+test('the published SudokuPad 9 × 9 X-Sums link imports its F-Puzzles export', async ({ mock }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/f-puzzles-nine-by-nine-xsums.json', import.meta.url), 'utf8'))
+  const endpoint = 'https://sudokupad.app/api/puzzle/84msmls60h'
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
+    requests.push(path)
+    if (path === endpoint) return new Response(fixture.sudokuPadCode)
+    if (path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const linked = await detectPuzzle(fixture.sudokuPadSource)
+  assert.equal(linked.format, 'SudokuPad')
+  assert.equal(linked.title, fixture.title)
+  assert.equal(linked.authoredSolution, fixture.puzzle.solution.join(''))
+  assert.equal(linked.variant?.puzzle.rules.length, 12)
+  assert.deepEqual(requests, ['/api/v1/import/sudokupad/84msmls60h', endpoint])
 })
 
 test('published SudokuPad paths keep the author namespace and decode a percent-encoded export once', async ({ mock }) => {
@@ -46,6 +180,42 @@ test('SudokuPad endless IDs resolve through its CORS-enabled legacy export endpo
   const response = await request('sudokupad/endless/p8eox828os')
   assert.deepEqual(await response.json(), { code: 'sclN4Export+' })
   assert.equal(fetcher.mock.calls[0].arguments[0], 'https://sudokupad.svencodes.com/ctclegacy/p8eox828os')
+})
+
+test('published 6×6 SudokuPad Blizzard preserves its Killer cages, palindrome lines, and solution', async ({ mock }) => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-blizzard.scl', import.meta.url), 'utf8').trim()
+  const endpoint = 'https://sudokupad.app/api/puzzle/b1ow3wrqvu'
+  mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === endpoint) return Promise.resolve(new Response(code))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const direct = await detectPuzzle(code)
+  const linked = await detectPuzzle('https://sudokupad.app/b1ow3wrqvu')
+  const expectedRules = [
+    { type: 'killer-cages', cages: [
+      { cells: [0, 6], sum: 6 }, { cells: [5, 11, 17], sum: 10 },
+      { cells: [30, 31, 32], sum: 8 }, { cells: [29, 35], sum: 9 },
+    ] },
+    { type: 'palindrome', cells: [32, 25, 18, 13, 8, 9, 15] },
+    { type: 'palindrome', cells: [14, 21, 16, 10, 3, 2, 1] },
+    { type: 'palindrome', cells: [20, 27, 22, 17] },
+    { type: 'palindrome', cells: [33, 28, 23] },
+    { type: 'palindrome', cells: [7, 12] },
+  ]
+  for (const imported of [direct, linked]) {
+    assert.equal(imported.format, 'SudokuPad')
+    assert.equal(imported.title, 'Blizzard')
+    assert.equal(imported.givens, '0'.repeat(36))
+    assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.equal(imported.authoredSolution, '546321123564264135315642652413431256')
+    assert.equal(imported.authoredSolutionOnly, true)
+  }
+  assert.deepEqual(linked, direct)
 })
 
 test('the Pages worker does not follow a redirect from a published provider', async ({ mock }) => {
@@ -100,23 +270,84 @@ test('Coach collection imports resolve only listed IDs under the complete collec
 test('plain published Coach grids are read only from the matching publication and still check instructions', async ({ mock }) => {
   const source = JSON.parse(readFileSync(new URL('./fixtures/coach-plain-grid.json', import.meta.url), 'utf8'))
   const url = 'https://sudoku.coach/en/s/' + source.sudoku_id
+  const apiUrl = 'https://sudoku.coach/beapi/get-sudoku/' + source.sudoku_id
   const page = (specificSudoku: object) => '<script>let mainInitData = ' + JSON.stringify({ specificSudoku }) + '</script>'
   let html = page(source)
-  mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => path === url
-    ? Promise.resolve(new Response(html))
-    : worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {}))
+  mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === url) return Promise.resolve(new Response(html))
+    if (path === apiUrl) return Promise.resolve(Response.json({}))
+    return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+  })
   assert.deepEqual(await detectPuzzle(url), { givens: source.sudoku, format: 'Sudoku Coach', title: source.name })
   for (const change of [
     { sudoku_id: 'Different' }, { blocked: true }, { description: null }, { sudoku: undefined },
     { sudoku: [source.sudoku] }, { sudoku: source.sudoku.slice(1) },
   ]) {
     html = page({ ...source, ...change }) + `<div>${source.sudoku}</div>`
-    await assert.rejects(detectPuzzle(url), /supported puzzle export/)
+    await assert.rejects(detectPuzzle(url), /use Copy → Puzzle/)
   }
   for (const change of [{ description: 'Both main diagonals are extra houses.' }, { custom_constraints: true }]) {
     html = page({ ...source, ...change })
     await assert.rejects(detectPuzzle(url), /author instructions/)
   }
+})
+
+test('Ghje imports its overlapping 3×3 houses from the published Coach link and raw code', async ({ mock }) => {
+  const source = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-enigma-Ghje.json', import.meta.url), 'utf8')) as {
+    sudoku_id: string; sudoku: string; name: string; description: string; solution: string
+  }
+  const url = `https://sudoku.coach/en/s/${source.sudoku_id}`
+  const endpoint = `https://sudoku.coach/beapi/get-sudoku/${source.sudoku_id}`
+  let description = source.description
+  const publication = () => ({
+    sudoku_id: source.sudoku_id, sudoku: source.sudoku, name: source.name,
+    blocked: false, custom_constraints: false, description,
+  })
+  const page = () => '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: publication() }) + '</script>'
+  const fetcher = mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === url) return Promise.resolve(new Response(page()))
+    if (path === endpoint) return Promise.resolve(Response.json(publication()))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const metadata = await (await request('sudoku-coach/Ghje')).json()
+  assert.deepEqual(metadata, { code: source.sudoku, coach: {
+    hasAuthorInstructions: true, authoredRule: 'boxless-extra-houses', title: source.name,
+  } })
+  const linked = await detectPuzzle(url)
+  const raw = await detectPuzzle(source.sudoku)
+  assert.equal(linked.format, 'Sudoku Coach')
+  assert.equal(linked.title, source.name)
+  assert.deepEqual(linked.variant?.puzzle, raw.variant?.puzzle)
+  const puzzle = linked.variant?.puzzle
+  assert.ok(puzzle)
+  assert.deepEqual(puzzle.regions, { type: 'partial', regions: [] })
+  const houses = puzzle.rules?.filter(rule => rule.type === 'extra-house') ?? []
+  assert.equal(houses.length, 17)
+  assert.ok(houses.every(rule => rule.type === 'extra-house' && rule.cells.length === 9 &&
+    new Set(rule.cells).size === 9))
+  assertVariantCompletion(puzzle, source.solution)
+
+  description += '\nEvery row follows another hidden rule.'
+  const changedMetadata = await (await request('sudoku-coach/Ghje')).json()
+  assert.deepEqual(changedMetadata.coach, { hasAuthorInstructions: true, title: source.name })
+  await assert.rejects(detectPuzzle(url), /author instructions/)
+
+  const malformed = structuredClone(await decodeSudokuCoachPayload(source.sudoku)) as {
+    gridSize: number; regions: unknown[]; givenDigits: string
+    givenConstraints: { type: string; settings: Record<string, unknown>; segments: { cells: number[]; parameters: Record<string, unknown> }[] }[]
+  }
+  malformed.givenConstraints.pop()
+  const invalidCode = coachCode(malformed)
+  fetcher.mock.mockImplementation(async (path: string) => path === '/api/v1/import/sudoku-coach/Ghje'
+    ? Response.json({ code: invalidCode, coach: {
+      hasAuthorInstructions: true, authoredRule: 'boxless-extra-houses', title: source.name,
+    } })
+    : new Response('Not found.', { status: 404 }))
+  await assert.rejects(detectPuzzle(url), /does not match its published extra houses/)
 })
 
 test('#381 imports the published 6×6 Coach Nonogram from code and short link', async ({ mock }) => {
@@ -205,6 +436,87 @@ test('GEnq imports its encoded 6×6 rules when the exact note only sets a solve-
   await assert.rejects(detectPuzzle(url), /author instructions/)
 })
 
+test('9ZMr imports the published Modular Curtain and its exact Difference markers', async ({ mock }) => {
+  const { examples } = JSON.parse(readFileSync(new URL('./fixtures/modular-coach.json', import.meta.url), 'utf8')) as {
+    examples: { url: string; title: string; description: string; code: string; solution: string }[]
+  }
+  const source = examples.find(example => example.url.endsWith('/9ZMr'))
+  assert.ok(source)
+  const page = '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: {
+    sudoku_id: '9ZMr', sudoku: source.code, name: source.title, blocked: false,
+    custom_constraints: false, description: source.description,
+  } }) + '</script>'
+  const fetcher = mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === source.url) return Promise.resolve(new Response(page))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const linked = await detectPuzzle(source.url)
+  const copiedCode = await detectPuzzle(source.code)
+  assert.equal(linked.format, 'Sudoku Coach')
+  assert.equal(linked.title, source.title)
+  assert.deepEqual(linked.variant?.puzzle, copiedCode.variant?.puzzle)
+  assert.ok(linked.variant?.puzzle)
+  const puzzle = linked.variant.puzzle
+  const differenceMarks = (puzzle.rules ?? []).flatMap(rule =>
+    rule.type === 'labeled-dots' && rule.relation === 'difference' ? rule.marks : [])
+  assert.equal(differenceMarks.length, 36)
+  assert.ok(differenceMarks.every(mark => mark.value === 3))
+  assert.ok(puzzle.rules?.some(rule => rule.type === 'modular'))
+  assertVariantCompletion(puzzle, source.solution)
+  const requested = fetcher.mock.calls.map(call => call.arguments[0])
+  assert.equal(requested.length, 2)
+  assert.ok(requested.includes('/api/v1/import/sudoku-coach/9ZMr'))
+  assert.ok(requested.includes(source.url))
+})
+
+test('GYTv imports the published Modular Colouring source with every encoded rule', async ({ mock }) => {
+  const { examples } = JSON.parse(readFileSync(new URL('./fixtures/modular-coach.json', import.meta.url), 'utf8')) as {
+    examples: { url: string; title: string; description: string; code: string; solution: string }[]
+  }
+  const source = examples.find(example => example.url.endsWith('/GYTv'))
+  assert.ok(source)
+  const page = '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: {
+    sudoku_id: 'GYTv', sudoku: source.code, name: source.title, blocked: false,
+    custom_constraints: false, description: source.description,
+  } }) + '</script>'
+  const fetcher = mock.method(globalThis, 'fetch', (path: string, options?: RequestInit) => {
+    if (path === source.url) return Promise.resolve(new Response(page))
+    if (typeof path === 'string' && path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return Promise.resolve(new Response('Not found.', { status: 404 }))
+  })
+
+  const linked = await detectPuzzle(source.url)
+  const copiedCode = await detectPuzzle(source.code)
+  assert.equal(linked.format, 'Sudoku Coach')
+  assert.equal(linked.title, source.title)
+  assert.deepEqual(linked.variant?.puzzle, copiedCode.variant?.puzzle)
+  assert.ok(linked.variant?.puzzle)
+  const puzzle = linked.variant.puzzle
+  const inventory = (puzzle.rules ?? []).reduce<Record<string, number>>((counts, rule) => {
+    counts[rule.type] = (counts[rule.type] ?? 0) + 1
+    return counts
+  }, {})
+  assert.deepEqual(inventory, {
+    modular: 6, 'consecutive-run': 8, 'labeled-dots': 1, 'adjacent-total': 1,
+  })
+  const differenceMarks = (puzzle.rules ?? []).flatMap(rule =>
+    rule.type === 'labeled-dots' && rule.relation === 'difference' ? rule.marks : [])
+  assert.equal(differenceMarks.length, 7)
+  assert.ok(differenceMarks.every(mark => mark.value === 3))
+  assert.deepEqual((puzzle.rules ?? []).flatMap(rule => rule.type === 'adjacent-total' ? [rule.sum] : []), [11])
+  assertVariantCompletion(puzzle, source.solution)
+  const requested = fetcher.mock.calls.map(call => call.arguments[0])
+  assert.equal(requested.length, 2)
+  assert.ok(requested.includes('/api/v1/import/sudoku-coach/GYTv'))
+  assert.ok(requested.includes(source.url))
+})
+
 test('#382 imports the published 7×7 Coach Skyscrapers clues from code and short link', async ({ mock }) => {
   const source = JSON.parse(readFileSync(new URL('./fixtures/skyscrapers-coach-9W3o.json', import.meta.url), 'utf8')) as {
     metadata: { sudoku_id: string; sudoku: string; name: string; description: string; solution: string }
@@ -276,6 +588,7 @@ test('the worker bounds stream reads and rejects ambiguous or unavailable source
   const responses = [
     large,
     new Response('SCv7_32_102aa SCv7_32_102ab'),
+    Response.json({}),
     new Response(null, { status: 404 }),
   ]
   context.mock.method(globalThis, 'fetch', async () => responses.shift()!)
@@ -292,6 +605,8 @@ test('Coach publication metadata belongs to the requested puzzle and preserves a
     description: '', blocked: false, custom_constraints: false,
   }
   const page = (specificSudoku: object) => '<script>let mainInitData = ' + JSON.stringify({ specificSudoku }) + '</script>'
+  const pageUrl = 'https://sudoku.coach/en/s/Ab12'
+  const apiUrl = 'https://sudoku.coach/beapi/get-sudoku/Ab12'
   const pages = [
     page(publication),
     page({ ...publication, description: 'Digits in colored cells have different values.' }),
@@ -301,14 +616,18 @@ test('Coach publication metadata belongs to the requested puzzle and preserves a
     page({ ...publication, description: null }),
     page(publication) + page(publication),
   ]
-  mock.method(globalThis, 'fetch', async () => new Response(pages.shift()!))
+  mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url === pageUrl) return new Response(pages.shift()!)
+    if (url === apiUrl) return Response.json({})
+    assert.fail(`Unexpected fetch ${url}`)
+  })
   assert.deepEqual(await (await request('sudoku-coach/Ab12')).json(),
     { code, coach: { title: 'Puzzle title', hasAuthorInstructions: false } })
   for (let i = 0; i < 2; i++) {
     assert.deepEqual(await (await request('sudoku-coach/Ab12')).json(),
       { code, coach: { title: 'Puzzle title', hasAuthorInstructions: true } })
   }
-  while (pages.length) assert.deepEqual(await (await request('sudoku-coach/Ab12')).json(), { code })
+  while (pages.length) assert.equal((await request('sudoku-coach/Ab12')).status, 422)
 })
 
 test('Coach wrapped-region metadata is tied to the exact Mini Jigsaw source and wording', async ({ mock }) => {

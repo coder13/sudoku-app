@@ -1,0 +1,29 @@
+{
+  "source": "https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=0006SB",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=yftuc9m7",
+  "title": "F - X-Sums sudoku",
+  "author": "Qodec",
+  "code": "N4IgzglgXgpiBcA2ANCALhNAbO8QDEACAWkIA1iBlAVwFsxCxqATAewGtqRUBDatABasATghABFVsxgBjbiGHUcYGGjGkAciNo8sjFh2qFFywjwAO5rAE8AdAB0AdqQo168QjKzUYDVv0hpQkEYQgBzYQhmM2FQ1zowW0IAFQEYa2MYc1iVRzRgtP1aQlYAMwLQ0ohhMHyyQmYIMMwGCEcK41YAdxLhT1ZvWnautNjyQggGEMIqmvzHOgAjGD7dVkcwgp584W7e/sHHB0d5CKiEAG0L4ABfZFv7u4fnm4BdZGunr8ef2/fP37fF7/F6AwEgoGQx4QsGgv7vdAwAAeang1xAMhgWCwYEuIAASgB2ADCAFYQAiAG66HxiRDyUrrNDEsQAYgADJyufJILAEOzbKSnhisTi8UTiQBmCmoaneXAgACM7IZTJZeA5XM5POguAFQvuIuxuLRBIATMSVVSaQrFeTUIy8uqQJqtTq+fB9cLMcbxYriYSZSA5bS8IqACyqp1srXa1C8vWC72ik0XAmkgNBkO2qPMmOx92Jg2gH1i0348OWrM2sQADlzztd3Pjuv5SdeNyAA===",
+  "puzzle": {
+    "size": 6,
+    "title": "F - X-Sums sudoku",
+    "author": "Qodec",
+    "ruleset": "- Normal sudoku rules apply.\n- X-Sums: clues outside the grid are X-Sums. They represent the sum of the first X digits in the row or column where X is the first number along that row or column.\n",
+    "grid": [
+      [{}, {}, {}, {}, {}, {}],
+      [{}, {}, {}, {}, {}, {}],
+      [{}, {}, {}, {}, {}, {}],
+      [{}, {}, {}, {}, {}, {}],
+      [{}, {}, {}, {}, {}, {}],
+      [{}, {}, {}, {}, {}, {}]
+    ],
+    "text": [
+      { "cells": ["R7C5"], "value": "6", "fontC": "#000000", "size": 0.5 },
+      { "cells": ["R7C3"], "value": "10", "fontC": "#000000", "size": 0.5 },
+      { "cells": ["R2C0"], "value": "15", "fontC": "#000000", "size": 0.5 },
+      { "cells": ["R1C7"], "value": "14", "fontC": "#000000", "size": 0.5 },
+      { "cells": ["R5C7"], "value": "1", "fontC": "#000000", "size": 0.5 },
+      { "cells": ["R4C0"], "value": "8", "fontC": "#000000", "size": 0.5 }
+    ]
+  }
+}

@@ -75,8 +75,9 @@ export function usePlayPuzzleCommands({ puzzle, state, modes, tasks, host }: Opt
     clearResult()
     try {
       if (draftCages && !isAlgebraicCageList(draftCages)) throw new Error('Add at least one cage with a letter before checking.')
-      const status = game.variant?.fog
-        ? [...values].every((digit, cell) => digit === '0' || digit === game.variant!.solution[cell])
+      const fogSolution = game.variant?.fog ? game.variant.solution : game.sized?.fog ? game.sized.solution : undefined
+      const status = fogSolution
+        ? [...values].every((digit, cell) => digit === '0' || digit === fogSolution[cell])
           ? 'unique'
           : 'conflict'
         : sizedRules?.length && game.grid

@@ -8,8 +8,8 @@ export type CoachCrustBoundaryClue = {
 }
 
 export type CoachCrustDefinition = {
-  source: 'BKR7' | 'ABjn' | 'DZEy' | '9Z8C' | 'F1aa'
-  size: 7 | 9
+  source: 'M6gG' | 'BKR7' | 'ABjn' | 'DZEy' | '9Z8C' | 'F1aa'
+  size: 6 | 7 | 9
   clues: CoachCrustBoundaryClue[]
   authoredSolution?: string
   sharedRegion?: [number, number]
@@ -18,10 +18,12 @@ export type CoachCrustDefinition = {
 }
 
 const publishedCrustSolutions: Partial<Record<CoachCrustDefinition['source'], string>> = {
+  M6gG: '436521213465541236364152625314152643',
   BKR7: '583967241264781395672195438891534672715342986936428517148259763427613859359876124',
 }
 
 const reviewedCrustExports = new Map<string, CoachCrustDefinition['source']>([
+  ['34b1f2e8bf0270419a8b6410d26f3fd447493ca140a0536f2ec196fd78fec6db', 'M6gG'],
   ['de637fce7d10366d180d4ee6eea7456d8173b9b74de5a6fbbe33f2d4f8324b63', 'BKR7'],
   ['3a29ef6e95b1ed3c2adb86ff7f93242599576825158053581cb5fc2e73cd966b', 'ABjn'],
   ['376114ca23e4f6337af419d2aba6ade8d68da829f2aa89e66baa328fa541316e', 'DZEy'],
@@ -64,7 +66,7 @@ function crossedEdgePosition(x: number, y: number, size: number): { side: Side; 
   return undefined
 }
 
-function textClues(layer: Record<string, unknown>, expectedSettings: Record<string, number>, expectedCount: number): TextClue[] | undefined {
+function textClues(layer: Record<string, unknown>, expectedSettings: Record<string, number | boolean>, expectedCount: number): TextClue[] | undefined {
   const settings = record(layer.settings) ? layer.settings : undefined
   if (Object.keys(layer).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
     layer.type !== 'cosmeticText' || !Array.isArray(layer.segments) ||
@@ -95,13 +97,15 @@ export async function readReviewedCoachCrust(code: string, data: Record<string, 
     if (match) { source = match; baseConstraintCount = count; break }
   }
   if (!source) return
-  const size = source === 'BKR7' || source === '9Z8C' || source === 'F1aa' ? 9 : 7
+  const size = source === 'M6gG' ? 6 : source === 'BKR7' || source === '9Z8C' || source === 'F1aa' ? 9 : 7
   const isNineEdgeCount = source === '9Z8C'
   if (data.gridSize !== size || !Array.isArray(data.regions) || data.regions.length !== 0 ||
     data.givenDigits !== undefined && data.givenDigits !== '0'.repeat(size * size) ||
     data.givenConstraints.length < (source === 'ABjn' ? 2 : isNineEdgeCount ? 4 : 1)) return
 
-  const expectedLayers = source === 'BKR7' ? [{ settings: { textSize: 60 }, count: 17 }]
+  const expectedLayers = source === 'M6gG' ? [{ settings: { gridZoomOut: 1, gridSnapToCorners: false,
+    gridSnapToEdges: false, textSize: 60 }, count: 24 }]
+    : source === 'BKR7' ? [{ settings: { textSize: 60 }, count: 17 }]
     : source === 'ABjn' ? [{ settings: { textSize: 70 }, count: 15 }, { settings: { textSize: 45 }, count: 15 }]
       : source === 'DZEy' ? [{ settings: { gridZoomOut: 1, textSize: 54 }, count: 28 }]
         : source === '9Z8C' ? [{ settings: { textSize: 70 }, count: 27 }, { settings: { textSize: 50 }, count: 27 }]

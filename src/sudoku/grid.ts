@@ -31,13 +31,14 @@ export function sixGridForBoxRows(boxRows?: 2 | 3) {
 }
 
 export type MiniGrid = typeof MINI_GRID
-export type JigsawSize = 3 | 4 | 5 | 6 | 7
-export const isJigsawSize = (size: unknown): size is JigsawSize => size === 3 || size === 4 || size === 5 || size === 6 || size === 7
+export type JigsawSize = 3 | 4 | 5 | 6 | 7 | 8
+export const isJigsawSize = (size: unknown): size is JigsawSize => size === 3 || size === 4 || size === 5 || size === 6 || size === 7 || size === 8
 export type JigsawGrid<Size extends JigsawSize = JigsawSize> = {
   size: Size
   regions: readonly (readonly number[])[]
   /** Regions connect across opposite edges of both axes. */
   wrapAround?: true
+  notation?: 'zero-based'
 }
 export const SEVEN_BOXLESS_GRID = { size: 7, noRegions: true } as const
 export const NINE_BOXLESS_GRID = { size: 9, noRegions: true } as const
@@ -105,7 +106,10 @@ export function isSizedGrid(value: unknown): value is SizedGrid {
 export function isJigsawGrid(value: unknown, allowDisconnected = false): value is JigsawGrid {
   if (!value || typeof value !== 'object') return false
   const grid = value as Partial<JigsawGrid>
-  if (Object.keys(grid).length !== (grid.wrapAround === true ? 3 : 2) || grid.wrapAround !== undefined && grid.wrapAround !== true) return false
+  if (Object.keys(grid).some(key => !['size', 'regions', 'wrapAround', 'notation'].includes(key)) ||
+    grid.wrapAround !== undefined && grid.wrapAround !== true ||
+    grid.notation !== undefined && grid.notation !== 'zero-based' ||
+    Object.keys(grid).length !== 2 + Number(grid.wrapAround === true) + Number(grid.notation !== undefined)) return false
   if (!isJigsawSize(grid.size) || !Array.isArray(grid.regions) || grid.regions.length !== grid.size) return false
   const { size, regions } = grid
   const seen = new Set<number>()
@@ -181,7 +185,7 @@ export function sizedGridIdentity(grid: SizedGrid) {
   if ('noRegions' in grid) return `boxless:${grid.size}`
   if ('regions' in grid) {
     const regions = grid.regions.map(cells => [...cells].sort((a, b) => a - b)).sort((a, b) => a[0] - b[0])
-    return `jigsaw:${grid.size}:${grid.wrapAround ? 'wrap:' : ''}${JSON.stringify(regions)}`
+    return `jigsaw:${grid.size}:${grid.wrapAround ? 'wrap:' : ''}${grid.notation === 'zero-based' ? 'zero-based:' : ''}${JSON.stringify(regions)}`
   }
   if ('notation' in grid) return `sized:${grid.size}:${grid.boxRows}:${grid.boxColumns}:${grid.notation}`
   return grid.size === 6 ? `six:${grid.boxRows}` : `sized:${grid.size}:${grid.boxRows}:${grid.boxColumns}`
@@ -205,7 +209,11 @@ export function isGridText(text: unknown, grid: PlayGrid): text is string {
 }
 
 export function sizedClassicPosition(grid: SizedGrid, values: string): SizedClassicPosition {
-  const layout = 'notation' in grid ? { size: grid.size, boxRows: grid.boxRows, boxColumns: grid.boxColumns } : grid
+  const layout = 'regions' in grid
+    ? { size: grid.size, regions: grid.regions, ...(grid.wrapAround === true ? { wrapAround: true as const } : {}) }
+    : 'noRegions' in grid
+      ? grid
+      : { size: grid.size, boxRows: grid.boxRows, boxColumns: grid.boxColumns }
   return { version: 2, grid: layout, digits: Array.from(values, positionDigit) }
 }
 
@@ -219,6 +227,12 @@ export function gridDiagonalCells(size: number, diagonal: 'main' | 'anti') {
 
 export function gridCellsShareEdge(first: number, second: number, size: number) {
   return Math.abs(Math.floor(first / size) - Math.floor(second / size)) + Math.abs(first % size - second % size) === 1
+}
+
+export function gridCellsShareEdgeOrCorner(first: number, second: number, size: number) {
+  const rowDistance = Math.abs(Math.floor(first / size) - Math.floor(second / size))
+  const columnDistance = Math.abs(first % size - second % size)
+  return Math.max(rowDistance, columnDistance) === 1
 }
 
 export function connectedGridCells(cells: readonly number[], size: number, wrapAround = false) {
@@ -276,6 +290,9 @@ export function kropkiDigitExclusions(rules: readonly (SizedConstraintRule | Var
       black ||= rule.ratioTwo?.pairs?.some(matches) === true
       negativeWhite ||= rule.consecutive?.negative === true
       negativeBlack ||= rule.ratioTwo?.negative === true
+    } else if (rule.type === 'anti-kropki' && rule.pairs.some(matches)) {
+      if (digit > 1) excluded |= 1 << (digit - 2)
+      if (digit < size) excluded |= 1 << digit
     } else if (rule.type === 'labeled-dots') {
       const ratio = rule.relation === 'ratio'
       const bit = ratio ? 2 : 1
@@ -335,7 +352,8 @@ export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | und
       if (rule.less === cell && rule.greater === other) excluded |= (1 << digit) - 1
       if (rule.greater === cell && rule.less === other) excluded |= ((1 << size) - 1) & ~((1 << (digit - 1)) - 1)
     }
-    if (rule.type === 'anti-sum' && gridCellsShareEdge(cell, other, size)) {
+    if (rule.type === 'anti-sum' && gridCellsShareEdge(cell, other, size) &&
+      !rule.except?.some(([a, b]) => a === cell && b === other || a === other && b === cell)) {
       const forbidden = rule.sum + 2 * valueOffset - digit
       if (forbidden >= 1 && forbidden <= size) excluded |= 1 << (forbidden - 1)
     }

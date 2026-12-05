@@ -1427,7 +1427,8 @@ test('variant Learn drills offer distinct boards with checkable moves and rule c
   for (const { id } of techniques.filter(({ id }) => !classic[id])) {
     const exercises = await run({ type: 'practice-examples', variant: true, technique: id })
     const drills = exercises.map(variantLessonExercise)
-    assert.equal(new Set(drills.map(lessonValues)).size, 3, id)
+    const boards = drills.map(drill => JSON.stringify({ givens: lessonValues(drill), rules: drill.variantPuzzle?.rules }))
+    assert.equal(new Set(boards).size, 3, id)
     for (const [index, drill] of drills.entries()) {
       assert.ok(drill.variantPuzzle?.rules?.length, id)
       assert.equal(drill.deduction.technique, id)
@@ -2643,7 +2644,7 @@ test('the variant catalog exposes calibrated costs and practice proofs', async (
   for (const technique of [...catalog.defaultOrder, 'arrow-house-support']) {
     const examples = await run({ type: 'practice-examples', variant: true, technique })
     assert.equal(examples.length, 3, technique)
-    assert.equal(new Set(examples.map(example => example.position.puzzle.givens)).size, 3, technique)
+    assert.equal(new Set(examples.map(example => JSON.stringify(example.position.puzzle))).size, 3, technique)
     for (const { position, candidates, answers, suggestion, deduction } of examples) {
       assert.equal(candidates.length, 81)
       const candidate = 'eliminate' in suggestion ? suggestion.eliminate : suggestion.place

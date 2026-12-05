@@ -142,6 +142,8 @@ catalog! {
     AntiKing: "anti-king", 8, Easy;
     /// Apply the restriction between cells a knight's move apart.
     AntiKnight: "anti-knight", 8, Easy;
+    /// Apply a disjunction of equality, consecutive, sum-to-10, and double relations.
+    KnightPairRelations: "knight-pair-relations", 18, Easy;
     /// Apply the restriction on consecutive digits in orthogonally adjacent cells.
     NonConsecutive: "non-consecutive", 8, Easy;
     /// Apply a marked inequality.
@@ -212,6 +214,10 @@ catalog! {
     ProductArrow: "product-arrow", 36, Easy;
     /// Match the path sum with the tens and ones digits in a pill.
     PillArrow: "pill-arrow", 34, Easy;
+    /// Use the first digit in a row or column to select a later room digit.
+    NumberedRoom: "numbered-room", 28, Easy;
+    /// Match an arrow shaft sum with pill digits read from cells or numbered rooms.
+    NumberedRoomPillArrow: "numbered-room-pill-arrow", 38, Medium;
     /// Check a Whispers line together with the houses shared by its cells.
     WhispersHouseSupport: "whispers-house-support", 39, Medium;
     /// Find consecutive sets that fit a Renban line.
@@ -1427,7 +1433,11 @@ impl VariantPosition {
         mut receive: impl FnMut(VariantDeduction) -> ControlFlow<()>,
     ) -> Result<(Self, VariantRating), VariantLogicalError> {
         let mut position = compiled
-            .proof_position(&self.entries, &self.eliminations)
+            .proof_position_with_doubler_marks(
+                &self.entries,
+                &self.eliminations,
+                &self.doubler_marks,
+            )
             .map_err(VariantLogicalError::Position)?;
         let mut end = self.clone();
         let mut rating = VariantRating {
@@ -1449,7 +1459,7 @@ impl VariantPosition {
         loop {
             if !position.board.contains(&0) {
                 compiled
-                    .prepare(&end.entries, &end.eliminations)
+                    .prepare_with_doubler_marks(&end.entries, &end.eliminations, &end.doubler_marks)
                     .map_err(VariantLogicalError::Position)?;
                 let floor = rating
                     .hardest
@@ -1481,6 +1491,7 @@ impl VariantPosition {
                     | VariantTechnique::AmbiguousLine
                     | VariantTechnique::AverageArrow
                     | VariantTechnique::ProductArrow
+                    | VariantTechnique::KnightPairRelations
             ) {
                 rating.scoring_version = rating
                     .scoring_version
@@ -1910,7 +1921,16 @@ impl CompiledVariant {
         entries: &Board,
         eliminations: &[u16; CELLS],
     ) -> Result<ProofPosition<'_>, VariantPositionError> {
-        let constrained = self.prepare(entries, eliminations)?;
+        self.proof_position_with_doubler_marks(entries, eliminations, &[0; CELLS])
+    }
+
+    pub(super) fn proof_position_with_doubler_marks(
+        &self,
+        entries: &Board,
+        eliminations: &[u16; CELLS],
+        doubler_marks: &Board,
+    ) -> Result<ProofPosition<'_>, VariantPositionError> {
+        let constrained = self.prepare_with_doubler_marks(entries, eliminations, doubler_marks)?;
         let board = constrained.board;
         if board
             .iter()
@@ -2185,7 +2205,9 @@ impl CompiledVariant {
             }
             AntiKing | AntiKnight | Clone | Inequality | Kropki | NonConsecutive | Palindrome
             | Thermometer | SlowThermometer | Whispers | SameParityLine | ParityLine | Xv
-            | AdjacentTotal => self.direct_pair_proofs(position, technique, &mut proofs),
+            | AdjacentTotal | KnightPairRelations => {
+                self.direct_pair_proofs(position, technique, &mut proofs)
+            }
             WhispersHouseSupport => self.whispers_house_proofs(position, &mut proofs),
             RenbanLockedDigit => self.renban_locks(position, &mut proofs),
             RenbanGroupCounts => self.renban_group_counts(position, &mut proofs),
@@ -2206,7 +2228,8 @@ impl CompiledVariant {
             ThermometerHouseSupport => self.thermometer_house_proofs(position, &mut proofs),
             ArrowHouseSupport => self.arrow_house_proofs(position, &mut proofs),
             KropkiHouseSupport => self.kropki_house_proofs(position, &mut proofs),
-            Arrow | AverageArrow | ProductArrow | PillArrow | Between | Lockout
+            Arrow | AverageArrow | ProductArrow | PillArrow | NumberedRoom
+            | NumberedRoomPillArrow | Between | Lockout
             | ConsecutiveRun | BulblessThermometer | InsideGrid | DistinctCells | Entropic
             | Modular | AmbiguousLine | DigitOrder | LittleKiller | RegionSum | Renban
             | Sandwich | Skyscrapers | XSum => {

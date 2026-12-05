@@ -42,6 +42,7 @@ pub(super) fn normalize(puzzle: &mut VariantPuzzle) {
             PuzzleRule::KillerCages {
                 mut cages,
                 cover_grid: false,
+                allow_repeats: false,
             } => {
                 cages.retain(|cage| {
                     if cage.cells.len() == 9 && cage.sum == 45 {
@@ -57,6 +58,7 @@ pub(super) fn normalize(puzzle: &mut VariantPuzzle) {
                     rules.push(PuzzleRule::KillerCages {
                         cages,
                         cover_grid: false,
+                        allow_repeats: false,
                     });
                 }
             }

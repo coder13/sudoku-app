@@ -4,10 +4,10 @@ use std::sync::OnceLock;
 
 use super::{
     AqreConstraint, ColoredGroupsConstraint, CompiledConditionalNeighbor, CompiledMagicSquare,
-    CompiledNeighborMatch, CompiledRowIndexer, CompiledUnknownCageSums, CompiledVariant,
-    KurodokoConstraint, LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple, RegionLayout,
-    VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse, VariantHouseKind, VariantPuzzle,
-    cell_mask, cells_in,
+    CompiledNeighborMatch, CompiledRowIndexer, CompiledSandwichRegion, CompiledUnknownCageSums,
+    CompiledVariant, KurodokoConstraint, LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple,
+    RegionLayout, VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse, VariantHouseKind,
+    VariantPuzzle, cell_mask, cells_in,
     lines::{TerrainSandwichCache, compile_line_sums},
     pairs::{PairCompiler, positive_sums},
 };
@@ -60,11 +60,15 @@ impl VariantPuzzle {
             peers: [0; CELLS],
             search_degree: [0; CELLS],
             cages: Vec::new(),
+            doubler_houses: Vec::new(),
+            halvers: false,
+            zippers: Vec::new(),
             cage_house_sums: OnceLock::new(),
             rule_proofs: OnceLock::new(),
             allowed_digits: [DIGITS; CELLS],
             pairs: Vec::new(),
             lines: Vec::new(),
+            sandwich_regions: Vec::new(),
             modular_sums: Vec::new(),
             group_sum_houses: Vec::new(),
             group_sum_phases: Vec::new(),
@@ -118,6 +122,11 @@ impl VariantPuzzle {
         let mut occupied_alternative_cages = 0;
         let mut pairs = PairCompiler::default();
         let mut terrain_sandwich_cache = TerrainSandwichCache::new();
+        let mut value_modifier_rule = None;
+        let doubler_weighted_cages = self
+            .rules
+            .iter()
+            .any(|rule| matches!(rule, PuzzleRule::Doublers {}));
         pairs.exempt_edges(xv_exemptions, kropki_exemptions);
         for (index, rule) in self.rules.iter().enumerate() {
             match rule {
@@ -132,14 +141,61 @@ impl VariantPuzzle {
                         .map_err(|_| VariantDefinitionError::InvalidHouse(house))?;
                     compiled.add_house(house, cells)?;
                 }
-                PuzzleRule::KillerCages { cages, cover_grid } => {
+                PuzzleRule::KillerCages {
+                    cages,
+                    cover_grid,
+                    allow_repeats,
+                } => {
                     for (cage_index, cage) in cages.iter().enumerate() {
-                        compiled.add_cage(cage, index, cage_index, &mut occupied_cages)?;
+                        compiled.add_cage(
+                            cage,
+                            index,
+                            cage_index,
+                            &mut occupied_cages,
+                            *allow_repeats,
+                            doubler_weighted_cages,
+                        )?;
                     }
                     if *cover_grid
                         && cages.iter().map(|cage| cage.cells.len()).sum::<usize>() != CELLS
                     {
                         return Err(VariantDefinitionError::IncompleteCages);
+                    }
+                }
+                PuzzleRule::Doublers {} => {
+                    if value_modifier_rule.replace((index, false)).is_some() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                }
+                PuzzleRule::Halvers {} => {
+                    if value_modifier_rule.replace((index, true)).is_some() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                }
+                PuzzleRule::Zipper { cells } => {
+                    if cells.len() < 3 || cells.len() > CELLS || cell_mask(cells).is_none() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    compiled.zippers.push(cells.clone());
+                }
+                PuzzleRule::KillerNonogram {
+                    rows,
+                    columns,
+                    cell_values,
+                    shaded_cells,
+                } => {
+                    let cages =
+                        super::killer_nonogram::compile(rows, columns, cell_values, shaded_cells)
+                            .map_err(|_| VariantDefinitionError::InvalidRule(index))?;
+                    for (cage_index, cage) in cages.iter().enumerate() {
+                        compiled.add_cage(
+                            cage,
+                            index,
+                            cage_index,
+                            &mut occupied_cages,
+                            false,
+                            false,
+                        )?;
                     }
                 }
                 PuzzleRule::AlternativeCages { cages } => {
@@ -216,14 +272,20 @@ impl VariantPuzzle {
                     )?;
                     compiled.lines.push(line);
                 }
+                PuzzleRule::SandwichRegion { cells, clues } => {
+                    compiled.sandwich_regions.push(
+                        CompiledSandwichRegion::compile(cells, clues)
+                            .map_err(|_| VariantDefinitionError::InvalidRule(index))?,
+                    );
+                }
                 PuzzleRule::AmbiguousLines { lines } => {
                     if lines.is_empty() {
                         return Err(VariantDefinitionError::InvalidRule(index));
                     }
                     for line in lines {
-                        compiled
-                            .lines
-                            .push(LineConstraint::compile_ambiguous(index, line)?);
+                        let compiled_line =
+                            LineConstraint::compile_ambiguous(&compiled, index, line)?;
+                        compiled.lines.push(compiled_line);
                     }
                 }
                 PuzzleRule::Aqre {
@@ -319,6 +381,8 @@ impl VariantPuzzle {
                 | PuzzleRule::AverageArrow { .. }
                 | PuzzleRule::ProductArrow { .. }
                 | PuzzleRule::PillArrow { .. }
+                | PuzzleRule::NumberedRoom { .. }
+                | PuzzleRule::NumberedRoomPillArrow { .. }
                 | PuzzleRule::Renban { .. }
                 | PuzzleRule::BulblessThermometer { .. }
                 | PuzzleRule::ConsecutiveRun { .. }
@@ -351,10 +415,12 @@ impl VariantPuzzle {
                 | PuzzleRule::AntiKing {}
                 | PuzzleRule::NonConsecutive { .. }
                 | PuzzleRule::DistantNeighbors { .. }
+                | PuzzleRule::KnightPairRelations { .. }
                 | PuzzleRule::Inequality { .. }
                 | PuzzleRule::Minimum { .. }
                 | PuzzleRule::Maximum { .. }
                 | PuzzleRule::Kropki { .. }
+                | PuzzleRule::AntiKropki { .. }
                 | PuzzleRule::LabeledDots { .. }
                 | PuzzleRule::Xv { .. }
                 | PuzzleRule::AdjacentTotal { .. }
@@ -366,6 +432,65 @@ impl VariantPuzzle {
                 | PuzzleRule::SameParityLine { .. }
                 | PuzzleRule::ParityLine { .. } => {
                     pairs.compile_rule(&mut compiled, index, rule)?;
+                }
+            }
+        }
+
+        if let Some((index, halvers)) = value_modifier_rule {
+            if halvers
+                && self.rules.iter().any(|rule| {
+                    matches!(
+                        rule,
+                        PuzzleRule::KillerCages { .. }
+                            | PuzzleRule::KillerNonogram { .. }
+                            | PuzzleRule::AlternativeCages { .. }
+                            | PuzzleRule::MagicSquare { .. }
+                            | PuzzleRule::UnknownCageSums { .. }
+                            | PuzzleRule::Zipper { .. }
+                            | PuzzleRule::Xv { .. }
+                            | PuzzleRule::AdjacentTotal { .. }
+                            | PuzzleRule::Arrow { .. }
+                            | PuzzleRule::AverageArrow { .. }
+                            | PuzzleRule::ProductArrow { .. }
+                            | PuzzleRule::PillArrow { .. }
+                            | PuzzleRule::NumberedRoom { .. }
+                            | PuzzleRule::NumberedRoomPillArrow { .. }
+                            | PuzzleRule::Sandwich { .. }
+                            | PuzzleRule::SandwichRegion { .. }
+                            | PuzzleRule::BorderSum { .. }
+                            | PuzzleRule::TerrainSandwich { .. }
+                            | PuzzleRule::LittleKiller { .. }
+                            | PuzzleRule::XSum { .. }
+                    )
+                })
+            {
+                return Err(VariantDefinitionError::InvalidRule(index));
+            }
+            compiled.halvers = halvers;
+            compiled.doubler_houses = compiled
+                .houses
+                .iter()
+                .enumerate()
+                .filter_map(|(house_index, house)| match house.kind {
+                    VariantHouseKind::Row(_)
+                    | VariantHouseKind::Column(_)
+                    | VariantHouseKind::Region(_) => Some(house_index),
+                    _ => None,
+                })
+                .collect();
+            if compiled.doubler_houses.len() != 27 {
+                return Err(VariantDefinitionError::InvalidRule(index));
+            }
+        } else {
+            for (index, cage) in compiled.cages.iter().enumerate() {
+                if cage.doubler_weighted
+                    && (if cage.allow_repeats {
+                        !(cage.cells.len() as u16..=9 * cage.cells.len() as u16).contains(&cage.sum)
+                    } else {
+                        cage.combinations.is_empty()
+                    })
+                {
+                    return Err(VariantDefinitionError::InvalidCageSum(index));
                 }
             }
         }
@@ -401,6 +526,11 @@ impl VariantPuzzle {
                 }
             }
         }
+        for rule in &compiled.sandwich_regions {
+            for cell in cells_in(rule.mask()) {
+                compiled.search_degree[cell] += 1;
+            }
+        }
         compiled.extra_rule_cells = compiled.house_masks[primary_house_count..]
             .iter()
             .copied()
@@ -411,6 +541,7 @@ impl VariantPuzzle {
                     .iter()
                     .map(|line| cell_mask(&line.cells).unwrap()),
             )
+            .chain(compiled.sandwich_regions.iter().map(|rule| rule.mask()))
             .chain(
                 compiled
                     .pair_clues

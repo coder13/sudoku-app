@@ -1,0 +1,8 @@
+{
+  "issue": 662,
+  "title": "Ok, I'm in... here's a Scooby Doo hallway type o' situation",
+  "sourceDescription": "NOTE: Sorry I published duplicates of this. There is only 1 version.\n\nThere is a consecutive 9-digit thermo line marked in purplish lines on this puzzle. But look out! The line passes through doors and travels along secret -1 length tunnels in an alternate dimension underneath the puzzle.  It exits a tunnel with the same digit value it entered with. \n\nAlso, as you may notice right away, there are a few false decoy lines.  Those decoys may start/end with any digits, are non-consecutive, and travel in a descending instead of ascending order from their entry door (often you won't know which of the two doors is which).  There is only one correct path the the thermo can take. Happy emojiing :)\n\nNote 2: Technically solvable without the custom rule but should be way more fun with it.",
+  "url": "https://sudoku.coach/en/s/7TN4",
+  "code": "SCv7_32_f2e9b55v9r1j0466rvilhbeaprficarc40oo0m5a1p8ul94maatn4302kav0g2pr9v3i6o5rl4giqjiq1v8mfuruuten59rka15rcuj0tsaf4321plf2hfr16l9irp40tk5f2fpbo0s1t7i4gtpqecaeh1sqc1p6gffe2mngar4o4sb3mfk81b904sc82umrt8ta1o4arlp5dbsl0pd5krv87po6itia65femndnregps923abfpvho5hp9mmahnc91hb5a3mi1p4dkda420b230jll5ni628rn963cj8ckhls9cen52n6ldial84ntrp3cpb8ml35c7jhpounsirs1c8rkionl20n8mkrilq2lt6cmg3spd4kc9hkrildhatr7qdiegok3lc9dt38jkr3chlcr7dla6iei7shq4djudoud6ctsqdjjjtpqhkqqfbb8jvr899vdf6i2vimrjr91fvfc15551ebsftv7og9grr1sebq0fg6hug929sjkf42ve363g14nk725794hkgunp8vr8rjg4e9362ht3mgaiqkqcu0jiltdc2j6nqlf9dcukgadis3vaf6j43befq01u6au1s",
+  "solution": "912745386638912745574638912291574638863291574457863291129457863386129457745386129"
+}

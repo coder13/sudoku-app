@@ -1,4 +1,3 @@
-import { fogView } from '../sudoku/fog'
 import { Button, IconButton } from './Button'
 import {
   cloneElement,
@@ -80,10 +79,12 @@ import {
   paintCandidates,
   paintCells,
   puzzleIdentity,
+  uniquenessKey,
   redo,
   replaceCandidates,
   restartGame,
   setCellShade,
+  setValueModifierMark,
   setChaosRegionEdgeMark,
   setGamePaused,
   singleFromCandidates,
@@ -351,6 +352,7 @@ export function Worktable({
     generatedWithAuto,
     nonUnique,
     fog,
+    sizedRules: visibleSizedRules,
     visibleGivens,
     start,
     values,
@@ -370,6 +372,9 @@ export function Worktable({
     solutionIdentity,
     verifiedOriginal,
   } = usePlayGameModel(game)
+  const twoWrongGivensPending = Boolean(game.twoWrongGivens && !game.twoWrongGivens.confirmedPair)
+  const [checkingTwoWrongGivens, setCheckingTwoWrongGivens] = useState(false)
+  const [twoWrongGivensMessage, setTwoWrongGivensMessage] = useState('')
   useActionHistory(savedGame)
   const modeBadgeId = useId()
   const puzzleStageId = useId()
@@ -519,7 +524,7 @@ export function Worktable({
   const coloringDigit = activeHighlightDigit(values, selected, active, selectedDigit)
   const savedSolution = savedPlayState.solutionView
   const solutionView = !draft && savedSolution?.identity === solutionIdentity ? savedSolution : null
-  const solutionPathRevealed = solutionView !== null && !solutionView.hidden
+  const solutionPathRevealed = !twoWrongGivensPending && solutionView !== null && !solutionView.hidden
   const { path: cachedSolution, retrySolution } = usePlaySolutionLoader({
     game,
     identity: solutionIdentity,
@@ -576,12 +581,12 @@ export function Worktable({
     openInsightTabs,
     activeDesktopTab,
     advancedWorkspace,
-    puzzleToolsAvailable,
-    mobileToolsAvailable,
+    puzzleToolsAvailable: panelPuzzleToolsAvailable,
+    mobileToolsAvailable: panelMobileToolsAvailable,
     previewing,
     showMobileResults,
     historyDisabled,
-    disabled,
+    disabled: panelDisabled,
     cellColorsDisabled,
     chainsVisible,
     colorsPanelOpen,
@@ -607,6 +612,9 @@ export function Worktable({
     savedHighlightMode,
     rearranging,
   })
+  const disabled = panelDisabled || twoWrongGivensPending
+  const puzzleToolsAvailable = panelPuzzleToolsAvailable && !twoWrongGivensPending
+  const mobileToolsAvailable = panelMobileToolsAvailable && !twoWrongGivensPending
   const {
     rulesButtonRef,
     rulesPanelRef,
@@ -643,7 +651,7 @@ export function Worktable({
   })
   const draftCages = game.position.draftCages
   const cages = algebraic?.rules ?? draftCages
-  const sizedRules = sized?.rules ?? game.position.draftSizedRules
+  const sizedRules = visibleSizedRules ?? game.position.draftSizedRules
   const sizedName = cages ? ALGEBRAIC_CAGES_NAME : grid ? sizedGridName(grid) : MINI_NAME
   const { markHintVisible, markSolutionVisible } = usePlayRatingEvents({
     puzzle: { id, givens, variant, gridPuzzle: Boolean(grid), completed },
@@ -712,14 +720,14 @@ export function Worktable({
     selectedDigits: highlightedDigitMask,
     grid: grid ?? CLASSIC_GRID,
     puzzle,
-    sizedRules: game.sized?.rules,
+    sizedRules,
     hidden: hintVisualsActive,
   })
   const { active: alsHighlightActive, annotations: alsAnnotations } = alsHighlight
   const autoGenerateCandidates = advancedModes.autoGenerateCandidates && !draft && !solved && needsInitialCandidates(game)
   const hasSingles = useMemo(
-    () => !draft && !solved && Boolean(toolMasks && singleFromCandidates(values, toolMasks, eliminations, singlesPuzzle, grid, sized?.rules)),
-    [draft, solved, toolMasks, values, eliminations, singlesPuzzle, grid, sized]
+    () => !draft && !solved && Boolean(toolMasks && singleFromCandidates(values, toolMasks, eliminations, singlesPuzzle, grid, sizedRules)),
+    [draft, solved, toolMasks, values, eliminations, singlesPuzzle, grid, sizedRules]
   )
   const needsSinglesCheck = !grid && !generatedWithAuto && difficulty !== 'easy'
   const offerSingles =
@@ -971,6 +979,8 @@ export function Worktable({
     selectedStep: solutionView?.step ?? 0,
     previewing,
     variant,
+    sized,
+    givens,
     grid,
     gridSize,
     cellReferenceStyle,
@@ -1085,9 +1095,58 @@ export function Worktable({
     [completed, givens, id, puzzleNotes, session, updateSolvedSession, variant]
   )
 
+  const selectTwoWrongGivenCell = (cell: number) => {
+    const authoredGivens = game.twoWrongGivens?.authoredGivens
+    if (!authoredGivens || authoredGivens[cell] === '0') return
+    setActive(cell)
+    setAnchor(cell)
+    setSelected(current => {
+      const clueCells = current.filter(selectedCell => authoredGivens[selectedCell] !== '0')
+      return clueCells.includes(cell) ? clueCells.filter(selectedCell => selectedCell !== cell)
+        : clueCells.length >= 2 ? [...clueCells.slice(1), cell] : [...clueCells, cell]
+    })
+    setTwoWrongGivensMessage('')
+  }
+
+  const checkTwoWrongGivens = async () => {
+    const source = game.twoWrongGivens
+    const clueCells = selected.filter(cell => source?.authoredGivens[cell] !== '0').sort((a, b) => a - b)
+    if (!source || source.confirmedPair || clueCells.length !== 2 || checkingTwoWrongGivens) return
+    const [first, second] = clueCells
+    const corrected = [...source.authoredGivens]
+    ;[corrected[first], corrected[second]] = [corrected[second], corrected[first]]
+    const correctedGivens = corrected.join('')
+    setCheckingTwoWrongGivens(true)
+    setTwoWrongGivensMessage('')
+    try {
+      const status = await runEngine({ type: 'analyze', values: correctedGivens })
+      if (status === 'unique') {
+        updateWorkingGame(current => {
+          if (!current.twoWrongGivens || current.twoWrongGivens.confirmedPair ||
+            current.twoWrongGivens.authoredGivens !== source.authoredGivens) return current
+          const next: Game = { ...current, givens: correctedGivens,
+            twoWrongGivens: { authoredGivens: source.authoredGivens, confirmedPair: [first, second] } }
+          return { ...next, uniquenessProof: uniquenessKey(next) }
+        })
+        setSelected([])
+        setTwoWrongGivensMessage('')
+      } else if (status === 'multiple') {
+        setTwoWrongGivensMessage('This swap allows more than one solution.')
+      } else if (status === 'conflict' || status === 'unsolvable') {
+        setTwoWrongGivensMessage('This swap has no solution.')
+      } else {
+        setTwoWrongGivensMessage('The solver could not check this swap. Try again.')
+      }
+    } catch {
+      setTwoWrongGivensMessage('The solver could not check this swap. Try again.')
+    } finally {
+      setCheckingTwoWrongGivens(false)
+    }
+  }
+
   const subsetContext = useMemo<SubsetContext>(() => ({
-    values, masks: toolMasks, grid: grid ?? CLASSIC_GRID, puzzle, sizedRules: sized?.rules, visibleCells: fog?.cells,
-  }), [values, toolMasks, grid, puzzle, sized?.rules, fog?.cells])
+    values, masks: toolMasks, grid: grid ?? CLASSIC_GRID, puzzle, sizedRules, visibleCells: fog?.cells,
+  }), [values, toolMasks, grid, puzzle, sizedRules, fog?.cells])
   const subsetsPanelVisible = mobile ? activeToolPanel === 'subsets'
     : advancedWorkspace ? showRightPanel && desktopSubsetsVisible : activeDesktopTab?.id === 'subsets'
   const subsets = usePlaySubsets({
@@ -1177,7 +1236,7 @@ export function Worktable({
     updateWorkingGame,
   })
   const { input, enterFromInput } = usePlayEntryActions({
-    puzzle: { values, visibleGivens, gridSize, selected, completed, draft: Boolean(draft) },
+    puzzle: { values, visibleGivens, gridSize, selected, completed, draft: Boolean(draft), inputBlocked: twoWrongGivensPending },
     state: {
       mode,
       highlightMode,
@@ -2597,11 +2656,13 @@ export function Worktable({
     whispersGuide: game.whispersGuide,
     algebraicCages: cages,
     sizedRules,
-    givens: game.givens,
+    givens: twoWrongGivensPending ? game.twoWrongGivens!.authoredGivens : game.givens,
     cellShades,
+    doublerMarks: game.position.doublerMarks,
     shadeCandidates,
     givenCellColors: game.givenCellColors,
   }
+  const boardValues = twoWrongGivensPending ? game.twoWrongGivens!.authoredGivens : values
   const boardAppearance = {
     highlightedRule,
     showGuides: appearance.showGuides,
@@ -2623,7 +2684,7 @@ export function Worktable({
         ...boardContent,
         fog: solutionFog,
         givens,
-        values: previewPosition ? lessonValues(previewPosition) : (solutionFog?.puzzle.givens ?? givens),
+        values: previewPosition ? lessonValues(previewPosition) : (solutionFog?.givens ?? givens),
         candidates: previewPosition?.candidates,
       }}
       appearance={{
@@ -2641,7 +2702,7 @@ export function Worktable({
     <Board
       content={{
         ...boardContent,
-        values,
+        values: boardValues,
         position: game.position,
         candidates: chainMasks,
       }}
@@ -2682,8 +2743,8 @@ export function Worktable({
     <Board
       content={{
         ...boardContent,
-        givens: game.givens,
-        values: values,
+        givens: twoWrongGivensPending ? game.twoWrongGivens!.authoredGivens : game.givens,
+        values: boardValues,
         position: hintAnnotations ? hintBoardPosition : boardPosition,
         candidates: hintAnnotations && hintDiagram ? hintCandidates : undefined,
       }}
@@ -2724,6 +2785,9 @@ export function Worktable({
           : canSelectCell && !paintingCandidates ? clickCell : undefined,
         onCellShade: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations
           ? (cell, shade) => edit(current => setCellShade(current, cell, shade))
+          : undefined,
+        onValueModifierMark: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations
+          ? (cell, mark) => edit(current => setValueModifierMark(current, cell, mark))
           : undefined,
         onCellDoubleClick: canSelectCell && !subsets.draft && !paintingCandidates && !hintAnnotations ? doubleClickCell : undefined,
         onPaintCandidate: !subsets.draft && paintingCandidates ? colorCandidate : undefined,
@@ -2997,6 +3061,7 @@ export function Worktable({
       id={puzzleStageId}
       ref={puzzleStageRef}
       data-no-panel-hold={mobile || undefined}
+      data-two-wrong-givens={twoWrongGivensPending || undefined}
       data-pointer-input={(mobile && inputModality === 'pointer') || undefined}
       className={`puzzle-stage${previewing ? ' solution-preview' : sketch.drawing || sketch.erasing || browsingStrongLinks || visibleChainAnnotations ? ' chain-sketch' : hintAnnotations ? ' hint-preview' : ''}`}
       onContextMenu={(event) => {
@@ -3017,6 +3082,26 @@ export function Worktable({
         if (cell !== undefined) setPointerFocusedCell((current) => (current === Number(cell) ? null : current))
       }}
     >
+      {twoWrongGivensPending && game.twoWrongGivens && (
+        <section className="two-wrong-givens-panel" aria-label="Find the two clues to swap">
+          <h2>Find the two suspects</h2>
+          <p>Select the two grey clues whose values should be swapped. Check the pair to see if it gives one solution.</p>
+          <div className="two-wrong-givens-clues" role="group" aria-label="Grey clue cells">
+            {[...game.twoWrongGivens.authoredGivens].flatMap((digit, cell) => digit === '0' ? [] : (
+              <button key={cell} type="button" aria-pressed={selected.includes(cell)}
+                onClick={() => selectTwoWrongGivenCell(cell)}>
+                R{Math.floor(cell / 9) + 1}C{cell % 9 + 1} · {digit}
+              </button>
+            ))}
+          </div>
+          <Button type="button" variant="primary" disabled={selected.filter(cell => game.twoWrongGivens!.authoredGivens[cell] !== '0').length !== 2 || checkingTwoWrongGivens}
+            onClick={() => { void checkTwoWrongGivens() }}>
+            {checkingTwoWrongGivens ? 'Checking swap…' : 'Check and swap clues'}
+          </Button>
+          {twoWrongGivensMessage && <p role="status">{twoWrongGivensMessage}</p>}
+        </section>
+      )}
+      {game.twoWrongGivens?.confirmedPair && <p className="two-wrong-givens-result" role="status">Correct pair. Solve the Sudoku.</p>}
       {placeholder ? (
         <div className="puzzle-placeholder-stage">
           <div className="puzzle-grid-reservation" aria-hidden="true" inert>
@@ -3027,7 +3112,7 @@ export function Worktable({
                 algebraicCages: cages,
                 sizedRules: sizedRules,
                 givens: givens,
-                values: values,
+                values: boardValues,
                 givenCellColors: game.givenCellColors,
               }}
               appearance={{
@@ -3559,7 +3644,7 @@ export function Worktable({
           <div className="variant-rules-layout">
             <div className="variant-rules-preview">
               <Board
-                content={{ ...boardContent, values: game.paused ? EMPTY : values }}
+                content={{ ...boardContent, values: game.paused && !twoWrongGivensPending ? EMPTY : boardValues }}
                 appearance={{ ...boardAppearance, label: 'Rule preview', showGuides: false }}
               />
             </div>

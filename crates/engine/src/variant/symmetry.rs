@@ -5,7 +5,8 @@
 ))]
 use super::VariantPosition;
 use super::{
-    ClueDirection, MarkedPairs, PuzzleRule, RegionLayout, VariantDefinitionError, VariantPuzzle,
+    ClueDirection, MarkedPairs, PillDigitSource, PuzzleRule, RegionLayout,
+    VariantDefinitionError, VariantPuzzle,
 };
 use crate::CELLS;
 
@@ -156,6 +157,7 @@ impl SquareTransform {
         self.puzzle(&mut position.puzzle);
         position.entries = self.grid(position.entries);
         position.eliminations = self.grid(position.eliminations);
+        position.doubler_marks = self.grid(position.doubler_marks);
     }
 
     pub(crate) fn grid<T: Copy>(self, original: [T; CELLS]) -> [T; CELLS] {
@@ -212,6 +214,8 @@ impl SquareTransform {
     fn rule(self, rule: &mut PuzzleRule) {
         use PuzzleRule::*;
         match rule {
+            Doublers {} | Halvers {} => {}
+            Zipper { cells } => self.path(cells),
             Diagonal { diagonal } => {
                 let end = match diagonal {
                     super::Diagonal::Main => 0,
@@ -273,6 +277,14 @@ impl SquareTransform {
             }
             MagicSquare { cells } => self.unordered(cells),
             DistantNeighbors { marked_cells } => self.unordered(marked_cells),
+            KnightPairRelations { pairs } => {
+                for pair in pairs.iter_mut() {
+                    pair[0] = self.cell(pair[0]);
+                    pair[1] = self.cell(pair[1]);
+                    pair.sort_unstable();
+                }
+                pairs.sort_unstable();
+            }
             ConsecutiveRun {
                 cells,
                 color,
@@ -316,6 +328,50 @@ impl SquareTransform {
                     }
                 }
                 cages.sort_unstable();
+            }
+            KillerNonogram {
+                rows,
+                columns,
+                cell_values,
+                shaded_cells,
+            } => {
+                fn line_runs(cells: impl Iterator<Item = bool>) -> Vec<u8> {
+                    let mut result = Vec::new();
+                    let mut length = 0;
+                    for shaded in cells {
+                        if shaded {
+                            length += 1;
+                        } else if length > 0 {
+                            result.push(length);
+                            length = 0;
+                        }
+                    }
+                    if length > 0 {
+                        result.push(length);
+                    }
+                    result
+                }
+
+                let original_values = cell_values.as_bytes();
+                let mut transformed_values = vec![b'0'; CELLS];
+                let mut transformed_shades = [false; CELLS];
+                for cell in 0..CELLS {
+                    let target = self.cell(cell);
+                    transformed_values[target] = original_values[cell];
+                }
+                for &cell in shaded_cells.iter() {
+                    transformed_shades[self.cell(cell)] = true;
+                }
+                self.path(shaded_cells);
+                shaded_cells.sort_unstable();
+                *cell_values =
+                    String::from_utf8(transformed_values).expect("cell values are ASCII digits");
+                *rows = (0..9)
+                    .map(|row| line_runs((0..9).map(|column| transformed_shades[row * 9 + column])))
+                    .collect();
+                *columns = (0..9)
+                    .map(|column| line_runs((0..9).map(|row| transformed_shades[row * 9 + column])))
+                    .collect();
             }
             AlternativeCages { cages } => {
                 for cage in &mut *cages {
@@ -399,6 +455,14 @@ impl SquareTransform {
                 self.markers(consecutive);
                 self.markers(ratio_two);
             }
+            AntiKropki { pairs } => {
+                for pair in pairs.iter_mut() {
+                    pair[0] = self.cell(pair[0]);
+                    pair[1] = self.cell(pair[1]);
+                    pair.sort_unstable();
+                }
+                pairs.sort_unstable();
+            }
             Minimum { cells, .. } | Maximum { cells, .. } => self.unordered(cells),
             LabeledDots { marks, .. } => {
                 for mark in &mut *marks {
@@ -420,6 +484,15 @@ impl SquareTransform {
             PillArrow { pill, cells, .. } => {
                 self.path(pill);
                 self.path(cells);
+            }
+            NumberedRoom { cells, .. } => self.path(cells),
+            NumberedRoomPillArrow { pill, shaft } => {
+                for source in pill.iter_mut().chain(shaft) {
+                    match source {
+                        PillDigitSource::Cell { cell } => *cell = self.cell(*cell),
+                        PillDigitSource::NumberedRoom { cells } => self.path(cells),
+                    }
+                }
             }
             Renban {
                 cells,
@@ -465,6 +538,14 @@ impl SquareTransform {
                 }
             }
             ForbiddenEntropicConnection { cells } => self.path(cells),
+            SandwichRegion { cells, clues } => {
+                self.unordered(cells);
+                for clue in clues.iter_mut() {
+                    self.path(&mut clue.cells);
+                    clue.direction = self.direction(clue.direction);
+                }
+                clues.sort_unstable();
+            }
             Sandwich {
                 cells, direction, ..
             }

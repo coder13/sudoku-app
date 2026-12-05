@@ -281,6 +281,7 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
     let mut budget = options.max_nodes.unwrap_or(DEFAULT_VARIANT_SEARCH_NODES);
     let entries = &position.entries;
     let eliminations = &position.eliminations;
+    let doubler_marks = &position.doubler_marks;
     if eliminations.iter().any(|&mask| mask & !crate::DIGITS != 0) {
         return Err(INVALID_ELIMINATIONS);
     }
@@ -363,7 +364,13 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
         Operation::Normalize => json!(position),
         Operation::Candidates => json!(
             compiled
-                .candidates_with_shades(entries, eliminations, &position.shades, budget)
+                .candidates_with_marks(
+                    entries,
+                    eliminations,
+                    &position.shades,
+                    doubler_marks,
+                    budget
+                )
                 .map_err(position_error)?
                 .as_slice()
         ),
@@ -381,7 +388,13 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
             let mut values = *entries;
             loop {
                 let mut masks = compiled
-                    .candidates_with_shades(&values, eliminations, &position.shades, budget)
+                    .candidates_with_marks(
+                        &values,
+                        eliminations,
+                        &position.shades,
+                        doubler_marks,
+                        budget,
+                    )
                     .map_err(position_error)?;
                 for (mask, allowed) in masks.iter_mut().zip(allowed.iter()) {
                     *mask &= allowed;
@@ -401,7 +414,13 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
         }
         Operation::Analyze => {
             let analysis = compiled
-                .analyze_with_shades(entries, eliminations, &position.shades, budget)
+                .analyze_with_marks(
+                    entries,
+                    eliminations,
+                    &position.shades,
+                    doubler_marks,
+                    budget,
+                )
                 .map_err(position_error)?;
             json!(if analysis == Analysis::Unique {
                 "unique"
@@ -411,20 +430,32 @@ pub(super) fn execute(operation: Operation, input: Value, options: Options) -> R
         }
         Operation::Solve => {
             let solution = match options.seed {
-                Some(seed) => compiled.solve_seeded_with_shades(
+                Some(seed) => compiled.solve_seeded_with_marks(
                     entries,
                     eliminations,
                     &position.shades,
+                    doubler_marks,
                     budget,
                     seed,
                 ),
-                None => compiled.solve_with_shades(entries, eliminations, &position.shades, budget),
+                None => compiled.solve_with_marks(
+                    entries,
+                    eliminations,
+                    &position.shades,
+                    doubler_marks,
+                    budget,
+                ),
             };
             json!(grid_string(solution.map_err(position_error)?))
         }
         Operation::SolveUnique => {
-            match compiled.solve_unique_with_shades(entries, eliminations, &position.shades, budget)
-            {
+            match compiled.solve_unique_with_marks(
+                entries,
+                eliminations,
+                &position.shades,
+                doubler_marks,
+                budget,
+            ) {
                 Ok(solution) => json!({ "status": "unique", "solution": grid_string(solution) }),
                 Err(VariantPositionError::Puzzle(analysis)) => {
                     json!({ "status": puzzle_error(analysis).0 })

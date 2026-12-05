@@ -35,5 +35,13 @@
     "code": "SCv7_32_f2e9aliddvhi047t5vm9alk0tksctdennkqreag7lv1nlk9qeq26jlbeijvrt0tbfo6nga4a2gij0rv6nlgnhtk5unb1prud7v6nc3b7arrmc6j7mptjgs6mjcjjrnm1btjlmcpqntt63pm8ep973piupo063n9kjuq37nau7stsdmdcve9ns2vdugofgnofjfdokdtnqk0n57irrc140muon0oeek9raoqeoun5js011j1n0ig1822g4klcg382f153f0i2dg8s4hvji8haa8ha500edp739551hc2dl1b340h0amli5kion97lbb2fcg6npmj5m833srmv554paa33kgk89h542q2ck6aqi6953o2m6m4h42nbbp41aect2akon081el94a3219ogpta9644h1h425ep2n3gknml4g10me2p4ti250a802ogh6tsf003mu8aej6ovvnrpuljdlb2p2rrirsisqvfu2aa86bc9j2bgvgpi984t7ab7rhle1uhrsua9bdn4g1gaotcq371qi0u26mpq6f8j6ncn3btg8pc48fjn4e0nr7cqjdq4s78chkisodm99rf1qeanico3ch4563a9a3j18cqk1igqgqfe3369q5stkg9cv0pgjgpcai5hi4j9ncqgtu7philsqlqfclfj5ivcokuldtjfjulenfj9m9f2mn1db0kqrkqco3omi9uuh17vm27s56q0knvpkkdf7aqe9jc1ofrrd40oigei0jruhvkvt3nqgo2t0t3bm93uqfpd865vksmunsr6fvfkgtaip1mlrvmr1qpfnc9hr5p2poveka3jvk7olev9qe",
     "solution": "524318679865297413731952846912463785476589321298675134143726958359841267687134592",
     "description": "Nine 9-cell regions contain the digits 1–9; one region has two separated pieces. Outside totals stop at a target region edge, while the small clue counts earlier region edges crossed. One region edge is given beside the bottom-left cell."
+  },
+  {
+    "id": "M6gG",
+    "title": "6x6 Crust",
+    "url": "https://sudoku.coach/en/s/M6gG",
+    "code": "SCv7_32_f2e9b52d9v220446vv5pos83vl97nnbourg9tn7kq2q268b9k6grgmbdvbfobajh8e88cmubnj7s1j5sj42rg5nthfs49a1b08dbik3igrtdo470sa1f4q3vhln8ad7eeg0t2gud500v6cap0gt3b3r88hrs5ao108pv44bvkkegt0vr7apk6ida8fcth72jlddgn85mg42op8ra51glricd7rdt2psuvq75k84f02sgfm74kh6d0ronog0ec0am9cef8bqg0lf19ks75a45av0vq0bgi8p8ep350u7qfh3suq58kmohefc402bd08lm6u1l03ah43aa8a60fhfm9aduk2ks1ll65g13o1ks279of70q3c1v7eqktpcs61r85aoda74tgcpl7oumicok5shdsjrdtaqisfprml9guaugep9rjna52qdpu5nuqc73dniajpvoevn95vrc9pld7bqv05hargg",
+    "solution": "436521213465541236364152625314152643",
+    "description": "This sudoku contains 6 irregular connected regions that contain digits 1-6 (like jigsaw sudoku). You have to find the regions yourself.\nNumbers directly outside of the grid show the sum of the values starting from the digit in the cell adjacent until it hits the region's wall."
   }
 ]

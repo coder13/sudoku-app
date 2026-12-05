@@ -11,6 +11,7 @@ mod compile;
 #[cfg(any(feature = "generation", test))]
 mod generation;
 pub(crate) mod global_entropy;
+mod killer_nonogram;
 mod kurodoko;
 mod lines;
 mod logical;
@@ -18,6 +19,8 @@ mod pairs;
 pub(crate) use pairs::PairConstraint;
 mod row_indexer;
 use row_indexer::CompiledRowIndexer;
+mod sandwich_region;
+use sandwich_region::CompiledSandwichRegion;
 #[cfg(any(feature = "teaching", test))]
 mod practice;
 mod quadruple;
@@ -214,6 +217,20 @@ pub struct MarkedPairs {
     pub negative: bool,
 }
 
+/// A pill or shaft digit read from a cell or a Numbered Room.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase", deny_unknown_fields)
+)]
+pub enum PillDigitSource {
+    /// Read the digit in one grid cell.
+    Cell { cell: usize },
+    /// Read the digit at the position selected by the first cell, from the edge inward.
+    NumberedRoom { cells: Vec<usize> },
+}
+
 /// Direction from an outside clue into the grid.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(
@@ -338,6 +355,12 @@ pub enum AmbiguousLineInterpretation {
     Modular,
     /// Neighboring cells alternate odd and even digits.
     ParityLine,
+    /// The path contains a set of consecutive digits in any order.
+    Renban,
+    /// Neighboring cells differ by at least five.
+    Whispers,
+    /// Consecutive visits to boxes have equal sums.
+    RegionSum,
 }
 
 /// One ordered ambiguous path and its permitted line interpretations.
@@ -354,6 +377,26 @@ pub struct AmbiguousLine {
     pub interpretations: Vec<AmbiguousLineInterpretation>,
     /// The exact number of interpretations that apply to this path.
     pub exactly: u8,
+    /// Whether the drawn path closes from its last cell to its first.
+    #[cfg_attr(
+        feature = "wasm-api",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub closed: Option<bool>,
+}
+
+/// One outside Sandwich clue that shares its total with a marked region.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[cfg_attr(
+    feature = "wasm-api",
+    derive(serde::Deserialize, serde::Serialize),
+    serde(rename_all = "camelCase", deny_unknown_fields)
+)]
+pub struct SandwichRegionClue {
+    /// The complete row or column, ordered from the clue into the grid.
+    pub cells: Vec<usize>,
+    /// Direction from the clue.
+    pub direction: ClueDirection,
 }
 
 // One list supplies the wire identifiers and the protocol's supported-rule check.
@@ -435,6 +478,29 @@ rules! {
         /// Require all cells to belong to a cage.
         #[cfg_attr(feature = "wasm-api", serde(default))]
         cover_grid: bool,
+        /// Allow digits to repeat within each cage.
+        #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+        allow_repeats: bool,
+    }
+    /// Require one Doubler in every row, column, and region, with digits 1–9 used once.
+    Doublers => "doublers" {}
+    /// Require one Halver in every row, column, and region, with digits 1–9 used once.
+    Halvers => "halvers" {}
+    /// Require mirrored cells on each path to have equal weighted sums.
+    Zipper => "zipper" {
+        /// Ordered cells along the line.
+        cells: Vec<usize>,
+    }
+    /// Derive distinct-digit Killer cages from a uniquely solved shading Nonogram.
+    KillerNonogram => "killer-nonogram" {
+        /// Shaded run lengths for each row.
+        rows: Vec<Vec<u8>>,
+        /// Shaded run lengths for each column.
+        columns: Vec<Vec<u8>>,
+        /// Small printed values used to sum each derived cage.
+        cell_values: String,
+        /// Row-major cells shaded by the unique clue solution.
+        shaded_cells: Vec<usize>,
     }
     /// Require each cage to use distinct digits with either of its two totals.
     AlternativeCages => "alternative-cages" {
@@ -486,6 +552,11 @@ rules! {
     DistantNeighbors => "distant-neighbors" {
         /// The identity cells, in box row-major order.
         marked_cells: Vec<usize>,
+    }
+    /// Require each listed knight-move pair to satisfy one of four digit relations.
+    KnightPairRelations => "knight-pair-relations" {
+        /// Unordered pairs of cell indices a knight's move apart.
+        pairs: Vec<[usize; 2]>,
     }
     /// Constrain a Quadruple's largest digit to the sum of the other three.
     QuadrupleSum => "quadruple-sum" {
@@ -557,6 +628,11 @@ rules! {
         /// Black dots for a ratio of two.
         #[cfg_attr(feature = "wasm-api", serde(default))]
         ratio_two: MarkedPairs,
+    }
+    /// Forbid consecutive digits on each red Kropki edge.
+    AntiKropki => "anti-kropki" {
+        /// Orthogonally adjacent pairs that cannot differ by one.
+        pairs: Vec<[usize; 2]>,
     }
     /// Constrain adjacent digits using numbered difference or ratio dots.
     LabeledDots => "labeled-dots" {
@@ -669,6 +745,20 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "std::ops::Not::not"))]
         from_hundreds: bool,
     }
+    /// Require a fixed outside digit to match the digit selected by the first cell of its row or column.
+    NumberedRoom => "numbered-room" {
+        /// The complete row or column, ordered from the clue edge inward.
+        cells: Vec<usize>,
+        /// The fixed digit shown outside the grid.
+        digit: u8,
+    }
+    /// Require shaft digits to sum to two or three pill digits read from cells or Numbered Rooms.
+    NumberedRoomPillArrow => "numbered-room-pill-arrow" {
+        /// Pill digits, ordered hundreds/tens/ones or tens/ones.
+        pill: Vec<PillDigitSource>,
+        /// Shaft digits in path order, excluding the pill.
+        shaft: Vec<PillDigitSource>,
+    }
     /// Require a set of consecutive digits in any order without repetition.
     Renban => "renban" {
         /// Distinct cells in logical order, up to the grid's digit count.
@@ -764,6 +854,13 @@ rules! {
         direction: ClueDirection,
         /// Sum of digits strictly between 1 and 9.
         sum: u16,
+    }
+    /// Require seven marked digits and two unknown Sandwich totals to use 1–9 once each.
+    SandwichRegion => "sandwich-region" {
+        /// The seven marked cells.
+        cells: Vec<usize>,
+        /// The two outside Sandwich clues whose totals complete the marked set.
+        clues: Vec<SandwichRegionClue>,
     }
     /// Require the first three cells from an outside clue to add to its total.
     BorderSum => "border-sum" {
@@ -931,6 +1028,7 @@ impl VariantPuzzle {
             rules: vec![PuzzleRule::KillerCages {
                 cages,
                 cover_grid: true,
+                allow_repeats: false,
             }],
             ..Self::classic(givens)
         }
@@ -1004,6 +1102,17 @@ pub struct VariantPosition {
         serde(default = "wire::empty_grid", with = "wire::shades")
     )]
     pub shades: Board,
+    /// Player marks for inferred Doubler cells: 0 unknown, 1 not a Doubler, 2 a Doubler.
+    #[cfg_attr(
+        feature = "wasm-api",
+        serde(
+            default = "wire::empty_grid",
+            with = "wire::shades",
+            rename = "doublerMarks",
+            skip_serializing_if = "wire::is_empty_grid"
+        )
+    )]
+    pub doubler_marks: Board,
 }
 
 impl VariantPosition {
@@ -1014,6 +1123,7 @@ impl VariantPosition {
             entries: [0; CELLS],
             eliminations: [0; CELLS],
             shades: [0; CELLS],
+            doubler_marks: [0; CELLS],
         }
     }
 
@@ -1092,11 +1202,15 @@ pub struct CompiledVariant {
     peers: [u128; CELLS],
     search_degree: [u16; CELLS],
     cages: Vec<CompiledCage>,
+    doubler_houses: Vec<usize>,
+    halvers: bool,
+    zippers: Vec<Vec<usize>>,
     cage_house_sums: OnceLock<Vec<CageHouseSum>>,
     rule_proofs: OnceLock<logical::RuleProofIndex>,
     allowed_digits: [u16; CELLS],
     pairs: Vec<PairConstraint>,
     lines: Vec<LineConstraint>,
+    sandwich_regions: Vec<CompiledSandwichRegion>,
     modular_sums: Vec<ModularSum>,
     group_sum_houses: Vec<GroupSumHouse>,
     group_sum_phases: Vec<GroupSumPhase>,

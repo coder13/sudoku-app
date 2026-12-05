@@ -568,7 +568,7 @@ test('reviewed Quadruple publications preserve colors, author-defined regions an
         const repeated = Array.from({ length: 81 }, (_, cell) => cell === 20 || cell === 27 ? '1' : '0').join('')
         const conflicts = conflictsOf(repeated, puzzle)
         assert.ok(conflicts.has(20) && conflicts.has(27))
-        assert.match(variantRuleSections(puzzle)[0].descriptions.join(' '), /same region color/)
+        assert.match(variantRuleSections(puzzle)[0].descriptions.join(' '), /matching colors or letters/)
         assert.equal(conflictsOf(repeated, { ...puzzle, regions: { type: 'boxes' } }).size, 0)
         const invalidRegions = puzzle.regions.regions.map(region => [...region])
         invalidRegions[1][0] = invalidRegions[0][0]

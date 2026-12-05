@@ -12,7 +12,7 @@ export function lineSkipsCells(cells: readonly number[], size = 9) {
 function paths(rule: VariantRule): readonly (readonly number[])[] {
   switch (rule.type) {
     case 'palindrome': case 'renban': case 'region-sum': return rule.segments ?? [rule.cells]
-    case 'ambiguous-lines': return rule.lines.map(line => line.cells)
+    case 'ambiguous-lines': return rule.lines.map(line => line.closed ? [...line.cells, line.cells[0]] : line.cells)
     case 'thermometer': case 'slow-thermometer': case 'fast-thermometer': case 'bulbless-thermometer': case 'between': case 'lockout': case 'whispers': case 'same-parity-line': case 'parity-line': case 'entropic': case 'modular': return [rule.cells]
     case 'arrow': case 'average-arrow': case 'product-arrow': return [[rule.circle, ...rule.cells]]
     case 'pill-arrow': return [[pillArrowAttachmentCell(rule), ...rule.cells]]

@@ -1,0 +1,128 @@
+{
+  "source": "https://www.reddit.com/r/sudoku/comments/1u3m2fl/4x4_arrow_whisper_variant_puzzle/",
+  "sudokuPadSource": "https://sudokupad.app/fpuzN4IgzglgXgpiBcAWANCA5gJwgEwQbT1AxjQgHsA7BABgF9kiTyr46GRjTKEBGexriz4BdZIQ5NurfhME0ZnZrwWShtUeMVSATCrnxd7LSwDMepfDMaBFwzZ3mpZo6oRXRIAC4RPAGzjwIACGGBhkAO4AtOEAFhBgAA4wGAAEAFIArhQwKTzanjEp2tTaAGwgqEEZBWQYCCAx2AkVHBn%2BYDCe9QBytQC2Qb4pYBnYZADWGSkYbTBgKUEJCb4AnvApy0EAxjkFOdgQpJ7zPIDIBIgplDspMNuFEBQ3AG7JK9MRyClbZL4ZfRSfIIUbBFADr2hSACMyAAPAB0AB0KABBUIRdZ7FIHI4pB4LL4QDBbfw3ACOGUG80xIz6lwAZilMdifPNBpQ0LjjgtPJ47jAQSEwuFERQAOpxRLJdZBbAAK22MAonixhxZC187PxmBgipSvge%2BwgdLpyShbyCyv8QTAyu0cJaYB%2B1QseB4yG0yBMyBQXpQbo9HrdPu9nvdyB4Hn12XwoCjc3weBAACUTABhRAtJPaVMmTPZ7SZtMF4QeMjVOOp%2BoAYlKAHYAKLUOstcI4Ao0OHaACs6kqaPCMZAO18vjA%2BGT%2BZAkYNY/gBAnqYLqBTOanwhkw9H46TiEXU9Qcdn853e%2BXu9zy6La/UtCAA%3D%3D",
+  "title": "arrow-whisper June 12th 2026",
+  "author": "hdp",
+  "code": "N4IgzglgXgpiBcAWANCA5gJwgEwQbT1AxjQgHsA7BABgF9kiTyr46GRjTKEBGexriz4BdZIQ5NurfhME0ZnZrwWShtUeMVSATCrnxd7LSwDMepfDMaBFwzZ3mpZo6oRXRIAC4RPAGzjwIACGGBhkAO4AtOEAFhBgAA4wGAAEAFIArhQwKTzanjEp2tTaAGwgqEEZBWQYCCAx2AkVHBn+YDCe9QBytQC2Qb4pYBnYZADWGSkYbTBgKUEJCb4AnvApy0EAxjkFOdgQpJ7zPIDIBIgplDspMNuFEBQ3AG7JK9MRyClbZL4ZfRSfIIUbBFADr2hSACMyAAPAB0AB0KABBUIRdZ7FIHI4pB4LL4QDBbfw3ACOGUG80xIz6lwAZilMdifPNBpQ0LjjgtPJ47jAQSEwuFERQAOpxRLJdZBbAAK22MAonixhxZC187PxmBgipSvge+wgdLpyShbyCyv8QTAyu0cJaYB+1QseB4yG0yBMyBQXpQbo9HrdPu9nvdyB4Hn12XwoCjc3weBAACUTABhRAtJPaVMmTPZ7SZtMF4QeMjVOOp+oAYlKAHYAKLUOstcI4Ao0OHaACs6kqaPCMZAO18vjA+GT+ZAkYNY/gBAnqYLqBTOanwhkw9H46TiEXU9Qcdn853e+Xu9zy6La/UtCAA==",
+  "puzzle": {
+    "size": 4,
+    "grid": [
+      [
+        {
+          "region": 0
+        },
+        {
+          "region": 0
+        },
+        {
+          "region": 1
+        },
+        {
+          "region": 1
+        }
+      ],
+      [
+        {
+          "region": 0
+        },
+        {
+          "region": 0
+        },
+        {
+          "region": 1
+        },
+        {
+          "region": 1
+        }
+      ],
+      [
+        {
+          "region": 2
+        },
+        {
+          "region": 2
+        },
+        {
+          "region": 3
+        },
+        {
+          "region": 3
+        }
+      ],
+      [
+        {
+          "region": 2
+        },
+        {
+          "region": 2
+        },
+        {
+          "region": 3
+        },
+        {
+          "region": 3
+        }
+      ]
+    ],
+    "title": "arrow-whisper June 12th 2026",
+    "author": "hdp",
+    "ruleset": "Normal sudoku rules apply: place the digits 1–4 once each in every row, column, and 2×2 box.\nArrow: the digit in a circle equals the sum of the digits along its attached arrow.\nWhisper: adjacent digits along a green line differ by at least 2.",
+    "solution": [
+      1,
+      2,
+      3,
+      4,
+      3,
+      4,
+      1,
+      2,
+      2,
+      1,
+      4,
+      3,
+      4,
+      3,
+      2,
+      1
+    ],
+    "line": [
+      {
+        "lines": [
+          [
+            "R3C4",
+            "R2C3",
+            "R2C2",
+            "R3C2"
+          ]
+        ],
+        "outlineC": "#67E067",
+        "width": 0.25
+      }
+    ],
+    "arrow": [
+      {
+        "cells": [
+          "R2C2"
+        ],
+        "lines": [
+          [
+            "R2C2",
+            "R3C3"
+          ]
+        ]
+      },
+      {
+        "cells": [
+          "R4C2"
+        ],
+        "lines": [
+          [
+            "R4C2",
+            "R4C3",
+            "R3C2"
+          ]
+        ]
+      }
+    ]
+  }
+}
