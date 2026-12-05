@@ -135,17 +135,18 @@ function isGrayUnderlayColor(color: string) {
   return alpha > 0 && visible[0] === visible[1] && visible[1] === visible[2] && visible[0] > 0 && visible[0] < 255
 }
 
-function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOddEvenMarker[] {
+export function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOddEvenMarker[] {
   const fail = (): never => { throw new Error('The SudokuPad gray odd/even markers are missing or unsupported.') }
   if (!Array.isArray(underlays) || !underlays.length || underlays.length > size ** 2) return fail()
   const markers = underlays.map((underlay): GrayOddEvenMarker => {
     if (!record(underlay) || Object.keys(underlay).some(key =>
-      !['center', 'width', 'height', 'rounded', 'backgroundColor', 'stroke'].includes(key)) ||
+      !['center', 'width', 'height', 'rounded', 'backgroundColor', 'borderColor', 'stroke'].includes(key)) ||
       !Array.isArray(underlay.center) || underlay.center.length !== 2 ||
       underlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value)) ||
       typeof underlay.width !== 'number' || underlay.width <= 0 || underlay.width > 1 || underlay.width !== underlay.height ||
       underlay.rounded !== undefined && typeof underlay.rounded !== 'boolean' ||
       typeof underlay.backgroundColor !== 'string' || !isGrayUnderlayColor(underlay.backgroundColor) ||
+      underlay.borderColor !== undefined && (typeof underlay.borderColor !== 'string' || !/^#[\da-f]{3,8}$/i.test(underlay.borderColor)) ||
       underlay.stroke !== undefined && typeof underlay.stroke !== 'string') return fail()
     let cell: number
     try { cell = boardCell(underlay.center, size, .5) } catch { return fail() }
@@ -1091,14 +1092,18 @@ export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[],
 
 /** Import SudokuPad arrows whose rounded pill spans two or three ordered cells. */
 function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number, expectedShortSide = .9, expectedLongInset = .1) {
+  const expectedDimensions: [number, number][] = [[expectedShortSide, expectedLongInset]]
+  if (expectedShortSide === .9 && expectedLongInset === .1) expectedDimensions.push([.83, .17])
   return overlays.flatMap((overlay, index) => {
     if (!record(overlay) || overlay.rounded !== true || typeof overlay.width !== 'number' ||
       typeof overlay.height !== 'number' || overlay.width === overlay.height) return []
-    const allowed = ['center', 'width', 'height', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'borderSize', 'thickness', 'color', 'stroke']
+    const allowed = ['center', 'width', 'height', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'borderSize', 'thickness', 'color', 'stroke', 'fs', 'text']
     if (Object.keys(overlay).some(key => !allowed.includes(key)) || !isPoint(overlay.center) ||
       !overlay.center.every(coordinate => coordinate >= .5 && coordinate <= size - .5) ||
       typeof overlay.borderColor !== 'string' || overlay.angle !== undefined &&
-        (typeof overlay.angle !== 'number' || !Number.isFinite(overlay.angle))) {
+        (typeof overlay.angle !== 'number' || !Number.isFinite(overlay.angle)) ||
+      overlay.text !== undefined && overlay.text !== '' ||
+      overlay.fs !== undefined && (typeof overlay.fs !== 'number' || !Number.isFinite(overlay.fs) || overlay.fs <= 0 || overlay.fs > 256)) {
       throw new Error('This SudokuPad export has an unsupported Pill Arrow capsule.')
     }
     const angle = ((Number(overlay.angle ?? 0) % 180) + 180) % 180
@@ -1107,11 +1112,15 @@ function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number, expec
     const horizontal = (overlay.width > overlay.height) !== rotated
     const longSide = horizontal ? (rotated ? overlay.height : overlay.width) : (rotated ? overlay.width : overlay.height)
     const shortSide = horizontal ? (rotated ? overlay.width : overlay.height) : (rotated ? overlay.height : overlay.width)
-    const length = Math.round(longSide + .1)
-    if ((length !== 2 && length !== 3) || Math.abs(longSide - (length - expectedLongInset)) > .06 ||
-      Math.abs(shortSide - expectedShortSide) > .06) {
+    const matchedDimensions = expectedDimensions.find(([expectedShort, expectedInset]) => {
+      const length = Math.round(longSide + expectedInset)
+      return (length === 2 || length === 3) && Math.abs(longSide - (length - expectedInset)) <= .06 &&
+        Math.abs(shortSide - expectedShort) <= .06
+    })
+    if (!matchedDimensions) {
       throw new Error('This SudokuPad export has an unsupported Pill Arrow capsule size.')
     }
+    const length = Math.round(longSide + matchedDimensions[1])
     const [row, column] = overlay.center
     const alignedAxis = (coordinate: number) => Number.isInteger(coordinate - (length % 2 ? .5 : 0))
     if (horizontal && (!Number.isInteger(row - .5) || !alignedAxis(column)) ||

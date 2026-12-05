@@ -135,6 +135,7 @@ only when the export omits authored meaning or an identity such as its title.
   9×9 Coach preview now loads and has been visually checked against the
   published board.
 - Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
+- Imports James Sinclair's published SudokuPad [Gauntlet](https://sudokupad.app/HjmmTp4M6t) from its legacy compact API response and compressed code. The importer keeps two two-digit Pill Arrows, eight Killer cages, the Even cell, and the authored completion.
 - Imports the published SudokuPad [Maximum Effort](https://sudokupad.app/qs53ivj39n) source. It preserves six standard Arrows, three Double Arrows, four German Whispers paths, one three-cell Killer cage, and the authored completion.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
@@ -160,6 +161,7 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The `HjmmTp4M6t` regression resolves SudokuPad's compact API response through the Worker and compares its imported puzzle with the compressed code. It checks both Pill Arrows, all eight Killer cages, the Even cell, and the authored completion against every rule.
 - The `Disjointages` regression imports its published link through the Worker, checks all nine Disjoint Groups, eleven Killer cages, and nine positive Kropki dots, and validates the authored completion against every rule.
 - The 9ZMr short-link regression resolves the published page through the Worker,
   compares the full rule definition with pasted source code, checks all 36 exact

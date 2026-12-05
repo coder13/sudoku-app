@@ -65,6 +65,12 @@ const publicPuzzleSources = {
       : `https://sudokupad.app/api/puzzle/${id}`,
     maxBytes: 20_024,
     code(text) {
+      const compactData = text.trim()
+      const compactPrefix = 'sudokupad-data:'
+      if (compactData.length + compactPrefix.length <= maximumPuzzleCodeLength &&
+        /^\{\s*id\s*:\s*(['"])[A-Za-z0-9_-]{1,64}\1\s*,\s*cs\s*:\s*\d+\s*,\s*ce\s*:\s*\[/.test(compactData)) {
+        return compactPrefix + compactData
+      }
       let value
       try { value = decodeURIComponent(text.trim()) } catch { return }
       return /^(?:scl|ctc|fpuzzles|fpuz|scf)[A-Za-z0-9+/=_-]+$/i.test(value) ? value : undefined

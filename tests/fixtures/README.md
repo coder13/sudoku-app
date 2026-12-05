@@ -8,6 +8,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-group-theory.scl` preserves an archived export of Photocopied Series #4: Group Theory. SudokuPad later reused its public ID for Clockwork, but the live link now returns Group Theory again. One test imports this saved export; another checks the current published route. Its eight gray paths each satisfy exactly one of Renban, German Whispers or Equal-Sum. The import keeps both closed loops and the authored solution. The test checks the rules during Import Preview, Play, save/reload and sharing.
 
+`sudokupad-gauntlet.scl` preserves James Sinclair's published [Gauntlet](https://sudokupad.app/HjmmTp4M6t). Its legacy compact export has two two-digit Pill Arrows, eight Killer cages, and an Even cell marker. The regression tests both the code and public link, then checks the authored completion against every imported rule.
+
 `sudokupad-horse-pill-armor.scl` preserves ChinStrap's published [Horse Pill Armor DLC](https://sudokupad.app/hl4ylsm0pi). Its 11 × 11 padded export has a 9 × 9 Sudoku grid, two fixed Numbered Room clues, and four Pill Arrows whose digits can come from Numbered Rooms. The import keeps the authored solution and drawing. Its regression checks the published route and each arrow total.
 
 `sudokupad-halvers-region-sum.scl` preserves Adrian's published [Just another region sum with halvers sudoku](https://sudokupad.app/zn4iidzkab). Its nine Region Sum lines compare half-values in Halver cells with digit values in other cells. The import keeps every ordered path, author, and authored solution. Tests cover the published link, player marks, saved progress, sharing, and the engine's unique Halver assignment.

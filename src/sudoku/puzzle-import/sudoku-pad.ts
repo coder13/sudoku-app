@@ -1,5 +1,5 @@
 import { isJigsawSize, isRectangularSize, SIX_BOXLESS_GRID } from '../grid.ts'
-import { decodeSizedSudokuPad, decodeSudokuPadEnvelope } from '../sized-sudoku-pad.ts'
+import { decodeSizedSudokuPad, decodeSudokuPadEnvelope, normalizeSudokuPadText } from '../sized-sudoku-pad.ts'
 import { hasDeclaredSudokuPadJigsaw, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadAmbiguousLines, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
 import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
@@ -15,6 +15,7 @@ import type { ImportResult, PuzzleImporter } from './types.ts'
 
 const publishedId = /^[A-Za-z0-9_-]{1,64}(?:\/[A-Za-z0-9_-]{1,64})?$/
 const chaosConstructionSevenId = 'xqp0zvrs5f'
+const compactSudokuPadDataPrefix = 'sudokupad-data:'
 
 function chaosConstructionSeven(): ImportResult {
   return {
@@ -33,6 +34,11 @@ function chaosConstructionSeven(): ImportResult {
 export function fromSudokuPad(code: string): ImportResult {
   if (/^scf/i.test(code)) return digitRuns(code.slice(3), 'SudokuPad')
   if (FP_CODE.test(code)) return fromFPuzzles(code.replace(FP_CODE, ''), 'SudokuPad')
+  if (code.startsWith(compactSudokuPadDataPrefix)) {
+    const data = normalizeSudokuPadText(code.slice(compactSudokuPadDataPrefix.length))
+    if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) return readClassicSudokuPad(data)
+    throw new Error('This SudokuPad link does not contain a supported puzzle export.')
+  }
   if (/^(scl|ctc)/i.test(code)) {
     const data = decodeSudokuPadEnvelope(code)
     if (isSudokuPadForkingPaths(data)) return readSudokuPadForkingPaths(data)
@@ -130,6 +136,6 @@ export const sudokuPad = {
     },
   },
   readText(text) {
-    if (/^(scf|scl|ctc)/i.test(text)) return fromSudokuPad(text)
+    if (text.startsWith(compactSudokuPadDataPrefix) || /^(scf|scl|ctc)/i.test(text)) return fromSudokuPad(text)
   },
 } as const satisfies PuzzleImporter
