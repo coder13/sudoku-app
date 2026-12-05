@@ -1836,6 +1836,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudokupad-4x4-day-3-thermometers.scl` preserves SharpFox's published [Day 3: Thermometers](https://sudokupad.app/feu2753g2g). It has three ordered thermometers, two positive white Kropki dots, and an authored completion. The regression checks the public link and rejects a black dot because the source declares only white dots.
 
+`sudokupad-4x4-oddmometer.scl` preserves Euphoric Colors' published [Oddmometer #1 (4x4)](https://sudokupad.app/sw2fmemusl). Two thermometers share a tip, and two gray circles away from the thermometer paths require odd digits. The regression checks the numeric authored solution and rejects missing or even circles.
+
 `sudokupad-4x4-kropki.scl` preserves BlueToast001's published [Kropki Quadruple: Tutorial (1/4)](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000SU8) at [a6punvcs3r](https://sudokupad.app/a6punvcs3r). The source has three positive black dots, two positive white dots, and an authored completion. Its title includes “Quadruple,” but its published rules define Kropki only. The regression checks the exact dot pairs and Worker route.
 
 `sudokupad-5x5-irregular-thermometers.fpuz` preserves the 5×5 puzzle from Aspartagcus's published [Irregular thermometer sudoku puzzle pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=00081I). The direct SudokuPad F-Puzzles link has five irregular regions and seven ordered Thermometer paths. The regression checks every region and path and rejects unknown Disabled Logic values.
