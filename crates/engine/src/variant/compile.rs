@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 
 use super::{
     AqreConstraint, ColoredGroupsConstraint, CompiledConditionalNeighbor, CompiledMagicSquare,
+    CountingCirclesConstraint,
     CompiledNeighborMatch, CompiledRowIndexer, CompiledSandwichRegion, CompiledUnknownCageSums,
     CompiledVariant, KurodokoConstraint, LetteredQuadruples, LineConstraint, PuzzleRule, Quadruple,
     RegionLayout, VARIANT_FORMAT_VERSION, VariantDefinitionError, VariantHouse, VariantHouseKind,
@@ -92,6 +93,7 @@ impl VariantPuzzle {
             pair_clue_memberships: std::array::from_fn(|_| Vec::new()),
             parity_clues: Vec::new(),
             digit_restriction_clues: Vec::new(),
+            counting_circles: Vec::new(),
             extra_rule_cells: 0,
             kropki_marks: 0..0,
         };
@@ -408,6 +410,15 @@ impl VariantPuzzle {
                     )?;
                     compiled.lines.push(line);
                 }
+                PuzzleRule::CountingCircles { cells } => {
+                    if cells.is_empty() || cell_mask(cells).is_none() {
+                        return Err(VariantDefinitionError::InvalidRule(index));
+                    }
+                    compiled.counting_circles.push(CountingCirclesConstraint {
+                        rule: index,
+                        cells: cells.clone(),
+                    });
+                }
                 PuzzleRule::Parity { .. }
                 | PuzzleRule::DigitRestriction { .. }
                 | PuzzleRule::Clone { .. }
@@ -560,6 +571,12 @@ impl VariantPuzzle {
                     .digit_restriction_clues
                     .iter()
                     .map(|clue| 1u128 << clue.cell),
+            )
+            .chain(
+                compiled
+                    .counting_circles
+                    .iter()
+                    .map(|clue| cell_mask(&clue.cells).unwrap()),
             )
             .chain(
                 compiled

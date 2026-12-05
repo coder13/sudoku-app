@@ -136,6 +136,8 @@ catalog! {
     Parity: "parity", 6, Easy;
     /// Apply an authored set of allowed digits to marked cells.
     DigitRestriction: "digit-restriction", 6, Easy;
+    /// Apply the zero-or-exact-count rule across marked circles.
+    CountingCircles: "counting-circles", 24, Easy;
     /// Apply a trigger digit's required alternatives among neighboring cells.
     ConditionalNeighbor: "conditional-neighbor", 10, Easy;
     /// Apply the restriction between cells a king's move apart.
@@ -2202,6 +2204,39 @@ impl CompiledVariant {
                         std::iter::once(position.domain(clue.cell) & clue.allowed),
                     )
                 }));
+            }
+            CountingCircles => {
+                for clue in &self.counting_circles {
+                    let mut supported: Vec<_> = clue.cells.iter().map(|&cell| position.domain(cell)).collect();
+                    for digit in 1..=9 {
+                        let bit = digit_bit(digit);
+                        let placed = clue.cells.iter().filter(|&&cell| position.board[cell] == digit).count();
+                        let possible: Vec<_> = clue.cells.iter().enumerate().filter_map(|(index, &cell)| {
+                            (position.board[cell] == 0 && supported[index] & bit != 0).then_some(index)
+                        }).collect();
+                        if placed > usize::from(digit) ||
+                            placed > 0 && placed + possible.len() < usize::from(digit) {
+                            continue;
+                        }
+                        if placed == 0 && possible.len() < usize::from(digit) || placed == usize::from(digit) {
+                            for index in possible {
+                                supported[index] &= !bit;
+                            }
+                        } else if placed > 0 && placed + possible.len() == usize::from(digit) {
+                            for index in possible {
+                                supported[index] &= bit;
+                            }
+                        }
+                    }
+                    if let Some(proof) = position.explain_constraint(
+                        technique,
+                        &[clue.rule],
+                        &clue.cells,
+                        supported.into_iter(),
+                    ) {
+                        proofs.push(proof);
+                    }
+                }
             }
             AntiKing | AntiKnight | Clone | Inequality | Kropki | NonConsecutive | Palindrome
             | Thermometer | SlowThermometer | Whispers | SameParityLine | ParityLine | Xv

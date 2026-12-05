@@ -705,6 +705,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   inequality: ['type', 'less', 'greater'],
   parity: ['type', 'cells', 'parity'],
   'digit-restriction': ['type', 'cells', 'digits', 'shape'],
+  'counting-circles': ['type', 'cells'],
   quadruple: ['type', 'topLeft', 'digits'],
   'quadruple-sum': ['type', 'topLeft', 'digits'],
   'lettered-quadruples': ['type', 'clues'],
@@ -809,6 +810,7 @@ function isPlayableRule(rule: VariantRule): boolean {
       validCells(rule.cells, 1) && Array.isArray(rule.digits) && rule.digits.length > 0 &&
       rule.digits.every(digit => Number.isInteger(digit) && digit >= 1 && digit <= 9) && new Set(rule.digits).size === rule.digits.length &&
       ['circle', 'cross', 'square'].includes(rule.shape)
+    case 'counting-circles': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && validCells(rule.cells, 1)
     case 'quadruple': case 'quadruple-sum': return Number.isInteger(rule.topLeft) && rule.topLeft >= 0 && rule.topLeft < 72 && rule.topLeft % 9 < 8 &&
       Array.isArray(rule.digits) && rule.digits.length >= 1 && rule.digits.length <= 4 &&
       rule.digits.every(digit => Number.isInteger(digit) && digit >= 1 && digit <= 9)
@@ -1094,6 +1096,7 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   // The interchange decoders bound the encoded and decoded input sizes.
   if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
     rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
+    rules.filter(rule => rule.type === 'counting-circles').length > 1 ||
     rules.filter(rule => rule.type === 'kurodoko').length > 1 ||
     rules.filter(rule => rule.type === 'doublers' || rule.type === 'halvers').length > 1)) return false
   const hasDoublers = rules?.some(rule => rule.type === 'doublers') ?? false
@@ -1181,6 +1184,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'quadruple-sum': 'Quad-Arrows',
   parity: PUZZLE_VARIANTS.parity.name,
   'digit-restriction': 'Digit Restrictions',
+  'counting-circles': 'Counting Circles',
   'anti-king': PUZZLE_VARIANTS['anti-king'].name,
   'non-consecutive': PUZZLE_VARIANTS['non-consecutive'].name,
 }
@@ -1406,6 +1410,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         descriptions.push(`${rule.shape[0].toUpperCase()}${rule.shape.slice(1)} cells allow only ${digits}.`)
         break
       }
+      case 'counting-circles':
+        descriptions.push('A digit may be absent from the circles. If it appears, it appears in exactly as many circles as its digit.')
+        break
       case 'whispers': {
         const at = (cell: number) => `r${Math.floor(cell / 9) + 1}c${cell % 9 + 1}`
         descriptions.push(`Whispers line from ${at(rule.cells[0])} to ${at(rule.cells.at(-1)!)}: neighboring digits along it must differ by at least ${rule.minDifference}. Cells farther apart on the line may repeat a digit if the other rules allow it.`)

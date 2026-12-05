@@ -2,7 +2,7 @@ import type { VariantRule } from '../engine.ts'
 import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
 import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry,
-  readSudokuPadWhisperPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+  readSudokuPadWhisperPillArrowGeometry, readCountingCircleOverlays } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -226,6 +226,7 @@ const NONCONSECUTIVE_RULE = /^Nonconsecutive: Any two orthogonally adjacent cell
 const ANTI_KNIGHT_RULE = /^(?:Anti-Knight: ?)?Cells one chess knight['’]s move apart may not have the same digit\.?$/i
 const DUTCH_FLATMATES_RULE = /^Dutch Flatmates: Every 5 in the grid must have a ['’]?1['’]? directly above it or a ['’]?9['’]? directly below it\. It may have both, but it doesn['’]?t need both\.?$/i
 const QUADRUPLE_RULE = /^Quadruples: Digits in white circles must be present at least once in the cells the clue touches\. If a digit appears more than once in a circle, it must be present at least that many times in the cells the clue touches\.?$/i
+const COUNTING_CIRCLES_RULE = /^A digit in a circle indicates exactly how many circles contain that digit\.?$/i
 const KILLER_RULES = [
   /^Killer Cages: Digits in a cage may not repeat and must sum to the number in the top left corner of that cage\.?$/i,
   /^Killer cages: digits in a killer cage must sum to the number in the top left corner and cannot repeat\.?$/i,
@@ -459,12 +460,16 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   readRegions(data.regions)
   const rulesText = Array.isArray(data.metadata.rules) ? data.metadata.rules.join('\n') : data.metadata.rules as string
   const rawClauses = rulesText.trim().split(/\n+/).map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
-  const clauses = normalizeClassicRuleHeadings(rawClauses)
+  const clauses = normalizeClassicRuleHeadings(rawClauses.flatMap(clause => {
+    const combined = /^((?:(?:standard|normal|regular)(?: 9\s*[x×]\s*9)? sudoku rules apply)[.:])\s+(.+)$/i.exec(clause)
+    return combined ? [combined[1], combined[2]] : [clause]
+  }))
   if (!clauses.length || !BASE_RULE.test(clauses[0])) return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   const rules: VariantRule[] = []
   const hasColoredGroups = coloredGroupsRuleClauses(clauses.slice(1))
   let hasNonconsecutive = false
   let hasQuadruples = false
+  let hasCountingCircles = false
   let hasKillerCages = false
   let hasAntiKing = false
   let hasAntiKnight = false
@@ -542,6 +547,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasSlowThermometers = true
     } else if (QUADRUPLE_RULE.test(clause) && !hasQuadruples) {
       hasQuadruples = true
+    } else if (COUNTING_CIRCLES_RULE.test(clause) && !hasCountingCircles) {
+      hasCountingCircles = true
     } else if (KILLER_RULES.some(pattern => pattern.test(clause)) && !hasKillerCages) {
       hasKillerCages = true
     } else if (WINDOKU_RULE.test(clause) && !hasWindoku) {
@@ -586,6 +593,11 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let remainingOverlays = data.overlays
   let remainingUnderlays = data.underlays
   let whisperArrowLine: Record<string, unknown> | undefined
+  if (hasCountingCircles) {
+    const parsed = readCountingCircleOverlays(remainingOverlays, 9)
+    rules.push({ type: 'counting-circles', cells: parsed.cells })
+    remainingOverlays = parsed.unused.length ? parsed.unused : undefined
+  }
   if (hasColoredGroups) {
     rules.push({ type: 'colored-groups', clueCells: readColoredGroupCircles(remainingOverlays) })
     remainingOverlays = undefined

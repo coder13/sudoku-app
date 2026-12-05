@@ -105,11 +105,25 @@ type PlacedRule = Extract<VariantRule, { type: 'parity' | 'digit-restriction' | 
 export function variantPlacedRuleState(puzzle: VariantPuzzle | undefined, values: string) {
   const conditionalNeighbors = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'conditional-neighbor' }> => rule.type === 'conditional-neighbor') ?? []
   const parityLines = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'same-parity-line' | 'parity-line' }> => rule.type === 'same-parity-line' || rule.type === 'parity-line') ?? []
+  const countingCircles = puzzle?.rules?.filter((rule): rule is Extract<VariantRule, { type: 'counting-circles' }> => rule.type === 'counting-circles') ?? []
   const rules = puzzle?.rules?.filter((rule): rule is PlacedRule => rule.type === 'parity' || rule.type === 'digit-restriction' || rule.type === 'thermometer' || rule.type === 'slow-thermometer' || rule.type === 'fast-thermometer' || rule.type === 'bulbless-thermometer' || rule.type === 'inside-grid' || rule.type === 'lettered-quadruples' ||
     rule.type === 'consecutive-run' && rule.fromBulb || isQuadrupleRule(rule))
-  if (!rules?.length && !conditionalNeighbors.length && !parityLines.length) return
+  if (!rules?.length && !conditionalNeighbors.length && !parityLines.length && !countingCircles.length) return
   const allowed = Array<number>(81).fill(ALL_DIGITS)
   const conflicts = new Set<number>()
+  for (const rule of countingCircles) for (let digit = 1; digit <= 9; digit++) {
+    const placed = rule.cells.filter(cell => Number(values[cell]) === digit)
+    const empty = rule.cells.filter(cell => values[cell] === '0')
+    if (placed.length > digit || placed.length > 0 && placed.length + empty.length < digit) {
+      for (const cell of placed) conflicts.add(cell)
+    } else if (placed.length === digit) {
+      for (const cell of empty) allowed[cell] &= ~digitMask(digit)
+    } else if (placed.length > 0 && placed.length + empty.length === digit) {
+      for (const cell of empty) allowed[cell] &= digitMask(digit)
+    } else if (placed.length === 0 && empty.length < digit) {
+      for (const cell of empty) allowed[cell] &= ~digitMask(digit)
+    }
+  }
   for (const rule of conditionalNeighbors) {
     for (let cell = 0; cell < 81; cell++) {
       const row = Math.floor(cell / 9), column = cell % 9

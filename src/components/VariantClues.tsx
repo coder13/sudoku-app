@@ -24,7 +24,9 @@ function ParityClue({ parity, cells, size = 9 }: Extract<SizedConstraintRule, { 
   </g>
 }
 
-function DigitRestrictionClue({ shape, cells, size = 9 }: Extract<VariantRule, { type: 'digit-restriction' }> & { size?: number }) {
+function DigitRestrictionClue({ shape, cells, size = 9 }: {
+  shape: Extract<VariantRule, { type: 'digit-restriction' }>['shape']; cells: readonly number[]; size?: number
+}) {
   return <g className={`variant-digit-restriction variant-digit-restriction-${shape}`}>
     {[...new Set(cells)].map(cell => {
       const [cx, cy] = center(cell, size)
@@ -839,6 +841,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           </g>
         case 'digit-restriction':
           return <DigitRestrictionClue key={index} {...rule} />
+        case 'counting-circles':
+          return <DigitRestrictionClue key={index} shape="circle" cells={rule.cells} />
         case 'entropy-window-group':
           return <EntropyWindowGroupClue key={index} {...rule} />
         case 'forbidden-entropic-connection': {

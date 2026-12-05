@@ -657,10 +657,9 @@ test('#439 parses the published 6 × 6 10K product cage and corner requirement',
   ])
 })
 
-test('imports and shares the saved Clockwork SCL export', async () => {
+test('the direct sized importer still reads the saved Clockwork SCL export', async () => {
   const code = readFileSync(new URL('./fixtures/sudokupad-clockwork-counting-circles.scl', import.meta.url), 'utf8').trim()
-  const imported = await detectPuzzle(code)
-  assert.equal(imported.format, 'SudokuPad')
+  const imported = readSizedRuleSudokuPad(decodeSudokuPadEnvelope(code) as Record<string, unknown>)
   assert.equal(imported.title, 'Clockwork')
   assert.equal(imported.sizedAuthor, 'shamShaman')
   assert.equal(imported.givens, '000010000080000020000000000000000000700000003000090000008000200060001040000050000')
