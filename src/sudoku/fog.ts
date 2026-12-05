@@ -225,6 +225,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const cells = rule.cells.filter(cell => visible.has(cell))
         return cells.length ? [{ ...rule, cells }] : []
       }
+      case 'double-arrow':
+        return allVisible([...rule.ends, ...rule.cells]) ? [rule] : []
       case 'kropki': {
         const consecutive = visibleMarks(rule.consecutive, visible, completeKropki)
         const ratioTwo = visibleMarks(rule.ratioTwo, visible, completeKropki)
@@ -350,7 +352,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
 
 const lineFragments = {
   between: 'Between line', lockout: 'Lockout Line', 'consecutive-run': 'Consecutive Line', entropic: 'Entropic line', modular: 'Modular line', palindrome: 'Palindrome line',
-  'ambiguous-lines': 'Ambiguous line',
+  'ambiguous-lines': 'Ambiguous line', 'double-arrow': 'Double Arrow line',
   renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', 'slow-thermometer': 'Slow Thermometer', 'bulbless-thermometer': 'Bulbless Thermometer', whispers: 'Whispers line',
   'same-parity-line': 'Same-Parity Line', 'parity-line': 'Alternating-Parity Line',
 } as const
@@ -376,6 +378,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         if (!visibleQuadrupleDigits(rule, visible).length) {
           addFragment(quadrupleCells(rule.topLeft), rule.type === 'quadruple-sum' ? 'part of a Quad-Arrows clue' : 'part of a Quadruple clue')
         }
+        break
+      case 'double-arrow':
+        addFragment([...rule.ends, ...rule.cells], `part of a ${lineFragments[rule.type]}`)
         break
       case 'between': case 'lockout': case 'consecutive-run': case 'entropic': case 'modular': case 'palindrome':
       case 'renban': case 'region-sum': case 'thermometer': case 'slow-thermometer': case 'bulbless-thermometer': case 'whispers': case 'same-parity-line': case 'parity-line':

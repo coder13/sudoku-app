@@ -442,6 +442,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         labels[rule.circle].push(`arrow circle, path through ${rule.cells.map(reference).join('; ')}`)
         for (const cell of rule.cells) labels[cell].push(`arrow path from the circle at ${reference(rule.circle)}`)
         break
+      case 'double-arrow': {
+        const [first, second] = rule.ends
+        for (const cell of rule.ends) labels[cell].push(`Double Arrow end circle paired with ${reference(cell === first ? second : first)}`)
+        for (const cell of rule.cells) labels[cell].push('Double Arrow line; its digits sum to the digits in the two end circles')
+        break
+      }
       case 'average-arrow':
         labels[rule.circle].push(`Average Arrow circle, path through ${rule.cells.map(reference).join('; ')}`)
         for (const cell of rule.cells) labels[cell].push(`Average Arrow path from the circle at ${reference(rule.circle)}`)

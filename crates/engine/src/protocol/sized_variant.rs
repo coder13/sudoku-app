@@ -296,6 +296,7 @@ impl TryFrom<Rule> for SizedConstraint {
                 sum,
             },
             Rule::Variant(PuzzleRule::Arrow { circle, cells }) => Self::Arrow { circle, cells },
+            Rule::Variant(PuzzleRule::DoubleArrow { ends, cells }) => Self::DoubleArrow { ends, cells },
             Rule::Sized(SizedRule::AllArrowsGiven {}) => Self::AllArrowsGiven,
             Rule::Sized(SizedRule::DoubleArrow { ends, cells }) => {
                 Self::DoubleArrow { ends, cells }

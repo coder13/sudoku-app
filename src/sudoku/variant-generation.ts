@@ -246,6 +246,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
           ...(rule.segments && { segments: rule.segments.map(path => path.map(cell)) }) }
         case 'thermometer': case 'slow-thermometer': case 'fast-thermometer': case 'bulbless-thermometer': case 'between': case 'lockout': return { ...rule, cells: rule.cells.map(cell) }
         case 'arrow': case 'average-arrow': case 'product-arrow': return { ...rule, circle: cell(rule.circle), cells: rule.cells.map(cell) }
+        case 'double-arrow': return { ...rule, ends: [cell(rule.ends[0]), cell(rule.ends[1])] as const, cells: rule.cells.map(cell) }
         case 'pill-arrow': {
           const pill = rule.pill.length === 2
             ? [cell(rule.pill[0]), cell(rule.pill[1])] as const

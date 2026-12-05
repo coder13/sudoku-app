@@ -167,6 +167,9 @@ export function assertVariantCompletion(puzzle: VariantPuzzle, completion: strin
         rule.cells.slice(1).forEach((cell, i) => assert.ok(digits[rule.cells[i]] < digits[cell]))
         break
       case 'arrow': assert.equal(rule.cells.reduce((sum, cell) => sum + digits[cell], 0), digits[rule.circle]); break
+      case 'double-arrow':
+        assert.equal(rule.cells.reduce((sum, cell) => sum + digits[cell], 0), digits[rule.ends[0]] + digits[rule.ends[1]])
+        break
       case 'pill-arrow': {
         const target = rule.pill.reduce((sum, cell, index) => sum +
           10 ** (rule.pill.length - index - 1) * digits[cell], 0)

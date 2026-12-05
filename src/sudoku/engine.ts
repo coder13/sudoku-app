@@ -105,6 +105,7 @@ export type VariantRule =
   | { type: 'conditional-neighbor'; triggerDigit: number; alternatives: readonly { rowOffset: number; columnOffset: number; digit: number }[] }
   | { type: 'whispers'; cells: readonly number[]; minDifference: number }
   | { type: 'arrow'; circle: number; cells: readonly number[] }
+  | { type: 'double-arrow'; ends: readonly [number, number]; cells: readonly number[] }
   | { type: 'average-arrow'; circle: number; cells: readonly number[] }
   | { type: 'product-arrow'; circle: number; cells: readonly number[] }
   | { type: 'pill-arrow'; pill: readonly [number, number] | readonly [number, number, number]; cells: readonly number[]; fromTens?: boolean; fromHundreds?: boolean }
