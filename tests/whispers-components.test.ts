@@ -47,7 +47,7 @@ test('desktop and mobile Play preserve the published line paths and exact access
       assert.ok(html.includes(`points="${points}"`))
     }
     const label = html.match(/data-cell="13"[^>]*aria-label="([^"]+)"/)![1]
-    assert.match(label, /minimum difference 5 with row 1, column 5 and row 1, column 6/)
+    assert.match(label, /minimum digit difference 5 with row 1, column 5 and row 1, column 6/)
   }
 })
 
@@ -193,7 +193,7 @@ test('a closed line is drawn through its last edge and names both neighbors at i
   const html = renderToStaticMarkup(createElement(Board, { variantPuzzle: puzzle, givens: puzzle.givens, values: puzzle.givens }))
   assert.ok(html.includes('points="0.5,0.5 1.5,1.5 2.5,2.5 0.5,0.5"'))
   const label = html.match(/data-cell="0"[^>]*aria-label="([^"]+)"/)![1]
-  assert.match(label, /minimum difference 4 with row 2, column 2 and row 3, column 3/)
+  assert.match(label, /minimum digit difference 4 with row 2, column 2 and row 3, column 3/)
 })
 
 

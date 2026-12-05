@@ -133,5 +133,10 @@ export const sudokuPad = {
   },
   readText(text) {
     if (/^(scf|scl|ctc)/i.test(text)) return fromSudokuPad(text)
+    if (text.startsWith('{')) {
+      let data: unknown
+      try { data = JSON.parse(text) } catch { return }
+      if (record(data) && isSudokuPadNudge(data)) return readSudokuPadNudge(data)
+    }
   },
 } as const satisfies PuzzleImporter
