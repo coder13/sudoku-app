@@ -43,6 +43,12 @@ impl CompiledVariant {
                 board: position.board,
                 masks: position.masks,
                 shades: [0; CELLS],
+                doubler_domains: if self.doubler_houses.is_empty() {
+                    [0; CELLS]
+                } else {
+                    [3; CELLS]
+                },
+                invalid: false,
             }
         } else if let Ok(base) = self.prepare(&position.board, &eliminations) {
             base

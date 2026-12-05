@@ -5,9 +5,11 @@ import type { Position } from '../game.ts'
 import type { SizedGrid } from '../grid.ts'
 import type { ImportedCellColors } from '../imported-colors.ts'
 import type { SizedRuleGame } from '../sized-rule-game.ts'
+import type { FogDefinition } from '../fog.ts'
 import type { VariantGame } from '../variants.ts'
 import type { FutoshikiEntry } from '../../futoshiki/catalog.ts'
 import type { CalcudokuEntry } from '../../calcudoku/catalog.ts'
+import type { TwoWrongGivens } from '../two-wrong-givens.ts'
 
 export type ImportResult = {
   givens: string
@@ -15,9 +17,10 @@ export type ImportResult = {
   deconstruction?: { code: string }
   futoshiki?: FutoshikiEntry
   calcudoku?: CalcudokuEntry
-  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
+  variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog' | 'author'>
   grid?: SizedGrid
   sizedRules?: SizedRuleGame['rules']
+  sizedFog?: FogDefinition
   sizedAuthor?: string
   authoredSolution?: string
   authoredSolutionOnly?: true
@@ -26,9 +29,10 @@ export type ImportResult = {
   sharedPuzzleId?: string
   collection?: CollectionReference
   progress?: Pick<Position, 'entries' | 'center' | 'corner'> & Partial<Pick<Position,
-    'shades' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges' | 'boxOrigins' | 'emptyCells'>>
+    'shades' | 'doublerMarks' | 'importedCellColors' | 'importedCandidateColors' | 'importedDrawings' | 'regionEdges' | 'boxOrigins' | 'emptyCells'>>
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
+  twoWrongGivens?: TwoWrongGivens
   whispersGuide?: true
 }
 

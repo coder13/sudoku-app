@@ -20,8 +20,9 @@ const scans = new Map<string, Scan>()
 const listeners = new Map<string, Set<() => void>>()
 
 export function techniqueScanKey(values: string, eliminations?: readonly number[], puzzle?: VariantPuzzle,
-  visibility?: VariantVisibility, techniqueOrder?: readonly string[], shades?: string) {
-  const key = `${values}:${eliminations?.join(',') ?? ''}:${puzzle ? JSON.stringify(puzzle) : 'classic'}:${JSON.stringify(techniqueOrder ?? [])}${shades ? ':' + shades : ''}`
+  visibility?: VariantVisibility, techniqueOrder?: readonly string[], shades?: string, doublerMarks?: string) {
+  const markKey = JSON.stringify([shades ?? null, doublerMarks ?? null])
+  const key = `${values}:${eliminations?.join(',') ?? ''}:${puzzle ? JSON.stringify(puzzle) : 'classic'}:${JSON.stringify(techniqueOrder ?? [])}${markKey}`
   return puzzle && visibility ? `${key}:${JSON.stringify(visibility)}` : key
 }
 
@@ -97,7 +98,7 @@ export function retryTechniqueReport(key: string) {
 
 export function watchTechniqueScan(values: string, eliminations?: readonly number[], position?: VariantPosition,
   visibility?: VariantVisibility, techniqueOrder?: readonly string[]) {
-  const key = techniqueScanKey(values, eliminations, position?.puzzle, visibility, techniqueOrder, position?.shades)
+  const key = techniqueScanKey(values, eliminations, position?.puzzle, visibility, techniqueOrder, position?.shades, position?.doublerMarks)
   const scan = scans.get(key) ?? {
     observers: 0, pending: new Map<string, Promise<number>>(),
     worker: createCountWorker(values, eliminations, position, visibility, techniqueOrder),

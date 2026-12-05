@@ -47,6 +47,7 @@ const isCoachClassicGrid = code => typeof code === 'string' && /^[0-9]{81}$/.tes
 const coachCodeSource = 'SCv(?:7_32_[0-9a-v]+\\b|[3-6]_[0-9a-z_()[\\]+.-]+)'
 const embeddedCoachCode = new RegExp('\\b' + coachCodeSource, 'gi')
 const exactCoachCode = new RegExp('^' + coachCodeSource + '$', 'i')
+const supportedCoachCode = code => isCoachClassicGrid(code) || typeof code === 'string' && exactCoachCode.test(code)
 const publicPuzzleSources = {
   'sudoku-coach': {
     pattern: coachId,
@@ -137,6 +138,10 @@ const reviewedCoachNotes = new Map([
   ['HCHW', '466fb79c06a194a1fe0134d57c30d96bd01c302aa6b88f64b539ce245a658136'],
   // This exact legend labels the two encoded line styles; it adds no rule.
   ['7hzU', '8c6d7c65ce35ea28fec297a68be7363fc37c08b5749febfd17a6d406c9333aaf'],
+  // 9ZMr's note gives a solve-time estimate and points to a hint; its math rules are encoded.
+  ['9ZMr', 'a4e5582d8a656cbd9e403f147cbe616891b06e719dc87aff0662309a56b04ca2'],
+  // 9uMo's note gives an estimate and points to optional hints; its constraints are encoded.
+  ['9uMo', 'cab03510363a0162666c2be85b438b8ac7a97e30f856546dbd2a07accdd0d937'],
 ])
 
 // Coach publishes the puzzle code and its author instructions separately.
@@ -166,6 +171,10 @@ async function coachPublication(puzzle, id, code) {
   const partialRegions = puzzle.custom_constraints && id === 'JDv2' &&
     await digest(code) === '349d55e182fa4f177aff2a5653d875fea8fe775f51f0dabe06a0f9c5c308fa7a' &&
     await digest(lines.join('\n')) === 'f9ab780aef148150727d073d5cfeb733e2211ad162a2a50e9cb9ac1115af2fc6'
+  // This source describes 17 encoded regions as its complete overlapping 3×3 rule.
+  const boxlessExtraHouses = !puzzle.custom_constraints && id === 'Ghje' &&
+    await digest(code) === 'fa89d8bd12b691cbdee873107f97ffdb6deb31b40d53f66c3d2522abfe70e518' &&
+    await digest(lines.join('\n')) === '41fa332ec16f84c8482d29ec078adaf096edca337f32cd8143578403425524d5'
   const insideGrid = puzzle.custom_constraints && id === '7FCB' &&
     await digest(code) === 'a297ab70f94568f356c282821f9566ad8ac1e2ba287781737615518c306bab3c' &&
     await digest(lines.join('\n')) === '084367b723e227b486649f3641a2d4791ae491ca32bd541059cd76faa38b2a85'
@@ -235,7 +244,12 @@ async function coachPublication(puzzle, id, code) {
   const sizedEntropicRunaround = id === 'Cmki' &&
     await digest(code) === 'eaa3711145076e992c920d15677b5f02651e829cbec2b1ba95a0d37c7f93162f' &&
     await digest(normalizedDescription) === '5a81c40e9790e9877d160f43b0bf70947717ea2cea43b9cd36a804abf53ec3a1'
-  const authoredRule = coachAuthoredRule(lines) ?? (rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : colouredLines ? 'line-colours'
+  const tunnelThermometer = id === '7TN4' &&
+    await digest(code) === 'e167c68aabc2b67cd4b7734b2f3554aae39696f5b21bc7fc138ce5906ef7260e'
+  const killerNonogram = id === '8wWe' && title === 'Killer Nonogram' &&
+    await digest(code) === 'd4375def708c88a6f60468f25c30cc6bfa8e7e4f92fe09b5a0d4fecc0d2a79a3' &&
+    await digest(normalizedDescription) === '13d3052cec60cff5433c08f176ee4ea7f2d90141660bd0c1c68c566da347ed8e'
+  const authoredRule = coachAuthoredRule(lines) ?? (killerNonogram ? 'killer-nonogram' : tunnelThermometer ? 'tunnel-thermometer' : rowIndexer ? 'row-indexer' : borderSum ? 'border-sum' : distantNeighbors ? 'distant-neighbors' : unknownCageSums ? 'unknown-cage-sums' : magicSquare ? 'magic-square' : letteredQuadruples ? 'lettered-quadruples' : insideGrid ? 'inside-grid' : partialRegions ? 'partial-regions' : boxlessExtraHouses ? 'boxless-extra-houses' : colouredLines ? 'line-colours'
     : mirroredRenbans ? 'mirrored-renban' : neighborMatch ? 'neighbor-match'
       : sunnyEntropy ? 'entropy-window-groups' : aqreSnake ? 'aqre-snake' : xvEntropy ? 'xv-empty-cosmetic-cage'
         : aqrePlus ? 'aqre-plus' : reviewedArtwork ? 'reviewed-artwork'
@@ -329,10 +343,108 @@ async function loadCoachCollectionPuzzle(collectionPath, id, signal) {
   return json({ code, coach })
 }
 
+function tinyUrlPreviewTarget(html) {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const attribute = name => {
+      const match = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))
+      return match?.[1] ?? match?.[2] ?? match?.[3]
+    }
+    if (attribute('http-equiv')?.toLowerCase() !== 'refresh') continue
+    const refresh = attribute('content')?.match(/^\s*\d+\s*;\s*url\s*=\s*(.*?)\s*$/i)
+    if (!refresh) continue
+    try { return new URL(refresh[1].replace(/&amp;/gi, '&')) } catch { return }
+  }
+}
+
+async function tinyUrlDeprecatedPreview(id, location, signal) {
+  let previewUrl
+  try { previewUrl = location ? new URL(location, 'https://tinyurl.com') : undefined } catch { /* Reject malformed redirects. */ }
+  if (!previewUrl || previewUrl.origin !== 'https://tinyurl.com' ||
+      previewUrl.pathname !== `/preview/deprecated/${id}` || previewUrl.search || previewUrl.hash) return
+
+  let response
+  try { response = await fetch(previewUrl.href, { redirect: 'manual', signal }) } catch {
+    throw new HttpError(502, 'Could not open the published puzzle.')
+  }
+  if (response.status !== 200 || response.headers.get('content-type')?.split(';', 1)[0] !== 'text/html') {
+    await response.body?.cancel()
+    throw new HttpError(502, 'The puzzle source is unavailable.')
+  }
+
+  const maxPreviewBytes = 64 * 1024
+  if (+response.headers.get('content-length') > maxPreviewBytes) {
+    await response.body?.cancel()
+    throw new HttpError(502, 'The puzzle source is unavailable.')
+  }
+  const reader = response.body?.getReader()
+  if (!reader) throw new HttpError(502, 'The puzzle source is unavailable.')
+  const decoder = new TextDecoder()
+  let html = '', size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > maxPreviewBytes) {
+      await reader.cancel()
+      throw new HttpError(502, 'The puzzle source is unavailable.')
+    }
+    html += decoder.decode(value, { stream: true })
+  }
+  html += decoder.decode()
+  return tinyUrlPreviewTarget(html)
+}
+
+async function resolveFPuzzlesId(id, signal) {
+  let response
+  try {
+    response = await fetch(`https://tinyurl.com/${id}`, { redirect: 'manual', signal })
+  } catch {
+    throw new HttpError(502, 'Could not open the published puzzle.')
+  }
+  if (response.status === 404) {
+    await response.body?.cancel()
+    throw new HttpError(404, 'The published puzzle could not be found.')
+  }
+  if (response.status < 300 || response.status >= 400) {
+    await response.body?.cancel()
+    throw new HttpError(502, 'The puzzle source is unavailable.')
+  }
+
+  const location = response.headers.get('Location')
+  const isDeprecatedPreview = response.headers.get('x-tinyurl-redirect-type') === 'preview'
+  await response.body?.cancel()
+  let target
+  try { target = location ? new URL(location, 'https://tinyurl.com') : undefined } catch { /* Reject malformed redirects. */ }
+  if (isDeprecatedPreview && target?.origin === 'https://tinyurl.com' &&
+      target.pathname === `/preview/deprecated/${id}` && !target.search && !target.hash) {
+    target = await tinyUrlDeprecatedPreview(id, target.href, signal)
+  }
+  if (!target || target.username || target.password ||
+      !['https://f-puzzles.com', 'https://www.f-puzzles.com'].includes(target.origin) ||
+      target.pathname !== '/' || target.hash || target.searchParams.size !== 1 ||
+      target.searchParams.getAll('load').length !== 1) {
+    throw new HttpError(502, 'The puzzle source redirected to another location.')
+  }
+
+  const code = target.searchParams.get('load')?.replaceAll(' ', '+')
+  if (!code || code.length > 10_000 || !/^[A-Za-z0-9+/=]+$/.test(code)) {
+    throw new HttpError(422, 'This link does not contain a supported puzzle export.')
+  }
+  return code
+}
+
 async function loadPublicPuzzle(request, path) {
   const [, provider, ...parts] = path.split('/')
-  const source = Object.hasOwn(publicPuzzleSources, provider) ? publicPuzzleSources[provider] : undefined
   const id = parts.pop()
+  if (provider === 'f-puzzles') {
+    if (parts.length || !/^[A-Za-z0-9_-]{1,32}$/.test(id ?? '')) {
+      throw new HttpError(404, 'Unknown puzzle link.')
+    }
+    if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
+    const code = await resolveFPuzzlesId(id, AbortSignal.timeout(5_000))
+    return json({ code })
+  }
+  const source = Object.hasOwn(publicPuzzleSources, provider) ? publicPuzzleSources[provider] : undefined
   const isCollection = provider === 'sudoku-coach' && parts[0] === 'collections' &&
     parts.length >= 2 && parts.length <= 5 && parts.slice(1).every(segment => coachCollectionSegment.test(segment))
   const sudokuPad = provider === 'sudokupad'
@@ -344,17 +456,32 @@ async function loadPublicPuzzle(request, path) {
   const signal = AbortSignal.timeout(5_000)
   if (isCollection) return loadCoachCollectionPuzzle(parts.slice(1), id, signal)
   const content = await readPuzzleSource(source.url(publishedId), source.maxBytes, signal)
-  const puzzle = provider === 'sudoku-coach' ? readCoachPage(content) : undefined
-  // Only the matching publication field identifies a plain grid. Other digits
-  // in the page may be a solution, description, or unrelated export.
-  const plainGrid = isCoachClassicGrid(puzzle?.sudoku)
-  const code = plainGrid ? puzzle.sudoku : source.code(content)
+  if (provider === 'sudoku-coach') {
+    let puzzle = readCoachPage(content)
+    let code = supportedCoachCode(puzzle?.sudoku) ? puzzle.sudoku : source.code(content)
+    let coach = puzzle && code && code.length <= maximumPuzzleCodeLength
+      ? await coachPublication(puzzle, publishedId, code)
+      : undefined
+    if (!coach) {
+      puzzle = await readCoachJSON(
+        `https://sudoku.coach/beapi/get-sudoku/${publishedId}`, source.maxBytes, signal,
+      )
+      if (puzzle?.blocked === true) throw new HttpError(404, 'The published puzzle could not be found.')
+      code = supportedCoachCode(puzzle?.sudoku) ? puzzle.sudoku : undefined
+      coach = code && code.length <= maximumPuzzleCodeLength
+        ? await coachPublication(puzzle, publishedId, code)
+        : undefined
+    }
+    if (!code || code.length > maximumPuzzleCodeLength || !coach) {
+      throw new HttpError(422, 'Open this short link in Sudoku Coach, then use Copy → Puzzle.')
+    }
+    return json({ code, coach })
+  }
+  const code = source.code(content)
   if (!code || code.length > maximumPuzzleCodeLength) {
     throw new HttpError(422, 'This link does not contain a supported puzzle export.')
   }
-  const coach = puzzle && await coachPublication(puzzle, id, code)
-  if (plainGrid && !coach) throw new HttpError(422, 'This link does not contain a supported puzzle export.')
-  return json({ code, ...(coach && { coach }) })
+  return json({ code })
 }
 
 // The public API accepts a versioned puzzle definition. Check each nested field
@@ -687,6 +814,13 @@ const cell = integer(0, 80)
 const cells = list(cell, 1, 81)
 const uniqueCells = (minimum, maximum) => value =>
   list(cell, minimum, maximum)(value) && new Set(value).size === value.length
+const numberedRoom = value => uniqueCells(9, 9)(value) && (
+  value.every((cell, index) => cell === Math.floor(value[0] / 9) * 9 + index) ||
+  value.every((cell, index) => cell === Math.floor(value[0] / 9) * 9 + 8 - index) ||
+  value.every((cell, index) => cell === index * 9 + value[0] % 9) ||
+  value.every((cell, index) => cell === (8 - index) * 9 + value[0] % 9))
+const pillDigitSource = value => fields(value, { type: oneOf('cell'), cell }) ||
+  fields(value, { type: oneOf('numbered-room'), cells: numberedRoom })
 const clueColor = value => typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
 const cellColor = value => typeof value === 'string' && (clueColor(value) ||
   /^(?:(?:white|grey|lime|blue|purple|red|green|yellow|orange|cyan|magenta)(?:Heavy)?|error)$/.test(value))
@@ -729,7 +863,10 @@ const artworkTile = mark => fields(mark, {
   rotation: value => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 360,
   color: artworkColor,
   opacity: value => Number.isInteger(value) && value >= 0 && value <= 255,
-})
+}, {
+  borderColor: artworkColor,
+  borderThickness: value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= .1,
+}) && (mark.borderColor === undefined) === (mark.borderThickness === undefined)
 const artworkText = mark => fields(mark, {
   type: oneOf('text'), center: artworkPoint,
   text: value => typeof value === 'string' && value.length > 0 && value.length <= 100,
@@ -746,6 +883,7 @@ const artworkCageCaptionOffset = mark => fields(mark, {
 })
 const authoredArtwork = list(mark => fields(mark, { type: oneOf('outline'), points: closedArtworkOutline, thickness: artworkSize }) ||
   fields(mark, { type: oneOf('divider'), points: artworkDivider, thickness: artworkSize }) ||
+  fields(mark, { type: oneOf('line'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
   fields(mark, { type: oneOf('arrow'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
   fields(mark, { type: oneOf('disc'), center: artworkCenter, radius: artworkSize,
     color: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) }) ||
@@ -805,6 +943,50 @@ const ambiguousLine = value => fields(value, {
   interpretations: list(oneOf('entropic', 'modular', 'parity-line'), 3, 3),
   exactly: integer(2, 2),
 }) && new Set(value.interpretations).size === 3
+const nonogramRuns = value => Array.isArray(value) && value.length <= 5 &&
+  value.every(length => Number.isInteger(length) && length >= 1 && length <= 9) &&
+  value.reduce((sum, length) => sum + length, value.length ? value.length - 1 : 0) <= 9
+const maskRuns = mask => {
+  const runs = []
+  let length = 0
+  for (let column = 0; column < 9; column++) {
+    if (mask & (1 << column)) length++
+    else if (length) { runs.push(length); length = 0 }
+  }
+  if (length) runs.push(length)
+  return runs
+}
+const lineMasks = runs => Array.from({ length: 512 }, (_, mask) => mask)
+  .filter(mask => JSON.stringify(maskRuns(mask)) === JSON.stringify(runs))
+function uniqueKillerNonogram(rows, columns) {
+  if (rows.length !== 9 || columns.length !== 9 || !rows.every(nonogramRuns) || !columns.every(nonogramRuns) ||
+    rows.flat().reduce((sum, run) => sum + run, 0) !== columns.flat().reduce((sum, run) => sum + run, 0)) return
+  const rowMasks = rows.map(lineMasks), columnMasks = columns.map(lineMasks)
+  if (rowMasks.some(masks => !masks.length) || columnMasks.some(masks => !masks.length)) return
+  const solutions = []
+  let visited = 0
+  const visit = (row, chosen, possibleColumns) => {
+    if (solutions.length > 1 || ++visited > 250_000) return
+    for (const mask of rowMasks[row]) {
+      const narrowed = possibleColumns.map((possible, column) => possible.filter(candidate =>
+        ((candidate >> row) & 1) === ((mask >> column) & 1)))
+      if (narrowed.some(possible => !possible.length)) continue
+      const next = [...chosen, mask]
+      if (row === 8) {
+        solutions.push(next.flatMap((line, currentRow) => Array.from({ length: 9 }, (_, column) =>
+          line & (1 << column) ? currentRow * 9 + column : -1).filter(cell => cell >= 0)))
+      } else visit(row + 1, next, narrowed)
+      if (solutions.length > 1 || visited > 250_000) return
+    }
+  }
+  visit(0, [], columnMasks)
+  return solutions.length === 1 && visited <= 250_000 ? solutions[0] : undefined
+}
+const killerNonogramRule = value => fields(value, {
+  type: oneOf('killer-nonogram'), rows: list(nonogramRuns, 9, 9), columns: list(nonogramRuns, 9, 9),
+  cellValues: text => typeof text === 'string' && /^[1-9]{81}$/.test(text), shadedCells: uniqueCells(1, 81),
+}) && value.shadedCells.every((cell, index) => !index || value.shadedCells[index - 1] < cell) &&
+  JSON.stringify(uniqueKillerNonogram(value.rows, value.columns)) === JSON.stringify(value.shadedCells)
 const aqreRule = value => fields(value, {
   type: oneOf('aqre'), kind: oneOf('snake', 'plus'), regions: list(aqreRegion, 1, 81),
   givenShades: list(shade => fields(shade, { cell, shade: oneOf('unshaded', 'shaded') }), 0, 81),
@@ -841,6 +1023,7 @@ const ruleFields = {
   'parity-line': [{ cells: list(cell, 2, 82) }],
   'x-sum': [{ direction, cells: house, sum: integer(1, 45) }],
   'border-sum': [{ direction, cells: house, sum: integer(6, 24) }],
+  'sandwich-region': [{ cells: uniqueCells(7, 7), clues: list(clue => fields(clue, { direction, cells: house }), 2, 2) }],
   'terrain-sandwich': [{ direction, cells: house, maximum: integer(-14, 126), transforms: list(terrainTransform, 9, 9) }],
   'unknown-cage-sums': [{ cages: list(cage => list(cell, 1, 9)(cage), 15, 15),
     consecutivePairs: list(pair => list(integer(0, 14), 2, 2)(pair), 0, 105) }],
@@ -848,11 +1031,15 @@ const ruleFields = {
     cells: uniqueCells(1, 9), sums: list(integer(1, 45), 2, 2),
   }), 1) }],
   'row-indexer': [{ cells: uniqueCells(1, 81) }],
+  'knight-pair-relations': [{ pairs: list(list(cell, 2, 2), 1, 224) }],
   xv: [{}, { five: marks, ten: marks }],
+  'anti-kropki': [{ pairs: list(value => list(cell, 2, 2)(value), 1, 144) }],
   'anti-king': [{}],
   'anti-knight': [{}],
   arrow: [{ circle: cell, cells }],
   'pill-arrow': [{ pill: uniqueCells(2, 2), cells: uniqueCells(1, 79) }, { fromTens: boolean }],
+  'numbered-room': [{ cells: numberedRoom, digit: integer(1, 9) }],
+  'numbered-room-pill-arrow': [{ pill: list(pillDigitSource, 2, 3), shaft: list(pillDigitSource, 1, 120) }],
   diagonal: [{ diagonal: oneOf('main', 'anti') }],
   kurodoko: [{ clueCells: uniqueCells(1, 81) }],
   'extra-house': [{ cells: house }],
@@ -860,6 +1047,7 @@ const ruleFields = {
   'consecutive-run': [{ cells: uniqueCells(2, 9) }, { color: clueColor, fromBulb: boolean }],
   'inside-grid': [{ rows: insideGridRows }],
   'killer-cages': [{ cages: list(value => fields(value, { cells, sum: integer(1, 45) }, { showSum: boolean }), 1) }, { coverGrid: boolean }],
+  'killer-nonogram': [{}],
   kropki: [{}, { consecutive: marks, ratioTwo: marks }],
   'non-consecutive': [{}, { except: pairs }],
   parity: [{ cells, parity: oneOf('odd', 'even') }],
@@ -877,14 +1065,31 @@ const ruleFields = {
 const rule = value => {
   if (value?.type === 'labeled-dots') return numberedDotRule(value, 9)
   if (value?.type === 'aqre') return aqreRule(value)
+  if (value?.type === 'killer-nonogram') return killerNonogramRule(value)
   if (typeof value?.type !== 'string' || !Object.hasOwn(ruleFields, value.type)) return false
   const [required, optional] = ruleFields[value.type]
   if (!fields(value, { type: oneOf(value.type), ...required }, optional)) return false
+  if (value.type === 'anti-kropki') {
+    const seen = new Set()
+    return value.pairs.every(([a, b]) => {
+      const key = Math.min(a, b) * 81 + Math.max(a, b)
+      if (!sharesGridEdge(a, b, 9) || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
   if (value.type === 'fast-thermometer' && (new Set(value.cells).size !== value.cells.length ||
     value.cells.length > Math.floor(8 / value.minStep) + 1)) return false
   if (value.type === 'bulbless-thermometer' && new Set(value.cells).size !== value.cells.length) return false
   if (value.type === 'terrain-sandwich') return outsideNineRay(value.cells, value.direction)
   if (value.type === 'border-sum') return outsideNineRay(value.cells, value.direction)
+  if (value.type === 'sandwich-region') {
+    const [first, second] = value.clues
+    const firstVertical = first.direction === 'north' || first.direction === 'south'
+    const secondVertical = second.direction === 'north' || second.direction === 'south'
+    return outsideNineRay(first.cells, first.direction) && outsideNineRay(second.cells, second.direction) &&
+      firstVertical !== secondVertical && first.cells.filter(cell => second.cells.includes(cell)).length === 1
+  }
   if (value.type === 'alternative-cages') {
     const occupied = new Set()
     return value.cages.every(cage => {
@@ -912,6 +1117,18 @@ const rule = value => {
     return new Set(value.markedCells).size === 9 && value.markedCells.every(cell =>
       boxes[Math.floor(cell / 27) * 3 + Math.floor(cell % 9 / 3)]++ === 0)
   }
+  if (value.type === 'knight-pair-relations') {
+    const seen = new Set()
+    return value.pairs.every(([first, second]) => {
+      const rowDistance = Math.abs(Math.floor(first / 9) - Math.floor(second / 9))
+      const columnDistance = Math.abs(first % 9 - second % 9)
+      const key = [first, second].sort((a, b) => a - b).join(':')
+      if (first === second || !((rowDistance === 1 && columnDistance === 2) ||
+        (rowDistance === 2 && columnDistance === 1)) || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
   if (value.type === 'forbidden-entropic-connection') return new Set(value.cells).size === 4 &&
     value.cells.slice(1).every((cell, index) =>
       Math.abs(Math.floor(cell / 9) - Math.floor(value.cells[index] / 9)) +
@@ -936,6 +1153,11 @@ const rule = value => {
     return topLeft < 72 && topLeft % 9 < 8 && topRight === topLeft + 1 &&
       bottomLeft === topLeft + 9 && bottomRight === topLeft + 10
   }
+  if (value.type === 'numbered-room-pill-arrow') {
+    const sources = [...value.pill, ...value.shaft]
+    const directCells = sources.filter(source => source.type === 'cell').map(source => source.cell)
+    return sources.some(source => source.type === 'numbered-room') && new Set(directCells).size === directCells.length
+  }
   if (value.type !== 'pill-arrow') return true
   const [a, b] = value.pill
   return Math.abs(Math.floor(a / 9) - Math.floor(b / 9)) <= 1 && Math.abs(a % 9 - b % 9) <= 1 &&
@@ -944,12 +1166,23 @@ const rule = value => {
 const variantRules = (value, givenText) => list(rule, 0)(value) && value.filter(rule => rule.type === 'lettered-quadruples').length <= 1 &&
   value.filter(rule => rule.type === 'kurodoko').length <= 1 &&
   value.filter(rule => rule.type === 'kurodoko').every(rule => rule.clueCells.every(cell => givenText[cell] !== '0'))
+const fogCellList = (size, minimum, maximum) => value => {
+  const cell = integer(0, size ** 2 - 1)
+  return list(cell, minimum, maximum)(value) && new Set(value).size === value.length
+}
+const fogCellColors = size => value => cellColors(value) && Object.keys(value).every(cell => Number(cell) < size ** 2)
+const fogDefinition = (value, size) => fields(value, { initialCells: fogCellList(size, 1, size ** 2) }, {
+  cellColors: fogCellColors(size),
+  revealTriggers: list(trigger => fields(trigger, {
+    triggerCells: fogCellList(size, 1, size ** 2), revealCells: fogCellList(size, 1, size ** 2),
+  }), 1, 256),
+})
 const variant = (value, grid) => fields(value, {
   id: id => typeof id === 'string' && (['jigsaw', 'windoku', 'mixed'].includes(id) || Object.hasOwn(ruleFields, id)),
   puzzle: puzzle => fields(puzzle, { version: oneOf(1), givens: oneOf(grid) }, {
     regions, rules: rules => variantRules(rules, puzzle.givens), extendedLogic: boolean,
   }),
-}, { fog: fog => value.id === 'mixed' && fields(fog, { initialCells: cells }, { cellColors }) && new Set(fog.initialCells).size === fog.initialCells.length })
+}, { fog: fog => fogDefinition(fog, 9) })
 const collection = value => fields(value, {
   collectionId: id => typeof id === 'string' && /^[a-z0-9-]{1,64}$/.test(id),
   puzzleId: id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id),
@@ -1019,14 +1252,51 @@ function validChaosProgress(progress, data) {
   return true
 }
 
+function validSizedFogProgress(progress, data) {
+  const grid = data.grid
+  const fog = data.sizedFog ?? data.sixFog
+  if (!sizedGrid(grid) || !fogDefinition(fog, grid.size) ||
+    !fields(progress, { entries: value => givens(value, grid.size) }) || !/[1-9]/.test(progress.entries)) return false
+  return [...progress.entries].every((digit, cell) => data.givens[cell] === '0' || digit === '0')
+}
+
 function validKurodokoProgress(progress, data) {
   const rules = data.variant?.puzzle?.rules
   const kurodokoRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'kurodoko') : []
+  const coloredGroupsRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'colored-groups') : []
+  const killerNonogramRules = Array.isArray(rules) ? rules.filter(rule => rule?.type === 'killer-nonogram') : []
+  if (killerNonogramRules.length === 1 && kurodokoRules.length === 0 && coloredGroupsRules.length === 0) {
+    if (!fields(progress, { entries: value => typeof value === 'string' && /^[0-9]{81}$/.test(value) }, {
+      shades: value => typeof value === 'string' && /^[012]{81}$/.test(value) && /[12]/.test(value),
+    }) || [...progress.entries].some((digit, cell) => data.givens[cell] !== '0' && digit !== '0')) return false
+    return /[1-9]/.test(progress.entries) || typeof progress.shades === 'string' && /[12]/.test(progress.shades)
+  }
   if (kurodokoRules.length !== 1 || !fields(progress, {
     entries: value => typeof value === 'string' && /^0{81}$/.test(value),
     shades: value => typeof value === 'string' && /^[012]{81}$/.test(value) && /[12]/.test(value),
   })) return false
   return kurodokoRules[0].clueCells.every(cell => progress.shades[cell] !== '2')
+}
+
+function validTwoWrongGivens(value, data) {
+  if (data.grid !== undefined || data.variant !== undefined || data.algebraic !== undefined ||
+    data.sizedRules !== undefined || data.sixRules !== undefined || !/^0*[0-9]{81}$/.test(data.givens)) return false
+  const valid = fields(value, {
+    authoredGivens: givens => typeof givens === 'string' && /^[0-9]{81}$/.test(givens) && /[1-9].*[1-9]/.test(givens),
+  }, {
+    confirmedPair: pair => {
+      if (!Array.isArray(pair) || pair.length !== 2) return false
+      const [first, second] = pair
+      if (!integer(0, 80)(first) || !integer(1, 80)(second) || first >= second ||
+        value.authoredGivens[first] === '0' || value.authoredGivens[second] === '0' ||
+        value.authoredGivens[first] === value.authoredGivens[second]) return false
+      const corrected = [...value.authoredGivens]
+      ;[corrected[first], corrected[second]] = [corrected[second], corrected[first]]
+      return corrected.join('') === data.givens
+    },
+  })
+  if (!valid) return false
+  return Object.hasOwn(value, 'confirmedPair') || data.givens === '0'.repeat(81)
 }
 
 async function sharePuzzle(request, db, path) {
@@ -1039,15 +1309,18 @@ async function sharePuzzle(request, db, path) {
     }, { grid: sizedGrid, algebraic: value => data.grid?.size === 4 && algebraic(value),
       sixRules: value => data.grid?.size === 6 && rectangularGrid(data.grid) && sizedRules(value, data.grid) && !Object.hasOwn(data, 'sizedRules'),
       sixAuthor: value => Object.hasOwn(data, 'sixRules') && ruleAuthor(value),
+      sixFog: value => Object.hasOwn(data, 'sixRules') && data.grid?.size === 6 && fogDefinition(value, 6) && !Object.hasOwn(data, 'sizedFog'),
       sizedRules: value => sizedGrid(data.grid) &&
         !Object.hasOwn(data, 'algebraic') && sizedRules(value, data.grid),
       sizedAuthor: value => Object.hasOwn(data, 'sizedRules') && ruleAuthor(value),
+      sizedFog: value => Object.hasOwn(data, 'sizedRules') && sizedGrid(data.grid) && fogDefinition(value, data.grid.size) && !Object.hasOwn(data, 'sixFog'),
       variant: value => data.grid === undefined && variant(value, data.givens), collection,
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => (data.grid === undefined
-        ? data.variant && data.variant.fog === undefined
+        ? data.variant?.fog === undefined
         : data.grid.size === 9) && authoredArtwork(value),
-      progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data),
+      twoWrongGivens: value => validTwoWrongGivens(value, data),
+      progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data) || validSizedFogProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
       !(data.grid && data.grid.size !== 4 && !Object.hasOwn(data, 'sixRules') && !Object.hasOwn(data, 'sizedRules'))
     if (!valid) {

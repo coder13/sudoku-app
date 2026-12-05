@@ -173,7 +173,9 @@ impl VariantPuzzle {
                     consecutive,
                     ratio_two,
                 } => marks(consecutive, ratio_two),
+                PuzzleRule::AntiKropki { pairs } => pairs.len(),
                 PuzzleRule::Xv { five, ten } => marks(five, ten),
+                PuzzleRule::KnightPairRelations { pairs } => pairs.len(),
                 PuzzleRule::AntiKing {}
                 | PuzzleRule::AntiKnight {}
                 | PuzzleRule::GlobalEntropy { .. }

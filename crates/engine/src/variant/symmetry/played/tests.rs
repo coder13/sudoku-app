@@ -312,6 +312,7 @@ fn played_entropy_keys_keep_cross_group_changes_and_numeric_companions_distinct(
                 ignored_cells: None,
             }],
             cover_grid: false,
+            allow_repeats: false,
         },
         PuzzleRule::Modular {
             cells: vec![0, 10, 20],

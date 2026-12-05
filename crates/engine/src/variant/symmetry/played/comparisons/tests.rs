@@ -142,6 +142,7 @@ fn numeric_companions_keep_their_original_digits_and_parameters() {
                 ignored_cells: None,
             }],
             cover_grid: false,
+            allow_repeats: false,
         },
         PuzzleRule::AdjacentTotal {
             cells: [16, 17],

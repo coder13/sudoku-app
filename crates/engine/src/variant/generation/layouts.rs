@@ -369,7 +369,11 @@ pub(super) fn build(
                         }
                     })
                     .collect();
-                PuzzleRule::KillerCages { cages, cover_grid }
+                PuzzleRule::KillerCages {
+                    cages,
+                    cover_grid,
+                    allow_repeats: false,
+                }
             }
             VariantClueLayout::KillerCageSizes { .. } => {
                 unreachable!("sizes resolve to cells before solving")

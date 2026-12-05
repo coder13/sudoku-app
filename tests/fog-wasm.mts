@@ -25,6 +25,7 @@ const { examples } = JSON.parse(readFileSync(new URL('./fixtures/modular-coach.j
   examples: { url: string; code: string; solution: string }[]
 }
 const source = examples.find(example => example.url.endsWith('/Fnxt'))!
+const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
 
 test('the published Fog source verifies exactly and visible markers never expose their hidden layer companions', async () => {
   const alphabet = '0123456789abcdefghijklmnopqrstuv'
@@ -105,6 +106,29 @@ test('the published Fog source verifies exactly and visible markers never expose
     beforeScan.close()
     afterScan.close()
   }
+})
+
+test('published SudokuPad Dynamic Fog follows each source trigger during preview and play', async ({ mock }) => {
+  mock.method(globalThis, 'fetch', async (path: string) => {
+    assert.equal(path, '/api/v1/import/sudokupad/f64t773m98')
+    return Response.json({ code: dynamicFogCode })
+  })
+  const { game } = await prepareImportedPuzzle('https://sudokupad.app/f64t773m98')
+  const variant = game.variant!
+  assert.equal(game.title, 'On your marks, Get set, Whisper')
+  assert.equal(variant.solution, '128937465359468721674512398795123846831654972462789513217895634983246157546371289')
+  assert.equal(variant.puzzle.rules?.filter(rule => rule.type === 'whispers').length, 13)
+  assert.equal(variant.fog?.revealTriggers?.length, 83)
+  const solution = variant.solution
+  const visible = (entries: string) => [...fogView(variant, entries)!.cells].sort((a, b) => a - b)
+  assert.deepEqual(visible(game.position.entries), [10, 74])
+
+  const first = enter(game, [10], 'value', Number(solution[10]))
+  assert.deepEqual(visible(first.position.entries), [10, 40, 74])
+  const second = enter(first, [40], 'value', Number(solution[40]))
+  assert.deepEqual(visible(second.position.entries), [10, 40, 70, 74])
+  const third = enter(second, [70], 'value', Number(solution[70]))
+  assert.equal(visible(third.position.entries).length, 81)
 })
 
 test('both Coach import paths open the verified Fog puzzle with all companion rules', async ({ mock }) => {

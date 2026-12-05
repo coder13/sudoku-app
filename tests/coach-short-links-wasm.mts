@@ -228,6 +228,28 @@ test('a complete Renban short link and the same pasted code have the same logica
   } finally { sqlite.close() }
 })
 
+test('legacy SCv4 Romeo and Juliet opens through its Sudoku Coach short link', async ({ mock }) => {
+  const { sqlite, fetcher } = syncDatabase()
+  const source = renbanSources.find(({ url }) => url.endsWith('/5NW'))!
+  mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => path === source.url
+    ? Promise.resolve(new Response(coachPage('5NW', source.code, source.title)))
+    : fetcher(path, init))
+  try {
+    const pasted = await detectPuzzle(source.code)
+    const linked = await detectPuzzle(source.url)
+    assert.equal(linked.format, 'Sudoku Coach')
+    assert.equal(linked.title, source.title)
+    assert.ok(linked.variant)
+    assert.deepEqual(linked.variant.puzzle, pasted.variant?.puzzle)
+    assert.deepEqual(linked.givenCellColors, pasted.givenCellColors)
+
+    const preview = await prepareImportedPuzzle(source.url)
+    assert.deepEqual(preview.game.variant?.puzzle, linked.variant.puzzle)
+    assert.equal(preview.game.variant?.solution, source.solution)
+    assertVariantCompletion(preview.game.variant!.puzzle, source.solution)
+  } finally { sqlite.close() }
+})
+
 test('published X-Sums import from the author declaration and preserve typed companion rules', async ({ mock }) => {
   const { sqlite, fetcher } = syncDatabase()
   const metadata = xSum.metadata
@@ -865,8 +887,15 @@ test('short links reject unknown and authored rules even when the numeric grid w
     Unknown: coachPage('Unknown', coachCode({ givenConstraints: [{ type: 'globalModularity', segments: [] }] }), 'Unknown rule'),
   }
   mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
-    const id = path.split('/').at(-1)!
-    if (path.startsWith('https://sudoku.coach/') && Object.hasOwn(sources, id)) {
+    const sourceUrl = String(path)
+    const id = sourceUrl.split('/').at(-1)!
+    if (sourceUrl.startsWith('https://sudoku.coach/beapi/get-sudoku/')) {
+      const apiPuzzle = id === 'Wrong'
+        ? { sudoku_id: 'Other', sudoku: between.code, name: 'Wrong puzzle', blocked: false, custom_constraints: false, description: '' }
+        : {}
+      return Promise.resolve(Response.json(apiPuzzle))
+    }
+    if (sourceUrl.startsWith('https://sudoku.coach/en/s/') && Object.hasOwn(sources, id)) {
       return Promise.resolve(new Response(sources[id as keyof typeof sources]))
     }
     return fetcher(path, init)

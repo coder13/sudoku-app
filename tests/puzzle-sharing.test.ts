@@ -269,6 +269,34 @@ test('shared 9 × 9 puzzles retain published Minimum, Maximum and numbered-dot r
   } finally { sqlite.close() }
 })
 
+test('shared 9 × 9 puzzles retain Anti-Kropki pairs and reject invalid edges', async () => {
+  const { sqlite, fetcher } = syncDatabase()
+  try {
+    const api = syncRequest(undefined, fetcher)
+    const definition = {
+      version: 1,
+      title: 'Anti-Kropki',
+      givens: '0'.repeat(81),
+      variant: {
+        id: 'mixed',
+        puzzle: {
+          version: 1,
+          givens: '0'.repeat(81),
+          rules: [{ type: 'anti-kropki', pairs: [[0, 1], [9, 18]] }],
+        },
+      },
+    }
+    const { id } = await api<{ id: string }>('shares', 'POST', definition)
+    assert.deepEqual(await api(`shares/${id}`), JSON.parse(JSON.stringify(definition)))
+
+    for (const pairs of [[], [[0, 2]], [[0, 1], [1, 0]], [[80, 81]]]) {
+      const invalid = structuredClone(definition)
+      invalid.variant.puzzle.rules[0].pairs = pairs
+      await assert.rejects(api('shares', 'POST', invalid), { status: 400 })
+    }
+  } finally { sqlite.close() }
+})
+
 test('published Coach rule additions round-trip through the public share API', async () => {
   const magicSquare = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-magic-square.json', import.meta.url), 'utf8')) as { code: string }
   const unknownCages = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-unknown-cage-totals.json', import.meta.url), 'utf8')) as { code: string }

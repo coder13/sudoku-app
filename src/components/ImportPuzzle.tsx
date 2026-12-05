@@ -1,4 +1,4 @@
-import { fogView } from '../sudoku/fog'
+import { FOG_RULE, fogView, sizedFogView } from '../sudoku/fog'
 import { useNavigate } from '@tanstack/react-router'
 import { Button, IconButton, buttonClassName } from './Button'
 import { lazy, Suspense, type ClipboardEvent, type Dispatch, type SetStateAction, useEffect, useId, useRef, useState } from 'react'
@@ -366,8 +366,15 @@ export function ImportPuzzle({
   const standalonePreview = preview && (preview.futoshiki || preview.calcudoku) ? preview : undefined
   const standalone = Boolean(standalonePreview)
   const puzzle = standalone ? undefined : (preview?.game ?? decoded)
+  const sizedPuzzle = puzzle && 'sizedRules' in puzzle ? puzzle : undefined
   const progress = preview ? (preview.hasProgress ? preview.game.position : undefined) : decoded?.progress
-  const fog = fogView(puzzle?.variant, progress?.entries)
+  const fog = fogView(puzzle?.variant, progress?.entries) ?? (sizedPuzzle?.grid && sizedPuzzle.sizedRules && sizedPuzzle.sizedFog
+    ? sizedFogView(sizedPuzzle.grid, {
+      rules: sizedPuzzle.sizedRules,
+      solution: preview?.game.sized?.solution ?? sizedPuzzle.authoredSolution,
+      fog: sizedPuzzle.sizedFog,
+    }, progress?.entries, sizedPuzzle.givens)
+    : undefined)
   const proofStatus = standalone
     ? 'unique'
     : preview?.game.nonUnique
@@ -440,12 +447,14 @@ export function ImportPuzzle({
         </>
       }
     >
-      {puzzle.deconstruction ? <DeconstructionPuzzlePreview code={puzzle.deconstruction.code} /> : puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <Board
+      {puzzle.twoWrongGivens && <p className="import-preview-instructions">Select the two grey clues whose values should be swapped after you start playing.</p>}
+      {puzzle.deconstruction ? <DeconstructionPuzzlePreview code={puzzle.deconstruction.code} /> : puzzle.roll ? <RollPuzzlePreview code={puzzle.roll.code} /> : <div className={puzzle.twoWrongGivens ? 'two-wrong-givens-preview' : undefined}><Board
         content={{
           grid: puzzle.grid,
           whispersGuide: puzzle.whispersGuide,
-          givens: puzzle.givens,
-          values: preview ? valuesOf(preview.game) : [...puzzle.givens].map((digit, cell) => (digit === '0' ? (progress?.entries[cell] ?? '0') : digit)).join(''),
+          givens: puzzle.twoWrongGivens?.authoredGivens ?? puzzle.givens,
+          values: puzzle.twoWrongGivens?.authoredGivens ?? (preview ? valuesOf(preview.game) :
+            [...puzzle.givens].map((digit, cell) => (digit === '0' ? (progress?.entries[cell] ?? '0') : digit)).join('')),
           givenCellColors: puzzle.givenCellColors,
           position: progress,
           variantPuzzle: puzzle.variant?.puzzle,
@@ -459,7 +468,7 @@ export function ImportPuzzle({
           candidateLayout: 'center-corner',
           showGuides: false,
         }}
-      />}
+      /></div>}
       {preview?.game.algebraic ? (
         <>
           {preview.game.algebraic.source?.author && <p>By {preview.game.algebraic.source.author}</p>}
@@ -475,14 +484,15 @@ export function ImportPuzzle({
       {preview?.game.sized?.author && <p>By {preview.game.sized.author}</p>}
       {preview?.game.sized && preview.game.grid && (
         <ul className="import-preview-rules">
-          {sizedRuleDescriptions(preview.game.grid, preview.game.sized.rules).map((rule) => (
+          {(fog && 'sizedRules' in fog ? [FOG_RULE, ...sizedRuleDescriptions(preview.game.grid, fog.sizedRules)]
+            : sizedRuleDescriptions(preview.game.grid, preview.game.sized.rules)).map((rule) => (
             <li key={rule}>{rule}</li>
           ))}
         </ul>
       )}
       {puzzle.variant && (
         <ul className="import-preview-rules">
-          {variantRuleDescriptions(fog?.puzzle ?? puzzle.variant.puzzle, puzzle.variant.fog).map((rule) => (
+          {variantRuleDescriptions(fog && 'puzzle' in fog ? fog.puzzle : puzzle.variant.puzzle, puzzle.variant.fog).map((rule) => (
             <li key={rule}>{rule}</li>
           ))}
         </ul>

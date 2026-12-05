@@ -34,7 +34,7 @@ export function OutsideClues({ layout, hidden, size = 9 }: { layout: Layout; hid
       )}
       {layout.clues.map(({ rule, x, y, lane, arrow, label, secondaryLabel, dr, dc }, i) => (
         <g key={i} data-outside-clue={rule.type} data-outside-lane={lane}>
-          <text className={rule.type === 'nonogram' && rule.axis === 'row' ? 'outside-clue-row' : undefined} x={x} y={y}>
+          <text className={(rule.type === 'nonogram' || rule.type === 'killer-nonogram-clue') && rule.axis === 'row' ? 'outside-clue-row' : undefined} x={x} y={y}>
             {label}
           </text>
           {secondaryLabel !== undefined && <text className="outside-clue-secondary" x={x - dc * .56} y={y - dr * .56}>{secondaryLabel}</text>}

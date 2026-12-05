@@ -1,0 +1,129 @@
+{
+  "source": "https://www.missingdeck.net/books/Cygnet_Sudoku_Volume_3_web.pdf",
+  "sudokuPadSource": "https://sudokupad.app/3g63968c7c",
+  "title": "Super Killer",
+  "author": "Princess Glitter Sparkles",
+  "code": "N4IgzglgXgpiBcAWANCALhNAbO8QGUBXABxgCcACAaQixzJFQENC0ALAewbwAUyIAdgGMYYMBQDiWTGnIV8xJmQDWOMIxBlCamGgQE0TAQBMlxiogAeiCmELGOywhS1qKTYsSwBPeBQAqbDAUxhAA5pjiAIwU7GQchGFsFu6eMEoUghQwAG7k3i4cAO7IFEIcWIQAtgKlRuYATJYNFABGHJYAdAA6AgDCTGGifgAi4ZGZAmWDotMCAhxoLjCkTEv1FFWEYEt2VbEcsUEUOUyVwWCcRVNZ7MEkpJQ4AGZL5WQCchzPR8FCM50NGF+MYEABtMGgU7nBBRAC+yChZ0IuAAzAikTCkBiQNCUQgGnCALrISG45G4RA4vG4QmI8lY+H0mkIdEksks+B0zH4+BMnlo6kUhBU9kC1lCrFU5nCrmS3nwokkkDKWj0f5DcGgER0dTwMEgABKiD6UQ0xr6DXNJtRIGVnJAAE4QDidVg9QbDQ0+ohzaifdaA/bZSAABwu+luj1GqKW82x22oQ2x33BrFOiPamC68FG71mpP+s1p3kgABsmZAUdzXr6iaN/ttJdwIF9xNQYAqrAgHAE4KiyFRyBQDWHyFHA6HE8HY6HI+QUSJcKAA",
+  "puzzle": {
+    "size": 4,
+    "title": "Super Killer",
+    "author": "Princess Glitter Sparkles",
+    "ruleset": "Standard 4x4 sudoku rules apply: The digits 1 through 4 appear in every row, column, and 2x2 box.\nCages: Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage.",
+    "grid": [
+      [
+        {
+          "value": 1
+        },
+        {
+          "value": 3
+        },
+        {
+          "value": 4
+        },
+        {
+          "value": 2
+        }
+      ],
+      [
+        {
+          "value": 4
+        },
+        {
+          "value": 2
+        },
+        {
+          "value": 1
+        },
+        {
+          "value": 3
+        }
+      ],
+      [
+        {
+          "value": 2
+        },
+        {
+          "value": 1
+        },
+        {
+          "value": 3
+        },
+        {
+          "value": 4
+        }
+      ],
+      [
+        {
+          "value": 3
+        },
+        {
+          "value": 4
+        },
+        {
+          "value": 2
+        },
+        {
+          "value": 1
+        }
+      ]
+    ],
+    "killercage": [
+      {
+        "cells": [
+          "R4C1",
+          "R4C2",
+          "R4C3"
+        ],
+        "value": "9"
+      },
+      {
+        "cells": [
+          "R2C4",
+          "R3C4",
+          "R4C4"
+        ],
+        "value": "8"
+      },
+      {
+        "cells": [
+          "R1C2",
+          "R1C3",
+          "R1C4"
+        ],
+        "value": "9"
+      },
+      {
+        "cells": [
+          "R2C1",
+          "R3C1"
+        ],
+        "value": "6"
+      },
+      {
+        "cells": [
+          "R2C3",
+          "R3C3"
+        ],
+        "value": "4"
+      }
+    ],
+    "solution": [
+      1,
+      3,
+      4,
+      2,
+      4,
+      2,
+      1,
+      3,
+      2,
+      1,
+      3,
+      4,
+      3,
+      4,
+      2,
+      1
+    ]
+  }
+}

@@ -279,6 +279,7 @@ fn numeric_rules_distinguish_the_exact_outcomes() {
                     ignored_cells: None,
                 }],
                 cover_grid: false,
+                allow_repeats: false,
             },
             [7, 8],
             [5, 4],

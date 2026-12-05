@@ -27,7 +27,7 @@ use super::{GridSpec, MAX_SIZE, SizedDeduction, SizedGrid};
 pub use crate::variant::{Diagonal as SizedDiagonal, MarkedPairs, Parity as SizedParity};
 use crate::{Analysis, Candidate, ClueDirection, HintAction, House};
 
-use self::arrow::Arrow;
+use self::arrow::{Arrow, ArrowNotEqual};
 use self::chaos_construction::ChaosConstruction;
 use self::coupled_sums::CoupledSums;
 use self::crust::Crust;
@@ -302,6 +302,7 @@ pub enum SizedConstraint {
         circle: usize,
         cells: Vec<usize>,
     },
+    AllArrowsGiven,
     DoubleArrow {
         ends: [usize; 2],
         cells: Vec<usize>,
@@ -313,6 +314,7 @@ pub enum SizedConstraint {
     KillerCages {
         cages: Vec<crate::variant::KillerCage>,
         cover_grid: bool,
+        allow_repeats: bool,
     },
     RegionSum {
         cells: Vec<usize>,
@@ -355,6 +357,7 @@ pub enum SizedConstraint {
     },
     AntiSum {
         sum: u8,
+        except: Vec<[usize; 2]>,
     },
     RowColumnSum {
         pairs: Vec<[usize; 2]>,
@@ -560,6 +563,7 @@ pub struct SizedConstraintGrid {
     between_lines: Vec<Vec<usize>>,
     renbans: Vec<Vec<usize>>,
     arrows: Vec<Option<Arrow>>,
+    all_arrows_given: Vec<Option<Vec<ArrowNotEqual>>>,
     double_arrows: Vec<Option<DoubleArrow>>,
     region_sums: Vec<Option<RegionSum>>,
     nonograms: Vec<Option<NonogramLine>>,
@@ -688,6 +692,7 @@ impl SizedConstraintGrid {
         let mut between_lines = Vec::new();
         let mut renbans = Vec::new();
         let mut arrows = Vec::new();
+        let mut all_arrows_given = Vec::new();
         let mut double_arrows = Vec::new();
         let mut linked_double_arrows = Vec::new();
         let mut region_sums = Vec::new();
@@ -838,7 +843,7 @@ impl SizedConstraintGrid {
                     thermometers.push((cells.clone(), false));
                 }
                 SizedConstraint::SlowThermometer { cells } => {
-                    if !(2..=size).contains(&cells.len())
+                    if !(2..=layout.cell_count()).contains(&cells.len())
                         || cells.iter().enumerate().any(|(index, &cell)| {
                             cell >= layout.cell_count() || cells[..index].contains(&cell)
                         })
@@ -875,6 +880,28 @@ impl SizedConstraintGrid {
                     arrows.resize_with(index + 1, || None);
                     arrows[index] = Some(Arrow::compile(&layout, *circle, cells, value_offset)?);
                 }
+                SizedConstraint::AllArrowsGiven => {
+                    if zero_based
+                        || rules
+                            .iter()
+                            .filter(|rule| matches!(rule, SizedConstraint::AllArrowsGiven))
+                            .count()
+                            != 1
+                    {
+                        return None;
+                    }
+                    let drawn = rules
+                        .iter()
+                        .filter_map(|rule| match rule {
+                            SizedConstraint::Arrow { circle, cells } => {
+                                Some(Arrow::compile(&layout, *circle, cells, value_offset))
+                            }
+                            _ => None,
+                        })
+                        .collect::<Option<Vec<_>>>()?;
+                    all_arrows_given.resize_with(index + 1, || None);
+                    all_arrows_given[index] = Some(arrow::all_arrows_given(&layout, &drawn)?);
+                }
                 SizedConstraint::DoubleArrow { ends, cells } => {
                     double_arrows.resize_with(index + 1, || None);
                     double_arrows[index] = Some(DoubleArrow::compile(&layout, *ends, cells)?);
@@ -887,10 +914,17 @@ impl SizedConstraintGrid {
                 SizedConstraint::KillerCages {
                     cages: authored,
                     cover_grid,
+                    allow_repeats,
                 } => {
                     cages.resize_with(index + 1, Vec::new);
                     for cage in authored {
-                        cages[index].push(Cage::compile(&layout, cage, &mut occupied)?);
+                        cages[index].push(Cage::compile(
+                            &layout,
+                            cage,
+                            &mut occupied,
+                            *allow_repeats,
+                            value_offset,
+                        )?);
                     }
                     if authored.is_empty()
                         || *cover_grid
@@ -1119,6 +1153,7 @@ impl SizedConstraintGrid {
             between_lines,
             renbans,
             arrows,
+            all_arrows_given,
             double_arrows,
             region_sums,
             nonograms,
@@ -1319,6 +1354,19 @@ impl SizedConstraintGrid {
                 for (&cell, mask) in arrow.cells.iter().zip(shaft) {
                     changed |= candidates[cell] != mask;
                     candidates[cell] = mask;
+                }
+            }
+            for arrows in self.all_arrows_given.iter().flatten() {
+                for arrow in arrows {
+                    let Some((bulb, shaft)) = arrow.support(candidates) else {
+                        return false;
+                    };
+                    changed |= candidates[arrow.circle] != bulb;
+                    candidates[arrow.circle] = bulb;
+                    for (&cell, mask) in arrow.cells.iter().zip(shaft) {
+                        changed |= candidates[cell] != mask;
+                        candidates[cell] = mask;
+                    }
                 }
             }
             for arrow in self.double_arrows.iter().flatten() {
@@ -1815,6 +1863,19 @@ impl SizedConstraintGrid {
                     eliminations_for(*circle, candidates[*circle] & !bulb, &mut actions);
                     for (&cell, mask) in arrow.cells.iter().zip(shaft) {
                         eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                    }
+                }
+                SizedConstraint::AllArrowsGiven => {
+                    for arrow in self.all_arrows_given[rule].as_ref()? {
+                        let (bulb, shaft) = arrow.support(&domains)?;
+                        eliminations_for(
+                            arrow.circle,
+                            candidates[arrow.circle] & !bulb,
+                            &mut actions,
+                        );
+                        for (&cell, mask) in arrow.cells.iter().zip(shaft) {
+                            eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                        }
                     }
                 }
                 SizedConstraint::ExtraHouse { cells } => {
@@ -2447,6 +2508,10 @@ impl SizedConstraintGrid {
                 SizedConstraint::Arrow { .. } => {
                     self.arrows[rule].as_ref()?.support(&domains).0 == 0
                 }
+                SizedConstraint::AllArrowsGiven => self.all_arrows_given[rule]
+                    .as_ref()?
+                    .iter()
+                    .any(|arrow| arrow.support(&domains).is_none()),
                 SizedConstraint::DoubleArrow { .. } => self.double_arrows[rule]
                     .as_ref()?
                     .hint_support(&domains)
@@ -2762,6 +2827,12 @@ impl SizedConstraintGrid {
                 .iter()
                 .flatten()
                 .all(|arrow| arrow.permits(digits, self.layout.full_mask))
+            && self
+                .all_arrows_given
+                .iter()
+                .flatten()
+                .flatten()
+                .all(|arrow| arrow.permits(digits, self.layout.full_mask))
             && self.double_arrows.iter().flatten().all(|arrow| {
                 let size = self.layout.size();
                 let (ends_min, ends_max) = sum_bounds(&arrow.ends, digits, size);
@@ -3005,6 +3076,23 @@ mod tests {
             .collect();
         let strict_grid = SizedConstraintGrid::new(spec, &strict).unwrap();
         assert_eq!(strict_grid.analyze(&solution, 100), Analysis::Conflict);
+    }
+
+    #[test]
+    fn eight_by_eight_slow_thermometers_accept_paths_longer_than_the_grid_size() {
+        let spec = GridSpec {
+            size: 8,
+            box_rows: 2,
+            box_columns: 4,
+        };
+        let cells = vec![10, 17, 25, 33, 41, 50, 43, 35, 26];
+        let slow = [SizedConstraint::SlowThermometer {
+            cells: cells.clone(),
+        }];
+        assert!(SizedConstraintGrid::new(spec, &slow).is_some());
+
+        let strict = [SizedConstraint::Thermometer { cells }];
+        assert!(SizedConstraintGrid::new(spec, &strict).is_none());
     }
 
     #[test]

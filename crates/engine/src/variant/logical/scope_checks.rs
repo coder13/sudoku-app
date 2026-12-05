@@ -16,7 +16,7 @@ impl CompiledVariant {
             .filter_map(|(index, clue)| {
                 (matches!(
                     clue.source.technique.id(),
-                    "kropki" | "xv" | "adjacent-total" | "inequality"
+                    "kropki" | "xv" | "adjacent-total" | "inequality" | "knight-pair-relations"
                 ) && clue.binary_relation().is_some())
                 .then_some(Scope::Pair(index, 0))
             })

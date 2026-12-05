@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runEngine } from '../src/sudoku/engine.ts'
 import { enter, peer } from '../src/sudoku/game.ts'
-import { gridRegionIndex, rectangularGridForBoxRows } from '../src/sudoku/grid.ts'
+import { gridRegionIndex, rectangularGridForBoxRows, sizedClassicPosition } from '../src/sudoku/grid.ts'
 import { rectangularBoxRows } from '../src/sudoku/new-puzzle.ts'
 import { puzzleHints, puzzleSolution } from '../src/sudoku/puzzle-help.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
@@ -18,6 +18,7 @@ useWasmWorker()
 const classicControls = JSON.parse(readFileSync(new URL('fixtures/sized-eight-classic.json', import.meta.url), 'utf8'))
 const mixed = JSON.parse(readFileSync(new URL('fixtures/sized-sudokupad-rule-of-eight.json', import.meta.url), 'utf8'))
 const mixedAnswer = '8215476376435281682435173571284614876325235681745762143841387652'
+const sixtyFourCode = readFileSync(new URL('fixtures/sudokupad-sixty-four.scl', import.meta.url), 'utf8').trim()
 
 test('published 8 × 8 controls retain their two orientations through import, play, replay and sharing', async ({ mock }) => {
   const { fetcher, sqlite } = syncDatabase()
@@ -62,7 +63,7 @@ test('published 8 × 8 controls retain their two orientations through import, pl
       assert.equal(invalid.status, 400)
 
       delete fPuzzle.grid[0][0].region
-      await assert.rejects(detectPuzzle(JSON.stringify(fPuzzle)), /needs explicit/)
+      await assert.rejects(detectPuzzle(JSON.stringify(fPuzzle)), /invalid box layout/)
     }
   } finally { sqlite.close() }
 })
@@ -85,6 +86,33 @@ test('both 8 × 8 layouts generate verified Easy and Medium puzzles and retain t
   }
   assert.equal(rectangularBoxRows('eight', 3), undefined)
   assert.equal(rectangularBoxRows('six', 4), undefined)
+})
+
+test('published Sixty-Four uses the 8 × 8 Jigsaw engine and F-Puzzles preserves its region layout', async () => {
+  const { game } = await prepareImportedPuzzle(sixtyFourCode)
+  assert.equal(game.title, 'Sixty-Four')
+  assert.ok(game.grid?.size === 8 && 'regions' in game.grid && game.sized)
+  const { grid, sized } = game
+  const answer = sized.solution
+  assert.equal(answer, '3548621748153726715426386281734583274561543618722763518416728453')
+  const position = { ...sizedClassicPosition(grid, answer), rules: sized.rules }
+  assert.equal(await runEngine({ type: 'sized-variant', operation: 'analyze', position }), 'unique')
+
+  const membership = Array<number>(64).fill(-1)
+  grid.regions.forEach((region, index) => region.forEach(cell => { membership[cell] = index }))
+  const fPuzzle = {
+    size: 8,
+    title: 'Irregular 8 × 8',
+    ruleset: 'Normal 8x8 sudoku rules apply.',
+    solution: Array.from(answer, Number),
+    grid: Array.from({ length: 8 }, (_, row) => Array.from({ length: 8 }, (_, column) => {
+      const cell = row * 8 + column
+      return { region: membership[cell], given: true, value: Number(answer[cell]) }
+    })),
+  }
+  const { game: importedFuzzles } = await prepareImportedPuzzle(JSON.stringify(fPuzzle))
+  assert.deepEqual(importedFuzzles.grid, grid)
+  assert.equal(importedFuzzles.sized?.solution, answer)
 })
 
 test('the original Rule Of Eight link keeps four combined rule families and the authored completion', async ({ mock }) => {

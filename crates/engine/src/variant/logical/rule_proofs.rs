@@ -25,6 +25,9 @@ impl CompiledVariant {
                 .push(index);
         }
         for (index, line) in self.lines.iter().enumerate() {
+            if self.halvers && line.region_sum_parts().is_some() {
+                continue;
+            }
             by_technique
                 .entry(line.technique)
                 .or_default()

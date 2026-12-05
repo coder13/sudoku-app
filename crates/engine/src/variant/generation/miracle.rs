@@ -57,6 +57,7 @@ impl Change<'_> {
                     PuzzleRule::KillerCages {
                         cages,
                         cover_grid: true,
+                        allow_repeats: false,
                     } => Some(cages),
                     _ => None,
                 })?;

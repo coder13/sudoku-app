@@ -1,0 +1,145 @@
+{
+  "source": "https://sudokutheory.com/gas/leaks/GAS_Leak_32_-_September_2023.pdf",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=2chq45fl",
+  "sudokuPadSource": "https://sudokupad.app/fpuzN4IgzglgXgpiBcA2ANCALhNAbO8QE4B6AFkICYAGMgZngAJEAPROgaQixwCcRUBDAK5oAFgHseeAPzTeILgJxgYaBCABy4gLZ8sDZnTACAJqIDWAuvMV0%2BAB1tYAngDo6ACgAKWPgGMYNuiMIAHNMOggAOzoYX2E6P04DAR84kT40aNjLUQB3ZHjRLAFNCPy%2BCKM6USEsSJhKrhhQ0SifFrQ%2BSLBMlMCQsIAzLlFNOgBGAFoWGEZfbEcqiL9nAEoAHQj2ThguegARfrRuyPi%2BYJhun3KI0QzG2xiM8srNATAMw1G0UToRf2%2BOrpQgA3GARZyyYJcCBGBAAbThwAAvshkaiUWjMUiALrIREYgnoonI3H44mErGkrHk8lUin09F0mnUkm4kCmDjcK7neGgBJYMDwkAAJTIAGEAKyyYXUSUgNnAnQCXAgYggDEgfmC%2BBwkXEMVkaUSg3y1CKooqsZjdWozUwTja3XC%2FVq1DC41qhVKy0UG18%2B0CoWisXUaWy0Nei2qUMarVB%2FVSt36xCmkDm5WqKWxgOOkWy61u2WGyMZvD4dVssCFIQQFrw6jIMjIFBjZDEZASjtt5CtpsNlAoBtNzut9utzvtlB9xvN5AN9sj7vjuezsjYpFAA%3D%3D%3D",
+  "title": "9/4/2023: 6x6 Killer",
+  "code": "N4IgzglgXgpiBcA2ANCALhNAbO8QE4B6AFkICYAGMgZngAJEAPROgaQixwCcRUBDAK5oAFgHseeAPzTeILgJxgYaBCABy4gLZ8sDZnTACAJqIDWAuvMV0+AB1tYAngDo6ACgAKWPgGMYNuiMIAHNMOggAOzoYX2E6P04DAR84kT40aNjLUQB3ZHjRLAFNCPy+CKM6USEsSJhKrhhQ0SifFrQ+SLBMlMCQsIAzLlFNOgBGAFoWGEZfbEcqiL9nAEoAHQj2ThguegARfrRuyPi+YJhun3KI0QzG2xiM8srNATAMw1G0UToRf2+OrpQgA3GARZyyYJcCBGBAAbThwAAvshkaiUWjMUiALrIREYgnoonI3H44mErGkrHk8lUin09F0mnUkm4kCmDjcK7neGgBJYMDwkAAJTIAGEAKyyYXUSUgNnAnQCXAgYggDEgfmC+BwkXEMVkaUSg3y1CKooqsZjdWozUwTja3XC/Vq1DC41qhVKy0UG18+0CoWisXUaWy0Nei2qUMarVB/VSt36xCmkDm5WqKWxgOOkWy61u2WGyMZvD4dVssCFIQQFrw6jIMjIFBjZDEZASjtt5CtpsNlAoBtNzut9utzvtlB9xvN5AN9sj7vjuezsjYpFAA===",
+  "puzzle": {
+    "size": 6,
+    "title": "9/4/2023: 6x6 Killer",
+    "author": "???",
+    "ruleset": "Normal 6x6 sudoku rules apply. (Place a digit in each cell such that each row, column, and outlined region contains each digit from 1-6 exactly once.)\nKiller: Digits in cages cannot repeat and must sum to the total given.",
+    "grid": [
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "killercage": [
+      {
+        "cells": [
+          "R2C5",
+          "R3C5"
+        ],
+        "value": "4"
+      },
+      {
+        "cells": [
+          "R4C2",
+          "R5C2"
+        ],
+        "value": "11"
+      },
+      {
+        "cells": [
+          "R4C4",
+          "R5C4"
+        ],
+        "value": "10"
+      },
+      {
+        "cells": [
+          "R2C3",
+          "R3C3"
+        ],
+        "value": "3"
+      },
+      {
+        "cells": [
+          "R4C5",
+          "R4C6"
+        ],
+        "value": "5"
+      },
+      {
+        "cells": [
+          "R3C1",
+          "R3C2"
+        ],
+        "value": "9"
+      }
+    ],
+    "solution": [
+      3,
+      2,
+      6,
+      1,
+      4,
+      5,
+      5,
+      4,
+      1,
+      2,
+      3,
+      6,
+      6,
+      3,
+      2,
+      5,
+      1,
+      4,
+      1,
+      5,
+      4,
+      6,
+      2,
+      3,
+      2,
+      6,
+      3,
+      4,
+      5,
+      1,
+      4,
+      1,
+      5,
+      3,
+      6,
+      2
+    ]
+  }
+}

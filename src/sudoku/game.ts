@@ -1,7 +1,7 @@
 import { sizedQuadrupleState } from './sized-quadruple.ts'
 import { nonogramState } from './sized-nonogram.ts'
 import { skyscrapersState as sizedSkyscrapersState } from './sized-skyscrapers.ts'
-import { fogView, playVariantPuzzle } from './fog.ts'
+import { fogView, playVariantPuzzle, sizedFogView } from './fog.ts'
 import { linkedDoubleArrowCells, linkedDoubleArrowConflicts } from './sized-linked-double-arrow.ts'
 import { STARTER } from './formats.ts'
 import { sizedKillerState } from './sized-killer.ts'
@@ -22,6 +22,7 @@ import { skyscrapersState } from './skyscrapers.ts'
 import { regionSumState, sizedRegionSumState } from './region-sum.ts'
 import { isPuzzleVariantId, puzzleForVariantTools, variantDigitExclusions, variantHouseCells, variantPeers, type VariantGame, type VariantToolId } from './variants.ts'
 import { ambiguousLineSupport } from './ambiguous-lines.ts'
+import { killerNonogramShadeString } from './killer-nonogram.ts'
 import type { RatingAttempt } from './player-rating.ts'
 import type { ActionHistoryEntry } from './action-history.ts'
 import { createUuid } from '../uuid.ts'
@@ -37,6 +38,7 @@ import type { ImportedDrawing } from './imported-drawings.ts'
 import type { AuthoredMark } from './authored-artwork.ts'
 import { chaosRegionEdgeKey, type ChaosRegionEdgeMarks, type ChaosRegionEdgeRelation } from './chaos-construction.ts'
 import { DECONSTRUCTION_SIZE, readDeconstructionCode, validDeconstructionCompletion } from './deconstruction.ts'
+import type { TwoWrongGivens } from './two-wrong-givens.ts'
 
 export type Mode = 'value' | 'candidate' | 'center' | 'corner' | 'color'
 export type CandidateLayout = 'grid' | 'center-corner'
@@ -48,6 +50,8 @@ export type EnterOptions = { allowMultipleValues?: boolean; toggleValue?: boolea
 export type Position = {
   entries: string
   shades?: string
+  /** Player marks for value modifiers: 0 unknown, 1 not a modifier, 2 a modifier. */
+  doublerMarks?: string
   center: number[]
   corner: number[]
   colors: number[]
@@ -86,6 +90,7 @@ export type Game = {
   whispersGuide?: true
   givenCellColors?: ImportedCellColors
   authoredArtwork?: readonly AuthoredMark[]
+  twoWrongGivens?: TwoWrongGivens
   uniquenessProof?: string
   nonUnique?: true
   difficulty?: Difficulty | null
@@ -168,8 +173,9 @@ export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unsha
   const rules = game.variant?.puzzle.rules ?? []
   const hasKurodoko = rules.some(rule => rule.type === 'kurodoko')
   const hasColoredGroups = rules.some(rule => rule.type === 'colored-groups')
+  const hasKillerNonogram = rules.some(rule => rule.type === 'killer-nonogram')
   const hasAqre = rules.some(rule => rule.type === 'aqre')
-  if (game.givens[cell] !== '0' && (!hasKurodoko && !hasColoredGroups || hasAqre)) return game
+  if (game.givens[cell] !== '0' && (!hasKurodoko && !hasColoredGroups && !hasKillerNonogram || hasAqre)) return game
   if (rules.some(rule =>
     rule.type === 'aqre' && rule.givenShades.some(given => given.cell === cell) ||
     rule.type === 'kurodoko' && rule.clueCells.includes(cell))) return game
@@ -177,6 +183,50 @@ export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unsha
   const next = current.slice(0, cell) + (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1)
   return next === current ? game : move(game, { ...game.position, shades: next })
 }
+
+export function setValueModifierMark(game: Game, cell: number, mark: 'unknown' | 'not-modifier' | 'modifier'): Game {
+  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') ||
+    !Number.isInteger(cell) || cell < 0 || cell >= game.position.entries.length) return game
+  const current = game.position.doublerMarks ?? '0'.repeat(game.position.entries.length)
+  const value = mark === 'unknown' ? '0' : mark === 'not-modifier' ? '1' : '2'
+  const next = current.slice(0, cell) + value + current.slice(cell + 1)
+  if (next === current) return game
+  const position: Position = { ...game.position, doublerMarks: next }
+  if (!/[12]/.test(next)) delete position.doublerMarks
+  return move(game, position)
+}
+
+export function setDoublerMark(game: Game, cell: number, mark: 'unknown' | 'not-doubler' | 'doubler'): Game {
+  return setValueModifierMark(game, cell, mark === 'unknown' ? mark : mark === 'doubler' ? 'modifier' : 'not-modifier')
+}
+
+export function valueModifierMarkConflicts(values: string, puzzle: VariantPuzzle | undefined, marks: string | undefined): Set<number> {
+  if (!puzzle?.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers')) return new Set()
+  const statuses = marks ?? '0'.repeat(values.length)
+  const conflicts = new Set<number>()
+  if (statuses.length !== values.length || !/^[012]+$/.test(statuses)) return new Set(values.split('').map((_, cell) => cell))
+  const houses = [
+    ...Array.from({ length: 9 }, (_, row) => variantHouseCells({ row }, puzzle)),
+    ...Array.from({ length: 9 }, (_, column) => variantHouseCells({ column }, puzzle)),
+    ...Array.from({ length: 9 }, (_, region) => variantHouseCells({ region }, puzzle)),
+  ]
+  for (const house of houses) {
+    const selected = house.filter(cell => statuses[cell] === '2')
+    if (selected.length > 1) selected.forEach(cell => conflicts.add(cell))
+    if (!house.some(cell => statuses[cell] !== '1')) house.forEach(cell => conflicts.add(cell))
+  }
+  const selected = Array.from({ length: values.length }, (_, cell) => cell).filter(cell => statuses[cell] === '2')
+  const byDigit = new Map<string, number[]>()
+  for (const cell of selected) {
+    const digit = values[cell]
+    if (digit === '0') continue
+    byDigit.set(digit, [...(byDigit.get(digit) ?? []), cell])
+  }
+  for (const cells of byDigit.values()) if (cells.length > 1) cells.forEach(cell => conflicts.add(cell))
+  return conflicts
+}
+
+export const doublerMarkConflicts = valueModifierMarkConflicts
 
 /** @deprecated Use setCellShade for both Aqre and Kurodoko. */
 export const setAqreShade = setCellShade
@@ -196,15 +246,18 @@ export function setChaosRegionEdgeMark(game: Game, a: number, b: number, relatio
 }
 
 export function restartGame(game: Game): Game {
+  const falseAlibi = game.twoWrongGivens
+  const restartGivens = falseAlibi ? '0'.repeat(game.givens.length) : game.givens
   return {
-    ...makeGame(game.id, game.title, game.givens, game.source, game.created, game.grid, game.roll, game.deconstruction),
+    ...makeGame(game.id, game.title, restartGivens, game.source, game.created, game.grid, game.roll, game.deconstruction),
     difficulty: game.difficulty,
     collection: game.collection,
     sharedPuzzleId: game.sharedPuzzleId,
     ...(game.whispersGuide && { whispersGuide: true }),
     ...(game.givenCellColors && { givenCellColors: game.givenCellColors }),
     ...(game.authoredArtwork && { authoredArtwork: game.authoredArtwork }),
-    ...(game.uniquenessProof && { uniquenessProof: game.uniquenessProof }),
+    ...(falseAlibi && { twoWrongGivens: { authoredGivens: falseAlibi.authoredGivens } }),
+    ...(!falseAlibi && game.uniquenessProof && { uniquenessProof: game.uniquenessProof }),
     ...(game.nonUnique && { nonUnique: true as const }),
     score: game.score,
     ...(game.fogRatingVersion !== undefined && { fogRatingVersion: game.fogRatingVersion }),
@@ -245,9 +298,15 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
   variant?: Pick<VariantGame, 'id' | 'puzzle' | 'fog'>
   algebraic?: Pick<AlgebraicGame, 'rules'>
   grid?: SizedGrid
-  sized?: Pick<SizedRuleGame, 'rules'>
+  sized?: Pick<SizedRuleGame, 'rules' | 'fog'>
   sizedRules?: SizedRuleGame['rules']
+  sizedFog?: SizedRuleGame['fog']
+  twoWrongGivens?: TwoWrongGivens
 }): string {
+  if (game.twoWrongGivens) {
+    const pair = game.twoWrongGivens.confirmedPair?.join(',') ?? 'choose'
+    return `false-alibi:${game.twoWrongGivens.authoredGivens}:${pair}:${game.givens}`
+  }
   if (game.roll) return `roll:${game.givens}:two-overlapping-grids`
   if (game.deconstruction) return `deconstruction:${game.deconstruction.code}`
   if (game.grid && ('regions' in game.grid || game.grid.size !== 4 || game.sized || game.sizedRules?.length)) {
@@ -263,7 +322,16 @@ export function puzzleIdentity(game: Pick<Game, 'givens'> & {
           } : rule,
     ))))].sort()
     const geometry = sizedGridIdentity(game.grid)
-    return `${geometry}:${game.givens}:${keys.join(',')}`
+    const fog = game.sized?.fog ?? game.sizedFog
+    const fogKey = fog ? JSON.stringify({
+      ...fog,
+      initialCells: [...fog.initialCells].sort((a, b) => a - b),
+      ...(fog.revealTriggers && { revealTriggers: fog.revealTriggers.map(trigger => ({
+        triggerCells: [...trigger.triggerCells].sort((a, b) => a - b),
+        revealCells: [...trigger.revealCells].sort((a, b) => a - b),
+      })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) }),
+    }) : ''
+    return `${geometry}:${game.givens}:${keys.join(',')}:${fogKey}`
   }
   if (game.algebraic) {
     const cages = game.algebraic.rules.map(({ cells, total }) =>
@@ -296,7 +364,7 @@ export function uniquenessKey(game: Parameters<typeof puzzleIdentity>[0]): strin
   return `v1:${puzzleIdentity(game)}`
 }
 
-export function hasUniquenessProof(game: Pick<Game, 'givens' | 'variant' | 'grid' | 'source' | 'uniquenessProof'>): boolean {
+export function hasUniquenessProof(game: Pick<Game, 'givens' | 'variant' | 'grid' | 'source' | 'uniquenessProof' | 'twoWrongGivens'>): boolean {
   return !game.grid && game.source !== 'draft' && typeof game.uniquenessProof === 'string' &&
     game.uniquenessProof === uniquenessKey(game)
 }
@@ -355,7 +423,8 @@ function gridValues(givens: string, entries: string): string {
 }
 
 export function visibleGivensOf(game: Game): string {
-  return fogView(game.variant, game.position.entries)?.puzzle.givens ?? game.givens
+  return fogView(game.variant, game.position.entries)?.givens ??
+    (game.grid && game.sized ? sizedFogView(game.grid, game.sized, game.position.entries, game.givens)?.givens : undefined) ?? game.givens
 }
 
 export function valuesOf(game: Game): string {
@@ -387,7 +456,7 @@ function placedRuleState(puzzle: VariantPuzzle | undefined, values: string, grid
     globalEntropyState(puzzle, values), endpointLineState(puzzle, values), whispersState(puzzle, values), regionSumState(puzzle, values),
     sandwichState(puzzle, values), terrainSandwichState(puzzle, values), littleKillerState(puzzle, values), xSumState(puzzle, values), skyscrapersState(puzzle, values),
     variantPlacedRuleState(puzzle, values), pillArrowState(puzzle, values), sizedArrowState(rules, values, grid.size, gridValueOffset(grid)),
-    sizedRegionSumState(sizedRules, values, grid), sizedKillerState(rules, values, grid.size),
+    sizedRegionSumState(sizedRules, values, grid), sizedKillerState(rules, values, grid.size, gridValueOffset(grid)),
     sizedProductState(rules, values, grid.size, gridValueOffset(grid)),
     sizedQuadrupleState(sizedRules, values, grid.size),
     nonogramState(sizedRules, values, grid.size),
@@ -457,7 +526,12 @@ export function conflictsOf(values: string, puzzle?: VariantPuzzle, grid: PlayGr
   for (const rule of puzzle?.rules ?? []) if (rule.type === 'ambiguous-lines') {
     for (const line of rule.lines) {
       const domains = line.cells.map(cell => values[cell] === '0' ? 511 : 1 << (positionDigit(values[cell]) - 1))
-      if (ambiguousLineSupport(domains, line.exactly).some(mask => mask === 0)) {
+      const reconstructed = line.interpretations.includes('renban') ? {
+        interpretations: line.interpretations as readonly ('renban' | 'whispers' | 'region-sum')[],
+        cells: line.cells,
+        closed: line.closed,
+      } : undefined
+      if (ambiguousLineSupport(domains, line.exactly, reconstructed).some(mask => mask === 0)) {
         for (const cell of line.cells) if (values[cell] !== '0') conflicts.add(cell)
       }
     }
@@ -735,7 +809,8 @@ export function isSolved(game: Game): boolean {
   const aqreRules = game.variant?.puzzle.rules?.filter(rule => rule.type === 'aqre') ?? []
   const kurodokoRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'kurodoko' }> => rule.type === 'kurodoko') ?? []
   const coloredGroupsRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'colored-groups' }> => rule.type === 'colored-groups') ?? []
-  if (aqreRules.length || kurodokoRules.length || coloredGroupsRules.length) {
+  const killerNonogramRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'killer-nonogram' }> => rule.type === 'killer-nonogram') ?? []
+  if (aqreRules.length || kurodokoRules.length || coloredGroupsRules.length || killerNonogramRules.length) {
     const shades = [...(game.position.shades ?? '0'.repeat(game.givens.length))]
     for (const rule of game.variant?.puzzle.rules ?? []) {
       if (rule.type === 'aqre') for (const given of rule.givenShades) {
@@ -750,6 +825,7 @@ export function isSolved(game: Game): boolean {
         rule.type === 'aqre' && validCompletedAqre(values, shades.join(''), rule)) &&
       kurodokoRules.every(rule => validCompletedKurodoko(values, shades.join(''), rule))
       && coloredGroupsRules.every(rule => validCompletedColoredGroups(values, shades.join(''), rule))
+      && killerNonogramRules.every(rule => shades.join('') === killerNonogramShadeString(rule))
   }
   return game.source !== 'draft' && (solution ? values === solution : !values.includes('0') && !conflictsOf(values, undefined, game.grid).size)
 }
@@ -1050,14 +1126,17 @@ export function enter(game: Game, selection: number[], mode: Mode, digit: number
       const currentPuzzle = playVariantPuzzle(game.variant, entries)
       const puzzle = currentPuzzle && options.variantRules ? puzzleForVariantTools(currentPuzzle, options.variantRules) : currentPuzzle
       const grid = game.grid ?? CLASSIC_GRID
-      const sizedRules = game.sized?.rules
+      const sizedRules = game.grid && game.sized?.fog
+        ? sizedFogView(game.grid, game.sized, entries, game.givens)?.sizedRules ?? game.sized.rules
+        : game.sized?.rules
       const values = gridValues(puzzle?.givens ?? givens, entries)
       const ruleMasks = placedRuleState(puzzle, values, grid, sizedRules)?.allowed
+      const fullMask = (1 << grid.size) - 1
       center = center.slice()
       corner = corner.slice()
       for (let i = 0; i < center.length; i++) {
         if (!(center[i] | corner[i])) continue
-        let allowed = ruleMasks?.[i] ?? 511
+        let allowed = ruleMasks?.[i] ?? fullMask
         for (const cell of editable) {
           const removed = (peer(cell, i, puzzle, grid, sizedRules) ? bit : 0) |
             variantDigitExclusions(puzzle, cell, i, value) | sizedDigitExclusions(sizedRules, cell, i, value, grid.size, gridValueOffset(grid))
@@ -1161,9 +1240,11 @@ export function replaceCandidates(game: Game, masks: readonly number[], options:
 
 export function completeCandidateMasks(game: Game): number[] | null {
   const values = valuesOf(game)
-  const fog = fogView(game.variant, game.position.entries)
+  const fog = fogView(game.variant, game.position.entries) ??
+    (game.grid && game.sized ? sizedFogView(game.grid, game.sized, game.position.entries, game.givens) : undefined)
+  const fullMask = (1 << (game.grid ?? CLASSIC_GRID).size) - 1
   const masks = game.position.center.map((mask, cell) => fog && !fog.cells.has(cell)
-    ? 0x1ff : mask | game.position.corner[cell])
+    ? fullMask : mask | game.position.corner[cell])
   return [...values].every((digit, cell) => digit !== '0' || masks[cell] !== 0) ? masks : null
 }
 

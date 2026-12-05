@@ -105,6 +105,7 @@ pub(super) fn has_family(puzzle: &VariantPuzzle, id: &str) -> bool {
     }
     puzzle.rules.iter().any(|rule| {
         matches(rule, id)
+            || matches!(rule, PuzzleRule::AntiKropki { pairs } if id == "kropki-red" && !pairs.is_empty())
             || marker_layer(rule, id).is_some_and(|layer| layer.negative || !layer.pairs.is_empty())
     })
 }
@@ -120,6 +121,9 @@ pub(super) fn without_family(puzzle: &VariantPuzzle, id: &str) -> Option<Compile
     let mut xv = Vec::new();
     let mut kropki = Vec::new();
     reduced.rules.retain_mut(|rule| {
+        if matches!(rule, PuzzleRule::AntiKropki { .. }) && id == "kropki-red" {
+            return false;
+        }
         if matches(rule, id) {
             if let PuzzleRule::AdjacentTotal { cells, sum: 5 | 10 } = rule {
                 xv.push(*cells);

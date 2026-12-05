@@ -6,7 +6,7 @@ import { nonogramState, validNonogramRule } from './sized-nonogram.ts'
 import { skyscrapersState, validSizedSkyscrapersRule } from './sized-skyscrapers.ts'
 import { runEngine, type EngineRequest, type EngineResult, type EngineRunner, type MarkedPairs, type SizedConstraintPosition, type SizedConstraintRule } from './engine.ts'
 import { conflictsOf } from './game.ts'
-import { isGridText, gridCellsShareEdge, gridDiagonalCells, gridValueOffset, kropkiDigitExclusions, rowColumnSumTotal, sizedClassicPosition, type SizedGrid } from './grid.ts'
+import { isGridText, gridCellsShareEdge, gridCellsShareEdgeOrCorner, gridDiagonalCells, gridValueOffset, kropkiDigitExclusions, rowColumnSumTotal, sizedClassicPosition, type SizedGrid } from './grid.ts'
 import { positionDigit, positionText } from './digit-symbols.ts'
 import { sizedRegionSumParts } from './region-sum.ts'
 import { sizedKillerState, validSizedKillerRule } from './sized-killer.ts'
@@ -14,9 +14,10 @@ import { validation } from './puzzle-validation.ts'
 import { validRowEquation } from './row-equation.ts'
 import { FRACTIONAL_REGIONS_DESCRIPTION, validFractionalRegions } from './fractional-regions.ts'
 import type { VariantRuleSection } from './variants.ts'
+import { isFogDefinition, type FogDefinition } from './fog.ts'
 
-export type SizedRuleDefinition = { grid: SizedGrid; givens: string; rules: readonly SizedConstraintRule[]; author?: string; authoredSolution?: string; authoredSolutionOnly?: true }
-export type SizedRuleGame = Pick<SizedRuleDefinition, 'rules' | 'author'> & { solution: string }
+export type SizedRuleDefinition = { grid: SizedGrid; givens: string; rules: readonly SizedConstraintRule[]; author?: string; fog?: FogDefinition; authoredSolution?: string; authoredSolutionOnly?: true }
+export type SizedRuleGame = Pick<SizedRuleDefinition, 'rules' | 'author' | 'fog'> & { solution: string }
 
 export function isSizedRuleAuthor(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 72
@@ -53,12 +54,13 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
   const { size } = grid
   if (!Array.isArray(value) || value.length > 128) return false
   const occupiedCages = new Set<number>()
-  return value.every(rule => {
+  return value.filter(rule => rule?.type === 'all-arrows-given').length <= 1 && value.every(rule => {
     if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false
+    if (rule.type === 'all-arrows-given') return Object.keys(rule).length === 1 && size === 6 && gridValueOffset(grid) === 0
     if (rule.type === 'constraint-alternatives') {
       return Object.keys(rule).every(key => ['type', 'family', 'choices', 'choiceLabels', 'displayRules'].includes(key)) &&
         typeof rule.family === 'string' && /^[a-z][a-z0-9-]{0,31}$/i.test(rule.family) &&
-        Array.isArray(rule.choices) && rule.choices.length >= 2 && rule.choices.length <= 16 &&
+        Array.isArray(rule.choices) && rule.choices.length >= 1 && rule.choices.length <= 64 &&
         (rule.choiceLabels === undefined || Array.isArray(rule.choiceLabels) && rule.choiceLabels.length === rule.choices.length &&
           rule.choiceLabels.every((label: unknown) => typeof label === 'string' && !!label.trim() && label.length <= 96)) &&
         rule.choices.every((choice: unknown) => Array.isArray(choice) && choice.length > 0 && choice.length <= 128 &&
@@ -68,6 +70,9 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
           rule.displayRules.every((item: unknown) => !!item && typeof item === 'object' && !Array.isArray(item) &&
             (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleList(rule.displayRules, grid))
     }
+    if (rule.type === 'source-note') return Object.keys(rule).length === 3 && size === 9 &&
+      typeof rule.title === 'string' && !!rule.title.trim() && rule.title.length <= 72 &&
+      typeof rule.description === 'string' && !!rule.description.trim() && rule.description.length <= 320
     if (rule.type === 'outside-text') {
       const cells = Array.isArray(rule.cells) ? rule.cells as number[] : []
       if (Object.keys(rule).some(key => !['type', 'direction', 'cells', 'label', 'firstThreeDigits'].includes(key)) ||
@@ -182,12 +187,12 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       rule.cells.length >= 2 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
       new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell: number, index: number) =>
-        index === 0 || gridCellsShareEdge(rule.cells[index - 1], cell, size))
+        index === 0 || gridCellsShareEdgeOrCorner(rule.cells[index - 1], cell, size))
     if (rule.type === 'palindrome') return Object.keys(rule).length === 2 && Array.isArray(rule.cells) &&
       rule.cells.length >= 2 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
       new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell: number, index: number) =>
-        index === 0 || gridCellsShareEdge(rule.cells[index - 1], cell, size))
+        index === 0 || gridCellsShareEdgeOrCorner(rule.cells[index - 1], cell, size))
     if (rule.type === 'clone') return Object.keys(rule).length === 2 && Array.isArray(rule.groups) &&
       rule.groups.length > 0 && rule.groups.length <= size ** 2 && rule.groups.every((group: unknown) =>
         Array.isArray(group) && group.length >= 2 && group.length <= size ** 2 &&
@@ -261,7 +266,7 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
         (rule.maximum === undefined || Number.isInteger(rule.maximum) &&
           rule.maximum >= rule.minimum && rule.maximum <= rule.cells.length)
     }
-    if (rule.type === 'killer-cages') return validSizedKillerRule(rule, size, occupiedCages)
+    if (rule.type === 'killer-cages') return validSizedKillerRule(rule, size, occupiedCages, gridValueOffset(grid))
     if (rule.type === 'quadruple') return validSizedQuadruple(rule, size)
     if (rule.type === 'nonogram') return validNonogramRule(rule, size)
     if (rule.type === 'skyscrapers') return validSizedSkyscrapersRule(rule, size)
@@ -291,8 +296,13 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       gridCellsShareEdge(rule.less, rule.greater, size)
     if (rule.type === 'anti-sum') {
       const valueOffset = gridValueOffset(grid)
-      return Object.keys(rule).length === 2 && Number.isInteger(rule.sum) &&
-        rule.sum >= 2 * (1 - valueOffset) && rule.sum <= 2 * (size - valueOffset)
+      return Object.keys(rule).every(key => ['type', 'sum', 'except'].includes(key)) && Number.isInteger(rule.sum) &&
+        rule.sum >= 2 * (1 - valueOffset) && rule.sum <= 2 * (size - valueOffset) &&
+        (rule.except === undefined || Array.isArray(rule.except) && rule.except.length <= 2 * size * (size - 1) &&
+          rule.except.every((pair: unknown) => Array.isArray(pair) && pair.length === 2 &&
+            pair.every(cell => Number.isInteger(cell) && cell >= 0 && cell < size ** 2) &&
+            pair[0] !== pair[1] && gridCellsShareEdge(pair[0], pair[1], size)) &&
+          new Set(rule.except.map(([a, b]: [number, number]) => Math.min(a, b) * size ** 2 + Math.max(a, b))).size === rule.except.length)
     }
     if (rule.type === 'row-column-sum') {
       return Object.keys(rule).every(key => key === 'type' || key === 'pairs' || key === 'requireUnmarked') &&
@@ -412,7 +422,8 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
     if (rule.type === 'parity') {
       return Object.keys(rule).length === 3 && cells.length > 0 && (rule.parity === 'even' || rule.parity === 'odd')
     }
-    if (!cells.length || new Set(cells).size !== cells.length || (rule.type !== 'region-sum' && cells.length > size)) return false
+    if (!cells.length || new Set(cells).size !== cells.length ||
+      (rule.type !== 'region-sum' && rule.type !== 'slow-thermometer' && cells.length > size)) return false
     if (rule.type === 'thermometer' || rule.type === 'slow-thermometer') return Object.keys(rule).length === 2 && cells.length >= 2
     if (rule.type === 'region-sum') {
       if (Object.keys(rule).some(key => !['type', 'cells', 'segments', 'groupByRegion'].includes(key)) ||
@@ -462,7 +473,7 @@ export async function runSizedRuleAlternatives<T extends EngineRequest>(
 }
 
 export function sizedRulePosition(grid: SizedGrid, { rules }: Pick<SizedRuleGame, 'rules'>, values: string): SizedConstraintPosition {
-  return { ...sizedClassicPosition(grid, values), rules: rules.filter(rule => rule.type !== 'outside-text'),
+  return { ...sizedClassicPosition(grid, values), rules: rules.filter(rule => rule.type !== 'outside-text' && rule.type !== 'source-note'),
     ...('notation' in grid && grid.notation === 'zero-based' && { zeroBased: true }) }
 }
 
@@ -470,23 +481,27 @@ export function sizedRulePosition(grid: SizedGrid, { rules }: Pick<SizedRuleGame
 export function sizedRuleSourceIndex(rules: SizedRuleGame['rules'], engineIndex: number) {
   let index = -1
   for (let sourceIndex = 0; sourceIndex < rules.length; sourceIndex++) {
-    if (rules[sourceIndex].type === 'outside-text') continue
+    if (rules[sourceIndex]!.type === 'outside-text' || rules[sourceIndex]!.type === 'source-note') continue
     if (++index === engineIndex) return sourceIndex
   }
   throw new RangeError('The sized engine returned an unknown rule index.')
 }
 
-export async function verifySizedRulePuzzle({ grid, givens, rules, author, authoredSolution, authoredSolutionOnly }: SizedRuleDefinition, run: EngineRunner = runEngine): Promise<SizedRuleGame> {
-  if (!isSizedRuleList(rules, grid)) throw new Error('This grid has invalid or unsupported rules.')
+export async function verifySizedRulePuzzle({ grid, givens, rules, author, fog, authoredSolution, authoredSolutionOnly }: SizedRuleDefinition, run: EngineRunner = runEngine): Promise<SizedRuleGame> {
+  if (!isSizedRuleList(rules, grid) || fog !== undefined && !isFogDefinition(fog, grid.size)) {
+    throw new Error('This grid has invalid or unsupported rules.')
+  }
   if (authoredSolutionOnly && authoredSolution !== undefined) {
     if (!isGridText(authoredSolution, grid) || authoredSolution.includes('0') ||
       Array.from(givens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell])) {
       throw new Error('The authored solution conflicts with the puzzle’s rules.')
     }
-    const completion = await run({ type: 'sized-variant', operation: 'analyze', position:
-      sizedRulePosition(grid, { rules }, authoredSolution) })
-    if (completion !== 'unique') throw new Error('The authored solution conflicts with the puzzle’s rules.')
-    return { rules, solution: authoredSolution, ...(isSizedRuleAuthor(author) && { author }) }
+    const completions = await runSizedRuleAlternatives({ type: 'sized-variant', operation: 'analyze', position:
+      sizedRulePosition(grid, { rules }, authoredSolution) }, run)
+    if (!completions.some(completion => completion === 'unique')) {
+      throw new Error('The authored solution conflicts with the puzzle’s rules.')
+    }
+    return { rules, solution: authoredSolution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
   }
   const position = sizedRulePosition(grid, { rules }, givens)
   const results = await runSizedRuleAlternatives({ type: 'sized-variant', operation: 'solve-unique', position }, run)
@@ -504,18 +519,20 @@ export async function verifySizedRulePuzzle({ grid, givens, rules, author, autho
   if (authoredSolution !== undefined && solution !== authoredSolution) {
     throw new Error('The authored solution conflicts with the puzzle’s rules.')
   }
-  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }) }
+  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
 }
 
-export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame, grid: SizedGrid, givens: string): SizedRuleGame | undefined {
+export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRuleGame, grid: SizedGrid, givens: string): SizedRuleGame | undefined {
   const valueOffset = gridValueOffset(grid)
   const digit = (cell: number) => positionDigit(solution[cell]) - valueOffset
-  if (!isSizedRuleList(rules, grid) || (grid.size === 4 && !('regions' in grid) && !rules.length) || !isGridText(solution, grid) || solution.includes('0') ||
+  if (!isSizedRuleList(rules, grid) || fog !== undefined && !isFogDefinition(fog, grid.size) ||
+    (grid.size === 4 && !('regions' in grid) && !rules.length) || !isGridText(solution, grid) || solution.includes('0') ||
     Array.from(givens).some((digit, cell) => digit !== '0' && digit !== solution[cell]) ||
     conflictsOf(solution, undefined, grid).size) return
+  if (rules.some(rule => rule.type === 'all-arrows-given') && allArrowsGivenConflict(solution, rules, grid.size)) return
   for (const rule of rules) {
     if (rule.type === 'constraint-alternatives') {
-      if (!rule.choices.some(choice => restoreSizedRuleGame({ rules: choice, solution, author }, grid, givens))) return
+      if (!rule.choices.some(choice => restoreSizedRuleGame({ rules: choice, solution, author, fog }, grid, givens))) return
     } else if (rule.type === 'sum-modulo') {
       const sum = rule.cells.reduce((total, cell) => total + digit(cell), 0)
       if (sum % rule.modulus !== rule.remainder) return
@@ -530,6 +547,9 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
       if (new Set(gridDiagonalCells(grid.size, rule.diagonal).map(cell => solution[cell])).size !== grid.size) return
     } else if (rule.type === 'extra-house') {
       if (new Set(rule.cells.map(cell => solution[cell])).size !== grid.size) return
+    } else if (rule.type === 'digit-count') {
+      const count = rule.cells.filter(cell => digit(cell) === rule.digit).length
+      if (count < rule.minimum || count > (rule.maximum ?? rule.cells.length)) return
     } else if (rule.type === 'parity') {
       if (rule.cells.some(cell => digit(cell) % 2 !== (rule.parity === 'odd' ? 1 : 0))) return
     } else if (rule.type === 'parity-line') {
@@ -570,10 +590,11 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
       if (total(rule.cells) !== total(ends)) return
     } else if (rule.type === 'anti-sum') {
       const { size } = grid
+      const except = new Set(rule.except?.map(([a, b]) => Math.min(a, b) * size ** 2 + Math.max(a, b)) ?? [])
       for (let cell = 0; cell < size ** 2; cell++) {
         const value = digit(cell)
-        if (cell % size < size - 1 && value + digit(cell + 1) === rule.sum ||
-          cell < size * (size - 1) && value + digit(cell + size) === rule.sum) return
+        if (cell % size < size - 1 && !except.has(cell * size ** 2 + cell + 1) && value + digit(cell + 1) === rule.sum ||
+          cell < size * (size - 1) && !except.has(cell * size ** 2 + cell + size) && value + digit(cell + size) === rule.sum) return
       }
     } else if (rule.type === 'row-column-sum') {
       const { size } = grid
@@ -624,7 +645,7 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
   }
   if (nonogramState(rules, solution, grid.size)?.conflicts.size) return
   if (skyscrapersState(rules, solution, grid.size)?.conflicts.size) return
-  if (sizedKillerState(rules, solution, grid.size)?.conflicts.size || sizedQuadrupleState(rules, solution, grid.size)?.conflicts.size) return
+  if (sizedKillerState(rules, solution, grid.size, gridValueOffset(grid))?.conflicts.size || sizedQuadrupleState(rules, solution, grid.size)?.conflicts.size) return
   if (rules.some(rule => rule.type === 'kropki' || rule.type === 'labeled-dots')) {
     const { size } = grid
     for (let cell = 0; cell < size ** 2; cell++) {
@@ -634,16 +655,44 @@ export function restoreSizedRuleGame({ rules, solution, author }: SizedRuleGame,
         kropkiDigitExclusions(rules, cell, other, digit, size, valueOffset) & 1 << (positionDigit(solution[other]) - 1))) return
     }
   }
-  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }) }
+  return { rules, solution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
+}
+
+function allArrowsGivenConflict(solution: string, rules: readonly SizedConstraintRule[], size: number) {
+  const arrows = rules.filter((rule): rule is Extract<SizedConstraintRule, { type: 'arrow' }> => rule.type === 'arrow')
+  const digit = (cell: number) => positionDigit(solution[cell])
+  for (let circle = 0; circle < size ** 2; circle++) {
+    const row = Math.floor(circle / size), column = circle % size
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+      const cells: number[] = []
+      for (let distance = 1; distance < size; distance++) {
+        const nextRow = row + dr * distance, nextColumn = column + dc * distance
+        if (nextRow < 0 || nextRow >= size || nextColumn < 0 || nextColumn >= size) break
+        cells.push(nextRow * size + nextColumn)
+        const isGiven = arrows.some(arrow => arrow.circle === circle && arrow.cells.length === cells.length &&
+          arrow.cells.every((cell, index) => cell === cells[index]))
+        if (!isGiven && cells.reduce((sum, cell) => sum + digit(cell), 0) === digit(circle)) return true
+      }
+    }
+  }
+  return false
 }
 
 export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rules']) {
   const group = 'regions' in grid ? 'region' : 'box'
   const clues = new Set<string>()
   for (const rule of rules) {
-    if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
+    if (rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows')
+      clues.add("Each arrow's digits add to one of the digits in its Quadruple circle. Arrows from the same circle must have different totals. Digits may repeat along an arrow when other rules allow.")
+    else if (rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total')
+      clues.add('Each Little Killer clue shows the sum of the digits along its arrow. All question marks show the same total.')
+    else if (rule.type === 'constraint-alternatives' && rule.family === 'counting-circles')
+      clues.add('A digit in a circle indicates exactly how many circles contain that digit.')
+    else if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
     else if (rule.type === 'extra-house') clues.add(`Place each digit from 1 to ${grid.size} once in each marked extra region.`)
-    else if (rule.type === 'killer-cages') clues.add('Digits in a cage add to its printed total and cannot repeat.')
+    else if (rule.type === 'killer-cages') clues.add(rule.allowRepeats
+      ? 'Digits in each cage add to its printed total. Repeats are allowed.'
+      : 'Digits in a cage add to its printed total and cannot repeat.')
     else if (rule.type === 'product-cage') clues.add(`The digits in each shaded product cage multiply to ${rule.product}. Repeats are allowed when other rules permit them.`)
     else if (rule.type === 'digit-count') {
       const corners = [0, grid.size - 1, grid.size * (grid.size - 1), grid.size ** 2 - 1].sort((a, b) => a - b)
@@ -668,11 +717,19 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
     }
     else if (rule.type === 'double-arrow') clues.add('The digits along each Double Arrow add up to the sum of the digits in its two end circles.')
     else if (rule.type === 'arrow') clues.add('The digits along each arrow add up to the digit in its bulb. The same digit can appear more than once along an arrow if the other rules allow it.')
+    else if (rule.type === 'all-arrows-given') clues.add('Every straight arrow that satisfies the Arrow rule is shown, including arrows that overlap other arrows or their circles.')
     else if (rule.type === 'row-column-sum') {
       clues.add('Across a horizontal diamond, the digits add to their row number. Across a vertical diamond, they add to their column number.')
       if (rule.requireUnmarked) clues.add('At least one edge without a diamond must also have digits that add to its row or column number.')
     }
-    else if (rule.type === 'anti-sum') clues.add(`Digits in cells that share an edge cannot add to ${rule.sum}.`)
+    else if (rule.type === 'anti-sum') {
+      const cages = rules.filter(candidate => candidate.type === 'killer-cages')
+      const sameCageExceptions = !!rule.except?.length && rule.except.every(([a, b]) =>
+        cages.some(candidate => candidate.cages.some(cage => cage.cells.includes(a) && cage.cells.includes(b))))
+      clues.add(rule.except?.length
+        ? `Digits in cells that share an edge cannot add to ${rule.sum}, except for ${sameCageExceptions ? 'pairs within the same cage' : 'the excepted pairs'}.`
+        : `Digits in cells that share an edge cannot add to ${rule.sum}.`)
+    }
     else if (rule.type === 'crust') clues.add('Each row and column forms part of one inferred region. Outside totals add digits up to the first region boundary; an edge count gives how many region boundaries the line crosses before its total ends.')
     else if (rule.type === 'chaos-construction') clues.add('In Chaos Construction: Seven, each connected region contains 1–6 once each. Two orthogonally adjacent cells belong to different regions exactly when their digits add to 7; otherwise they must share a region.')
     else if (rule.type === 'difference') clues.add('The number on each Difference marker gives the exact difference between its two digits.')
@@ -708,6 +765,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
       clues.add(`The outside clue lists the lengths of consecutive runs of selected digits (${rule.digits.join(', ')}) in its row or column. Separate two runs with at least one digit outside that set (${otherDigits.join(', ')}).`)
     }
     else if (rule.type === 'row-equation') clues.add('Each marked row equation must be true. Multiplication and division come before addition and subtraction; evaluate operations of equal precedence from left to right. Adjacent digits joined without an operator form one multi-digit number.')
+    else if (rule.type === 'source-note') clues.add(rule.description)
     else if (rule.type === 'fractional-regions') clues.add(FRACTIONAL_REGIONS_DESCRIPTION)
     else if (rule.type === 'skyscrapers') clues.add('Each outside clue shows how many buildings are visible from that side of its row or column. A digit is visible when it is taller than every digit between it and that side.')
     else if (rule.type === 'xv') clues.add('Digits joined by V add to 5. Digits joined by X add to 10.')
@@ -729,9 +787,11 @@ const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = 
   'killer-cages': 'Killer Sudoku', 'product-cage': 'Product Cages', 'digit-count': 'Digit Count',
   'extra-house': 'Extra Regions', 'slow-thermometer': 'Slow Thermometers', 'linked-double-arrow': 'Linked Double Arrows',
   'double-arrow': 'Double Arrows', 'row-column-sum': 'Row and Column Sums', 'anti-sum': 'Anti-Sum',
+  'all-arrows-given': 'All Arrows Are Given',
   'x-sum-dot': 'X-Sum Totals', 'row-equation': 'Row Equations', 'fractional-regions': 'Fractional Regions',
   'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',
   'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',
+  'source-note': 'Puzzle Instructions',
 }
 
 function sizedRuleTitle(type: SizedConstraintRule['type']) {
@@ -748,7 +808,10 @@ export function sizedRuleSections(grid: SizedGrid, rules: SizedRuleGame['rules']
   }]
   const byId = new Map(sections.map(section => [section.id, section]))
   for (const rule of rules) {
-    const title = sizedRuleTitle(rule.type)
+    const title = rule.type === 'source-note' ? rule.title : rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows'
+      ? 'Quadruple Arrows' : rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total'
+      ? 'Little Killer' : rule.type === 'constraint-alternatives' && rule.family === 'counting-circles'
+        ? 'Counting Circles' : sizedRuleTitle(rule.type)
     const descriptions = sizedRuleDescriptions(grid, [rule]).slice(1)
     if (!descriptions.length) descriptions.push(`Follow the marked ${title.toLowerCase()} clues.`)
     const id = rule.type

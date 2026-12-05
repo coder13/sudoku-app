@@ -1,0 +1,187 @@
+{
+  "source": "https://www.puzzlesforprogress.net/post/117-arrow-sudoku-8-8-norinori-for-enders",
+  "fPuzzlesSource": "https://f-puzzles.com/?id=22xn9shb",
+  "sudokuPadSource": "https://sudokupad.app/009uyffo43",
+  "title": "8x8 Arrow Sudoku",
+  "author": "Conflux",
+  "code": "N4IgzglgXgpiBcAOANCALhNAbO8SIA9EACAQQCdyB7Ad2IGUBXAEyoGtGRUBDRtACyrkEIAMJUAdgDMsjAlxDlGOMDDQiAckIC23LMUIlulWsTAt2jYkpXFuAB3tYAngDpiACgAKWbgGMYYgFA5ggAc0wwYgBGIKoDYhpMfmIJePIYexhuNCiICWJsvxTqGmRiPypZbQly7glmYgAmAgAWYgAjKgJXAEoAHQlBgEkC7mZQjElyvwhyPxxGgKwsKIiAN0Dgs0ZtYiopOxWg/kDl1f2C4Lm7Exp3ADEhQoJubScYcohD7dCI3MudjGd0SMAyzSBjQAzOVtrN5osKjBjjQqMpGvxuJs4p1AgBWdwAEXCkUBxlKUV0zmsmWyaD6CjC5AgzAQAG02cAAL7Ibm8nl8wUC4UAXWQnOF/KlQulXLFEtlipl3Plyslav5qvV2qVcvFGoNov1OsNmuNuotKrFIHJtHZoCw+RgYHZbJAACVoqJWgp3U1RHjfVDvb7WgHfXiQ6h3QA2URQ30AdlETRAIut5xd8DdnpDIoFIEdEmdro9YZ90cjCejcdT6dQmfZZbzBaLJezObjFY9kcD0bDMYjokTaYzyNWTdjLd5hadWY5HrjfZ7okH/eHo4b4/ni/D+ZnbfnObDqejwerHv93dzgfrIEb2ebddbc9LU5H0eTa49iD3Y5WO7vmmL7FkeHrBt+fobneD45hBwH5kAA===",
+  "puzzle": {
+    "size": 8,
+    "title": "8x8 Arrow Sudoku",
+    "author": "Conflux",
+    "ruleset": "Normal 8x8 arrow sudoku rules apply. (Place the digits 1 to 8 with no repeats in each row, column, and 2x4 box.)\n\nIn addition, circled cells give the sum of all the cells on their arrow. For example, if the digits on an arrow were 2 and 3, the circled cell would have to be 5. Digits on arrows may repeat.)",
+    "grid": [
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ],
+      [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    ],
+    "arrow": [
+      {
+        "lines": [
+          [
+            "R1C4",
+            "R2C5",
+            "R3C4",
+            "R4C5",
+            "R5C4",
+            "R6C3",
+            "R7C2"
+          ]
+        ],
+        "cells": [
+          "R1C4"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R4C4",
+            "R5C3",
+            "R6C2"
+          ]
+        ],
+        "cells": [
+          "R4C4"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R6C4",
+            "R5C5",
+            "R4C6",
+            "R5C7"
+          ]
+        ],
+        "cells": [
+          "R6C4"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R6C5",
+            "R5C6",
+            "R4C7"
+          ]
+        ],
+        "cells": [
+          "R6C5"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R4C2",
+            "R3C3",
+            "R2C4",
+            "R1C5"
+          ]
+        ],
+        "cells": [
+          "R4C2"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R6C7",
+            "R7C6",
+            "R8C5"
+          ]
+        ],
+        "cells": [
+          "R6C7"
+        ]
+      },
+      {
+        "lines": [
+          [
+            "R3C6",
+            "R2C7"
+          ]
+        ],
+        "cells": [
+          "R3C6"
+        ]
+      }
+    ]
+  }
+}

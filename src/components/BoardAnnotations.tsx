@@ -150,7 +150,7 @@ export function useBoardLinkOverlay({ links = NO_LINKS, groups = NO_GROUPS, regi
       const vertices = points.map(({ x, y }) => `${x},${y}`).join(' ')
       const middle = Math.floor(points.length / 2)
       const [before, after] = [points[middle - 1], points[middle]]
-      marks.push(<g key={key} data-has-link-target={Boolean(onSelect && selectFrom) || undefined} data-chain-hover={emphasized || undefined} opacity={opacity}>
+      marks.push(<g key={key} data-board-has-link-target={Boolean(onSelect && selectFrom) || undefined} data-chain-hover={emphasized || undefined} opacity={opacity}>
         {arrow && <marker id={marker} markerWidth="2.5" markerHeight="2.5" refX="2.3" refY="1.25"
           markerUnits="userSpaceOnUse" orient="auto">
           <path d="M 0 0 L 2.5 1.25 L 0 2.5 Z" fill={color} />
@@ -169,7 +169,7 @@ export function useBoardLinkOverlay({ links = NO_LINKS, groups = NO_GROUPS, regi
   const marks = useBoardMarks(items)
   return {
     element: marks.length ? <svg aria-hidden="true" className="board-links" data-board-links viewBox={viewBox}>{marks}</svg> : null,
-    hasTargets: marks.some(mark => mark.props['data-has-link-target']),
+    hasTargets: marks.some(mark => mark.props['data-board-has-link-target']),
   }
 }
 
@@ -199,6 +199,10 @@ export const BoardArtwork = memo(function BoardArtwork({ artwork, region }: {
     {artwork.map((mark, index) => mark.type === 'cage-caption-offset' ? null : mark.type === 'outline' || mark.type === 'divider'
       ? <polyline key={index} data-authored-divider={mark.type === 'divider' || undefined} points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')}
         fill="none" stroke="var(--board-ink)" strokeWidth={mark.thickness} strokeLinejoin="round" />
+      : mark.type === 'line'
+        ? <polyline key={index} data-authored-line points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
+          stroke={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} strokeWidth={mark.thickness}
+          strokeLinecap="round" strokeLinejoin="round" />
       : mark.type === 'arrow'
         ? <polyline key={index} data-authored-arrow points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
           stroke={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} strokeWidth={mark.thickness}
@@ -209,6 +213,8 @@ export const BoardArtwork = memo(function BoardArtwork({ artwork, region }: {
         : mark.type === 'tile'
           ? <rect key={index} x={mark.center[0] - mark.size / 2} y={mark.center[1] - mark.size / 2}
             width={mark.size} height={mark.size} fill={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} fillOpacity={mark.opacity / 255}
+            stroke={mark.borderColor === undefined ? undefined : mark.borderColor === 'board-ink' ? 'var(--board-ink)' : mark.borderColor}
+            strokeWidth={mark.borderThickness}
             transform={`rotate(${mark.rotation} ${mark.center[0]} ${mark.center[1]})`} />
           : <text key={index} x={mark.center[0]} y={mark.center[1] + mark.offsetY} textAnchor="middle"
             dominantBaseline="central" fontSize={mark.size} fontWeight="700" fill={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color}

@@ -114,7 +114,8 @@ test('Fog shows authored cell colors only after reveal and player colors can cov
   const position = { center: Array(81).fill(0), corner: Array(81).fill(0), importedCellColors: { 1: ['yellow'] } }
   const cells = (revealed: boolean, showImportedAnnotations = true) => boardTree({
     variantPuzzle: puzzle, position, showImportedAnnotations,
-    fog: { entries, puzzle, cells: new Set(revealed ? [0, 1] : [0]), cellColors: { 0: ['grey'], 1: ['red'] } },
+    fog: { entries, puzzle, cells: new Set(revealed ? [0, 1] : [0]), givens: puzzle.givens, size: 9,
+      cellColors: { 0: ['grey'], 1: ['red'] } },
   }).filter(({ props }) => props.role === 'gridcell').map(({ props }) => props)
 
   const [grey, covered] = cells(false)

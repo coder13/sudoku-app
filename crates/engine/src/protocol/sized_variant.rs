@@ -77,6 +77,7 @@ enum SizedRule {
         ends: [usize; 2],
         cells: Vec<usize>,
     },
+    AllArrowsGiven {},
     LinkedDoubleArrow {
         ends: [crate::SizedSumEnd; 2],
         cells: Vec<usize>,
@@ -127,6 +128,8 @@ enum SizedRule {
     },
     AntiSum {
         sum: u8,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        except: Vec<[usize; 2]>,
     },
     RowColumnSum {
         pairs: Vec<[usize; 2]>,
@@ -293,6 +296,7 @@ impl TryFrom<Rule> for SizedConstraint {
                 sum,
             },
             Rule::Variant(PuzzleRule::Arrow { circle, cells }) => Self::Arrow { circle, cells },
+            Rule::Sized(SizedRule::AllArrowsGiven {}) => Self::AllArrowsGiven,
             Rule::Sized(SizedRule::DoubleArrow { ends, cells }) => {
                 Self::DoubleArrow { ends, cells }
             }
@@ -310,6 +314,12 @@ impl TryFrom<Rule> for SizedConstraint {
                 consecutive,
                 ratio_two,
             },
+            Rule::Variant(PuzzleRule::AntiKropki { .. }) => {
+                return Err((
+                    "invalid-rules",
+                    "Anti-Kropki dots are not supported on the sized grid.",
+                ));
+            }
             Rule::Variant(PuzzleRule::Renban {
                 cells,
                 segments,
@@ -333,7 +343,11 @@ impl TryFrom<Rule> for SizedConstraint {
             }
             Rule::Variant(PuzzleRule::Modular { cells }) => Self::Modular { cells },
             Rule::Variant(PuzzleRule::GlobalEntropy { groups }) => Self::GlobalEntropy { groups },
-            Rule::Variant(PuzzleRule::KillerCages { cages, cover_grid }) => {
+            Rule::Variant(PuzzleRule::KillerCages {
+                cages,
+                cover_grid,
+                allow_repeats,
+            }) => {
                 if cages.iter().any(|cage| {
                     cage.ignored_cells
                         .as_ref()
@@ -344,7 +358,11 @@ impl TryFrom<Rule> for SizedConstraint {
                         "A sized adapter cannot drop cells ignored by a Killer cage.",
                     ));
                 }
-                Self::KillerCages { cages, cover_grid }
+                Self::KillerCages {
+                    cages,
+                    cover_grid,
+                    allow_repeats,
+                }
             }
             Rule::Variant(PuzzleRule::RegionSum {
                 cells,
@@ -361,7 +379,7 @@ impl TryFrom<Rule> for SizedConstraint {
                     group_by_region,
                 }
             }
-            Rule::Sized(SizedRule::AntiSum { sum }) => Self::AntiSum { sum },
+            Rule::Sized(SizedRule::AntiSum { sum, except }) => Self::AntiSum { sum, except },
             Rule::Sized(SizedRule::RowColumnSum {
                 pairs,
                 require_unmarked,

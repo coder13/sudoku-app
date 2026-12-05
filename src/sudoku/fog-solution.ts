@@ -33,13 +33,15 @@ export async function solveFogPath(variant: VariantGame, run: EngineRunner, incl
     // for reveal, since a correct earlier placement may have uncovered a given.
     const restoreEntries = (entries: string, givens: string) => [...entries].map((digit, cell) =>
       givens[cell] === '0' ? digit : oldEntries[cell]).join('')
+    const revealPlacements = fogRevealPlacements(initialView.cells, variant.fog, oldEntries, variant.solution, variant.puzzle.givens)
     const trace = await run({
       type: 'variant', operation: 'trace', position: variantPosition(variant, position), techniqueOrder,
-      stopAfterPlacementIn: fogRevealPlacements(initialView.cells), includeSteps,
+      stopAfterPlacementIn: revealPlacements, includeSteps,
     })
     const { end, rating } = trace
     position = { entries: restoreEntries(end.entries, end.puzzle.givens), eliminations: end.eliminations }
     const revealed = fogView(variant, position.entries)!.cells.size > initialView.cells.size
+    const reachedRevealPlacement = revealPlacements.some(cell => oldEntries[cell] === EMPTY[cell] && position.entries[cell] !== EMPTY[cell])
     points += rating.points
     for (const [technique, count] of Object.entries(rating.counts)) {
       counts[technique] = (counts[technique] ?? 0) + count
@@ -52,7 +54,7 @@ export async function solveFogPath(variant: VariantGame, run: EngineRunner, incl
         ...snapshot, entries: restoreEntries(snapshot.entries, snapshot.givens),
       })))
     }
-    if (revealed) continue
+    if (revealed || reachedRevealPlacement) continue
 
     const solved = rating.status !== 'stalled' && [...end.puzzle.givens].every((given, cell) =>
       (given === '0' ? position.entries[cell] : given) === variant.solution[cell])
