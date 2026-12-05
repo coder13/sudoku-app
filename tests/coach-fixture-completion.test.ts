@@ -28,7 +28,7 @@ function assertClassicCompletion(givens: string, solution: string, source: strin
 }
 
 test('published completions satisfy every preserved Sudoku Coach fixture combination', async () => {
-  assert.equal(sources.size, 85)
+  assert.equal(sources.size, 86)
   const standaloneSeen = new Set<string>()
   const ruleFamilies = new Set<string>()
   const ruleInventories = new Set<string>()
