@@ -1818,6 +1818,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudokupad-clockwork-counting-circles.scl` preserves shamShaman's published [Clockwork](https://sudokupad.app/QbPRdNNRMH). Its 23 circles admit 23 digit sets. Tests check the current public link, the authored completion, count deductions, save/reload and shared export.
 
+`sudokupad-magic-centre.scl` preserves James Kopp's published [Magic Centre](https://sudokupad.app/pp1t6f58l1). Its gray underlays mark Box 5 as a Magic Square. The import keeps all eight green Whispers paths, four positive black Kropki dots, and the authored solution. The source does not show every black dot, so unmarked pairs impose no rule.
+
 `sudokupad-six-by-six-xv-sums-dynamic-fog.scl` preserves Sudoku Joker's published [6×6 XV Sums with Dynamic fog](https://sudokupad.app/uw0kj03bri) puzzle. Its single starting cell, 40 reveal triggers, complete XV markings, and authored solution survive import, play, save, and share.
 
 `f-puzzles-anti-knight-killer.json` preserves the published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) and its F-Puzzles and SudokuPad links. Its prose rules state classic Sudoku, non-repeating sum cages, and Anti-Knight; the published payload has one given and eight cages. The test covers raw JSON, compressed data, F-Puzzles `?load=` and `?id=` links, and the SudokuPad `fpuz` and published-link routes.
@@ -1872,5 +1874,7 @@ The five `sudokupad-irregular-kropki-*.fpuz` fixtures preserve [Aspartagcus’s 
 `sudokupad-mount-elbrus.fpuz` preserves Qodec's published [Mount Elbrus](https://sudokupad.app/0q1l8638cy). It has thirteen labeled Killer cages and nine inferred Doubler cells, one in each row, column, and box. The Doubler cells contain the digits 1–9 once each, and their digits count twice in Killer cage totals. Its regression checks the published route, authored completion, player marks, save/reload, and sharing.
 
 `sudokupad-zipper-zipper.scl` preserves Antiknight's published [Zipper Zipper](https://sudokupad.app/34vev6zoay) export. Its compact payload repeats the same authored solution in top-level metadata and a cage metadata entry; the decoder accepts that exact duplicate and still rejects conflicting metadata. Import keeps all eleven Zipper paths, the white Kropki dot, the authored solution, and the general Doubler rule. The nine Doubler cells are not marked in the export, so the player identifies them.
+
+`sudokupad-zipper-lines.fpuz` preserves Philip Newman's published [Zipper Lines](https://sudokupad.app/yacyceao2d). Its SudokuPad export contains embedded F-Puzzles data with eight odd-length Zipper paths and the authored solution.
 
 `sudokupad-grid-of-forking-paths.scl` preserves pdyxs's published [The grid of forking paths](https://sudokupad.app/z9htu2rinl). Its 13 × 13 export contains a central 9 × 9 Sudoku, six Kropki dots, room shading, custom line and arrow clues, and dynamic fog. The source completion conflicts with its Fibonacci and Difference Thermometer marks, so the import preserves that source completion but does not check the custom rules. The test covers the published route, cropped fog, artwork, rule notes, and rejection of changed rule text.

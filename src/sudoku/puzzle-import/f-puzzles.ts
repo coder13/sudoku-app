@@ -81,6 +81,7 @@ const FP_NINE_ARROW_RULE = /(?:Arrows?:\s*)?(?:Numbers along (?:an )?arrows? mus
 const FP_NINE_PILL_ARROW_RULE = /When the circle contains (two|three) digits, read them as a single \1-digit number from left to right\.?/ig
 const FP_NINE_PILL_ARROW_SUM_RULE = /Digits along each arrow sum to the (two|three)-digit number shown in the attached pill\.?/ig
 const FP_NINE_WHISPERS_RULE = /(?:German Whispers:\s*digits along each green line have a difference of at least (\d+) to their neighbor(?:\(s\)|s)?|German Whisper Lines:\s*Along a green line, two adjacent digits must have a difference of at least (\d+))\.?/ig
+const FP_NINE_ZIPPER_RULE = /(?:Along each line, every pair of digits that are equally distant from the center cell on the line, must sum to whatever value appears in that center cell|Zipper Lines?:\s*Digits an equal distance (?:from|to) (?:the )?(?:circled )?cent(?:er|re)(?: cell)? of (?:the )?line (?:must )?sum to (?:the same total|(?:the )?digit (?:in|at) (?:the )?cent(?:er|re)(?: cell)?(?: of (?:the )?line)?))\.(?:\s*(?:For instance|For example),\s*[^.]+\.)?/ig
 const FP_NINE_DUTCH_WHISPERS_RULE = /Dutch Whisper Lines:\s*Along an orange line, two adjacent digits must have a difference of at least (\d+)\.?/ig
 const FP_NINE_MINIMUM_MAXIMUM_RULE = /Minimum\/Maximum:\s*Digits in cells with four arrows facing inward are smaller than all orthogonally connected digits\. Digits in cells with four arrows facing outward are greater than all orthogonally connected digits\.?/ig
 const FP_NINE_SAME_PARITY_LINE_RULE = /Same Parity Line:\s*Digits along the turquoise line share the same parity\.?/ig
@@ -1664,8 +1665,8 @@ function knownJigsawRuleset(text: string, size: number) {
 
 function nineRuleset(value: unknown): {
   thermometersDeclared: boolean; minStep?: 2 | 3; whispersMinDifference?: number; dutchWhispersMinDifference?: number
-  minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; betweenLinesDeclared: boolean; arrowsDeclared: boolean; pillArrowDigits: (2 | 3)[]
-  palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean
+  minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; betweenLinesDeclared: boolean; arrowsDeclared: boolean
+  pillArrowDigits: (2 | 3)[]; palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean; zipperDeclared: boolean
   oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean; disjointGroupsDeclared: boolean
   quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean
   xvFiveDeclared: boolean; xvTenDeclared: boolean; xvAllGivenDeclared: boolean; kropki: FPKropkiDeclarations
@@ -1673,7 +1674,7 @@ function nineRuleset(value: unknown): {
   if (value === undefined || value === null || value === '') {
     return { thermometersDeclared: false, arrowsDeclared: false, pillArrowDigits: [], palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
-      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
+      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, zipperDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
@@ -1682,7 +1683,7 @@ function nineRuleset(value: unknown): {
   if (!text || PLAIN_RULES.test(text)) {
     return { thermometersDeclared: false, arrowsDeclared: false, pillArrowDigits: [], palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
-      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false,
+      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, zipperDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   const descriptionIntro = FP_NINE_DESCRIPTION_INTRO.exec(text)
@@ -1707,6 +1708,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_SAME_PARITY_LINE_RULE, '')
   const betweenLineDeclarations = remainder.match(FP_NINE_BETWEEN_LINE_RULE) ?? []
   remainder = remainder.replace(FP_NINE_BETWEEN_LINE_RULE, '')
+  const zipperDeclarations = remainder.match(FP_NINE_ZIPPER_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_ZIPPER_RULE, '')
   const parityHeaders = remainder.match(FP_NINE_PARITY_HEADER) ?? []
   const parityHeaderRequiresBoth = /\bOdd,\s*Even:/i.test(remainder)
   remainder = remainder.replace(FP_NINE_PARITY_HEADER, ' ')
@@ -1785,6 +1788,7 @@ function nineRuleset(value: unknown): {
     dutchWhisperDeclarations.length > 1 || dutchWhisperDeclarations.some(difference => !Number.isInteger(difference) || difference < 1 || difference > 8) ||
     minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 || betweenLineDeclarations.length > 1 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
+    zipperDeclarations.length > 1 ||
     quadrupleRules.length > 1 || killerRules.length > 1 || xSumRules.length > 1 ||
     xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 ||
     antiKnightRules.length > 1 || disjointGroupsRules.length > 1 || littleKillerRules.length > 1 ||
@@ -1801,20 +1805,21 @@ function nineRuleset(value: unknown): {
     oddDeclared, evenDeclared, antiKropkiDeclared: antiKropkiRules.length === 1, quadruplesDeclared: quadrupleRules.length === 1,
     killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), xSumsDeclared: xSumRules.length === 1,
     xvFiveDeclared: xvFiveRules.length === 1, xvTenDeclared: xvTenRules.length === 1,
-    xvAllGivenDeclared: xvAllGivenRules.length === 1, kropki }
+    xvAllGivenDeclared: xvAllGivenRules.length === 1, kropki, zipperDeclared: zipperDeclarations.length === 1 }
 }
 
-function fpNineStyledLines(value: unknown, minDifferences: { german?: number; dutch?: number }) {
-  const empty = { rules: [] as VariantRule[], germanWhispers: false, dutchWhispers: false, sameParityLine: false }
+function fpNineStyledLines(value: unknown, minDifferences: { german?: number; dutch?: number; zipper?: boolean }) {
+  const empty = { rules: [] as VariantRule[], germanWhispers: false, dutchWhispers: false, sameParityLine: false, zipper: false }
   if (!hasData(value)) return empty
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid colored lines.')
   const germanWhispersOnly = minDifferences.german !== undefined && minDifferences.dutch === undefined
-  const styles: Record<string, { width: number; type: 'german' | 'dutch' | 'same-parity' }> = {
+  const styles: Record<string, { width: number; type: 'german' | 'dutch' | 'same-parity' | 'zipper' }> = {
     '#90fc6c': { width: 0.4, type: 'german' },
     '#66ff66': { width: 0.3, type: 'german' },
     '#75f204': { width: 0.5, type: 'german' },
     '#ff8000': { width: 0.5, type: 'dutch' },
     '#94ffc2': { width: 0.25, type: 'same-parity' },
+    '#cdb1ec': { width: 0.15625, type: 'zipper' },
   }
   const result = { ...empty }
   for (const overlay of value) {
@@ -1828,7 +1833,8 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
         : 'This f-puzzles export has unsupported colored line styling.')
     }
     for (const path of overlay.lines) {
-      if (!Array.isArray(path) || path.length < 2 || path.length > 81) {
+      if (!Array.isArray(path) || path.length < (style.type === 'zipper' ? 3 : 2) || path.length > 81 ||
+        style.type === 'zipper' && path.length % 2 !== 1) {
         throw new Error(germanWhispersOnly && style.type === 'german'
           ? 'This f-puzzles export has an invalid German Whispers path.'
           : 'This f-puzzles export has an invalid colored line path.')
@@ -1854,6 +1860,10 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
         if (minDifferences.dutch === undefined) throw new Error('This f-puzzles export has Dutch Whispers rules that do not match its clues.')
         result.dutchWhispers = true
         result.rules.push({ type: 'whispers', cells, minDifference: minDifferences.dutch })
+      } else if (style.type === 'zipper') {
+        if (minDifferences.zipper !== true) throw new Error('This f-puzzles export has Zipper lines that do not match its ruleset.')
+        result.zipper = true
+        result.rules.push({ type: 'zipper', cells })
       } else {
         result.sameParityLine = true
         result.rules.push({ type: 'same-parity-line', cells })
@@ -2310,6 +2320,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     const styledLines = fpNineStyledLines(data.line, {
       german: nineSourceRules?.whispersMinDifference,
       dutch: nineSourceRules?.dutchWhispersMinDifference,
+      zipper: nineSourceRules?.zipperDeclared,
     })
     const germanWhispersMismatch = (nineSourceRules?.whispersMinDifference !== undefined) !== styledLines.germanWhispers
     const dutchWhispersMismatch = (nineSourceRules?.dutchWhispersMinDifference !== undefined) !== styledLines.dutchWhispers
@@ -2321,6 +2332,9 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     }
     if (Boolean(nineSourceRules?.sameParityLineDeclared) !== styledLines.sameParityLine) {
       throw new Error('This f-puzzles export has colored line rules that do not match its clues.')
+    }
+    if (Boolean(nineSourceRules?.zipperDeclared) !== styledLines.zipper) {
+      throw new Error('This f-puzzles export has Zipper lines that do not match its clues.')
     }
     const minimumRules = fpNineMinimumMaximum(data.minimum, 'minimum')
     const maximumRules = fpNineMinimumMaximum(data.maximum, 'maximum')
