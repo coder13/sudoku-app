@@ -1637,51 +1637,44 @@ fn nudge_pair_permits(relation: NudgePairRelation, first: u8, second: u8) -> boo
 }
 
 fn has_distinct_value_assignment(domains: &[u16], fixed: Option<(usize, u8)>) -> bool {
-    let (mut used, mut assigned) = (0u16, vec![false; domains.len()]);
+    if domains.len() > 10 {
+        return false;
+    }
+    let mut domains = domains.to_vec();
     if let Some((cell, value)) = fixed {
+        if !(1..=10).contains(&value) || cell >= domains.len() {
+            return false;
+        }
         let bit = 1 << (value - 1);
         if domains[cell] & bit == 0 {
             return false;
         }
-        used = bit;
-        assigned[cell] = true;
+        domains[cell] = bit;
     }
 
-    fn assign(domains: &[u16], assigned: &mut [bool], used: u16, count: usize) -> bool {
-        if count == domains.len() {
-            return true;
-        }
-        let mut selected = None;
-        let mut available = 0u16;
-        for (cell, &domain) in domains.iter().enumerate() {
-            if assigned[cell] {
-                continue;
-            }
-            let choices = domain & !used;
-            if choices == 0 {
-                return false;
-            }
-            if selected.is_none() || choices.count_ones() < available.count_ones() {
-                selected = Some(cell);
-                available = choices;
-            }
-        }
-        let Some(cell) = selected else {
-            return true;
-        };
-        assigned[cell] = true;
-        for value in 1..=10 {
-            let bit = 1 << (value - 1);
-            if available & bit != 0 && assign(domains, assigned, used | bit, count + 1) {
-                assigned[cell] = false;
+    fn augment(cell: usize, domains: &[u16], matched: &mut [Option<usize>; 10], seen: &mut u16) -> bool {
+        let mut choices = domains[cell] & 0x03ff & !*seen;
+        while choices != 0 {
+            let value = choices.trailing_zeros() as usize;
+            let bit = 1 << value;
+            choices &= !bit;
+            *seen |= bit;
+            if matched[value].is_none_or(|previous| augment(previous, domains, matched, seen)) {
+                matched[value] = Some(cell);
                 return true;
             }
         }
-        assigned[cell] = false;
         false
     }
 
-    assign(domains, &mut assigned, used, usize::from(fixed.is_some()))
+    let mut matched = [None; 10];
+    for cell in 0..domains.len() {
+        let mut seen = 0;
+        if !augment(cell, &domains, &mut matched, &mut seen) {
+            return false;
+        }
+    }
+    true
 }
 
 #[cfg(test)]
@@ -2074,6 +2067,14 @@ mod nudge_tests {
             marks[cell] = 2;
         }
         marks
+    }
+
+    #[test]
+    fn nudge_distinct_value_matching_handles_hall_sets_and_fixed_choices() {
+        assert!(has_distinct_value_assignment(&[0b0011, 0b0011, 0b1100], None));
+        assert!(!has_distinct_value_assignment(&[0b0001, 0b0001], None));
+        assert!(has_distinct_value_assignment(&[0b0011, 0b0110, 0b1100], Some((0, 2))));
+        assert!(!has_distinct_value_assignment(&[0b0001, 0b0011], Some((1, 1))));
     }
 
     #[test]
