@@ -161,14 +161,18 @@ export function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOd
   return markers
 }
 
-function readCountingCircleOverlays(overlays: unknown, size: number) {
+function readCountingCircleMarks(overlays: unknown, underlays: unknown, size: number) {
   const fail = (): never => { throw new Error('The SudokuPad Counting Circles are missing or unsupported.') }
-  if (!Array.isArray(overlays) || !overlays.length || overlays.length > 256) return fail()
+  const overlayMarks = overlays === undefined ? [] : overlays
+  const underlayMarks = underlays === undefined ? [] : underlays
+  if (!Array.isArray(overlayMarks) || !Array.isArray(underlayMarks) ||
+    overlayMarks.length + underlayMarks.length > 256) return fail()
   const cells: number[] = []
-  const unused: unknown[] = []
-  for (const overlay of overlays) {
+  const unusedOverlays: unknown[] = []
+  const unusedUnderlays: unknown[] = []
+  for (const overlay of overlayMarks) {
     if (!record(overlay) || overlay.width !== .85 && overlay.height !== .85) {
-      unused.push(overlay)
+      unusedOverlays.push(overlay)
       continue
     }
     if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'borderColor', 'rounded', 'fs', 'text'].includes(key)) ||
@@ -178,8 +182,22 @@ function readCountingCircleOverlays(overlays: unknown, size: number) {
       overlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value))) return fail()
     cells.push(boardCell(overlay.center, size, .5))
   }
+  for (const underlay of underlayMarks) {
+    if (!record(underlay) || underlay.borderColor === undefined) {
+      unusedUnderlays.push(underlay)
+      continue
+    }
+    if (Object.keys(underlay).some(key => ![
+      'center', 'width', 'height', 'thickness', 'stroke', 'angle', 'rounded', 'backgroundColor', 'borderColor',
+    ].includes(key)) || Object.keys(underlay).length !== 9 ||
+      underlay.width !== .82 || underlay.height !== .82 || underlay.thickness !== 1 || underlay.stroke !== 'none' ||
+      underlay.angle !== 0 || underlay.rounded !== true || underlay.backgroundColor !== '#ffffff' ||
+      underlay.borderColor !== '#000000' || !Array.isArray(underlay.center) || underlay.center.length !== 2 ||
+      underlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value))) return fail()
+    cells.push(boardCell(underlay.center, size, .5))
+  }
   if (!cells.length || new Set(cells).size !== cells.length) return fail()
-  return { cells, unused }
+  return { cells, unusedOverlays, unusedUnderlays }
 }
 
 function countingCircleChoices(cells: readonly number[], size: number) {
@@ -1864,10 +1882,18 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     const match = cornerDigitStatement.exec(clause)
     return match ? [Number(match[1])] : []
   })
-  const countingCircleStatement = /^A digit in a circle indicates exactly how many circles contain that digit\.$/i
-  const countingCircleCount = clauses.filter(clause => countingCircleStatement.test(clause)).length
-  const authoredCountingCircles = countingCircleCount === 1
-  if (productStatements.length > 1 || cornerDigits.length > 1 || countingCircleCount > 1 || singleKillerDeclarations.length > 1 ||
+  const countingCircleStatement = /^(?:COUNTING CIRCLES )?(?:A|Any) digit in a circle indicates exactly how many circles contain that digit\.(?: As an example, if there is a ([1-9]) in any circle, there are exactly (one|two|three|four|five|six|seven|eight|nine) \1s in circles in the puzzle\.)?$/i
+  const countingCircleStatements = clauses.flatMap(clause => {
+    const match = countingCircleStatement.exec(clause)
+    return match ? [match] : []
+  })
+  const validCountingCircleExamples = countingCircleStatements.every(match =>
+    match[1] === undefined || numberWords[match[2].toLowerCase()] === Number(match[1]))
+  if (countingCircleStatements.length > 1 || !validCountingCircleExamples) {
+    throw new Error('This SudokuPad puzzle has unsupported Counting Circles rules.')
+  }
+  const authoredCountingCircles = countingCircleStatements.length === 1
+  if (productStatements.length > 1 || cornerDigits.length > 1 || singleKillerDeclarations.length > 1 ||
     zeroBase && cornerDigits.length > 0 ||
     productStatements.some(product => !Number.isSafeInteger(product) || product < (zeroBase ? 0 : 1)) ||
     singleKillerDeclarations.some(({ cells, sum }) => !Number.isInteger(cells) || cells < 1 || cells > size ||
@@ -2106,6 +2132,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     }
     killerCages = Array.isArray(sourceCages) ? sourceCages.filter((cage: unknown) => cage !== hiddenMainDiagonalCages[0]) : sourceCages
   }
+  const parsedCountingCircles = authoredCountingCircles ? readCountingCircleMarks(overlays, ruleUnderlays, size) : undefined
+  let remainingOverlays = dualZipper || ambiguityZipper ? undefined : overlays
+  if (parsedCountingCircles) {
+    remainingOverlays = parsedCountingCircles.unusedOverlays.length ? parsedCountingCircles.unusedOverlays : undefined
+    ruleUnderlays = parsedCountingCircles.unusedUnderlays.length ? parsedCountingCircles.unusedUnderlays : undefined
+  }
   const oddCell = authoredOddCell ? readOddCellUnderlay(ruleUnderlays, size) : undefined
   if (authoredOddCell) ruleUnderlays = undefined
   const grayOddEvenMarkers = authoredGrayOddEven ? readGrayOddEvenMarkers(ruleUnderlays, size) : undefined
@@ -2202,15 +2234,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     return { cell: boardCell(bulb.center, size, 0.5), color: bulb.backgroundColor }
   })
   const usedBulbs = new Set<number>()
-  let remainingOverlays = dualZipper || ambiguityZipper ? undefined : overlays
-  if (authoredCountingCircles) {
-    const parsed = readCountingCircleOverlays(remainingOverlays, size)
+  if (parsedCountingCircles) {
     rules.push({ type: 'constraint-alternatives', family: 'counting-circles',
-      choices: countingCircleChoices(parsed.cells, size),
-      displayRules: [{ type: 'digit-restriction', cells: parsed.cells,
+      choices: countingCircleChoices(parsedCountingCircles.cells, size),
+      displayRules: [{ type: 'digit-restriction', cells: parsedCountingCircles.cells,
         digits: Array.from({ length: size }, (_, index) => index + 1), shape: 'circle' }],
     })
-    remainingOverlays = parsed.unused.length ? parsed.unused : undefined
   }
   let singleArrows: SizedConstraintRule[] = []
   if (authoredArrows) {

@@ -1822,6 +1822,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudokupad-clockwork-counting-circles.scl` preserves shamShaman's published [Clockwork](https://sudokupad.app/QbPRdNNRMH). Its 23 circles admit 23 digit sets. Tests check the current public link, the authored completion, count deductions, save/reload and shared export.
 
+`sudokupad-4x4-counting-circles.scl` preserves Michael Lefkowitz's published [Introduction to Counting Circles](https://sudokupad.app/etg05f8sm8). Its nine circles are encoded as white underlays with black borders. Tests check the single possible digit set against the authored completion, the public link, save/reload, and shared export.
+
 `sudokupad-magic-centre.scl` preserves James Kopp's published [Magic Centre](https://sudokupad.app/pp1t6f58l1). Its gray underlays mark Box 5 as a Magic Square. The import keeps all eight green Whispers paths, four positive black Kropki dots, and the authored solution. The source does not show every black dot, so unmarked pairs impose no rule.
 
 `sudokupad-six-by-six-xv-sums-dynamic-fog.scl` preserves Sudoku Joker's published [6×6 XV Sums with Dynamic fog](https://sudokupad.app/uw0kj03bri) puzzle. Its single starting cell, 40 reveal triggers, complete XV markings, and authored solution survive import, play, save, and share.
