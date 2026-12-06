@@ -99,6 +99,7 @@ test('imports the archived Group Theory export and keeps its three rule choices 
     line.interpretations.join(',') === 'renban,whispers,region-sum'))
 
   const preview = await prepareDetectedPuzzle(imported, [], { deferRating: true })
+  assert.equal(preview.sourceTitle, 'Photocopied Series #4: Group Theory')
   assert.deepEqual(preview.game.variant?.puzzle, imported.variant?.puzzle)
   assert.equal(preview.game.variant?.solution, groupTheorySolution)
   const played = enter(preview.game, [0], 'value', 5)

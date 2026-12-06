@@ -26,6 +26,7 @@ const IMPORT_VARIANT_SEARCH_NODES = 2_000_000
 export type PuzzlePreview = {
   game: Game
   format: ImportedPuzzle['format'] | 'Photo or screenshot'
+  sourceTitle?: string
   futoshiki?: FutoshikiEntry
   calcudoku?: CalcudokuEntry
   grade?: PuzzleGrade | null
@@ -106,7 +107,7 @@ async function verifyPreview(imported: ImportedPuzzle, games: readonly Game[], s
   try {
     const preview = await preparePuzzlePreview(imported, games, deferRating, engine?.run)
     signal?.throwIfAborted()
-    return preview
+    return { ...preview, ...(imported.title && { sourceTitle: imported.title }) }
   } finally {
     signal?.removeEventListener('abort', cancel)
     engine?.close()
