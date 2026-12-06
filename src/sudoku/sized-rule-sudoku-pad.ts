@@ -183,7 +183,7 @@ function readCountingCircleMarks(overlays: unknown, underlays: unknown, size: nu
     cells.push(boardCell(overlay.center, size, .5))
   }
   for (const underlay of underlayMarks) {
-    if (!record(underlay) || underlay.width !== .82 && underlay.height !== .82) {
+    if (!record(underlay) || underlay.borderColor === undefined) {
       unusedUnderlays.push(underlay)
       continue
     }
