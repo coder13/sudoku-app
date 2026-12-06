@@ -1494,6 +1494,7 @@ impl VariantPosition {
                     | VariantTechnique::AverageArrow
                     | VariantTechnique::ProductArrow
                     | VariantTechnique::KnightPairRelations
+                    | VariantTechnique::Copycat
             ) {
                 rating.scoring_version = rating
                     .scoring_version

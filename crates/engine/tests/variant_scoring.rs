@@ -197,6 +197,7 @@ fn estimate(deduction: &VariantDeduction, puzzle: &VariantPuzzle) -> u16 {
         Clone | Palindrome | ConsecutiveRun | DistinctCells | ConditionalNeighbor => {
             8 + span + choices
         }
+        Copycat => 28 + span + 2 * choices,
         // Read the shared set and check each inside row and column.
         InsideGrid => 20 + 4 * (cells.len() as u16).isqrt(),
         Kropki | Xv | AdjacentTotal | KnightPairRelations | Thermometer | SlowThermometer
@@ -336,7 +337,8 @@ fn focused_examples_keep_their_technique_and_bill_once_per_deduction() {
                 | VariantTechnique::AmbiguousLine
                 | VariantTechnique::AverageArrow
                 | VariantTechnique::ProductArrow
-                | VariantTechnique::KnightPairRelations => VARIANT_SCORING_VERSION + 5,
+                | VariantTechnique::KnightPairRelations
+                | VariantTechnique::Copycat => VARIANT_SCORING_VERSION + 5,
                 _ => VARIANT_SCORING_VERSION,
             };
             assert_eq!(trace.rating.scoring_version, expected_version);
