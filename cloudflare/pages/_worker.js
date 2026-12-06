@@ -81,6 +81,17 @@ const supportedPuzzleLinkHosts = new Set([
   'f-puzzles.com', 'sudoku.coach', 'sudokupad.app', 'beta.sudokupad.app',
   'sudokupad.svencodes.com', 'app.crackingthecryptic.com',
 ])
+const shortLinkProviders = Object.freeze({
+  tinyurl: 'tinyurl.com',
+  bitly: 'bit.ly',
+  tco: 't.co',
+  isgd: 'is.gd',
+  vgd: 'v.gd',
+  shorturlat: 'shorturl.at',
+  tinycc: 'tiny.cc',
+  cuttly: 'cutt.ly',
+  rebrandly: 'rebrand.ly',
+})
 
 const coachRatingNote = /^SE \d{1,3}(?:\.\d{1,3})?$/i
 
@@ -432,6 +443,29 @@ async function resolveTinyUrlTarget(id, signal) {
   return target
 }
 
+async function resolveShortLinkTarget(provider, id, signal) {
+  if (provider === 'tinyurl') return resolveTinyUrlTarget(id, signal)
+  const host = shortLinkProviders[provider]
+  if (!host) return
+
+  let response
+  try { response = await fetch(`https://${host}/${id}`, { redirect: 'manual', signal }) } catch {
+    throw new HttpError(502, 'Could not open the published puzzle.')
+  }
+  if (response.status === 404) {
+    await response.body?.cancel()
+    throw new HttpError(404, 'The published puzzle could not be found.')
+  }
+  if (response.status < 300 || response.status >= 400) {
+    await response.body?.cancel()
+    throw new HttpError(502, 'The puzzle source is unavailable.')
+  }
+
+  const location = response.headers.get('Location')
+  await response.body?.cancel()
+  try { return location ? new URL(location, `https://${host}`) : undefined } catch { /* Reject malformed redirects. */ }
+}
+
 function isSupportedPuzzleLinkTarget(target) {
   const host = target?.hostname.toLowerCase().replace(/^www\./, '')
   return target?.protocol === 'https:' && !target.username && !target.password && !target.port &&
@@ -458,11 +492,12 @@ async function loadPublicPuzzle(request, path) {
   const [, provider, ...parts] = path.split('/')
   const id = parts.pop()
   if (provider === 'short-link') {
-    if (parts.length !== 1 || parts[0] !== 'tinyurl' || !/^[A-Za-z0-9_-]{1,64}$/.test(id ?? '')) {
+    const shortener = parts.length === 1 ? parts[0] : undefined
+    if (!shortener || !Object.hasOwn(shortLinkProviders, shortener) || !/^[A-Za-z0-9_-]{1,64}$/.test(id ?? '')) {
       throw new HttpError(404, 'Unknown puzzle link.')
     }
     if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
-    const target = await resolveTinyUrlTarget(id, AbortSignal.timeout(5_000))
+    const target = await resolveShortLinkTarget(shortener, id, AbortSignal.timeout(5_000))
     if (!isSupportedPuzzleLinkTarget(target)) {
       throw new HttpError(502, 'The shortened link does not point to a supported puzzle site.')
     }

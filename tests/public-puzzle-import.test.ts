@@ -162,6 +162,41 @@ test('standalone TinyURL links resolve only to supported puzzle sites', async ({
   assert.equal(fetcher.mock.callCount(), 2)
 })
 
+test('common short-link providers resolve only to supported puzzle sites', async ({ mock }) => {
+  const providers = [
+    ['bitly', 'https://bit.ly', 'abc123'],
+    ['tco', 'https://t.co', 'abc123'],
+    ['isgd', 'https://is.gd', 'abc123'],
+    ['vgd', 'https://v.gd', 'abc123'],
+    ['shorturlat', 'https://shorturl.at', 'abc123'],
+    ['tinycc', 'https://tiny.cc', 'abc123'],
+    ['cuttly', 'https://cutt.ly', 'abc123'],
+    ['rebrandly', 'https://rebrand.ly', 'abc123'],
+  ] as const
+  const target = 'https://sudokupad.app/dwa3x2ld09'
+  const fetcher = mock.method(globalThis, 'fetch', async () =>
+    new Response(null, { status: 302, headers: { Location: target } }))
+
+  for (const [shortener, origin, id] of providers) {
+    const response = await request(`short-link/${shortener}/${id}`)
+    assert.deepEqual(await response.json(), { url: target })
+    const call = fetcher.mock.calls.at(-1)
+    assert.equal(call?.arguments[0], `${origin}/${id}`)
+    assert.equal(call?.arguments[1]?.redirect, 'manual')
+  }
+  assert.equal(fetcher.mock.callCount(), providers.length)
+  assert.equal((await request('short-link/unknown/abc123')).status, 404)
+  assert.equal((await request('short-link/bitly/abc123/extra')).status, 404)
+  assert.equal((await request('short-link/bitly/bad%2Fid')).status, 404)
+  assert.equal((await request('short-link/bitly/abc123', { method: 'POST' })).status, 405)
+  assert.equal(fetcher.mock.callCount(), providers.length)
+
+  fetcher.mock.mockImplementation(async () =>
+    new Response(null, { status: 302, headers: { Location: 'https://attacker.example/collect' } }))
+  assert.equal((await request('short-link/bitly/outside')).status, 502)
+  assert.equal(fetcher.mock.callCount(), providers.length + 1)
+})
+
 test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', async ({ mock }) => {
   const groupTheoryCode = readFileSync(new URL('./fixtures/sudokupad-group-theory.scl', import.meta.url), 'utf8').trim()
   const coach = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-enigma-Ghje.json', import.meta.url), 'utf8'))
@@ -204,6 +239,40 @@ test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', a
     'https://sudoku.coach/en/s/Ghje',
     'https://sudoku.coach/beapi/get-sudoku/Ghje',
   ])
+})
+
+test('common shortener links import a SudokuPad puzzle through the validated resolver', async ({ mock }) => {
+  const groupTheoryCode = readFileSync(new URL('./fixtures/sudokupad-group-theory.scl', import.meta.url), 'utf8').trim()
+  const requests: string[] = []
+  const providers = [
+    ['bit.ly', 'bitly'], ['t.co', 'tco'], ['is.gd', 'isgd'], ['v.gd', 'vgd'],
+    ['shorturl.at', 'shorturlat'], ['tiny.cc', 'tinycc'], ['cutt.ly', 'cuttly'], ['rebrand.ly', 'rebrandly'],
+  ] as const
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (providers.some(([host]) => url === `https://${host}/group-theory`)) {
+      return new Response(null, { status: 302, headers: { Location: 'https://sudokupad.app/dwa3x2ld09' } })
+    }
+    if (url === 'https://sudokupad.app/api/puzzle/dwa3x2ld09') return new Response(groupTheoryCode)
+    if (url.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), options), {}, {})
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  for (const [host, provider] of providers) {
+    const imported = await detectPuzzle(`${host}/group-theory`)
+    assert.equal(imported.format, 'SudokuPad')
+    assert.equal(imported.title, 'Photocopied Series #4: Group Theory')
+    assert.equal(imported.variant?.puzzle.rules[0]?.type, 'ambiguous-lines')
+    assert.deepEqual(requests.slice(-4), [
+      `/api/v1/import/short-link/${provider}/group-theory`,
+      `https://${host}/group-theory`,
+      '/api/v1/import/sudokupad/dwa3x2ld09',
+      'https://sudokupad.app/api/puzzle/dwa3x2ld09',
+    ])
+  }
 })
 
 test('the published F-Puzzles ?id link imports its source export', async ({ mock }) => {

@@ -36,11 +36,21 @@ for (const importer of importers) {
   }
 }
 
-const shortLinkDomains = new Set(['tinyurl.com'])
+const shortLinkProviders = new Map([
+  ['tinyurl.com', 'tinyurl'],
+  ['bit.ly', 'bitly'],
+  ['t.co', 'tco'],
+  ['is.gd', 'isgd'],
+  ['v.gd', 'vgd'],
+  ['shorturl.at', 'shorturlat'],
+  ['tiny.cc', 'tinycc'],
+  ['cutt.ly', 'cuttly'],
+  ['rebrand.ly', 'rebrandly'],
+])
 
 function parseImportUrl(text: string, origin: string) {
   const bareDomain = /^([a-z0-9.-]+)\//i.exec(text)?.[1]?.toLowerCase().replace(/^www\./, '')
-  const link = bareDomain && (linkReaders.get(bareDomain)?.allowBareDomain || shortLinkDomains.has(bareDomain))
+  const link = bareDomain && (linkReaders.get(bareDomain)?.allowBareDomain || shortLinkProviders.has(bareDomain))
     ? `https://${text}` : text
   if (/^(https?:\/\/|#(?:puzzle|variant|sized)=|\/\?share=)/i.test(link) && URL.canParse(link, origin)) {
     return new URL(link, origin)
@@ -77,10 +87,14 @@ export async function detectPuzzle(input: string): Promise<ImportedPuzzle> {
     // Native shares and fragments can use a URL that also matches an external provider.
     const native = readNativeLink(url, ownOrigin)
     if (native !== undefined) return native
-    if (shortLinkDomains.has(url.hostname.replace(/^www\./, '').toLowerCase())) {
-      const id = /^\/(?:preview\/deprecated\/)?([A-Za-z0-9_-]{1,64})\/?$/.exec(url.pathname)?.[1]
+    const shortLinkProvider = shortLinkProviders.get(url.hostname.replace(/^www\./, '').toLowerCase())
+    if (shortLinkProvider) {
+      const path = shortLinkProvider === 'tinyurl'
+        ? /^\/(?:preview\/deprecated\/)?([A-Za-z0-9_-]{1,64})\/?$/
+        : /^\/([A-Za-z0-9_-]{1,64})\/?$/
+      const id = path.exec(url.pathname)?.[1]
       if (!id) throw new Error('This shortened link does not contain a supported puzzle.')
-      const target = await fetchPublishedShortLink(`tinyurl/${id}`)
+      const target = await fetchPublishedShortLink(`${shortLinkProvider}/${id}`)
       return detectPuzzle(target)
     }
     const reader = linkReaders.get(url.hostname.replace(/^www\./, ''))
