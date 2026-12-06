@@ -455,6 +455,15 @@ impl SquareTransform {
                 self.markers(consecutive);
                 self.markers(ratio_two);
             }
+            KropkiCompleteness { pairs } => {
+                for pair in pairs.iter_mut() {
+                    pair[0] = self.cell(pair[0]);
+                    pair[1] = self.cell(pair[1]);
+                    pair.sort_unstable();
+                }
+                pairs.sort_unstable();
+                pairs.dedup();
+            }
             KropkiCounter {
                 square_cells,
                 circle_cells,

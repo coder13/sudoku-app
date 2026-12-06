@@ -290,6 +290,13 @@ export function kropkiDigitExclusions(rules: readonly (SizedConstraintRule | Var
       black ||= rule.ratioTwo?.pairs?.some(matches) === true
       negativeWhite ||= rule.consecutive?.negative === true
       negativeBlack ||= rule.ratioTwo?.negative === true
+    } else if (rule.type === 'kropki-completeness' && rule.pairs.some(matches)) {
+      for (let candidate = 1; candidate <= size; candidate++) {
+        const difference = Math.abs(digit - candidate)
+        const low = Math.min(digit, candidate) - valueOffset
+        const high = Math.max(digit, candidate) - valueOffset
+        if (difference === 1 || low > 0 && high === 2 * low) excluded |= 1 << (candidate - 1)
+      }
     } else if (rule.type === 'anti-kropki' && rule.pairs.some(matches)) {
       if (digit > 1) excluded |= 1 << (digit - 2)
       if (digit < size) excluded |= 1 << digit

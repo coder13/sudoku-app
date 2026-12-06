@@ -2,6 +2,7 @@ import type { MarkedPairs, SizedConstraintRule, VariantPuzzle, VariantRule } fro
 import type { SizedGrid } from './grid.ts'
 import { validImportedCellColors, type ImportedCellColors } from './imported-colors.ts'
 import { cellsShareEdge, quadrupleCells, type VariantGame } from './variants.ts'
+import { visibleKropkiCompletenessPairs } from './kropki-houses.ts'
 
 export const FOG_RULE = 'Correct placements reveal more of the grid.'
 
@@ -198,6 +199,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
   // A hidden marker can exempt an edge from a negative rule.
   const completeKropki = rules.every(rule => rule.type !== 'kropki' ||
     allMarksVisible(rule.consecutive) && allMarksVisible(rule.ratioTwo))
+  const visibleKropkiDots = rules.flatMap(rule => rule.type === 'kropki'
+    ? [...(rule.consecutive?.pairs ?? []), ...(rule.ratioTwo?.pairs ?? [])].filter(allVisible) : [])
   const completeXv = rules.every(rule => {
     if (rule.type === 'xv') return allMarksVisible(rule.five) && allMarksVisible(rule.ten)
     if (rule.type === 'adjacent-total' && (rule.sum === 5 || rule.sum === 10)) return allVisible(rule.cells)
@@ -229,6 +232,10 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const consecutive = visibleMarks(rule.consecutive, visible, completeKropki)
         const ratioTwo = visibleMarks(rule.ratioTwo, visible, completeKropki)
         return consecutive || ratioTwo ? [{ type: 'kropki', ...(consecutive && { consecutive }), ...(ratioTwo && { ratioTwo }) }] : []
+      }
+      case 'kropki-completeness': {
+        const pairs = visibleKropkiCompletenessPairs(rule.pairs, visible, visibleKropkiDots)
+        return pairs.length ? [{ type: 'kropki-completeness', pairs }] : []
       }
       case 'anti-kropki': {
         const pairs = rule.pairs.filter(pair => allVisible(pair))
@@ -426,6 +433,7 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         for (const pair of rule.consecutive?.pairs ?? []) addFragment(pair, 'part of a white dot')
         for (const pair of rule.ratioTwo?.pairs ?? []) addFragment(pair, 'part of a black dot')
         break
+      case 'kropki-completeness': break
       case 'anti-kropki':
         for (const pair of rule.pairs) addFragment(pair, 'part of a red dot')
         break

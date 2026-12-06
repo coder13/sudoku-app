@@ -443,6 +443,33 @@ impl PairCompiler {
                     invalid,
                 )?;
             }
+            PuzzleRule::KropkiCompleteness { pairs } => {
+                if pairs.is_empty() || pairs.len() > 144 {
+                    return Err(invalid);
+                }
+                let mut seen = BTreeSet::new();
+                for &[first, second] in pairs {
+                    let cells = [first, second];
+                    valid_cells(&cells, 2..=2)?;
+                    if first.abs_diff(second) != 9
+                        && !(first / 9 == second / 9 && first.abs_diff(second) == 1)
+                    {
+                        return Err(invalid);
+                    }
+                    let edge = [first.min(second), first.max(second)];
+                    if !seen.insert(edge) {
+                        return Err(invalid);
+                    }
+                }
+                let source = source(VariantTechnique::Kropki);
+                for &[first, second] in pairs {
+                    self.clues.push(pair(
+                        &source,
+                        [first.min(second), first.max(second)],
+                        |a, b| a.abs_diff(b) != 1 && a.max(b) != 2 * a.min(b),
+                    ));
+                }
+            }
             PuzzleRule::AntiKropki { pairs } => {
                 if pairs.is_empty() || pairs.len() > 144 {
                     return Err(invalid);

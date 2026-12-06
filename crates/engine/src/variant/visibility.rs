@@ -86,6 +86,33 @@ impl VariantPosition {
         {
             return Err(InvalidRemovals);
         }
+        let has_kropki_completeness = self
+            .puzzle
+            .rules
+            .iter()
+            .any(|rule| matches!(rule, PuzzleRule::KropkiCompleteness { .. }));
+        let visible_kropki_dots: Vec<[usize; 2]> = self
+            .puzzle
+            .rules
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| visible_rules[*index])
+            .flat_map(|(_, rule)| match rule {
+                PuzzleRule::Kropki {
+                    consecutive,
+                    ratio_two,
+                } => consecutive
+                    .pairs
+                    .iter()
+                    .chain(&ratio_two.pairs)
+                    .filter(|[first, second]| {
+                        revealed & (1u128 << first) != 0 && revealed & (1u128 << second) != 0
+                    })
+                    .copied()
+                    .collect(),
+                _ => Vec::new(),
+            })
+            .collect();
         let mut position = self.clone();
         for (cell, digit) in position.puzzle.givens.iter_mut().enumerate() {
             if revealed & (1u128 << cell) == 0 {
@@ -104,6 +131,25 @@ impl VariantPosition {
                     }
                     consecutive.negative &= visibility.complete_kropki;
                     ratio_two.negative &= visibility.complete_kropki;
+                    if has_kropki_completeness {
+                        consecutive.pairs.retain(|pair| {
+                            revealed & (1u128 << pair[0]) != 0
+                                && revealed & (1u128 << pair[1]) != 0
+                        });
+                        ratio_two.pairs.retain(|pair| {
+                            revealed & (1u128 << pair[0]) != 0
+                                && revealed & (1u128 << pair[1]) != 0
+                        });
+                    }
+                }
+                PuzzleRule::KropkiCompleteness { pairs } => {
+                    pairs.retain(|pair| {
+                        revealed & (1u128 << pair[0]) != 0
+                            && revealed & (1u128 << pair[1]) != 0
+                            && visible_kropki_dots
+                                .iter()
+                                .any(|dot| share_standard_house(*pair, *dot))
+                    });
                 }
                 PuzzleRule::AntiKropki { .. } if visibility.complete_kropki && !visible => {
                     return Err(HiddenMarkers);
@@ -122,11 +168,23 @@ impl VariantPosition {
                 }
                 _ => {}
             }
-            if visible {
+            if visible
+                || matches!(&rule, PuzzleRule::KropkiCompleteness { pairs } if !pairs.is_empty())
+            {
                 position.puzzle.rules.push(rule);
             }
         }
         position.eliminations = visibility.known_removals;
         Ok(position)
     }
+}
+
+fn share_standard_house([first, second]: [usize; 2], [third, fourth]: [usize; 2]) -> bool {
+    let same_row = first / 9 == second / 9 && third / 9 == fourth / 9 && first / 9 == third / 9;
+    let same_column = first % 9 == second % 9 && third % 9 == fourth % 9 && first % 9 == third % 9;
+    let box_id = |cell: usize| cell / 27 * 3 + cell % 9 / 3;
+    let same_box = box_id(first) == box_id(second)
+        && box_id(third) == box_id(fourth)
+        && box_id(first) == box_id(third);
+    same_row || same_column || same_box
 }

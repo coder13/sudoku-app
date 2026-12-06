@@ -585,6 +585,54 @@ fn incomplete_marker_families_do_not_explain_missing_dots() {
 }
 
 #[test]
+fn fog_limits_kropki_completeness_to_visible_cells_and_dots() {
+    let mut puzzle = VariantPuzzle::classic(EMPTY);
+    puzzle.rules = vec![
+        PuzzleRule::Kropki {
+            consecutive: MarkedPairs {
+                pairs: vec![[0, 1], [27, 36]],
+                negative: false,
+            },
+            ratio_two: MarkedPairs::default(),
+        },
+        PuzzleRule::KropkiCompleteness {
+            pairs: vec![[1, 2], [2, 3], [9, 10], [27, 28]],
+        },
+    ];
+    let position = VariantPosition::new(puzzle);
+    let visible = position
+        .visible(&VariantVisibility {
+            cells: vec![0, 1, 2, 3],
+            rules: vec![0],
+            ..VariantVisibility::new()
+        })
+        .unwrap();
+    assert_eq!(visible.puzzle.rules.len(), 2);
+    assert!(matches!(
+        &visible.puzzle.rules[0],
+        PuzzleRule::Kropki { consecutive, .. } if consecutive.pairs == [[0, 1]]
+    ));
+    assert!(matches!(
+        &visible.puzzle.rules[1],
+        PuzzleRule::KropkiCompleteness { pairs } if pairs == &[[1, 2], [2, 3]]
+    ));
+}
+
+#[test]
+fn kropki_completeness_forbids_consecutive_and_double_pairs() {
+    let mut puzzle = VariantPuzzle::classic(EMPTY);
+    puzzle.rules = vec![PuzzleRule::KropkiCompleteness {
+        pairs: vec![[0, 1]],
+    }];
+    let compiled = puzzle.compile().unwrap();
+    let mut entries = [0; 81];
+    entries[0] = 1;
+    let candidates = compiled.candidates(&entries, &[0; 81]).unwrap();
+    assert_eq!(candidates[1] & (1 << 1), 0, "2 is consecutive with 1");
+    assert_ne!(candidates[1] & (1 << 2), 0, "3 is permitted with 1");
+}
+
+#[test]
 fn two_markers_on_one_pair_record_both_rules_in_a_single_proof() {
     let mut puzzle = VariantPuzzle::classic(EMPTY);
     puzzle.rules = vec![
