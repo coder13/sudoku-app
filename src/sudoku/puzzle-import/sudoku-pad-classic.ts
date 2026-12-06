@@ -253,7 +253,9 @@ const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb t
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
 const KROPKI_BLACK_RULE = /^Kropki: Two digits separated by a black dot have a 1:2 ratio\.?$/i
+const PARTIAL_BLACK_KROPKI_RULE = /^Cells separated by a black dot are in the ratio 1 to 2\. Not all possible black dots are (?:necessarily )?(?:are )?given\.?$/i
 const KROPKI_PAIR_RULES = /^If two adjacent cells are separated by a white dot, the difference between their values must be exactly 1\.?\s*If two adjacent cells are separated by a black dot, one value must be exactly double the other\.?\s*Not all dots are given\.?$/i
+const MAGIC_SQUARE_RULE = /^Box ([1-9]) is a magic square in which all the rows, columns,? and both diagonals sum to the same total\.?$/i
 const FAST_THERMOMETER_RULE = /^Also,?\s*digits along thermometers? must increase by at least ([23]) at each step(?:\s+\([^)]*\))?\.?$/i
 const THERMOMETER_RULES = [
   THERMOMETER_RULE,
@@ -289,6 +291,44 @@ function readWindokuUnderlays(underlays: unknown) {
     found.add(center.join(','))
   }
   if (found.size !== centers.length) return reject('This SudokuPad Windoku has overlapping region markings.')
+}
+
+function isMagicSquareUnderlay(mark: unknown): mark is Record<string, unknown> & { center: [number, number] } {
+  if (!record(mark) || Object.keys(mark).some(key =>
+    !['center', 'width', 'height', 'thickness', 'angle', 'backgroundColor', 'borderColor'].includes(key)) ||
+    !Array.isArray(mark.center) || mark.center.length !== 2 ||
+    !mark.center.every(coordinate => typeof coordinate === 'number' && Number.isFinite(coordinate) && Number.isInteger(coordinate - .5)) ||
+    typeof mark.width !== 'number' || !Number.isFinite(mark.width) || mark.width < 1 || mark.width > 1.1 ||
+    typeof mark.height !== 'number' || mark.height !== mark.width ||
+    mark.thickness !== undefined && (typeof mark.thickness !== 'number' || !Number.isFinite(mark.thickness) || mark.thickness <= 0) ||
+    mark.angle !== undefined && mark.angle !== 0 ||
+    typeof mark.backgroundColor !== 'string' ||
+    mark.borderColor !== undefined && typeof mark.borderColor !== 'string') return false
+  const color = /^#([\da-f]{6})([\da-f]{2})?$/i.exec(mark.backgroundColor)
+  if (!color || color[2] !== undefined && color[2].toLowerCase() !== 'ff' ||
+    mark.borderColor !== undefined && !/^#000000(?:ff)?$/i.test(mark.borderColor)) return false
+  const red = Number.parseInt(color[1].slice(0, 2), 16)
+  return red > 0 && red < 255 && color[1].slice(2, 4) === color[1].slice(0, 2) &&
+    color[1].slice(4, 6) === color[1].slice(0, 2)
+}
+
+function readMagicSquareUnderlays(underlays: unknown, box: number) {
+  if (!Array.isArray(underlays) || underlays.length > 128) {
+    return reject('This SudokuPad Magic Square is missing its marked box.')
+  }
+  const marks = underlays.filter(isMagicSquareUnderlay)
+  if (marks.length !== 9) return reject('This SudokuPad Magic Square needs nine gray cell markings.')
+  const cells = marks.map(mark => cellIndex([mark.center[0] - .5, mark.center[1] - .5]))
+  const rowStart = Math.floor(box / 3) * 3
+  const columnStart = box % 3 * 3
+  const expected = new Set(Array.from({ length: 9 }, (_, index) =>
+    (rowStart + Math.floor(index / 3)) * 9 + columnStart + index % 3))
+  if (new Set(cells).size !== 9 || cells.some(cell => !expected.has(cell))) {
+    return reject('This SudokuPad Magic Square marking does not match its declared box.')
+  }
+  const used = new Set(marks)
+  const unused = underlays.filter(mark => !used.has(mark))
+  return { cells: [...expected].sort((left, right) => left - right), unused: unused.length ? unused : undefined }
 }
 
 function readDiagonalLines(lines: unknown) {
@@ -349,7 +389,9 @@ function readGermanWhispers(lines: unknown, minDifference: number): VariantRule[
 
 function germanWhispersDifference(clause: string) {
   const match = /^Adjacent digits along green German Whispers lines must differ by at least ([1-8])\. All possible German Whispers lines are given\.?$/i.exec(clause)
-  return match ? Number(match[1]) : undefined
+  if (match) return Number(match[1])
+  return /^Adjacent digits along (?:a green line|green lines) have a difference of at least (?:five|5)\.?$/i.test(clause)
+    ? 5 : undefined
 }
 
 function isDynamicFogDescription(clause: string) {
@@ -479,6 +521,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasWindoku = false
   let hasXSudoku = false
   let hasSameParityLines = false
+  let magicSquareBox: number | undefined
   let hasDynamicFog = false
   let hasDynamicFogDescription = false
   let hasGermanWhispersHeading = false
@@ -492,6 +535,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasMixedPillAndCircleArrows = false
   let hasOneArrowPerCircleNote = false
   for (const clause of clauses.slice(1)) {
+    const magicSquareMatch = MAGIC_SQUARE_RULE.exec(clause)
     if (/^Dynamic fog:?$/i.test(clause) && !hasDynamicFog) {
       hasDynamicFog = true
     } else if (isDynamicFogDescription(clause) && !hasDynamicFogDescription) {
@@ -513,6 +557,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasPillWhisperArrow = true
     } else if (WHISPER_ARROW_OVAL_NOTE.test(clause) && hasGermanWhisperArrow && hasPillWhisperArrow && !hasPillWhisperArrowNote) {
       hasPillWhisperArrowNote = true
+    } else if (magicSquareMatch && magicSquareBox === undefined) {
+      magicSquareBox = Number(magicSquareMatch[1]) - 1
     } else if (germanWhispersDifference(clause) !== undefined && germanWhispersMinDifference === undefined) {
       germanWhispersMinDifference = germanWhispersDifference(clause)
     } else if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
@@ -529,7 +575,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasDutchFlatmates = true
     } else if ((/^Digits separated by a white dot are consecutive\. All dots are given\.?$/i.test(clause) || KROPKI_RULE.test(clause)) && !hasKropki) {
       hasKropki = true
-    } else if (KROPKI_BLACK_RULE.test(clause) && !hasBlackKropki) {
+    } else if ((KROPKI_BLACK_RULE.test(clause) || PARTIAL_BLACK_KROPKI_RULE.test(clause)) && !hasBlackKropki) {
       hasBlackKropki = true
     } else if (BULBLESS_THERMOMETER_RULE.test(clause) && !hasBulblessThermometers) {
       hasBulblessThermometers = true
@@ -579,8 +625,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     return reject('This SudokuPad export has inconsistent dynamic fog rules and data.')
   }
   const fog = hasDynamicFog ? readSudokuPadFog(foglight, data.triggereffect) : undefined
-  if (!hasPillWhisperArrow && hasGermanWhispersHeading !== (germanWhispersMinDifference !== undefined) ||
-    hasPillWhisperArrow && hasGermanWhispersHeading) {
+  if ((!hasPillWhisperArrow && hasGermanWhispersHeading && germanWhispersMinDifference === undefined) ||
+    (hasPillWhisperArrow && hasGermanWhispersHeading)) {
     return reject('This SudokuPad export has inconsistent German Whispers rules and paths.')
   }
   let remainingOverlays = data.overlays
@@ -618,6 +664,11 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     const parsed = readSudokuPadArrowGeometry(data.arrows, data.overlays, 9)
     rules.push(...parsed.paths.map(({ circle, cells }) => ({ type: hasProductArrow ? 'product-arrow' as const : 'average-arrow' as const, circle, cells })))
     remainingOverlays = parsed.unused
+  }
+  if (magicSquareBox !== undefined) {
+    const parsed = readMagicSquareUnderlays(remainingUnderlays, magicSquareBox)
+    rules.push({ type: 'magic-square', cells: parsed.cells })
+    remainingUnderlays = parsed.unused
   }
   if (hasWindoku !== (data.windoku === true) || hasXSudoku !== (data['diagonal+'] === true && data['diagonal-'] === true) ||
     (data['diagonal+'] === true) !== (data['diagonal-'] === true)) {
@@ -665,7 +716,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     const defaultType = types.length === 1 ? types[0] : 'thermometer'
     const requireExplicitTypes = types.length > 1
     rules.push(...readThermometers(
-      data.lines, data.underlays, defaultType, requireExplicitTypes, hasStandardThermometers, hasSlowThermometers,
+      data.lines, remainingUnderlays, defaultType, requireExplicitTypes, hasStandardThermometers, hasSlowThermometers,
       hasFastThermometers, fastMinimumStep, hasBulblessThermometers,
     ))
   }
