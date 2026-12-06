@@ -230,6 +230,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
             return { cells, direction }
           }) }
         case 'clone': return { ...rule, groups: rule.groups.map(group => group.map(cell)) }
+        case 'copycat': return { ...rule, lines: [rule.lines[0].map(cell), rule.lines[1].map(cell)] }
         case 'inequality': return { ...rule, less: cell(rule.less), greater: cell(rule.greater) }
         case 'minimum': case 'maximum': return { ...rule, cells: rule.cells.map(cell) }
         case 'kurodoko': case 'colored-groups': return { ...rule, clueCells: rule.clueCells.map(cell) }

@@ -65,6 +65,7 @@ export type VariantRule =
   | { type: 'parity'; cells: readonly number[]; parity: 'odd' | 'even' }
   | { type: 'digit-restriction'; cells: readonly number[]; digits: readonly number[]; shape: 'circle' | 'cross' | 'square' }
   | { type: 'clone'; groups: readonly (readonly number[])[] }
+  | { type: 'copycat'; lines: readonly [readonly number[], readonly number[]] }
   | { type: 'anti-knight' | 'anti-king' }
   | { type: 'non-consecutive'; except?: readonly (readonly [number, number])[] }
   | { type: 'inequality'; less: number; greater: number }
