@@ -127,6 +127,7 @@ test('imports the current Group Theory puzzle at its reused SudokuPad link', asy
     deferRating: true,
     onDecoded: imported => { linked = imported },
   })
+  assert.equal(preview.sourceTitle, 'Photocopied Series #4: Group Theory')
   const archived = await detectPuzzle(groupTheoryCode)
   assert.ok(linked)
   assert.equal(linked.format, 'SudokuPad')
