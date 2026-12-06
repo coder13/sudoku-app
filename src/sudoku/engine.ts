@@ -286,6 +286,8 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | SizedSourceNoteRule
   | { type: 'fractional-regions'; pieces: readonly { quarters: readonly number[]; color: string }[] }
   | { type: 'double-arrow'; ends: readonly [number, number]; cells: readonly number[] }
+  | { type: 'split-pea'; ends: readonly [number, number]; cells: readonly number[] }
+  | { type: 'product-sum'; ends: readonly [number, number]; cells: readonly number[] }
   | { type: 'all-arrows-given' }
   | { type: 'crust'; clues: readonly { direction: 'north' | 'east' | 'south' | 'west'; cells: readonly number[]; sum: number; crossed?: number }[]; sharedRegion?: readonly [number, number]; fixedEdges?: readonly (readonly [number, number])[] }
   | ChaosConstructionRule

@@ -257,6 +257,10 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
   const lanes = coloredLineOverlapLanes(colored.map(({ rule }) => rule), size)
   const doubleArrows = rules.filter(rule => rule.type === 'double-arrow')
   const doubleArrowEnds = new Set(doubleArrows.flatMap(rule => rule.ends))
+  const splitPeas = rules.filter(rule => rule.type === 'split-pea')
+  const splitPeaEnds = new Set(splitPeas.flatMap(rule => rule.ends))
+  const productSums = rules.filter(rule => rule.type === 'product-sum')
+  const productSumEnds = new Set(productSums.flatMap(rule => rule.ends))
   const dots = kropkiDots(rules, size)
   const diamondEdges = new Map(rules.flatMap(rule => rule.type === 'row-column-sum'
     ? rule.pairs.map(pair => [pairKey(...pair, size), pair] as const) : []))
@@ -392,6 +396,24 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
     {doubleArrowEnds.size > 0 && <g className="variant-between-endpoints" data-double-arrow-ends>
       {[...doubleArrowEnds].map(cell =>
         <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
+    </g>}
+    {splitPeas.map(({ ends: [start, finish], cells }, index) =>
+      <g key={index} data-split-pea>
+        <EndpointLine cells={[start, ...cells, finish]} size={size} />
+      </g>)}
+    {splitPeaEnds.size > 0 && <g className="variant-between-endpoints" data-split-pea-ends>
+      {[...splitPeaEnds].map(cell =>
+        <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
+    </g>}
+    {productSums.map(({ ends: [start, finish], cells }, index) =>
+      <g key={index} className="variant-product-sum" data-product-sum>
+        <EndpointPath path={[start, ...cells, finish].map(cell => center(cell, size))} />
+      </g>)}
+    {productSumEnds.size > 0 && <g className="variant-product-sum-ends" data-product-sum-ends>
+      {[...productSumEnds].map(cell => {
+        const [cx, cy] = center(cell, size)
+        return <rect key={cell} x={cx - .32} y={cy - .32} width=".64" height=".64" />
+      })}
     </g>}
     {[...dots].flatMap(([edge, marks]) => {
       const a = Math.floor(edge / (size ** 2)), b = edge % (size ** 2)

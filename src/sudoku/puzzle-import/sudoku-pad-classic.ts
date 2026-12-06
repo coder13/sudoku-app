@@ -2,7 +2,7 @@ import type { VariantRule } from '../engine.ts'
 import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
 import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry,
-  readSudokuPadWhisperPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+  readSudokuPadWhisperPillArrowGeometry, readGrayOddEvenMarkers } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -149,9 +149,11 @@ function readCages(cages: unknown) {
   if (!Array.isArray(cages) || !cages.length || cages.length > 81) return reject('This SudokuPad puzzle has an invalid list of Killer cages.')
   const used = new Set<number>()
   const result = cages.map(cage => {
-    if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique'].includes(key)) ||
+    if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique', 'outlineC', 'fontC'].includes(key)) ||
       !Array.isArray(cage.cells) || typeof cage.value !== 'number' || !Number.isInteger(cage.value) ||
-      cage.value < 1 || cage.value > 45 || cage.unique !== true) {
+      cage.value < 1 || cage.value > 45 || cage.unique !== undefined && cage.unique !== true ||
+      ['outlineC', 'fontC'].some(key => cage[key] !== undefined &&
+        (typeof cage[key] !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage[key] as string)))) {
       return reject('This SudokuPad export has an unsupported Killer cage.')
     }
     const cells = cage.cells.map(cellIndex)
@@ -229,6 +231,7 @@ const QUADRUPLE_RULE = /^Quadruples: Digits in white circles must be present at 
 const KILLER_RULES = [
   /^Killer Cages: Digits in a cage may not repeat and must sum to the number in the top left corner of that cage\.?$/i,
   /^Killer cages: digits in a killer cage must sum to the number in the top left corner and cannot repeat\.?$/i,
+  /^Cages show their sums, and digits cannot repeat within a cage\.?$/i,
 ]
 const WINDOKU_RULE = /^Windoku: there are 4 indicated additional 3x3 regions\.?$/i
 const SAME_PARITY_LINE_RULE = /^Digits along lines have the same parity\.?$/i
@@ -245,7 +248,10 @@ const PRODUCT_ARROW_RULES = [
 ]
 const PILL_ARROW_RULES = [
   /^(?:The )?digits (?:along|on) (?:each )?arrows?(?: shaft)? (?:sum to|add to) (?:the )?(?:(?:two|three|2|3)-digit )?number (?:shown )?(?:in|inside) (?:the )?(?:attached )?pills?\.?$/i,
+  /^Digits on arrows sum to the two-digit number in the connected pill, which reads from left to right\.?$/i,
 ]
+const PILL_ARROW_REPEAT_NOTE = /^These digits can repeat if allowed by other rules\.?$/i
+const EVEN_CELL_RULE = /^A digit in a cell with a shaded square must be even\.?$/i
 const GERMAN_WHISPER_ARROW_RULE = /^Adjacent digits on the Green German Whisper Arrow have a difference of five or more\.?$/i
 const PILL_WHISPER_ARROW_RULE = /^The sum of the digits on the Green German Whisper Arrow equals? the three[- ]digit number in the attached oval\.?$/i
 const WHISPER_ARROW_OVAL_NOTE = /^Note: Digits in the oval are not on the arrow, and do not have to follow German Whisper rules\.?$/i
@@ -253,7 +259,9 @@ const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb t
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
 const KROPKI_BLACK_RULE = /^Kropki: Two digits separated by a black dot have a 1:2 ratio\.?$/i
+const PARTIAL_BLACK_KROPKI_RULE = /^Cells separated by a black dot are in the ratio 1 to 2\. Not all possible black dots are (?:necessarily )?(?:are )?given\.?$/i
 const KROPKI_PAIR_RULES = /^If two adjacent cells are separated by a white dot, the difference between their values must be exactly 1\.?\s*If two adjacent cells are separated by a black dot, one value must be exactly double the other\.?\s*Not all dots are given\.?$/i
+const MAGIC_SQUARE_RULE = /^Box ([1-9]) is a magic square in which all the rows, columns,? and both diagonals sum to the same total\.?$/i
 const FAST_THERMOMETER_RULE = /^Also,?\s*digits along thermometers? must increase by at least ([23]) at each step(?:\s+\([^)]*\))?\.?$/i
 const THERMOMETER_RULES = [
   THERMOMETER_RULE,
@@ -289,6 +297,44 @@ function readWindokuUnderlays(underlays: unknown) {
     found.add(center.join(','))
   }
   if (found.size !== centers.length) return reject('This SudokuPad Windoku has overlapping region markings.')
+}
+
+function isMagicSquareUnderlay(mark: unknown): mark is Record<string, unknown> & { center: [number, number] } {
+  if (!record(mark) || Object.keys(mark).some(key =>
+    !['center', 'width', 'height', 'thickness', 'angle', 'backgroundColor', 'borderColor'].includes(key)) ||
+    !Array.isArray(mark.center) || mark.center.length !== 2 ||
+    !mark.center.every(coordinate => typeof coordinate === 'number' && Number.isFinite(coordinate) && Number.isInteger(coordinate - .5)) ||
+    typeof mark.width !== 'number' || !Number.isFinite(mark.width) || mark.width < 1 || mark.width > 1.1 ||
+    typeof mark.height !== 'number' || mark.height !== mark.width ||
+    mark.thickness !== undefined && (typeof mark.thickness !== 'number' || !Number.isFinite(mark.thickness) || mark.thickness <= 0) ||
+    mark.angle !== undefined && mark.angle !== 0 ||
+    typeof mark.backgroundColor !== 'string' ||
+    mark.borderColor !== undefined && typeof mark.borderColor !== 'string') return false
+  const color = /^#([\da-f]{6})([\da-f]{2})?$/i.exec(mark.backgroundColor)
+  if (!color || color[2] !== undefined && color[2].toLowerCase() !== 'ff' ||
+    mark.borderColor !== undefined && !/^#000000(?:ff)?$/i.test(mark.borderColor)) return false
+  const red = Number.parseInt(color[1].slice(0, 2), 16)
+  return red > 0 && red < 255 && color[1].slice(2, 4) === color[1].slice(0, 2) &&
+    color[1].slice(4, 6) === color[1].slice(0, 2)
+}
+
+function readMagicSquareUnderlays(underlays: unknown, box: number) {
+  if (!Array.isArray(underlays) || underlays.length > 128) {
+    return reject('This SudokuPad Magic Square is missing its marked box.')
+  }
+  const marks = underlays.filter(isMagicSquareUnderlay)
+  if (marks.length !== 9) return reject('This SudokuPad Magic Square needs nine gray cell markings.')
+  const cells = marks.map(mark => cellIndex([mark.center[0] - .5, mark.center[1] - .5]))
+  const rowStart = Math.floor(box / 3) * 3
+  const columnStart = box % 3 * 3
+  const expected = new Set(Array.from({ length: 9 }, (_, index) =>
+    (rowStart + Math.floor(index / 3)) * 9 + columnStart + index % 3))
+  if (new Set(cells).size !== 9 || cells.some(cell => !expected.has(cell))) {
+    return reject('This SudokuPad Magic Square marking does not match its declared box.')
+  }
+  const used = new Set(marks)
+  const unused = underlays.filter(mark => !used.has(mark))
+  return { cells: [...expected].sort((left, right) => left - right), unused: unused.length ? unused : undefined }
 }
 
 function readDiagonalLines(lines: unknown) {
@@ -349,7 +395,9 @@ function readGermanWhispers(lines: unknown, minDifference: number): VariantRule[
 
 function germanWhispersDifference(clause: string) {
   const match = /^Adjacent digits along green German Whispers lines must differ by at least ([1-8])\. All possible German Whispers lines are given\.?$/i.exec(clause)
-  return match ? Number(match[1]) : undefined
+  if (match) return Number(match[1])
+  return /^Adjacent digits along (?:a green line|green lines) have a difference of at least (?:five|5)\.?$/i.test(clause)
+    ? 5 : undefined
 }
 
 function isDynamicFogDescription(clause: string) {
@@ -458,7 +506,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   const givens = readGivens(data.cells)
   readRegions(data.regions)
   const rulesText = Array.isArray(data.metadata.rules) ? data.metadata.rules.join('\n') : data.metadata.rules as string
-  const rawClauses = rulesText.trim().split(/\n+/).map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const rawClauses = rulesText.trim().split(/\n+/).flatMap(line =>
+    line.split(/(?<=\.)\s+(?=(?:Cages show their sums,|Digits on arrows sum to|These digits can repeat if allowed by other rules|A digit in a cell with a shaded square must be even\.))/i))
+    .map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const clauses = normalizeClassicRuleHeadings(rawClauses)
   if (!clauses.length || !BASE_RULE.test(clauses[0])) return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   const rules: VariantRule[] = []
@@ -479,6 +529,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasWindoku = false
   let hasXSudoku = false
   let hasSameParityLines = false
+  let magicSquareBox: number | undefined
   let hasDynamicFog = false
   let hasDynamicFogDescription = false
   let hasGermanWhispersHeading = false
@@ -488,10 +539,13 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasAverageArrow = false
   let hasProductArrow = false
   let hasPillArrows = false
+  let hasPillArrowRepeatNote = false
+  let hasEvenCells = false
   let hasPillWhisperArrow = false
   let hasMixedPillAndCircleArrows = false
   let hasOneArrowPerCircleNote = false
   for (const clause of clauses.slice(1)) {
+    const magicSquareMatch = MAGIC_SQUARE_RULE.exec(clause)
     if (/^Dynamic fog:?$/i.test(clause) && !hasDynamicFog) {
       hasDynamicFog = true
     } else if (isDynamicFogDescription(clause) && !hasDynamicFogDescription) {
@@ -513,6 +567,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasPillWhisperArrow = true
     } else if (WHISPER_ARROW_OVAL_NOTE.test(clause) && hasGermanWhisperArrow && hasPillWhisperArrow && !hasPillWhisperArrowNote) {
       hasPillWhisperArrowNote = true
+    } else if (magicSquareMatch && magicSquareBox === undefined) {
+      magicSquareBox = Number(magicSquareMatch[1]) - 1
     } else if (germanWhispersDifference(clause) !== undefined && germanWhispersMinDifference === undefined) {
       germanWhispersMinDifference = germanWhispersDifference(clause)
     } else if (NONCONSECUTIVE_RULE.test(clause) && !hasNonconsecutive) {
@@ -529,7 +585,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasDutchFlatmates = true
     } else if ((/^Digits separated by a white dot are consecutive\. All dots are given\.?$/i.test(clause) || KROPKI_RULE.test(clause)) && !hasKropki) {
       hasKropki = true
-    } else if (KROPKI_BLACK_RULE.test(clause) && !hasBlackKropki) {
+    } else if ((KROPKI_BLACK_RULE.test(clause) || PARTIAL_BLACK_KROPKI_RULE.test(clause)) && !hasBlackKropki) {
       hasBlackKropki = true
     } else if (BULBLESS_THERMOMETER_RULE.test(clause) && !hasBulblessThermometers) {
       hasBulblessThermometers = true
@@ -550,12 +606,16 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasXSudoku = true
     } else if (SAME_PARITY_LINE_RULE.test(clause) && !hasSameParityLines) {
       hasSameParityLines = true
+    } else if (EVEN_CELL_RULE.test(clause) && !hasEvenCells) {
+      hasEvenCells = true
     } else if (AVERAGE_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasAverageArrow) {
       hasAverageArrow = true
     } else if (PRODUCT_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasProductArrow) {
       hasProductArrow = true
     } else if (PILL_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasPillArrows) {
       hasPillArrows = true
+    } else if (PILL_ARROW_REPEAT_NOTE.test(clause) && !hasPillArrowRepeatNote) {
+      hasPillArrowRepeatNote = true
     } else if (hasColoredGroups && isColoredGroupsRuleClause(clause)) {
       // The connected components use orthogonal adjacency. The two-color
       // assignments are player progress and are stored in the shade layer.
@@ -564,6 +624,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
   }
+  if (hasPillArrowRepeatNote && !hasPillArrows) return reject('This SudokuPad export has an unsupported arrow rule note.')
   if (hasGermanWhisperArrow !== hasPillWhisperArrow || hasGermanWhisperArrow !== hasPillWhisperArrowNote) {
     return reject('This SudokuPad export has incomplete German Whisper Arrow rules.')
   }
@@ -579,12 +640,19 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     return reject('This SudokuPad export has inconsistent dynamic fog rules and data.')
   }
   const fog = hasDynamicFog ? readSudokuPadFog(foglight, data.triggereffect) : undefined
-  if (!hasPillWhisperArrow && hasGermanWhispersHeading !== (germanWhispersMinDifference !== undefined) ||
-    hasPillWhisperArrow && hasGermanWhispersHeading) {
+  if ((!hasPillWhisperArrow && hasGermanWhispersHeading && germanWhispersMinDifference === undefined) ||
+    (hasPillWhisperArrow && hasGermanWhispersHeading)) {
     return reject('This SudokuPad export has inconsistent German Whispers rules and paths.')
   }
   let remainingOverlays = data.overlays
   let remainingUnderlays = data.underlays
+  if (hasEvenCells) {
+    const markers = readGrayOddEvenMarkers(data.underlays, 9)
+    if (markers.some(marker => marker.parity !== 'even')) return reject('This SudokuPad puzzle has a parity marker that does not match its rules.')
+    rules.push({ type: 'parity', parity: 'even', cells: markers.map(marker => marker.cell) })
+    const parityUnderlays = new Set(markers.map(marker => marker.underlay))
+    remainingUnderlays = Array.isArray(data.underlays) ? data.underlays.filter(mark => !parityUnderlays.has(mark as Record<string, unknown>)) : undefined
+  }
   let whisperArrowLine: Record<string, unknown> | undefined
   if (hasColoredGroups) {
     rules.push({ type: 'colored-groups', clueCells: readColoredGroupCircles(remainingOverlays) })
@@ -592,7 +660,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   }
   if (hasPillArrows) {
     if (hasPillWhisperArrow) {
-      const parsed = readSudokuPadWhisperPillArrowGeometry(data.lines, data.arrows, data.underlays, 9)
+      const parsed = readSudokuPadWhisperPillArrowGeometry(data.lines, data.arrows, remainingUnderlays, 9)
       rules.push(parsed.rule)
       whisperArrowLine = parsed.line
       remainingUnderlays = undefined
@@ -618,6 +686,11 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     const parsed = readSudokuPadArrowGeometry(data.arrows, data.overlays, 9)
     rules.push(...parsed.paths.map(({ circle, cells }) => ({ type: hasProductArrow ? 'product-arrow' as const : 'average-arrow' as const, circle, cells })))
     remainingOverlays = parsed.unused
+  }
+  if (magicSquareBox !== undefined) {
+    const parsed = readMagicSquareUnderlays(remainingUnderlays, magicSquareBox)
+    rules.push({ type: 'magic-square', cells: parsed.cells })
+    remainingUnderlays = parsed.unused
   }
   if (hasWindoku !== (data.windoku === true) || hasXSudoku !== (data['diagonal+'] === true && data['diagonal-'] === true) ||
     (data['diagonal+'] === true) !== (data['diagonal-'] === true)) {
@@ -665,7 +738,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     const defaultType = types.length === 1 ? types[0] : 'thermometer'
     const requireExplicitTypes = types.length > 1
     rules.push(...readThermometers(
-      data.lines, data.underlays, defaultType, requireExplicitTypes, hasStandardThermometers, hasSlowThermometers,
+      data.lines, remainingUnderlays, defaultType, requireExplicitTypes, hasStandardThermometers, hasSlowThermometers,
       hasFastThermometers, fastMinimumStep, hasBulblessThermometers,
     ))
   }

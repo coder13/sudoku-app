@@ -65,12 +65,22 @@ const publicPuzzleSources = {
       : `https://sudokupad.app/api/puzzle/${id}`,
     maxBytes: 20_024,
     code(text) {
+      const compactData = text.trim()
+      const compactPrefix = 'sudokupad-data:'
+      if (compactData.length + compactPrefix.length <= maximumPuzzleCodeLength &&
+        /^\{\s*id\s*:\s*(['"])[A-Za-z0-9_-]{1,64}\1\s*,\s*cs\s*:\s*\d+\s*,\s*ce\s*:\s*\[/.test(compactData)) {
+        return compactPrefix + compactData
+      }
       let value
       try { value = decodeURIComponent(text.trim()) } catch { return }
       return /^(?:scl|ctc|fpuzzles|fpuz|scf)[A-Za-z0-9+/=_-]+$/i.test(value) ? value : undefined
     },
   },
 }
+const supportedPuzzleLinkHosts = new Set([
+  'f-puzzles.com', 'sudoku.coach', 'sudokupad.app', 'beta.sudokupad.app',
+  'sudokupad.svencodes.com', 'app.crackingthecryptic.com',
+])
 
 const coachRatingNote = /^SE \d{1,3}(?:\.\d{1,3})?$/i
 
@@ -394,7 +404,7 @@ async function tinyUrlDeprecatedPreview(id, location, signal) {
   return tinyUrlPreviewTarget(html)
 }
 
-async function resolveFPuzzlesId(id, signal) {
+async function resolveTinyUrlTarget(id, signal) {
   let response
   try {
     response = await fetch(`https://tinyurl.com/${id}`, { redirect: 'manual', signal })
@@ -419,6 +429,17 @@ async function resolveFPuzzlesId(id, signal) {
       target.pathname === `/preview/deprecated/${id}` && !target.search && !target.hash) {
     target = await tinyUrlDeprecatedPreview(id, target.href, signal)
   }
+  return target
+}
+
+function isSupportedPuzzleLinkTarget(target) {
+  const host = target?.hostname.toLowerCase().replace(/^www\./, '')
+  return target?.protocol === 'https:' && !target.username && !target.password && !target.port &&
+    target.href.length <= maximumPuzzleCodeLength && supportedPuzzleLinkHosts.has(host)
+}
+
+async function resolveFPuzzlesId(id, signal) {
+  const target = await resolveTinyUrlTarget(id, signal)
   if (!target || target.username || target.password ||
       !['https://f-puzzles.com', 'https://www.f-puzzles.com'].includes(target.origin) ||
       target.pathname !== '/' || target.hash || target.searchParams.size !== 1 ||
@@ -436,6 +457,17 @@ async function resolveFPuzzlesId(id, signal) {
 async function loadPublicPuzzle(request, path) {
   const [, provider, ...parts] = path.split('/')
   const id = parts.pop()
+  if (provider === 'short-link') {
+    if (parts.length !== 1 || parts[0] !== 'tinyurl' || !/^[A-Za-z0-9_-]{1,64}$/.test(id ?? '')) {
+      throw new HttpError(404, 'Unknown puzzle link.')
+    }
+    if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
+    const target = await resolveTinyUrlTarget(id, AbortSignal.timeout(5_000))
+    if (!isSupportedPuzzleLinkTarget(target)) {
+      throw new HttpError(502, 'The shortened link does not point to a supported puzzle site.')
+    }
+    return json({ url: target.href })
+  }
   if (provider === 'f-puzzles') {
     if (parts.length || !/^[A-Za-z0-9_-]{1,32}$/.test(id ?? '')) {
       throw new HttpError(404, 'Unknown puzzle link.')
@@ -776,6 +808,10 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
       rule.ends.every(end => !cell(end) || !rule.cells.includes(end)) &&
       (!rule.ends.every(end => !cell(end)) || rule.ends[0].direction !== rule.ends[1].direction || rule.ends[0].index !== rule.ends[1].index)) ||
     (fields(rule, { type: oneOf('double-arrow'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
+      new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
+    (size <= 9 && fields(rule, { type: oneOf('split-pea'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
+      new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
+    (size <= 9 && fields(rule, { type: oneOf('product-sum'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
       new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
     (fields(rule, { type: oneOf('sandwich'), direction: oneOf('north', 'east', 'south', 'west'),
       cells: value => outsideHouse(value, rule.direction), sum: integer(0, size * (size + 1) / 2 - size - 1) })) ||

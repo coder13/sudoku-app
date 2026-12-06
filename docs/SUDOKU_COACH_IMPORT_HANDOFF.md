@@ -47,7 +47,11 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports official 9×9 F-Puzzles Arrow clues from raw JSON, compressed codes,
   F-Puzzles links, and SudokuPad links. One circled sum can have multiple
   shaft paths. The importer validates each path and checks that the rules text
-  matches the Arrow clue data. Multi-cell sum heads remain unsupported.
+  matches the Arrow clue data. Two- and three-cell pill heads read left to
+  right or top to bottom. The rules text must declare each pill length, or
+  declare that each shaft sums to a two- or three-digit pill value. The shaft's
+  attachment sets the hundreds, tens, or ones digit. Tests reject head geometry
+  or pill rules that disagree with the clue data.
 - Imports Conflux's published [8×8 Arrow Sudoku](https://www.puzzlesforprogress.net/post/117-arrow-sudoku-8-8-norinori-for-enders)
   from raw JSON, compressed code, F-Puzzles links, and SudokuPad links. It
   preserves all seven ordered Arrow paths on a regular 2 × 4 grid and leaves
@@ -131,6 +135,10 @@ only when the export omits authored meaning or an identity such as its title.
   9×9 Coach preview now loads and has been visually checked against the
   published board.
 - Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
+- Imports James Sinclair's published SudokuPad [Gauntlet](https://sudokupad.app/HjmmTp4M6t) from its legacy compact API response and compressed code. The importer keeps two two-digit Pill Arrows, eight Killer cages, the Even cell, and the authored completion.
+- Legacy compact SudokuPad payloads use the same puzzle-kind and grid-size dispatch as encoded `scl`/`ctc` exports. Tests cover the Gauntlet public API route and compact-marker dispatch for the 6×6 Blizzard and 9×9 Group Theory sources.
+- Imports James Kopp's published SudokuPad [Magic Centre](https://sudokupad.app/pp1t6f58l1). It keeps the Magic Square in Box 5, eight green Whispers lines, four positive black Kropki dots, and the authored solution. It checks the gray cell markings against the declared box. Unmarked black pairs impose no rule.
+- Imports Philip Newman's published SudokuPad [Zipper Lines](https://sudokupad.app/yacyceao2d) from its embedded F-Puzzles export. It recognizes the Zipper rule text and preserves all eight line paths and the authored solution.
 - Imports the published SudokuPad [Maximum Effort](https://sudokupad.app/qs53ivj39n) source. It preserves six standard Arrows, three Double Arrows, four German Whispers paths, one three-cell Killer cage, and the authored completion.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
@@ -156,6 +164,9 @@ only when the export omits authored meaning or an identity such as its title.
   published completion for validation, and the Worker validates the outside
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The `HjmmTp4M6t` regression resolves SudokuPad's compact API response through the Worker and compares its imported puzzle with the compressed code. It checks both Pill Arrows, all eight Killer cages, the Even cell, and the authored completion against every rule.
+- The `pp1t6f58l1` regression imports Magic Centre through the Worker. It checks Box 5, all eight Whispers paths, four positive black dots, and the authored solution. It rejects missing markings, a mismatched box, missing dot rules, or a changed line color.
+- The `yacyceao2d` regression imports the embedded F-Puzzles export through the Worker. It checks all eight Zipper paths and the authored solution through Import Preview, Play, save/reload, and sharing. It rejects undeclared Zipper paths and lines without a center cell.
 - The `Disjointages` regression imports its published link through the Worker, checks all nine Disjoint Groups, eleven Killer cages, and nine positive Kropki dots, and validates the authored completion against every rule.
 - The 9ZMr short-link regression resolves the published page through the Worker,
   compares the full rule definition with pasted source code, checks all 36 exact
@@ -495,6 +506,12 @@ The published [Rule Of Eight](https://logic-masters.de/Raetselportal/Raetsel/zei
 
 The source regression imports the published link through the Worker. It checks all rules and validates the completion. The existing Wasm regression checks hints, exact solving, and shared export.
 
+## 8×8 SudokuPad A Dot of Killer Heat
+
+Chip Sounder's [A Dot of Killer Heat](https://sudokupad.app/j1609txzkd) uses regular 2 × 4 boxes, ten Thermometers, one white and one black Kropki dot, and two Killer cages. One cage has a sum; the other has eight cells and no sum. The SCL export includes an authored completion.
+
+The importer checks both cage rules and all marked paths. It keeps the unsummed no-repeat cage as an all-different region. It also preserves the authored solution.
+
 ## 8×8 SudokuPad Sixty-Four
 
 The published [Sixty-Four](https://sudokupad.app/blobz/sixty-four) by Blobz is an irregular 8 × 8 Sudoku with three Killer cages, two slow thermometers, and two black Kropki dots. One slow thermometer has nine cells, so equal digits can appear on the line.
@@ -617,7 +634,9 @@ Official F-Puzzles 1.11.3 also supports typed Clone objects with parallel
 `cells` and `cloneCells` arrays. The importer handles those through raw and
 compressed exports and encoded links. These controls cover two published 9×9
 sources; they do not establish support for every Clone export. General
-short-link resolution and other native SudokuPad formats also remain open.
+Standalone TinyURL links can now be pasted and resolve only when they point to
+F-Puzzles, Sudoku Coach, or SudokuPad. Other shortener hosts and additional
+native SudokuPad formats remain open.
 
 ## Published Disjointages
 

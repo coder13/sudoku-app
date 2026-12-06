@@ -7,6 +7,7 @@ import { MAX_DECODED_LENGTH, MAX_IMPORT_LENGTH } from './puzzle-import/shared.ts
 import { sudokuCoach } from './puzzle-import/sudoku-coach.ts'
 import { sudokuExchange } from './puzzle-import/sudoku-exchange.ts'
 import { sudokuPad } from './puzzle-import/sudoku-pad.ts'
+import { fetchPublishedShortLink } from './puzzle-import/published-link.ts'
 import { decodeSizedSudokuPad } from './sized-sudoku-pad.ts'
 import { isPuzzleExport, parsePuzzleExport } from './puzzle-sharing.ts'
 import type { ImportResult, PuzzleImporter } from './puzzle-import/types.ts'
@@ -35,9 +36,12 @@ for (const importer of importers) {
   }
 }
 
+const shortLinkDomains = new Set(['tinyurl.com'])
+
 function parseImportUrl(text: string, origin: string) {
   const bareDomain = /^([a-z0-9.-]+)\//i.exec(text)?.[1]?.toLowerCase().replace(/^www\./, '')
-  const link = bareDomain && linkReaders.get(bareDomain)?.allowBareDomain ? `https://${text}` : text
+  const link = bareDomain && (linkReaders.get(bareDomain)?.allowBareDomain || shortLinkDomains.has(bareDomain))
+    ? `https://${text}` : text
   if (/^(https?:\/\/|#(?:puzzle|variant|sized)=|\/\?share=)/i.test(link) && URL.canParse(link, origin)) {
     return new URL(link, origin)
   }
@@ -73,6 +77,12 @@ export async function detectPuzzle(input: string): Promise<ImportedPuzzle> {
     // Native shares and fragments can use a URL that also matches an external provider.
     const native = readNativeLink(url, ownOrigin)
     if (native !== undefined) return native
+    if (shortLinkDomains.has(url.hostname.replace(/^www\./, '').toLowerCase())) {
+      const id = /^\/(?:preview\/deprecated\/)?([A-Za-z0-9_-]{1,64})\/?$/.exec(url.pathname)?.[1]
+      if (!id) throw new Error('This shortened link does not contain a supported puzzle.')
+      const target = await fetchPublishedShortLink(`tinyurl/${id}`)
+      return detectPuzzle(target)
+    }
     const reader = linkReaders.get(url.hostname.replace(/^www\./, ''))
     if (reader) {
       const puzzle = reader.read(url)
