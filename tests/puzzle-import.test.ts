@@ -1515,6 +1515,73 @@ test('published F-Puzzles Carry the Three imports two-digit Arrow circles', asyn
   await assert.rejects(detectPuzzle(JSON.stringify(missingPillRule)), /rules that do not match its clues/)
 })
 
+test('F-Puzzles Arrow pills support two- and three-cell heads in either orientation', async () => {
+  const source = structuredClone(twoDigitArrowSource.puzzle) as {
+    title: string; ruleset: string; arrow: Array<{ cells: string[]; lines: string[][] }>
+  }
+  source.title = 'Two- and Three-Cell Arrow Pills'
+  source.ruleset = source.ruleset.replace(
+    'When the circle contains two digits, read them as a single two-digit number from left to right.',
+    'When the circle contains two digits, read them as a single two-digit number from left to right. ' +
+      'When the circle contains three digits, read them as a single three-digit number from left to right.',
+  )
+  source.arrow = [
+    { cells: ['R1C1', 'R1C2', 'R1C3'], lines: [['R1C1', 'R2C1', 'R3C1']] },
+    { cells: ['R4C9', 'R5C9', 'R6C9'], lines: [['R6C9', 'R6C8', 'R6C7']] },
+    { cells: ['R8C2', 'R8C3', 'R8C4'], lines: [['R8C3', 'R7C3', 'R6C3']] },
+    { cells: ['R9C5', 'R9C6'], lines: [['R9C6', 'R8C6', 'R7C6']] },
+  ]
+  const code = lzString.compressToBase64(JSON.stringify(source))
+  const expectedArrows = [
+    { type: 'pill-arrow', pill: [0, 1, 2], cells: [9, 18], fromHundreds: true },
+    { type: 'pill-arrow', pill: [35, 44, 53], cells: [52, 51] },
+    { type: 'pill-arrow', pill: [64, 65, 66], cells: [56, 47], fromTens: true },
+    { type: 'pill-arrow', pill: [76, 77], cells: [68, 59] },
+  ]
+
+  for (const input of [
+    JSON.stringify(source),
+    code,
+    `https://f-puzzles.com/?load=${encodeURIComponent(code)}`,
+    `https://sudokupad.app/fpuz${encodeURIComponent(code)}`,
+  ]) {
+    const imported = await detectPuzzle(input)
+    const rules = imported.variant?.puzzle.rules.filter(rule => rule.type === 'pill-arrow')
+    assert.deepEqual(rules, expectedArrows)
+  }
+
+  const pillSumWordingSource = structuredClone(source)
+  pillSumWordingSource.ruleset = 'Normal sudoku rules apply. ' +
+    'Digits along each arrow sum to the three-digit number shown in the attached pill. ' +
+    'When the circle contains three digits, read them as a single three-digit number from left to right. ' +
+    'The two digits separated by a white dot differ by exactly 1.'
+  pillSumWordingSource.arrow = [structuredClone(source.arrow[0])]
+  const pillSumWordingImport = await detectPuzzle(JSON.stringify(pillSumWordingSource))
+  assert.deepEqual(
+    pillSumWordingImport.variant?.puzzle.rules.filter(rule => rule.type === 'pill-arrow'),
+    expectedArrows.slice(0, 1),
+  )
+
+  const missingThreeDigitRule = structuredClone(source)
+  missingThreeDigitRule.ruleset = missingThreeDigitRule.ruleset.replace(
+    'When the circle contains three digits, read them as a single three-digit number from left to right.', '',
+  )
+  await assert.rejects(detectPuzzle(JSON.stringify(missingThreeDigitRule)), /rules that do not match its clues/)
+
+  const mismatchedPillRule = structuredClone(source)
+  mismatchedPillRule.ruleset = mismatchedPillRule.ruleset.replace(
+    'When the circle contains two digits, read them as a single two-digit number from left to right.', '',
+  ).replace(
+    'When the circle contains three digits, read them as a single three-digit number from left to right.',
+    'When the circle contains two digits, read them as a single two-digit number from left to right.',
+  )
+  await assert.rejects(detectPuzzle(JSON.stringify(mismatchedPillRule)), /rules that do not match its clues/)
+
+  const invalidPill = structuredClone(source)
+  invalidPill.arrow[0].cells = ['R1C1', 'R1C2', 'R2C2']
+  await assert.rejects(detectPuzzle(JSON.stringify(invalidPill)), /invalid Arrow/)
+})
+
 test('official F-Puzzles Palindrome lines import with Anti-Knight through all routes', async () => {
   assert.match(palindromeSource.source, /f-puzzles\.com.*1\.11\.3/)
   const source = JSON.parse(lzString.decompressFromBase64(palindromeSource.code)!)

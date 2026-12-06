@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import lzString from 'lz-string'
 import worker from '../cloudflare/pages/_worker.js'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
@@ -37,6 +38,57 @@ test('the worker resolves published codes and metadata only from fixed provider 
   assert.equal((await request('sudokupad/Ab%2f12')).status, 404)
   assert.equal((await request('sudokupad/Ab12', { method: 'POST' })).status, 405)
   assert.equal(fetcher.mock.callCount(), 3)
+})
+
+test('published SudokuPad Gauntlet imports its compact legacy export', async ({ mock }) => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-gauntlet.scl', import.meta.url), 'utf8').trim()
+  const compactSource = lzString.decompressFromBase64(code.slice(3))
+  assert.ok(compactSource)
+  const endpoint = 'https://sudokupad.app/api/puzzle/HjmmTp4M6t'
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (path: string, options?: RequestInit) => {
+    requests.push(path)
+    if (path === endpoint) return new Response(compactSource)
+    if (path.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(path, 'https://sudoku.example'), options), {}, {})
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const direct = await detectPuzzle(code)
+  const linked = await detectPuzzle('https://sudokupad.app/HjmmTp4M6t')
+  assert.equal(linked.format, 'SudokuPad')
+  assert.equal(linked.title, 'Gauntlet')
+  assert.equal(linked.sizedAuthor, 'James Sinclair')
+  assert.equal(linked.authoredSolution, '374258196195463827286719534751382649642975318938641275517824963869137452423596781')
+  assert.deepEqual(linked.variant?.puzzle, direct.variant?.puzzle)
+  const puzzle = linked.variant?.puzzle
+  assert.ok(puzzle)
+  assert.deepEqual(puzzle.rules.filter(rule => rule.type === 'parity'), [
+    { type: 'parity', parity: 'even', cells: [20] },
+  ])
+  assert.equal(puzzle.rules.filter(rule => rule.type === 'pill-arrow').length, 2)
+  const cages = puzzle.rules.find(rule => rule.type === 'killer-cages')
+  assert.ok(cages && cages.type === 'killer-cages')
+  assert.equal(cages.cages.length, 8)
+  assertVariantCompletion(puzzle, linked.authoredSolution!)
+  assert.deepEqual(requests, ['/api/v1/import/sudokupad/HjmmTp4M6t', endpoint])
+})
+
+test('compact SudokuPad data uses ambiguous-line dispatch on 9×9 grids', async () => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-group-theory.scl', import.meta.url), 'utf8').trim()
+  const compactSource = lzString.decompressFromBase64(code.slice(3))
+  assert.ok(compactSource)
+
+  const imported = await detectPuzzle(`sudokupad-data:${compactSource}`)
+  assert.equal(imported.title, 'Photocopied Series #4: Group Theory')
+  assert.equal(imported.authoredSolution, '548196372629734518137528649954281736813647295762953481275319864381462957496875123')
+  const [ambiguous] = imported.variant?.puzzle.rules ?? []
+  assert.ok(ambiguous && ambiguous.type === 'ambiguous-lines')
+  assert.equal(ambiguous.lines.length, 8)
+  assert.deepEqual(ambiguous.lines.filter(line => line.closed).map(line => line.cells), [
+    [16, 17, 8, 7], [23, 33, 24],
+  ])
 })
 
 test('F-Puzzles short IDs resolve only through a validated TinyURL redirect', async ({ mock }) => {
@@ -216,6 +268,16 @@ test('published 6×6 SudokuPad Blizzard preserves its Killer cages, palindrome l
     assert.equal(imported.authoredSolutionOnly, true)
   }
   assert.deepEqual(linked, direct)
+})
+
+test('SudokuPad compact legacy data uses the same 6×6 rule dispatch as encoded exports', async () => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-blizzard.scl', import.meta.url), 'utf8').trim()
+  const compactSource = lzString.decompressFromBase64(code.slice(3))
+  assert.ok(compactSource)
+
+  const direct = await detectPuzzle(code)
+  const compact = await detectPuzzle(`sudokupad-data:${compactSource}`)
+  assert.deepEqual(compact, direct)
 })
 
 test('the Pages worker does not follow a redirect from a published provider', async ({ mock }) => {

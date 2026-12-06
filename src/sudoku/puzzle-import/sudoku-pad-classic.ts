@@ -2,7 +2,7 @@ import type { VariantRule } from '../engine.ts'
 import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
 import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry,
-  readSudokuPadWhisperPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+  readSudokuPadWhisperPillArrowGeometry, readGrayOddEvenMarkers } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -149,9 +149,11 @@ function readCages(cages: unknown) {
   if (!Array.isArray(cages) || !cages.length || cages.length > 81) return reject('This SudokuPad puzzle has an invalid list of Killer cages.')
   const used = new Set<number>()
   const result = cages.map(cage => {
-    if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique'].includes(key)) ||
+    if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique', 'outlineC', 'fontC'].includes(key)) ||
       !Array.isArray(cage.cells) || typeof cage.value !== 'number' || !Number.isInteger(cage.value) ||
-      cage.value < 1 || cage.value > 45 || cage.unique !== true) {
+      cage.value < 1 || cage.value > 45 || cage.unique !== undefined && cage.unique !== true ||
+      ['outlineC', 'fontC'].some(key => cage[key] !== undefined &&
+        (typeof cage[key] !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage[key] as string)))) {
       return reject('This SudokuPad export has an unsupported Killer cage.')
     }
     const cells = cage.cells.map(cellIndex)
@@ -229,6 +231,7 @@ const QUADRUPLE_RULE = /^Quadruples: Digits in white circles must be present at 
 const KILLER_RULES = [
   /^Killer Cages: Digits in a cage may not repeat and must sum to the number in the top left corner of that cage\.?$/i,
   /^Killer cages: digits in a killer cage must sum to the number in the top left corner and cannot repeat\.?$/i,
+  /^Cages show their sums, and digits cannot repeat within a cage\.?$/i,
 ]
 const WINDOKU_RULE = /^Windoku: there are 4 indicated additional 3x3 regions\.?$/i
 const SAME_PARITY_LINE_RULE = /^Digits along lines have the same parity\.?$/i
@@ -245,7 +248,10 @@ const PRODUCT_ARROW_RULES = [
 ]
 const PILL_ARROW_RULES = [
   /^(?:The )?digits (?:along|on) (?:each )?arrows?(?: shaft)? (?:sum to|add to) (?:the )?(?:(?:two|three|2|3)-digit )?number (?:shown )?(?:in|inside) (?:the )?(?:attached )?pills?\.?$/i,
+  /^Digits on arrows sum to the two-digit number in the connected pill, which reads from left to right\.?$/i,
 ]
+const PILL_ARROW_REPEAT_NOTE = /^These digits can repeat if allowed by other rules\.?$/i
+const EVEN_CELL_RULE = /^A digit in a cell with a shaded square must be even\.?$/i
 const GERMAN_WHISPER_ARROW_RULE = /^Adjacent digits on the Green German Whisper Arrow have a difference of five or more\.?$/i
 const PILL_WHISPER_ARROW_RULE = /^The sum of the digits on the Green German Whisper Arrow equals? the three[- ]digit number in the attached oval\.?$/i
 const WHISPER_ARROW_OVAL_NOTE = /^Note: Digits in the oval are not on the arrow, and do not have to follow German Whisper rules\.?$/i
@@ -500,7 +506,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   const givens = readGivens(data.cells)
   readRegions(data.regions)
   const rulesText = Array.isArray(data.metadata.rules) ? data.metadata.rules.join('\n') : data.metadata.rules as string
-  const rawClauses = rulesText.trim().split(/\n+/).map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const rawClauses = rulesText.trim().split(/\n+/).flatMap(line =>
+    line.split(/(?<=\.)\s+(?=(?:Cages show their sums,|Digits on arrows sum to|These digits can repeat if allowed by other rules|A digit in a cell with a shaded square must be even\.))/i))
+    .map(clause => clause.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const clauses = normalizeClassicRuleHeadings(rawClauses)
   if (!clauses.length || !BASE_RULE.test(clauses[0])) return reject('This SudokuPad puzzle has authored rules this importer cannot verify.')
   const rules: VariantRule[] = []
@@ -531,6 +539,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasAverageArrow = false
   let hasProductArrow = false
   let hasPillArrows = false
+  let hasPillArrowRepeatNote = false
+  let hasEvenCells = false
   let hasPillWhisperArrow = false
   let hasMixedPillAndCircleArrows = false
   let hasOneArrowPerCircleNote = false
@@ -596,12 +606,16 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasXSudoku = true
     } else if (SAME_PARITY_LINE_RULE.test(clause) && !hasSameParityLines) {
       hasSameParityLines = true
+    } else if (EVEN_CELL_RULE.test(clause) && !hasEvenCells) {
+      hasEvenCells = true
     } else if (AVERAGE_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasAverageArrow) {
       hasAverageArrow = true
     } else if (PRODUCT_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasProductArrow) {
       hasProductArrow = true
     } else if (PILL_ARROW_RULES.some(pattern => pattern.test(clause)) && !hasPillArrows) {
       hasPillArrows = true
+    } else if (PILL_ARROW_REPEAT_NOTE.test(clause) && !hasPillArrowRepeatNote) {
+      hasPillArrowRepeatNote = true
     } else if (hasColoredGroups && isColoredGroupsRuleClause(clause)) {
       // The connected components use orthogonal adjacency. The two-color
       // assignments are player progress and are stored in the shade layer.
@@ -610,6 +624,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (hasAverageArrow && hasProductArrow || hasPillArrows && (hasAverageArrow || hasProductArrow)) {
     return reject('This SudokuPad export does not identify which arrows use each operation.')
   }
+  if (hasPillArrowRepeatNote && !hasPillArrows) return reject('This SudokuPad export has an unsupported arrow rule note.')
   if (hasGermanWhisperArrow !== hasPillWhisperArrow || hasGermanWhisperArrow !== hasPillWhisperArrowNote) {
     return reject('This SudokuPad export has incomplete German Whisper Arrow rules.')
   }
@@ -631,6 +646,13 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   }
   let remainingOverlays = data.overlays
   let remainingUnderlays = data.underlays
+  if (hasEvenCells) {
+    const markers = readGrayOddEvenMarkers(data.underlays, 9)
+    if (markers.some(marker => marker.parity !== 'even')) return reject('This SudokuPad puzzle has a parity marker that does not match its rules.')
+    rules.push({ type: 'parity', parity: 'even', cells: markers.map(marker => marker.cell) })
+    const parityUnderlays = new Set(markers.map(marker => marker.underlay))
+    remainingUnderlays = Array.isArray(data.underlays) ? data.underlays.filter(mark => !parityUnderlays.has(mark as Record<string, unknown>)) : undefined
+  }
   let whisperArrowLine: Record<string, unknown> | undefined
   if (hasColoredGroups) {
     rules.push({ type: 'colored-groups', clueCells: readColoredGroupCircles(remainingOverlays) })
@@ -638,7 +660,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   }
   if (hasPillArrows) {
     if (hasPillWhisperArrow) {
-      const parsed = readSudokuPadWhisperPillArrowGeometry(data.lines, data.arrows, data.underlays, 9)
+      const parsed = readSudokuPadWhisperPillArrowGeometry(data.lines, data.arrows, remainingUnderlays, 9)
       rules.push(parsed.rule)
       whisperArrowLine = parsed.line
       remainingUnderlays = undefined
