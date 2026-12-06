@@ -90,10 +90,12 @@ function declaresCoachXSums(lines) {
   if (/^Special request by [\w-]{1,32} :D$/i.test(lines[0])) lines.shift()
   if (/^(?:Normal|Standard) Sudoku rules apply\.$/i.test(lines[0])) lines.shift()
   if (coachRatingNote.test(lines.at(-1))) lines.pop()
-  return lines.length === 3 &&
-    /^Variant Rules \(X[ -]Sums\):$/i.test(lines[0]) &&
-    /^- Clues outside the grid indicate the sum of the first X digits in the corresponding direction\.$/i.test(lines[1]) &&
-    /^- X is the first digit in the corresponding direction\.$/i.test(lines[2])
+  return (lines.length === 1 &&
+    /^Each number outside the grid is the sum of the first X numbers in the corresponding direction, where X is the first number placed in that direction\.$/i.test(lines[0])) ||
+    (lines.length === 3 &&
+      /^Variant Rules \(X[ -]Sums\):$/i.test(lines[0]) &&
+      /^- Clues outside the grid indicate the sum of the first X digits in the corresponding direction\.$/i.test(lines[1]) &&
+      /^- X is the first digit in the corresponding direction\.$/i.test(lines[2]))
 }
 
 function coachAuthoredRule(lines) {
@@ -266,6 +268,10 @@ async function coachPublication(puzzle, id, code) {
       : entropicBreaks ? 'entropic-breaks' : entropicGroupOrder ? 'entropic-group-order'
         : wrappedRegions ? 'wrapped-regions' : sizedNonogram ? 'sized-nonogram' : sizedSkyscrapers ? 'sized-skyscrapers'
           : sizedEntropicRunaround ? 'sized-entropic-runaround' : undefined)
+  const sizedXSumsSolution = id === 'E9uu' && title === 'L19' && authoredRule === 'x-sum' &&
+    puzzle.solution === '342651516243435126621435263514154362' &&
+    await digest(code) === 'd6f454d106479062522d71c6b11360e376da387635e1f7af11cfc946179cb84d'
+      ? puzzle.solution : undefined
   // The published Whispers lesson explains the encoded rules and its digit guide.
   const whispersGuide = !puzzle.custom_constraints && id === 'B5mt' &&
     await digest(lines.join('\n')) === '1096372a68245ca1a72bcc77b65c1fba8d89ca5559c3d4666e8463d2ed5b219d'
@@ -278,6 +284,7 @@ async function coachPublication(puzzle, id, code) {
   return {
     hasAuthorInstructions,
     ...(authoredRule && { authoredRule }),
+    ...(sizedXSumsSolution && { authoredSolution: sizedXSumsSolution }),
     ...(declaredRules && { declaredRules }),
     ...(whispersGuide && { whispersGuide: true }),
     ...(title && { title }),

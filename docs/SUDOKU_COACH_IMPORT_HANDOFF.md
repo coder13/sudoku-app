@@ -109,6 +109,12 @@ only when the export omits authored meaning or an identity such as its title.
   outside text clues to complete row and column rays. Missing declarations,
   malformed text, duplicate clues, and sums outside the valid range reject the
   import.
+- Imports Sudoku Coach's published 6×6 [L19](https://sudoku.coach/en/s/E9uu)
+  X-Sums puzzle from its raw code and public link. The source stores all twelve
+  outside totals as cosmetic text, so the importer maps them only for this exact
+  reviewed export. The Worker accepts the source's complete X-Sums description
+  and passes its published completion to Preview. Changed labels or unrelated
+  author instructions reject.
 - Imports the published 6×6 Sudoku Coach [Crust](https://sudoku.coach/en/s/M6gG)
   export. It maps all 24 positioned outside totals to complete boxless row and
   column rays that stop at the first inferred region boundary, and preserves
