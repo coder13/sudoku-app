@@ -132,6 +132,7 @@ only when the export omits authored meaning or an identity such as its title.
   published board.
 - Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
 - Imports James Kopp's published SudokuPad [Magic Centre](https://sudokupad.app/pp1t6f58l1). It keeps the Magic Square in Box 5, eight green Whispers lines, four positive black Kropki dots, and the authored solution. It checks the gray cell markings against the declared box. Unmarked black pairs impose no rule.
+- Imports Philip Newman's published SudokuPad [Zipper Lines](https://sudokupad.app/yacyceao2d) from its embedded F-Puzzles export. It recognizes the Zipper rule text and preserves all eight line paths and the authored solution.
 - Imports the published SudokuPad [Maximum Effort](https://sudokupad.app/qs53ivj39n) source. It preserves six standard Arrows, three Double Arrows, four German Whispers paths, one three-cell Killer cage, and the authored completion.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
@@ -158,6 +159,7 @@ only when the export omits authored meaning or an identity such as its title.
   clues.
 - The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
 - The `pp1t6f58l1` regression imports Magic Centre through the Worker. It checks Box 5, all eight Whispers paths, four positive black dots, and the authored solution. It rejects missing markings, a mismatched box, missing dot rules, or a changed line color.
+- The `yacyceao2d` regression imports the embedded F-Puzzles export through the Worker. It checks all eight Zipper paths and the authored solution through Import Preview, Play, save/reload, and sharing. It rejects undeclared Zipper paths and lines without a center cell.
 - The `Disjointages` regression imports its published link through the Worker, checks all nine Disjoint Groups, eleven Killer cages, and nine positive Kropki dots, and validates the authored completion against every rule.
 - The 9ZMr short-link regression resolves the published page through the Worker,
   compares the full rule definition with pasted source code, checks all 36 exact

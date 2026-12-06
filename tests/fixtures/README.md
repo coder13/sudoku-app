@@ -1873,4 +1873,6 @@ The five `sudokupad-irregular-kropki-*.fpuz` fixtures preserve [Aspartagcus’s 
 
 `sudokupad-zipper-zipper.scl` preserves Antiknight's published [Zipper Zipper](https://sudokupad.app/34vev6zoay) export. Its compact payload repeats the same authored solution in top-level metadata and a cage metadata entry; the decoder accepts that exact duplicate and still rejects conflicting metadata. Import keeps all eleven Zipper paths, the white Kropki dot, the authored solution, and the general Doubler rule. The nine Doubler cells are not marked in the export, so the player identifies them.
 
+`sudokupad-zipper-lines.fpuz` preserves Philip Newman's published [Zipper Lines](https://sudokupad.app/yacyceao2d). Its SudokuPad export contains embedded F-Puzzles data with eight odd-length Zipper paths and the authored solution.
+
 `sudokupad-grid-of-forking-paths.scl` preserves pdyxs's published [The grid of forking paths](https://sudokupad.app/z9htu2rinl). Its 13 × 13 export contains a central 9 × 9 Sudoku, six Kropki dots, room shading, custom line and arrow clues, and dynamic fog. The source completion conflicts with its Fibonacci and Difference Thermometer marks, so the import preserves that source completion but does not check the custom rules. The test covers the published route, cropped fog, artwork, rule notes, and rejection of changed rule text.
