@@ -41,7 +41,7 @@ function coachProgress(givens: string, solution: string) {
 }
 
 test('published Sudoku Coach completions pass the Rust engine with every imported rule combination', async () => {
-  assert.equal(sources.size, 85)
+  assert.equal(sources.size, 86)
   const standaloneSeen = new Set<string>()
   let checked = 0, transformedChecks = 0
 
