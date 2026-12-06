@@ -766,7 +766,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   xv: ['type', 'five', 'ten'],
 }
 
-function isPlayableRule(rule: VariantRule): boolean {
+function isPlayableRule(rule: VariantRule, allowNudgeDistinctCells = false): boolean {
   if (!rule || typeof rule !== 'object') return false
   if (!Object.hasOwn(PLAYABLE_RULE_KEYS, rule.type) ||
     Object.keys(rule).some(key => !PLAYABLE_RULE_KEYS[rule.type].includes(key))) return false
@@ -927,7 +927,8 @@ function isPlayableRule(rule: VariantRule): boolean {
         validCells(rule.cells, 2) && rule.cells.length <= 9 && (rule.color === undefined || isHexColor(rule.color))
     case 'distinct-cells':
       return Object.keys(rule).every(key => ['type', 'cells', 'color'].includes(key)) &&
-        validCells(rule.cells, 1) && rule.cells.length <= 9 && (rule.color === undefined || isHexColor(rule.color))
+        validCells(rule.cells, allowNudgeDistinctCells ? 1 : 2) &&
+        rule.cells.length <= (allowNudgeDistinctCells ? 9 : 8) && (rule.color === undefined || isHexColor(rule.color))
     case 'value-distinct': return Object.keys(rule).every(key => ['type', 'clueType', 'cells'].includes(key)) &&
       ['whispers', 'white-dots', 'black-dots', 'cages'].includes(rule.clueType) && validCells(rule.cells, 2) && rule.cells.length <= 10
     case 'entropic': case 'modular': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && Array.isArray(rule.cells) && rule.cells.length > 0 &&
@@ -1097,13 +1098,13 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
     !(hasAuthoredRegions(regions) && validAuthoredRegions(regions.regions, regions.type === 'partial'))) return false
   // A 9×9 grid has 144 shared edges, so the cell count cannot cap its clues.
   // The interchange decoders bound the encoded and decoded input sizes.
-  if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
+  const hasNudges = Array.isArray(rules) && rules.some(rule => rule && typeof rule === 'object' && rule.type === 'nudges')
+  if (rules !== undefined && (!Array.isArray(rules) || !rules.every(rule => isPlayableRule(rule, hasNudges)) ||
     rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
     rules.filter(rule => rule.type === 'kurodoko').length > 1 ||
     rules.filter(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges').length > 1)) return false
   const hasDoublers = rules?.some(rule => rule.type === 'doublers') ?? false
   const hasHalvers = rules?.some(rule => rule.type === 'halvers') ?? false
-  const hasNudges = rules?.some(rule => rule.type === 'nudges') ?? false
   if (rules?.some(rule => rule.type === 'value-distinct') && !hasNudges) return false
   if (hasNudges && (regions !== undefined && regions.type !== 'boxes' || rules?.some(rule =>
     !['nudges', 'value-distinct', 'distinct-cells', 'diagonal', 'whispers', 'kropki'].includes(rule.type)) ||
