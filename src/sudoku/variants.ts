@@ -700,6 +700,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'x-sum': ['type', 'cells', 'direction', 'sum'],
   skyscrapers: ['type', 'cells', 'direction', 'count'],
   clone: ['type', 'groups'],
+  copycat: ['type', 'lines'],
   minimum: ['type', 'cells', 'ignoreMarkedNeighbors'],
   maximum: ['type', 'cells', 'ignoreMarkedNeighbors'],
   inequality: ['type', 'less', 'greater'],
@@ -801,6 +802,16 @@ function isPlayableRule(rule: VariantRule): boolean {
       Number.isInteger(rule.count) && rule.count >= 1 && rule.count <= 9 && validOutsideRay(rule.cells, rule.direction)
     case 'clone': return Object.keys(rule).every(key => key === 'type' || key === 'groups') &&
       Array.isArray(rule.groups) && rule.groups.length > 0 && rule.groups.every(group => validCells(group, 2))
+    case 'copycat': {
+      if (!Array.isArray(rule.lines) || rule.lines.length !== 2 ||
+        !rule.lines.every(path => validCells(path, 2) && path.slice(1).every((cell, index) => {
+          const previous = path[index]
+          return Math.max(Math.abs(Math.floor(cell / 9) - Math.floor(previous / 9)), Math.abs(cell % 9 - previous % 9)) === 1
+        }))) return false
+      const [first, second] = rule.lines
+      return first.length === second.length && first.some(cell => !second.includes(cell)) &&
+        second.some(cell => !first.includes(cell))
+    }
     case 'minimum': case 'maximum': return validCells(rule.cells, 1) &&
       (rule.ignoreMarkedNeighbors === undefined || typeof rule.ignoreMarkedNeighbors === 'boolean')
     case 'inequality': return validCells([rule.less, rule.greater], 2)
@@ -1114,6 +1125,7 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
 
 const RULE_NAMES: Record<VariantRule['type'], string> = {
   clone: VARIANTS.clone.name,
+  copycat: 'Copycat',
   'region-sum': VARIANTS['region-sum'].name,
   entropic: PUZZLE_VARIANTS.entropic.name,
   modular: PUZZLE_VARIANTS.modular.name,
@@ -1223,6 +1235,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
   return rules.map((rule, index) => {
     const descriptions: string[] = []
     switch (rule.type) {
+      case 'copycat':
+        descriptions.push('The two Copycat lines contain the same number of each digit, in any order.')
+        break
       case 'knight-pair-relations':
         descriptions.push('For every marked pair a knight’s move apart, at least one condition holds: the digits match, differ by 1, sum to 10, or one is double the other.')
         break

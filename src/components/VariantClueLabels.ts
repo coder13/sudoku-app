@@ -390,6 +390,13 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
             : `Palindrome line, same digit as ${reference(partner)}`)
         }
         break
+      case 'copycat':
+        rule.lines.forEach((path, pathIndex) => {
+          const other = rule.lines[1 - pathIndex]
+          for (const cell of path) labels[cell].push(
+            `Copycat line ${pathIndex + 1}, same digit counts as the line from ${reference(other[0])} to ${reference(other.at(-1)!)}; order can differ`)
+        })
+        break
       case 'region-sum': {
         const number = rules.slice(0, index + 1).filter(rule => rule.type === 'region-sum').length
         for (const [part, cells] of regionSumParts(rule, regions).entries()) for (const cell of cells) labels[cell].push(

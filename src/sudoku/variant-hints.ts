@@ -294,6 +294,11 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         (affected.length ? affected : pairs).map(([left, right]) => `${at(left)} and ${at(right)} must match`))}.`,
         reason: 'Cells the same distance from opposite ends must match. A digit missing from one cannot go in its partner.' }
     }
+    case 'copycat':
+      return {
+        description: 'The two Copycat lines contain the same number of each digit, in any order.',
+        reason: 'Keep a candidate only if the remaining cells on both lines can still use each digit the same number of times.',
+      }
     case 'between': {
       const last = cells.length - 1
       const firstDigit = onlyCandidate(domains[0])

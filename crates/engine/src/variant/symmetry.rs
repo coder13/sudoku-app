@@ -47,6 +47,7 @@ fn digit_invariant(rule: &PuzzleRule) -> bool {
             | PuzzleRule::AntiKnight {}
             | PuzzleRule::AntiKing {}
             | PuzzleRule::Palindrome { .. }
+            | PuzzleRule::Copycat { .. }
             | PuzzleRule::Clone { .. }
     )
 }
@@ -216,6 +217,11 @@ impl SquareTransform {
         match rule {
             Doublers {} | Halvers {} => {}
             Zipper { cells } => self.path(cells),
+            Copycat { lines } => {
+                for cells in lines {
+                    self.path(cells);
+                }
+            }
             Diagonal { diagonal } => {
                 let end = match diagonal {
                     super::Diagonal::Main => 0,

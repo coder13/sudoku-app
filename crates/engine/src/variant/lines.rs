@@ -39,6 +39,9 @@ enum LineKind {
         parts: Vec<Range<usize>>,
         distinct_parts: bool,
     },
+    Copycat {
+        left_len: usize,
+    },
     AverageArrow,
     ProductArrow,
     PillArrow {
@@ -94,13 +97,29 @@ fn ordered_numbered_room(cells: &[usize]) -> bool {
     let first = cells[0];
     let row = first / 9;
     let column = first % 9;
-    let unique = cells.iter().copied().collect::<std::collections::HashSet<_>>().len() == 9;
-    unique && (
-        cells.iter().enumerate().all(|(index, cell)| *cell == row * 9 + index) ||
-        cells.iter().enumerate().all(|(index, cell)| *cell == row * 9 + 8 - index) ||
-        cells.iter().enumerate().all(|(index, cell)| *cell == index * 9 + column) ||
-        cells.iter().enumerate().all(|(index, cell)| *cell == (8 - index) * 9 + column)
-    )
+    let unique = cells
+        .iter()
+        .copied()
+        .collect::<std::collections::HashSet<_>>()
+        .len()
+        == 9;
+    unique
+        && (cells
+            .iter()
+            .enumerate()
+            .all(|(index, cell)| *cell == row * 9 + index)
+            || cells
+                .iter()
+                .enumerate()
+                .all(|(index, cell)| *cell == row * 9 + 8 - index)
+            || cells
+                .iter()
+                .enumerate()
+                .all(|(index, cell)| *cell == index * 9 + column)
+            || cells
+                .iter()
+                .enumerate()
+                .all(|(index, cell)| *cell == (8 - index) * 9 + column))
 }
 
 const AMBIGUOUS_LINE_PAIR_STATES: usize = 100;
@@ -731,39 +750,54 @@ impl LineConstraint {
                 if !(2..=3).contains(&pill.len())
                     || shaft.is_empty()
                     || shaft.len() > 120
-                    || !pill.iter().chain(shaft).any(|source| matches!(source, PillDigitSource::NumberedRoom { .. }))
+                    || !pill
+                        .iter()
+                        .chain(shaft)
+                        .any(|source| matches!(source, PillDigitSource::NumberedRoom { .. }))
                 {
                     return Err(invalid);
                 }
                 let mut cells = Vec::new();
                 let mut direct_cells = Vec::new();
                 let mut compile_sources = |sources: &[PillDigitSource]| {
-                    sources.iter().map(|source| match source {
-                        PillDigitSource::Cell { cell } => {
-                            if *cell >= CELLS || direct_cells.contains(cell) {
-                                return Err(invalid);
+                    sources
+                        .iter()
+                        .map(|source| match source {
+                            PillDigitSource::Cell { cell } => {
+                                if *cell >= CELLS || direct_cells.contains(cell) {
+                                    return Err(invalid);
+                                }
+                                direct_cells.push(*cell);
+                                let local = cells
+                                    .iter()
+                                    .position(|existing| existing == cell)
+                                    .unwrap_or_else(|| {
+                                        cells.push(*cell);
+                                        cells.len() - 1
+                                    });
+                                Ok(PillDigitIndices::Cell(local))
                             }
-                            direct_cells.push(*cell);
-                            let local = cells.iter().position(|existing| existing == cell).unwrap_or_else(|| {
-                                cells.push(*cell);
-                                cells.len() - 1
-                            });
-                            Ok(PillDigitIndices::Cell(local))
-                        }
-                        PillDigitSource::NumberedRoom { cells: room } => {
-                            if !ordered_numbered_room(room) {
-                                return Err(invalid);
+                            PillDigitSource::NumberedRoom { cells: room } => {
+                                if !ordered_numbered_room(room) {
+                                    return Err(invalid);
+                                }
+                                let local = room
+                                    .iter()
+                                    .map(|cell| {
+                                        cells
+                                            .iter()
+                                            .position(|existing| existing == cell)
+                                            .unwrap_or_else(|| {
+                                                cells.push(*cell);
+                                                cells.len() - 1
+                                            })
+                                    })
+                                    .collect::<Vec<_>>();
+                                let local: [usize; 9] = local.try_into().map_err(|_| invalid)?;
+                                Ok(PillDigitIndices::NumberedRoom(local))
                             }
-                            let local = room.iter().map(|cell| {
-                                cells.iter().position(|existing| existing == cell).unwrap_or_else(|| {
-                                    cells.push(*cell);
-                                    cells.len() - 1
-                                })
-                            }).collect::<Vec<_>>();
-                            let local: [usize; 9] = local.try_into().map_err(|_| invalid)?;
-                            Ok(PillDigitIndices::NumberedRoom(local))
-                        }
-                    }).collect::<Result<Vec<_>, _>>()
+                        })
+                        .collect::<Result<Vec<_>, _>>()
                 };
                 let pill = compile_sources(pill)?;
                 let shaft = compile_sources(shaft)?;
@@ -866,6 +900,45 @@ impl LineConstraint {
                     }
                 }
                 (cells, LineKind::ThreeGroups(line), technique)
+            }
+            PuzzleRule::Copycat { lines } => {
+                let valid_path = |cells: &[usize]| {
+                    (2..=CELLS).contains(&cells.len())
+                        && cell_mask(cells)
+                            .is_some_and(|mask| mask.count_ones() as usize == cells.len())
+                        && cells.windows(2).all(|pair| {
+                            (pair[0] / 9)
+                                .abs_diff(pair[1] / 9)
+                                .max((pair[0] % 9).abs_diff(pair[1] % 9))
+                                == 1
+                        })
+                };
+                if !valid_path(&lines[0])
+                    || !valid_path(&lines[1])
+                    || lines[0].len() != lines[1].len()
+                {
+                    return Err(invalid);
+                }
+                let left: Vec<_> = lines[0]
+                    .iter()
+                    .copied()
+                    .filter(|cell| !lines[1].contains(cell))
+                    .collect();
+                let right: Vec<_> = lines[1]
+                    .iter()
+                    .copied()
+                    .filter(|cell| !lines[0].contains(cell))
+                    .collect();
+                if left.is_empty() || left.len() != right.len() {
+                    return Err(invalid);
+                }
+                let left_len = left.len();
+                let cells = left.into_iter().chain(right).collect();
+                (
+                    cells,
+                    LineKind::Copycat { left_len },
+                    VariantTechnique::Copycat,
+                )
             }
             PuzzleRule::DigitOrder { cells, digits } => {
                 let row = cells.first().map(|cell| cell / 9).ok_or(invalid)?;
@@ -1324,6 +1397,9 @@ impl LineConstraint {
                     }
                 }
             }
+            LineKind::Copycat { left_len } => {
+                copycat_support(&domains[..*left_len], &domains[*left_len..], support)
+            }
             LineKind::AverageArrow => average_arrow_support(domains, support),
             LineKind::ProductArrow => product_arrow_support(domains, support),
             LineKind::PillArrow { pill_len } => pill_arrow_support(domains, support, *pill_len),
@@ -1395,6 +1471,103 @@ impl LineConstraint {
             }
             LineKind::TerrainSandwich { satisfying_rows } => {
                 terrain_sandwich_support(satisfying_rows, domains, support)
+            }
+        }
+    }
+}
+
+fn copycat_support(left: &[u16], right: &[u16], support: &mut [u16]) {
+    let size = left.len();
+    debug_assert_eq!(size, right.len());
+    debug_assert_eq!(support.len(), size * 2);
+    if size == 0 || right.len() != size || support.len() != size * 2 {
+        return;
+    }
+    let edges: Vec<Vec<usize>> = left
+        .iter()
+        .map(|&left_domain| {
+            right
+                .iter()
+                .enumerate()
+                .filter_map(|(index, &right_domain)| {
+                    (left_domain & right_domain != 0).then_some(index)
+                })
+                .collect()
+        })
+        .collect();
+    if edges.iter().any(Vec::is_empty) {
+        return;
+    }
+
+    fn augment(
+        left_index: usize,
+        edges: &[Vec<usize>],
+        matched_right: &mut [usize],
+        seen: &mut [bool],
+    ) -> bool {
+        for &right_index in &edges[left_index] {
+            if seen[right_index] {
+                continue;
+            }
+            seen[right_index] = true;
+            if matched_right[right_index] == usize::MAX
+                || augment(matched_right[right_index], edges, matched_right, seen)
+            {
+                matched_right[right_index] = left_index;
+                return true;
+            }
+        }
+        false
+    }
+
+    let mut order: Vec<_> = (0..size).collect();
+    order.sort_unstable_by_key(|&index| edges[index].len());
+    let mut matched_right = vec![usize::MAX; size];
+    for left_index in order {
+        if !augment(
+            left_index,
+            &edges,
+            &mut matched_right,
+            &mut vec![false; size],
+        ) {
+            return;
+        }
+    }
+
+    // An unmatched edge belongs to a perfect matching when its alternating
+    // cycle reaches back to the left cell that owns the matched right cell.
+    let mut reachable = vec![vec![false; size]; size];
+    for (left_index, candidates) in edges.iter().enumerate() {
+        for &right_index in candidates {
+            let owner = matched_right[right_index];
+            if owner != left_index {
+                reachable[left_index][owner] = true;
+            }
+        }
+    }
+    for (index, row) in reachable.iter_mut().enumerate() {
+        row[index] = true;
+    }
+    for via in 0..size {
+        let from_via = reachable[via].clone();
+        for from in 0..size {
+            if reachable[from][via] {
+                for (to, &connected) in from_via.iter().enumerate() {
+                    if connected {
+                        reachable[from][to] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    for (left_index, candidates) in edges.iter().enumerate() {
+        for &right_index in candidates {
+            let owner = matched_right[right_index];
+            if owner == left_index || reachable[owner][left_index] {
+                let common = left[left_index] & right[right_index];
+                support[left_index] |= common;
+                support[size + right_index] |= common;
             }
         }
     }
@@ -1781,6 +1954,62 @@ mod digit_order_tests {
                         enumerate(&digits, &input).as_slice(),
                         "{input:?}"
                     );
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod copycat_tests {
+    use super::copycat_support;
+
+    fn exhaustive(left: &[u16], right: &[u16]) -> Vec<u16> {
+        let mut support = vec![0; left.len() + right.len()];
+        for a in 1..=3 {
+            for b in 1..=3 {
+                for c in 1..=3 {
+                    for d in 1..=3 {
+                        let assignment = [a, b, c, d];
+                        let domains = [left[0], left[1], right[0], right[1]];
+                        if assignment
+                            .iter()
+                            .zip(domains)
+                            .any(|(&digit, domain)| domain & (1 << (digit - 1)) == 0)
+                        {
+                            continue;
+                        }
+                        let mut left_counts = [0; 4];
+                        let mut right_counts = [0; 4];
+                        left_counts[a] += 1;
+                        left_counts[b] += 1;
+                        right_counts[c] += 1;
+                        right_counts[d] += 1;
+                        if left_counts == right_counts {
+                            for (slot, digit) in support.iter_mut().zip(assignment) {
+                                *slot |= 1 << (digit - 1);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        support
+    }
+
+    #[test]
+    fn candidate_support_matches_exhaustive_equal_multisets() {
+        for a in 1..8 {
+            for b in 1..8 {
+                for c in 1..8 {
+                    for d in 1..8 {
+                        let left = [a, b];
+                        let right = [c, d];
+                        let domains = [a, b, c, d];
+                        let mut support = [0; 4];
+                        copycat_support(&left, &right, &mut support);
+                        assert_eq!(support.as_slice(), exhaustive(&left, &right), "{domains:?}");
+                    }
                 }
             }
         }
@@ -2232,15 +2461,35 @@ fn numbered_room_pill_arrow_support(
     pill: &[PillDigitIndices],
     shaft: &[PillDigitIndices],
 ) {
-    let pill_options: Vec<_> = pill.iter().map(|source| pill_digit_options(source, domains)).collect();
-    let shaft_options: Vec<_> = shaft.iter().map(|source| pill_digit_options(source, domains)).collect();
-    let pill_digits: Vec<_> = pill_options.iter().map(|options| {
-        options.iter().fold(0, |mask, option| mask | digit_bit(option.digit))
-    }).collect();
-    let shaft_digits: Vec<_> = shaft_options.iter().map(|options| {
-        options.iter().fold(0, |mask, option| mask | digit_bit(option.digit))
-    }).collect();
-    if pill_digits.iter().chain(&shaft_digits).any(|mask| *mask == 0) {
+    let pill_options: Vec<_> = pill
+        .iter()
+        .map(|source| pill_digit_options(source, domains))
+        .collect();
+    let shaft_options: Vec<_> = shaft
+        .iter()
+        .map(|source| pill_digit_options(source, domains))
+        .collect();
+    let pill_digits: Vec<_> = pill_options
+        .iter()
+        .map(|options| {
+            options
+                .iter()
+                .fold(0, |mask, option| mask | digit_bit(option.digit))
+        })
+        .collect();
+    let shaft_digits: Vec<_> = shaft_options
+        .iter()
+        .map(|options| {
+            options
+                .iter()
+                .fold(0, |mask, option| mask | digit_bit(option.digit))
+        })
+        .collect();
+    if pill_digits
+        .iter()
+        .chain(&shaft_digits)
+        .any(|mask| *mask == 0)
+    {
         return;
     }
 
@@ -2356,12 +2605,24 @@ fn numbered_room_pill_arrow_support(
     for ((source, options), digits) in pill.iter().zip(&pill_options).zip(supported_pill) {
         let mut source_support = vec![0; domains.len()];
         apply_pill_digit_options(source, options, digits, domains, &mut source_support);
-        merge_pill_source_support(source, &source_support, &source_counts, &mut merged, support);
+        merge_pill_source_support(
+            source,
+            &source_support,
+            &source_counts,
+            &mut merged,
+            support,
+        );
     }
     for ((source, options), digits) in shaft.iter().zip(&shaft_options).zip(supported_shaft) {
         let mut source_support = vec![0; domains.len()];
         apply_pill_digit_options(source, options, digits, domains, &mut source_support);
-        merge_pill_source_support(source, &source_support, &source_counts, &mut merged, support);
+        merge_pill_source_support(
+            source,
+            &source_support,
+            &source_counts,
+            &mut merged,
+            support,
+        );
     }
 }
 
@@ -2666,7 +2927,10 @@ mod numbered_room_tests {
                 },
                 PillDigitSource::Cell { cell: 9 },
             ],
-            shaft: vec![PillDigitSource::Cell { cell: 18 }, PillDigitSource::Cell { cell: 19 }],
+            shaft: vec![
+                PillDigitSource::Cell { cell: 18 },
+                PillDigitSource::Cell { cell: 19 },
+            ],
         });
         let compiled = puzzle.compile().unwrap();
         let mut entries = [0; 81];
@@ -2690,7 +2954,10 @@ mod numbered_room_tests {
                 },
                 PillDigitSource::Cell { cell: 9 },
             ],
-            shaft: vec![PillDigitSource::Cell { cell: 18 }, PillDigitSource::Cell { cell: 19 }],
+            shaft: vec![
+                PillDigitSource::Cell { cell: 18 },
+                PillDigitSource::Cell { cell: 19 },
+            ],
         });
         let compiled = puzzle.compile().unwrap();
         let mut entries = [0; 81];
@@ -2712,7 +2979,10 @@ mod numbered_room_tests {
 
         puzzle.rules.clear();
         puzzle.rules.push(PuzzleRule::NumberedRoomPillArrow {
-            pill: vec![PillDigitSource::Cell { cell: 0 }, PillDigitSource::Cell { cell: 1 }],
+            pill: vec![
+                PillDigitSource::Cell { cell: 0 },
+                PillDigitSource::Cell { cell: 1 },
+            ],
             shaft: vec![PillDigitSource::Cell { cell: 2 }],
         });
         assert!(puzzle.compile().is_err());
@@ -2722,10 +2992,16 @@ mod numbered_room_tests {
     #[test]
     fn numbered_room_pill_arrow_wire_round_trip_preserves_sources() {
         let rule = PuzzleRule::NumberedRoomPillArrow {
-            pill: vec![PillDigitSource::NumberedRoom {
-                cells: (0..9).collect(),
-            }, PillDigitSource::Cell { cell: 9 }],
-            shaft: vec![PillDigitSource::Cell { cell: 18 }, PillDigitSource::Cell { cell: 19 }],
+            pill: vec![
+                PillDigitSource::NumberedRoom {
+                    cells: (0..9).collect(),
+                },
+                PillDigitSource::Cell { cell: 9 },
+            ],
+            shaft: vec![
+                PillDigitSource::Cell { cell: 18 },
+                PillDigitSource::Cell { cell: 19 },
+            ],
         };
         let wire = serde_json::to_value(&rule).unwrap();
         assert_eq!(wire["type"], "numbered-room-pill-arrow");

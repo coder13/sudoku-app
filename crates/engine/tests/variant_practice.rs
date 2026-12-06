@@ -8,6 +8,28 @@ use sudoku_app_engine::{
 };
 
 #[test]
+fn copycat_practice_examples_are_unique_and_proved_by_copycat() {
+    let examples = variant_practice_examples(VariantTechnique::Copycat).unwrap();
+    assert_eq!(examples.len(), 3);
+    for (index, exercise) in examples.iter().enumerate() {
+        let position = &exercise.position;
+        let compiled = position.puzzle.compile().unwrap();
+        assert_eq!(
+            compiled.analyze(
+                &position.entries,
+                &position.eliminations,
+                DEFAULT_VARIANT_SEARCH_NODES,
+            ),
+            Ok(Analysis::Unique),
+            "exercise {index} must have one solution",
+        );
+        assert_eq!(exercise.deduction.technique, VariantTechnique::Copycat);
+        assert!(exercise.answers.contains(&exercise.suggestion));
+        assert!(exercise.deduction.actions.contains(&exercise.suggestion));
+    }
+}
+
+#[test]
 fn variant_practice_library_proves_its_answers_on_distinct_unique_puzzles() {
     let mut overlaps = BTreeSet::new();
     for technique in VariantTechnique::all() {

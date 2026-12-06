@@ -266,6 +266,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const lines = rule.lines.filter(line => allVisible(line.cells))
         return lines.length ? [{ ...rule, lines }] : []
       }
+      case 'copycat':
+        return rule.lines.every(allVisible) ? [rule] : []
       case 'clone': {
         const groups = rule.groups.filter(allVisible)
         return groups.length ? [{ ...rule, groups }] : []
@@ -350,6 +352,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
 
 const lineFragments = {
   between: 'Between line', lockout: 'Lockout Line', 'consecutive-run': 'Consecutive Line', entropic: 'Entropic line', modular: 'Modular line', palindrome: 'Palindrome line',
+  copycat: 'Copycat line',
   'ambiguous-lines': 'Ambiguous line',
   renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', 'slow-thermometer': 'Slow Thermometer', 'bulbless-thermometer': 'Bulbless Thermometer', whispers: 'Whispers line',
   'same-parity-line': 'Same-Parity Line', 'parity-line': 'Alternating-Parity Line',
@@ -383,6 +386,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         break
       case 'ambiguous-lines':
         for (const line of rule.lines) addFragment(line.cells, `part of an ${lineFragments[rule.type]}`)
+        break
+      case 'copycat':
+        for (const line of rule.lines) addFragment(line, `part of a ${lineFragments[rule.type]}`)
         break
       case 'fast-thermometer':
         addFragment(rule.cells, `part of a Fast Thermometer with a minimum increase of ${rule.minStep} per step`)

@@ -3033,10 +3033,56 @@ pub(super) fn examples(technique: VariantTechnique) -> [ExampleSeed; 3] {
                 }],
             ),
         ],
+        Copycat => [
+            copycat_seed(
+                "534678912002195348198342567859761423426853791713924856901537284287419635345286179",
+                10,
+                6,
+                vec![3, 10],
+                [&[10, 0], &[4, 14]],
+            ),
+            copycat_seed(
+                "534678912672195348198342567809761403426853791713924806961537284287419635345286179",
+                34,
+                5,
+                vec![0, 34, 1],
+                [&[34, 24], &[14, 23]],
+            ),
+            copycat_seed(
+                "534678912672195348198342567859761423426853791713924856961537284280419630340286179",
+                65,
+                5,
+                vec![0, 65, 1, 2],
+                [&[65, 55], &[3, 4]],
+            ),
+        ],
         FullHouse | NakedSingle | HiddenSingle | Classic(_) => {
             unreachable!("these use the classic exercise library")
         }
     }
+}
+
+fn copycat_seed(
+    givens: &'static str,
+    cell: usize,
+    digit: u8,
+    distinct_cells: Vec<usize>,
+    lines: [&[usize]; 2],
+) -> ExampleSeed {
+    seed(
+        givens,
+        cell,
+        digit,
+        [
+            PuzzleRule::DistinctCells {
+                cells: distinct_cells,
+                color: None,
+            },
+            PuzzleRule::Copycat {
+                lines: lines.map(|cells| cells.to_vec()),
+            },
+        ],
+    )
 }
 
 fn ambiguous_practice_line(cells: Vec<usize>) -> AmbiguousLine {
