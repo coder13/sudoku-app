@@ -58,7 +58,7 @@ test('imports the published Product-Sum and Split Pea network through preview, p
   assert.ok(restored)
   assert.deepEqual(restored.sized, played.sized)
   assert.deepEqual(parsePuzzleExport(puzzleExportText(played)).sizedRules, expected)
-  assert.deepEqual((await publishFixture(played)).sixRules, expected)
+  assert.deepEqual((await publishFixture(played)).sizedRules, expected)
 })
 
 test('requires all Product-Sum rules and their matching square endpoints', () => {
