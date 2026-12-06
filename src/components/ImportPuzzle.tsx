@@ -382,6 +382,16 @@ export function ImportPuzzle({
       : preview && hasUniquenessProof(preview.game)
         ? 'unique'
         : (verificationError ?? (busy ? 'checking' : 'unverified'))
+  const puzzleFamilyLabel = puzzle
+    ? puzzle.deconstruction ? 'Deconstruction Sudoku · 11 × 11' : puzzle.roll ? 'Roll Sudoku'
+      : puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant)
+    : undefined
+  const sourceTitle = puzzle?.title?.trim()
+  const previewTitle = puzzle
+    ? puzzle.deconstruction ? `${sourceTitle || 'Deconstruction Sudoku'} · 11 × 11`
+      : sourceTitle || puzzleFamilyLabel
+    : undefined
+  const previewType = sourceTitle && sourceTitle !== puzzleFamilyLabel ? puzzleFamilyLabel : undefined
   const puzzlePreview = puzzle && (
     <PuzzleImportPreview
       summaryRef={summary}
@@ -389,8 +399,8 @@ export function ImportPuzzle({
       error={error}
       summary={
         <>
-          <strong>{puzzle.deconstruction ? `${puzzle.title ?? 'Deconstruction Sudoku'} · 11 × 11` : puzzle.roll ? puzzle.title ?? 'Roll Sudoku'
-            : puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant)}</strong>
+          <strong className="import-preview-title">{previewTitle}</strong>
+          {previewType && <span className="import-preview-type">{previewType}</span>}
           {!puzzle.grid && !puzzle.deconstruction && (
             <span className="import-preview-rating" role="status">
               {originalSolutionStatus[proofStatus]}
