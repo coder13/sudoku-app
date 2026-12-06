@@ -71,6 +71,7 @@ const betweenLinesCode = readFileSync(new URL('./fixtures/sized-sudokupad-betwee
 const mountainClimbingCode = readFileSync(new URL('./fixtures/sudokupad-mountain-climbing.scl', import.meta.url), 'utf8').trim()
 const xSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-white-dots.scl', import.meta.url), 'utf8').trim()
 const blackXSumDotCode = readFileSync(new URL('./fixtures/sized-sudokupad-xsums-black.scl', import.meta.url), 'utf8').trim()
+const fourByFourCountingCirclesCode = readFileSync(new URL('./fixtures/sudokupad-4x4-counting-circles.scl', import.meta.url), 'utf8').trim()
 const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
 const simplyArrowsCode = readFileSync(new URL('./fixtures/sudokupad-simply-arrows.scl', import.meta.url), 'utf8').trim()
 const sixBySixQuadsParityCode = readFileSync(new URL('./fixtures/sudokupad-6x6-quads-parity-line.scl', import.meta.url), 'utf8').trim()
@@ -712,6 +713,60 @@ test('imports and shares the saved Clockwork SCL export', async () => {
   assert.deepEqual(restored.sized, sized)
   const shared = parsePuzzleExport(puzzleExportText(game))
   assert.deepEqual(shared.sizedRules, imported.sizedRules)
+})
+
+test('imports the published 4 × 4 Introduction to Counting Circles puzzle', async ({ mock }) => {
+  const imported = await detectPuzzle(fourByFourCountingCirclesCode)
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Introduction to Counting Circles')
+  assert.equal(imported.sizedAuthor, 'Michael Lefkowitz')
+  assert.deepEqual(imported.grid, { size: 4, boxRows: 2, boxColumns: 2 })
+  assert.equal(imported.authoredSolution, '3421124341322314')
+  assert.equal(imported.givens, '0'.repeat(16))
+  assert.deepEqual(imported.sizedRules, [{
+    type: 'constraint-alternatives',
+    family: 'counting-circles',
+    choices: [[
+      { type: 'digit-restriction', cells: [12, 8, 15, 7, 6, 13, 5, 0, 1], digits: [2, 3, 4], shape: 'circle' },
+      { type: 'digit-count', cells: [12, 8, 15, 7, 6, 13, 5, 0, 1], digit: 2, minimum: 2, maximum: 2 },
+      { type: 'digit-count', cells: [12, 8, 15, 7, 6, 13, 5, 0, 1], digit: 3, minimum: 3, maximum: 3 },
+      { type: 'digit-count', cells: [12, 8, 15, 7, 6, 13, 5, 0, 1], digit: 4, minimum: 4, maximum: 4 },
+    ]],
+    displayRules: [{
+      type: 'digit-restriction', cells: [12, 8, 15, 7, 6, 13, 5, 0, 1],
+      digits: [1, 2, 3, 4], shape: 'circle',
+    }],
+  }])
+  assert.ok(restoreSizedRuleGame({ rules: imported.sizedRules!, solution: imported.authoredSolution! }, imported.grid!, imported.givens))
+
+  const game = makeGame('sudokupad-counting-circles-mini', imported.title!, imported.givens, 'imported', Date.now(), imported.grid!)
+  game.sized = { rules: imported.sizedRules!, solution: imported.authoredSolution!, author: imported.sizedAuthor }
+  const restored = readGame(game.id, JSON.stringify(game))
+  assert.ok(restored)
+  assert.deepEqual(restored.sized, game.sized)
+  assert.deepEqual(parsePuzzleExport(puzzleExportText(game)).sizedRules, imported.sizedRules)
+
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    assert.equal(url, '/api/v1/import/sudokupad/etg05f8sm8')
+    return Response.json({ code: fourByFourCountingCirclesCode })
+  })
+  const linked = await detectPuzzle('https://sudokupad.app/etg05f8sm8')
+  assert.deepEqual(linked.sizedRules, imported.sizedRules)
+  assert.equal(fetcher.mock.callCount(), 1)
+})
+
+test('rejects malformed 4 × 4 Counting Circles marks and examples', async () => {
+  const source = decodeSudokuPadEnvelope(fourByFourCountingCirclesCode) as Record<string, unknown>
+  const metadata = source.metadata as Record<string, unknown>
+  const underlays = source.underlays as Record<string, unknown>[]
+  await assert.rejects(detectPuzzle(encode({
+    ...source,
+    underlays: underlays.map((underlay, index) => index === 0 ? { ...underlay, borderColor: '#ffffff' } : underlay),
+  })), /Counting Circles are missing or unsupported/)
+  await assert.rejects(detectPuzzle(encode({
+    ...source,
+    metadata: { ...metadata, rules: String(metadata.rules).replace('exactly two 2s', 'exactly three 2s') },
+  })), /unsupported Counting Circles rules/)
 })
 
 test('#439 parses an exact zero-product cage on a zero-based grid', async () => {
