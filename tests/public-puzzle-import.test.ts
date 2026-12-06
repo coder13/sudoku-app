@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import lzString from 'lz-string'
 import worker from '../cloudflare/pages/_worker.js'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import { fpDecompressedPuzzle } from '../src/sudoku/puzzle-import/f-puzzles.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { coachCode } from './helpers/coach-code.ts'
 import { assertVariantCompletion } from './helpers/variant-truth.ts'
@@ -274,6 +275,77 @@ test('the published SudokuPad 9 × 9 X-Sums link imports its F-Puzzles export', 
   assert.equal(linked.authoredSolution, fixture.puzzle.solution.join(''))
   assert.equal(linked.variant?.puzzle.rules.length, 12)
   assert.deepEqual(requests, ['/api/v1/import/sudokupad/84msmls60h', endpoint])
+})
+
+test('published Simultaneous Sudoku keeps linked Region Sum paths and mixed clues', async ({ mock }) => {
+  const code = readFileSync(new URL('./fixtures/sudokupad-simultaneous.fpuz', import.meta.url), 'utf8').trim()
+  const endpoint = 'https://sudokupad.app/api/puzzle/mg4y48dr7j'
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (url === endpoint) return new Response(code)
+    if (url.startsWith('/api/v1/import/')) {
+      return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), options), {}, {})
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const direct = await detectPuzzle(code)
+  const linked = await detectPuzzle('https://sudokupad.app/mg4y48dr7j')
+  assert.equal(direct.format, 'f-puzzles')
+  assert.equal(linked.format, 'SudokuPad')
+  assert.equal(linked.title, 'Simultaneous Sudoku')
+  assert.equal(linked.sizedAuthor, 'ivansingo')
+  assert.equal(linked.givens, '0'.repeat(81))
+  assert.equal(linked.authoredSolution, undefined)
+  assert.deepEqual(linked.variant, direct.variant)
+
+  const rules = linked.variant?.puzzle.rules ?? []
+  assert.deepEqual(rules.filter(rule => rule.type === 'region-sum'), [
+    { type: 'region-sum', cells: [16, 24, 33, 41, 50, 51, 52, 61, 62] },
+    { type: 'region-sum', cells: [38, 29, 21, 12, 2] },
+    { type: 'region-sum', cells: [56, 65, 74, 75, 76, 77] },
+  ])
+  assert.deepEqual(rules.filter(rule => rule.type === 'arrow'), [
+    { type: 'arrow', circle: 34, cells: [26] },
+    { type: 'arrow', circle: 34, cells: [43, 42] },
+    { type: 'arrow', circle: 28, cells: [20] },
+    { type: 'arrow', circle: 28, cells: [37, 47] },
+    { type: 'arrow', circle: 49, cells: [57, 66] },
+    { type: 'arrow', circle: 49, cells: [59, 68] },
+    { type: 'arrow', circle: 49, cells: [58, 67] },
+  ])
+  assert.deepEqual(rules.find(rule => rule.type === 'killer-cages'), {
+    type: 'killer-cages',
+    cages: [
+      { cells: [35, 44, 53], sum: 19 },
+      { cells: [27, 36], sum: 13 },
+      { cells: [45, 46], sum: 12 },
+      { cells: [0, 9, 10], sum: 15 },
+    ],
+  })
+  assert.deepEqual(rules.find(rule => rule.type === 'kropki'), {
+    type: 'kropki',
+    consecutive: { pairs: [[17, 26], [26, 25], [1, 2], [11, 2]] },
+  })
+  assert.deepEqual(rules.find(rule => rule.type === 'xv'), {
+    type: 'xv',
+    ten: { pairs: [[15, 6], [7, 8], [19, 18]] },
+  })
+  assert.deepEqual(requests, [
+    '/api/v1/import/sudokupad/mg4y48dr7j',
+    endpoint,
+  ])
+
+  const decoded = fpDecompressedPuzzle(code.replace(/^fpuz/i, ''))
+  assert.ok(decoded)
+  const source = JSON.parse(decoded) as Record<string, unknown>
+  const ruleset = source.ruleset as string
+  await assert.rejects(detectPuzzle(JSON.stringify({
+    ...source,
+    ruleset: ruleset.replace(/- Region Sum:[^\n]*/, ''),
+  })), /Region Sum lines that do not match its ruleset/)
 })
 
 test('published SudokuPad paths keep the author namespace and decode a percent-encoded export once', async ({ mock }) => {

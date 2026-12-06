@@ -333,6 +333,11 @@ only when the export omits authored meaning or an identity such as its title.
   its non-consecutive rule, Arrow, black Kropki dot, and authored completion.
 - Other native formats, F-Puzzles rules and grid sizes, and mixed-rule
   combinations still need source coverage.
+- The published 9×9 SudokuPad [Simultaneous Sudoku](https://sudokupad.app/mg4y48dr7j)
+  now imports its F-Puzzles export. It keeps three Region Sum paths, seven
+  Arrow shafts, four Killer cages, three partial X clues, and four positive
+  white Kropki dots. Two Region Sum fragments join at their shared cell.
+  The regression rejects missing Region Sum rules.
 - F-Puzzles Kropki supports Mini, regular 6×6, Jigsaw, and 8×8 grids through
   published 4×4 and 6×6 sources plus synthetic schema cases. Published native
   6×6 SudokuPad sources also cover rectangular boxes and a boxless grid with

@@ -64,6 +64,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-disjointages.fpuz` preserves Meggen033's published [Disjointages](https://sudokupad.app/fr428k48l7) F-Puzzles export. Its 9 × 9 grid has nine Disjoint Groups, eleven Killer cages, seven white Kropki dots, two black Kropki dots, and an authored solution. The test imports the published link through the Worker and checks the solution against all rules.
 
+`sudokupad-simultaneous.fpuz` preserves ivansingo's published [Simultaneous Sudoku](https://sudokupad.app/mg4y48dr7j). Its 9 × 9 grid has three Region Sum paths, seven Arrow shafts, four Killer cages, three X clues, and four positive white Kropki dots. Two Region Sum fragments join at a shared cell. The export has no givens or authored solution. The regression checks direct and linked imports and rejects missing Region Sum rules.
+
 `sudokupad-8x8-killer-heat.json` preserves Chip Sounder's published [A Dot of Killer Heat](https://sudokupad.app/j1609txzkd) SCL export. It has regular 2 × 4 boxes, ten Thermometers, one white Kropki dot, one black Kropki dot, a summed two-cell cage, and an eight-cell unsummed no-repeat cage. The regression checks the raw export, public Worker route, exact rule data, and authored completion.
 
 `sized-sudokupad-rule-of-eight.json` preserves the published [Rule Of Eight](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?chlang=en&id=000SQR) by Duarte Carvalho and its SudokuPad link at [5ktofhd5zt](https://sudokupad.app/5ktofhd5zt). It combines four Arrows, four Thermometers, one Killer cage, and three Kropki pairs on a regular 8 × 8 grid. Tests check the Worker route, all rules, the authored completion, hints, solving, and shared export.
