@@ -183,7 +183,7 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       return true
     }
     if (rule.type === 'anti-knight' || rule.type === 'anti-king') return Object.keys(rule).length === 1
-    if (rule.type === 'parity-line') return Object.keys(rule).length === 2 && Array.isArray(rule.cells) &&
+    if (rule.type === 'same-parity-line' || rule.type === 'parity-line') return Object.keys(rule).length === 2 && Array.isArray(rule.cells) &&
       rule.cells.length >= 2 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
       new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell: number, index: number) =>
@@ -552,6 +552,8 @@ export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRule
       if (count < rule.minimum || count > (rule.maximum ?? rule.cells.length)) return
     } else if (rule.type === 'parity') {
       if (rule.cells.some(cell => digit(cell) % 2 !== (rule.parity === 'odd' ? 1 : 0))) return
+    } else if (rule.type === 'same-parity-line') {
+      if (rule.cells.some((cell, index) => index > 0 && digit(cell) % 2 !== digit(rule.cells[index - 1]) % 2)) return
     } else if (rule.type === 'parity-line') {
       if (rule.cells.some((cell, index) => index > 0 && digit(cell) % 2 === digit(rule.cells[index - 1]) % 2)) return
     } else if (rule.type === 'palindrome') {
@@ -743,6 +745,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
     }
     else if (rule.type === 'thermometer') clues.add('Digits strictly increase from the bulb to the tip of each thermometer.')
     else if (rule.type === 'slow-thermometer') clues.add('Digits increase or stay the same from the bulb to the tip of each slow thermometer.')
+    else if (rule.type === 'same-parity-line') clues.add('Every digit on a Same-Parity Line is odd or every digit is even.')
     else if (rule.type === 'whispers') clues.add(`Neighboring digits on each Whispers line differ by at least ${rule.minDifference}.`)
     else if (rule.type === 'sandwich') {
       const valueOffset = gridValueOffset(grid)
@@ -789,7 +792,7 @@ const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = 
   'double-arrow': 'Double Arrows', 'row-column-sum': 'Row and Column Sums', 'anti-sum': 'Anti-Sum',
   'all-arrows-given': 'All Arrows Are Given',
   'x-sum-dot': 'X-Sum Totals', 'row-equation': 'Row Equations', 'fractional-regions': 'Fractional Regions',
-  'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',
+  'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'same-parity-line': 'Same-Parity Lines', 'parity-line': 'Parity Lines',
   'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',
   'source-note': 'Puzzle Instructions',
 }

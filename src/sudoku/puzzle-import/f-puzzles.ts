@@ -35,6 +35,7 @@ const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adj
 const FP_JIGSAW_NO_SUM = /^No(\d{1,2})\s*[-:]\s*Orthogonally connected cells may not sum to (\d{1,2})\.?$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
+const FP_JIGSAW_SAME_PARITY_DOT = /(?:(?:gray|grey) dots? (?:share|indicate) (?:the )?same parity(?:,\s*they are both odd or they are both even)?|(?:digits|cells) separated by (?:a )?(?:gray|grey) dot (?:share|have) (?:the )?same parity)\.?/i
 const FP_JIGSAW_KILLER = /^Killer Cages?\s*[-:]\s*Digits may not repeat and must sum to the given total\.?$/i
 const FP_JIGSAW_WHISPERS = /^Whispers?\s*[-:]\s*Adjacent cells must differ by at least (\d+)\.?$/i
 const FP_JIGSAW_ODD_CIRCLE = /^Circle\s*[-:]\s*This must be an odd digit\.?$/i
@@ -66,7 +67,7 @@ const FP_KROPKI_BLACK = [
   /across a black dot, one digit is double the other\.?/ig,
   /(?:digits|cells) on (?:a )?black dots? (?:are|must be) in (?:a )?(?:1:2|2:1)(?: ratio)?\.?/ig,
 ]
-const FP_KROPKI_NOT_ALL_GIVEN = /not all (?:possible )?(?:white and black )?dots are (?:necessarily )?given\.?|there is no negative constraint,\s*<<but>>\s*the total number of dots would be \d+ if all possible dots were given\.?/ig
+const FP_KROPKI_NOT_ALL_GIVEN = /not all (?:possible )?(?:white and black )?dots are (?:necessarily )?given\.?|there is no negative constraint,\s*<<but>>\s*the total number of dots would be \d+ if all possible dots were given\.?|no negative constraint,\s*(?:so )?not all (?:existing )?(?:white and black )?dots are given\.?/ig
 const FP_KROPKI_ALL_GIVEN = /all (?:possible )?(?:white and black )?dots are given\.?/ig
 const FP_ROW_COLUMN_SUM = /^Diamond-Sum: Digits in cells horizontally connected by a diamond sum to their row index\. Digits in cells vertically connected by a diamond sum to their column index\.(?: (Not all diamonds are given\.))?$/i
 const FP_NINE_BASE = /^(?:normal|standard)(?: 9\s*[×x]\s*9)? sudoku rules apply(?:,\s*place the digits 1-9 in each row, column, and box)?[.!]?\s*/i
@@ -1112,27 +1113,62 @@ function fpJigsawWhispers(value: unknown, size: number, minDifference: number | 
   return rules
 }
 
-function fpJigsawOddCircles(value: unknown, size: number, declared: boolean): SizedConstraintRule[] {
+function fpJigsawCircleRules(value: unknown, size: number, oddDeclared: boolean, sameParityDotDeclared: boolean): SizedConstraintRule[] {
   if (!hasData(value)) {
-    if (declared) throw new Error('This f-puzzles export has Odd Circle rules that do not match its clues.')
+    if (oddDeclared) throw new Error('This f-puzzles export has Odd Circle rules that do not match its clues.')
+    if (sameParityDotDeclared) throw new Error('This f-puzzles export has same-parity dot rules without matching clues.')
     return []
   }
-  if (!declared) throw new Error('This f-puzzles export has circle clues without matching Odd Circle rules.')
-  if (!Array.isArray(value) || value.length > size ** 2) throw new Error('This f-puzzles export has invalid Odd Circle clues.')
-  const cells: number[] = []
+  if (!Array.isArray(value) || value.length > size ** 2 + 2 * size * (size - 1)) {
+    throw new Error('This f-puzzles export has invalid circle clues.')
+  }
+  const oddCells: number[] = []
+  const sameParityDots: [number, number][] = []
+  const seenOddCells = new Set<number>()
+  const seenDots = new Set<string>()
   for (const circle of value) {
     if (!record(circle) || Object.keys(circle).some(key =>
       !['cells', 'baseC', 'outlineC', 'fontC', 'width', 'height'].includes(key)) ||
-      !Array.isArray(circle.cells) || circle.cells.length !== 1 ||
+      !Array.isArray(circle.cells) || circle.cells.length < 1 || circle.cells.length > 2 ||
       ['baseC', 'outlineC', 'fontC'].some(key => circle[key] !== undefined && typeof circle[key] !== 'string') ||
       ['width', 'height'].some(key => circle[key] !== undefined &&
         (typeof circle[key] !== 'number' || !Number.isFinite(circle[key]) || circle[key] <= 0))) {
-      throw new Error('This f-puzzles export has an invalid Odd Circle clue.')
+      throw new Error('This f-puzzles export has an invalid circle clue.')
     }
-    cells.push(fpCellIndex(circle.cells[0], size))
+    if (circle.cells.length === 1) {
+      if (!oddDeclared) throw new Error('This f-puzzles export has circle clues without matching Odd Circle rules.')
+      const cell = fpCellIndex(circle.cells[0], size)
+      if (seenOddCells.has(cell)) throw new Error('This f-puzzles export repeats an Odd Circle clue.')
+      seenOddCells.add(cell)
+      oddCells.push(cell)
+      continue
+    }
+
+    if (!sameParityDotDeclared) throw new Error('This f-puzzles export has circle clues without matching same-parity dot rules.')
+    if (typeof circle.baseC !== 'string' || circle.baseC.toLowerCase() !== '#c4c4c4' ||
+      typeof circle.outlineC !== 'string' || circle.outlineC.toLowerCase() !== '#000000' ||
+      typeof circle.fontC !== 'string' || circle.fontC.toLowerCase() !== '#000000' || circle.width !== 0.3 || circle.height !== 0.3) {
+      throw new Error('This f-puzzles export has an unsupported same-parity dot style.')
+    }
+    const cells = circle.cells.map(cell => fpCellIndex(cell, size)) as [number, number]
+    const rowDistance = Math.abs(Math.floor(cells[0] / size) - Math.floor(cells[1] / size))
+    const columnDistance = Math.abs(cells[0] % size - cells[1] % size)
+    if (rowDistance + columnDistance !== 1) {
+      throw new Error('This f-puzzles export has a same-parity dot outside neighboring cells.')
+    }
+    const key = [cells[0], cells[1]].sort((left, right) => left - right).join(':')
+    if (seenDots.has(key)) throw new Error('This f-puzzles export repeats a same-parity dot.')
+    seenDots.add(key)
+    sameParityDots.push([Math.min(...cells), Math.max(...cells)])
   }
-  if (new Set(cells).size !== cells.length) throw new Error('This f-puzzles export repeats an Odd Circle clue.')
-  return [{ type: 'parity', cells, parity: 'odd' }]
+  if (oddDeclared && !oddCells.length) throw new Error('This f-puzzles export has Odd Circle rules that do not match its clues.')
+  if (sameParityDotDeclared && !sameParityDots.length) {
+    throw new Error('This f-puzzles export has same-parity dot rules without matching clues.')
+  }
+  return [
+    ...(oddCells.length ? [{ type: 'parity' as const, cells: oddCells, parity: 'odd' as const }] : []),
+    ...sameParityDots.map(cells => ({ type: 'same-parity-line' as const, cells })),
+  ]
 }
 
 function fpFortressCells(data: Record<string, unknown>, size: number): number[] | undefined {
@@ -1547,7 +1583,9 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
   }
   const circleDeclarations = clauses.filter(clause => FP_JIGSAW_ODD_CIRCLE.test(clause))
   if (circleDeclarations.length > 1) throw new Error('This f-puzzles export has repeated Odd Circle rules text.')
-  const oddCircles = fpJigsawOddCircles(data.circle, size, circleDeclarations.length === 1)
+  const sameParityDotDeclarationCount = clauses.reduce((count, clause) => count + fpJigsawSameParityDotRuleCount(clause), 0)
+  if (sameParityDotDeclarationCount > 1) throw new Error('This f-puzzles export has repeated same-parity dot rules text.')
+  const circleRules = fpJigsawCircleRules(data.circle, size, circleDeclarations.length === 1, sameParityDotDeclarationCount === 1)
   const quadrupleDeclarations = clauses.filter(clause => FP_JIGSAW_QUADRUPLE.test(clause))
   const inequalityDeclarations = clauses.filter(clause => FP_JIGSAW_INEQUALITY.test(clause))
   const quadruples = fpJigsawQuadruples(data.quadruple, size)
@@ -1557,7 +1595,7 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
     throw new Error('This f-puzzles export has rules that do not match its Quadruple and inequality clues.')
   }
   rules.push(...quadruples, ...inequalities)
-  rules.push(...killerRules, ...whispers, ...oddCircles)
+  rules.push(...killerRules, ...whispers, ...circleRules)
   const arrowDeclarations = clauses.filter(clause => FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_NATURAL_ARROW.test(clause))
   if (arrowDeclarations.length > 1 || Boolean(arrowDeclarations.length) !== hasData(data.arrow)) {
     throw new Error('This f-puzzles export has Arrow metadata that does not match its ruleset.')
@@ -1632,6 +1670,18 @@ function jigsawRuleClauses(text: unknown) {
   const source = typeof text === 'string'
     ? text.trim().replace(/\n\s*Inspired by https:\/\/logic-masters\.de\/Raetselportal\/Raetsel\/zeigen\.php\?id=\w+\s*$/i, '')
     : ''
+  const numberedSource = source.replace(/^[❶❷❸❹❺❻❼❽❾❿]\s*/u, '')
+  const digitsBase = /^irregular ([34567])\s*[×x]\s*\1 sudoku rules apply:\s*the digits 1[-–]\1 must appear exactly once in every row, column and region\.?\s*([\s\S]*)$/i.exec(numberedSource)
+  if (digitsBase) {
+    const clauses = digitsBase[2].trim().split(/\n(?=[❷❸❹❺❻❼❽❾❿])|\n\s*\n/u)
+      .map(clause => clause.trim().replace(/^[❷❸❹❺❻❼❽❾❿]\s*/u, '').replace(/\s+/g, ' ')
+        .replace(/Cells separated by a\s*-\s*white dot contain consecutive digits\.?/i,
+          'Digits separated by a white dot contain consecutive digits.')
+        .replace(/-\s*black dot contain digits with a 1:2 ratio\.?/i,
+          'Digits separated by a black dot have the ratio 1:2.'))
+      .filter(Boolean)
+    return ['Normal irregular ' + digitsBase[1] + 'x' + digitsBase[1] + ' Sudoku rules apply.', ...clauses]
+  }
   const naturalBase = /^(normal|standard) irregular ([34567])\s*[×x]\s*\2 sudoku rules apply, i\.e\. each row, column and region has to contain the digits from 1 to ([34567])\.\s*([\s\S]*)$/i.exec(source)
   if (naturalBase && naturalBase[2] === naturalBase[3]) {
     const clauses = naturalBase[4].trim().split(/(?<=\.)\s+(?=[A-Z])/u).filter(Boolean)
@@ -1639,6 +1689,18 @@ function jigsawRuleClauses(text: unknown) {
   }
   return source ? source.split(/\n\s*\n|\n(?=\s*(?:-\s|🎲))/u)
     .map(line => line.trim().replace(/^[❶❷❸❹❺❻❼❽❾❿]\s*/, '').replace(/^🎲\s*/u, '').replace(/^-\s+/, '').replace(/\s+/g, ' ')) : []
+}
+
+function fpJigsawSameParityDotRuleCount(text: string) {
+  return text.match(new RegExp(FP_JIGSAW_SAME_PARITY_DOT.source, 'ig'))?.length ?? 0
+}
+
+function fpJigsawSameParityDotRuleset(text: string) {
+  if (fpJigsawSameParityDotRuleCount(text) !== 1) return false
+  const remainingText = text.replace(new RegExp(FP_JIGSAW_SAME_PARITY_DOT.source, 'ig'), ' ')
+  const kropki = fpKropkiRuleset(remainingText)
+  const remainder = kropki?.hasRules ? kropki.remainder : remainingText
+  return !remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()*\-–—]/g, '')
 }
 
 function knownJigsawRuleset(text: string, size: number) {
@@ -1653,11 +1715,12 @@ function knownJigsawRuleset(text: string, size: number) {
       !parity.remainder.replace(/\b(?:additionally|in addition|and)\b/ig, '').replace(/[\s.,;:()\-–—]/g, '')
     const kropki = fpKropkiRuleset(clause)
     const kropkiClause = kropki?.hasRules && !kropki.remainder.replace(/\b(?:additionally|in addition|and|also)\b/ig, '').replace(/[\s.,;:()*\-–—]/g, '')
+    const sameParityDotClause = fpJigsawSameParityDotRuleset(clause)
     return FP_JIGSAW_ANTI_KNIGHT.test(clause) || FP_JIGSAW_THERMOMETER.test(clause) || FP_JIGSAW_ARROW.test(clause) || FP_JIGSAW_NATURAL_ARROW.test(clause) ||
       FP_JIGSAW_BOTH_DIAGONALS.test(clause) || FP_JIGSAW_DOTS.test(clause) || kropkiClause || FP_ROW_COLUMN_SUM.test(clause) ||
       FP_FORTRESS_DESCRIPTION.test(clause) || antiSumFromClause(clause, size) !== undefined || FP_JIGSAW_KILLER.test(clause) ||
       FP_JIGSAW_WHISPERS.test(clause) || FP_JIGSAW_ODD_CIRCLE.test(clause) || parityClause ||
-      FP_JIGSAW_QUADRUPLE.test(clause) || FP_JIGSAW_INEQUALITY.test(clause)
+      sameParityDotClause || FP_JIGSAW_QUADRUPLE.test(clause) || FP_JIGSAW_INEQUALITY.test(clause)
   })
 }
 

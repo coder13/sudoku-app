@@ -496,11 +496,11 @@ export function conflictsOf(values: string, puzzle?: VariantPuzzle, grid: PlayGr
     }
   }
   for (const rule of sizedRules ?? []) {
-    if (rule.type === 'parity-line') {
+    if (rule.type === 'same-parity-line' || rule.type === 'parity-line') {
       for (let index = 1; index < rule.cells.length; index++) {
         const first = rule.cells[index - 1], second = rule.cells[index]
         if (values[first] !== '0' && values[second] !== '0' &&
-          (positionDigit(values[first]) - valueOffset) % 2 === (positionDigit(values[second]) - valueOffset) % 2) {
+          ((positionDigit(values[first]) - valueOffset) % 2 === (positionDigit(values[second]) - valueOffset) % 2) === (rule.type === 'parity-line')) {
           conflicts.add(first)
           conflicts.add(second)
         }
