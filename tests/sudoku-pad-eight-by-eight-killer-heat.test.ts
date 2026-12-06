@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import lzString from 'lz-string'
 import worker from '../cloudflare/pages/_worker.js'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import { decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { restoreSizedRuleGame } from '../src/sudoku/sized-rule-game.ts'
 
 const fixture = JSON.parse(readFileSync(
   new URL('./fixtures/sudokupad-8x8-killer-heat.json', import.meta.url), 'utf8',
 )) as { source: string; id: string; title: string; author: string; code: string }
 const solution = '1456873238725164762438158531642762471358518342764715268323687541'
+const encode = (payload: unknown) => 'scl' + lzString.compressToBase64(JSON.stringify(payload))
+type KillerHeatPayload = { metadata: { rules: string }; cages: Array<{ cells: number[][]; value?: number; unique?: boolean }> }
 const rules = [
   { type: 'killer-cages', cages: [{ cells: [35, 43], sum: 10 }] },
   { type: 'extra-house', cells: [29, 36, 37, 38, 45, 46, 53, 54] },
@@ -55,4 +59,15 @@ test('imports the published A Dot of Killer Heat URL through the Worker', async 
     `/api/v1/import/sudokupad/${fixture.id}`,
     `https://sudokupad.app/api/puzzle/${fixture.id}`,
   ])
+})
+
+test('rejects incomplete rules or geometry for the unsummed Killer cage', async () => {
+  const source = decodeSudokuPadEnvelope(fixture.code) as KillerHeatPayload
+  const missingRule = structuredClone(source)
+  missingRule.metadata.rules = missingRule.metadata.rules.replace('If a number is shown, that is the sum of the cage. ', '')
+  await assert.rejects(detectPuzzle(encode(missingRule)), /authored rules/)
+
+  const incompleteRegion = structuredClone(source)
+  incompleteRegion.cages[0].cells.pop()
+  await assert.rejects(detectPuzzle(encode(incompleteRegion)), /unsupported unsummed Killer cage/)
 })
