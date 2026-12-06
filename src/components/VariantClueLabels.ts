@@ -13,7 +13,7 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
   const { size } = grid
   const labels: Set<string>[] = Array.from({ length: size * size }, () => new Set())
   const at = (cell: number) => `row ${y(cell, size) + 1}, column ${x(cell, size) + 1}`
-  let renbanNumber = 0, regionSumNumber = 0, doubleArrowNumber = 0, splitPeaNumber = 0
+  let renbanNumber = 0, regionSumNumber = 0, doubleArrowNumber = 0, splitPeaNumber = 0, productSumNumber = 0
   for (const rule of rules) {
     if (rule.type === 'diagonal') {
       for (const cell of gridDiagonalCells(size, rule.diagonal)) labels[cell].add(rule.diagonal === 'main' ? 'top-left diagonal' : 'top-right diagonal')
@@ -101,6 +101,12 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
       labels[a].add(`Split Pea line ${splitPeaNumber} endpoint circle, other endpoint at ${at(b)}`)
       labels[b].add(`Split Pea line ${splitPeaNumber} endpoint circle, other endpoint at ${at(a)}`)
       for (const cell of rule.cells) labels[cell].add(`Split Pea line ${splitPeaNumber} interior, counts toward the two-digit total`)
+    } else if (rule.type === 'product-sum') {
+      productSumNumber++
+      const [a, b] = rule.ends
+      labels[a].add(`Product-Sum line ${productSumNumber} square endpoint marker, other endpoint at ${at(b)}`)
+      labels[b].add(`Product-Sum line ${productSumNumber} square endpoint marker, other endpoint at ${at(a)}`)
+      for (const cell of rule.cells) labels[cell].add(`Product-Sum line ${productSumNumber} interior, digit contributes to the endpoint product`)
     } else if (rule.type === 'adjacent-total') {
       const [a, b] = rule.cells
       labels[a].add(`sum ${rule.sum} with ${at(b)}`)

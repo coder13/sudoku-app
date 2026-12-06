@@ -1110,6 +1110,32 @@ export const SixSplitPeaLines: Story = {
     ),
   ],
 }
+export const ProductSumNetwork: Story = {
+  args: {
+    content: {
+      grid: { size: 9, boxRows: 3, boxColumns: 3 },
+      givens: '0'.repeat(81),
+      values: '0'.repeat(81),
+      sizedRules: [
+        { type: 'product-sum', ends: [72, 46], cells: [63, 54, 45] },
+        { type: 'product-sum', ends: [46, 75], cells: [47, 48, 57, 66] },
+        { type: 'product-sum', ends: [46, 34], cells: [37, 38, 39, 40, 41, 42, 43] },
+        { type: 'product-sum', ends: [34, 28], cells: [35, 26, 17, 8, 7, 6, 5, 4, 3, 2, 1, 0, 9, 18, 27] },
+        { type: 'product-sum', ends: [28, 12], cells: [19, 20, 21] },
+        { type: 'product-sum', ends: [12, 32], cells: [13, 22, 31] },
+        { type: 'product-sum', ends: [58, 71], cells: [68, 77, 78, 79, 70, 61] },
+        { type: 'split-pea', ends: [64, 36], cells: [63, 54, 45] },
+        { type: 'split-pea', ends: [36, 44], cells: [37, 38, 39, 40, 41, 42, 43] },
+        { type: 'split-pea', ends: [44, 36], cells: [35, 26, 17, 8, 7, 6, 5, 4, 3, 2, 1, 0, 9, 18, 27] },
+        { type: 'split-pea', ends: [10, 30], cells: [19, 20, 21] },
+        { type: 'split-pea', ends: [30, 14], cells: [31, 22, 13] },
+        { type: 'split-pea', ends: [56, 67], cells: [47, 48, 57, 66] },
+        { type: 'split-pea', ends: [67, 62], cells: [68, 77, 78, 79, 70, 61] },
+      ],
+    },
+    interaction: { selected: [46] },
+  },
+}
 export const LinkedDoubleArrowXSum: Story = {
   args: {
     content: {

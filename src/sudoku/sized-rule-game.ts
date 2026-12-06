@@ -418,6 +418,12 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
         rule.ends.every((end: unknown) => typeof end === 'number' && Number.isInteger(end) && end >= 0 && end < size ** 2) &&
         new Set([...rule.ends, ...cells]).size === cells.length + 2
     }
+    if (rule.type === 'product-sum') {
+      return size <= 9 && Object.keys(rule).length === 3 && cells.length >= 1 && cells.length <= 2 * size &&
+        Array.isArray(rule.ends) && rule.ends.length === 2 &&
+        rule.ends.every((end: unknown) => typeof end === 'number' && Number.isInteger(end) && end >= 0 && end < size ** 2) &&
+        new Set([...rule.ends, ...cells]).size === cells.length + 2
+    }
     if (rule.type === 'difference') {
       return Object.keys(rule).length === 3 && cells.length === 2 && gridCellsShareEdge(cells[0], cells[1], size) &&
         Number.isInteger(rule.difference) && rule.difference >= 1 && rule.difference < size
@@ -595,6 +601,9 @@ export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRule
       const [first, second] = rule.ends.map(digit)
       const interior = total(rule.cells)
       if (interior !== 10 * first + second && interior !== 10 * second + first) return
+    } else if (rule.type === 'product-sum') {
+      const [first, second] = rule.ends.map(digit)
+      if (rule.cells.reduce((sum, cell) => sum + digit(cell), 0) !== first * second) return
     } else if (rule.type === 'arrow' || rule.type === 'double-arrow') {
       const ends = rule.type === 'arrow' ? [rule.circle] : rule.ends
       const total = (cells: readonly number[]) => cells.reduce((sum, cell) => sum + digit(cell), 0)
@@ -728,6 +737,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
     }
     else if (rule.type === 'double-arrow') clues.add('The digits along each Double Arrow add up to the sum of the digits in its two end circles.')
     else if (rule.type === 'split-pea') clues.add('The digits between the two circles add to a two-digit number formed by the digits in the circles, in either order.')
+    else if (rule.type === 'product-sum') clues.add('The interior digits on each Product-Sum line add to the product of its endpoint digits.')
     else if (rule.type === 'arrow') clues.add('The digits along each arrow add up to the digit in its bulb. The same digit can appear more than once along an arrow if the other rules allow it.')
     else if (rule.type === 'all-arrows-given') clues.add('Every straight arrow that satisfies the Arrow rule is shown, including arrows that overlap other arrows or their circles.')
     else if (rule.type === 'row-column-sum') {
@@ -799,6 +809,7 @@ const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = 
   'killer-cages': 'Killer Sudoku', 'product-cage': 'Product Cages', 'digit-count': 'Digit Count',
   'extra-house': 'Extra Regions', 'slow-thermometer': 'Slow Thermometers', 'linked-double-arrow': 'Linked Double Arrows',
   'double-arrow': 'Double Arrows', 'split-pea': 'Split Pea Lines', 'row-column-sum': 'Row and Column Sums', 'anti-sum': 'Anti-Sum',
+  'product-sum': 'Product-Sum Lines',
   'all-arrows-given': 'All Arrows Are Given',
   'x-sum-dot': 'X-Sum Totals', 'row-equation': 'Row Equations', 'fractional-regions': 'Fractional Regions',
   'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',

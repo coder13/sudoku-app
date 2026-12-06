@@ -7,7 +7,7 @@ import { STARTER } from './formats.ts'
 import { sizedKillerState } from './sized-killer.ts'
 import { sizedProductState } from './sized-product.ts'
 import { variantPlacedRuleState } from './variant-placed-rules.ts'
-import { CLASSIC_GRID, gridCellsShareEdge, gridHouseCells, gridRegionIndex, isGridText, sizedGridIdentity, gridDiagonalCells, gridValueOffset, sizedArrowState, sizedSplitPeaState, sizedDigitExclusions, type SizedGrid, type PlayGrid, type JigsawGrid } from './grid.ts'
+import { CLASSIC_GRID, gridCellsShareEdge, gridHouseCells, gridRegionIndex, isGridText, sizedGridIdentity, gridDiagonalCells, gridValueOffset, sizedArrowState, sizedSplitPeaState, sizedProductSumState, sizedDigitExclusions, type SizedGrid, type PlayGrid, type JigsawGrid } from './grid.ts'
 import { positionDigit, positionSymbol } from './digit-symbols.ts'
 import type { Candidate, DeductionAction, Difficulty, VariantPuzzle, VariantRule } from './engine.ts'
 import { globalEntropyState } from './global-entropy.ts'
@@ -457,6 +457,7 @@ function placedRuleState(puzzle: VariantPuzzle | undefined, values: string, grid
     sandwichState(puzzle, values), terrainSandwichState(puzzle, values), littleKillerState(puzzle, values), xSumState(puzzle, values), skyscrapersState(puzzle, values),
     variantPlacedRuleState(puzzle, values), pillArrowState(puzzle, values), sizedArrowState(rules, values, grid.size, gridValueOffset(grid)),
     sizedSplitPeaState(rules, values, grid.size, gridValueOffset(grid)),
+    sizedProductSumState(rules, values, grid.size, gridValueOffset(grid)),
     sizedRegionSumState(sizedRules, values, grid), sizedKillerState(rules, values, grid.size, gridValueOffset(grid)),
     sizedProductState(rules, values, grid.size, gridValueOffset(grid)),
     sizedQuadrupleState(sizedRules, values, grid.size),

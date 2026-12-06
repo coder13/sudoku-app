@@ -5146,6 +5146,8 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .board-body[data-highlighted-rule="parity-line"] :is(.variant-parity-line, .variant-parity-line-overlap) :is(polyline, line),
 .board-body[data-highlighted-rule="renban"] :is(.variant-renban, .variant-renban-overlap) :is(polyline, line),
 .board-body[data-highlighted-rule="between"] :is(.variant-between, .variant-between-overlap) :is(polyline, line, circle),
+.board-body[data-highlighted-rule="product-sum"] .variant-product-sum :is(polyline, line),
+.board-body[data-highlighted-rule="product-sum"] .variant-product-sum-ends rect,
 .board-body[data-highlighted-rule="region-sum"] :is(.variant-region-sum, .variant-region-sum-overlap) :is(polyline, line, circle),
 .board-body[data-highlighted-rule="entropic"] :is(.variant-entropic, .variant-entropic-overlap) :is(polyline, line, circle),
 .board-body[data-highlighted-rule="modular"] :is(.variant-modular, .variant-modular-overlap) :is(polyline, line, circle),
@@ -5239,6 +5241,19 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 }
 .variant-between .variant-between-jump, .variant-lockout .variant-between-jump { stroke-dasharray: .1 .08; }
 .variant-between-node { fill: var(--board-ink); opacity: .65; }
+.variant-product-sum polyline, .variant-product-sum line {
+  fill: none;
+  stroke: var(--board-ink);
+  stroke-width: .075;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .55;
+}
+.variant-product-sum-ends rect {
+  fill: var(--board-bg);
+  stroke: var(--board-ink);
+  stroke-width: .055;
+}
 .variant-clues { --lockout-ink: light-dark(#764eaa, #c2a2ee); }
 .variant-lockout polyline, .variant-lockout line { stroke: var(--lockout-ink); opacity: .8; }
 .variant-lockout .variant-between-node { fill: var(--lockout-ink); }
