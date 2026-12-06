@@ -114,7 +114,7 @@ test('published Sudoku Coach completions pass the Rust engine with every importe
     checked++
   }
 
-  assert.equal(checked, 82)
+  assert.equal(checked, 83)
   assert.equal(transformedChecks, 496)
   assert.deepEqual([...standaloneSeen].sort(), [...standaloneCoachSolutionSources].sort())
 })
