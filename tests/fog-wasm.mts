@@ -26,6 +26,8 @@ const { examples } = JSON.parse(readFileSync(new URL('./fixtures/modular-coach.j
 }
 const source = examples.find(example => example.url.endsWith('/Fnxt'))!
 const dynamicFogCode = readFileSync(new URL('./fixtures/sudokupad-dynamic-fog-f64t773m98.scl', import.meta.url), 'utf8').trim()
+const kropkiHouseFogCode = readFileSync(new URL('./fixtures/sudokupad-kropki-house-fog.scl', import.meta.url), 'utf8').trim()
+const kropkiHouseFogSolution = '185362974263947581497185263816253749354796812729418635572831496938624157641579328'
 
 test('the published Fog source verifies exactly and visible markers never expose their hidden layer companions', async () => {
   const alphabet = '0123456789abcdefghijklmnopqrstuv'
@@ -129,6 +131,25 @@ test('published SudokuPad Dynamic Fog follows each source trigger during preview
   assert.deepEqual(visible(second.position.entries), [10, 40, 70, 74])
   const third = enter(second, [70], 'value', Number(solution[70]))
   assert.equal(visible(third.position.entries).length, 81)
+})
+
+test('published SudokuPad fog Kropki validates its completion and scopes missing-dot rules by visible houses', async () => {
+  const preview = await prepareImportedPuzzle(kropkiHouseFogCode, [], { deferRating: true })
+  const variant = preview.game.variant!
+  assert.equal(variant.solution, kropkiHouseFogSolution)
+  const kropki = variant.puzzle.rules?.find(rule => rule.type === 'kropki')
+  const complete = variant.puzzle.rules?.find(rule => rule.type === 'kropki-completeness')
+  assert.ok(kropki && kropki.type === 'kropki')
+  assert.equal(kropki.consecutive?.pairs?.length, 9)
+  assert.equal(kropki.ratioTwo?.pairs?.length, 6)
+  assert.ok(complete && complete.type === 'kropki-completeness')
+  assert.equal(complete.pairs.length, 91)
+
+  const visible = new Set(variant.fog!.initialCells)
+  const opening = projectFogPuzzle(variant.puzzle, visible)
+  const visibleComplete = opening.rules?.find(rule => rule.type === 'kropki-completeness')
+  assert.ok(visibleComplete && visibleComplete.type === 'kropki-completeness')
+  assert.equal(visibleComplete.pairs.length, 9)
 })
 
 test('both Coach import paths open the verified Fog puzzle with all companion rules', async ({ mock }) => {

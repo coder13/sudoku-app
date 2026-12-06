@@ -20,7 +20,7 @@ function isSudokuPadSolutionAnnotation(cage: unknown, solution: unknown) {
     typeof solution === 'string' && cage.value === `solution: ${solution}`
 }
 
-function withoutSudokuPadSolutionAnnotation(cages: unknown, solution: unknown) {
+export function withoutSudokuPadSolutionAnnotation(cages: unknown, solution: unknown) {
   if (!Array.isArray(cages)) return cages
   const annotations = cages.flatMap((cage, index) => isSudokuPadSolutionAnnotation(cage, solution) ? [index] : [])
   if (!annotations.length) return cages

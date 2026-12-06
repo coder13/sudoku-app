@@ -434,6 +434,7 @@ impl VariantPuzzle {
                 | PuzzleRule::Minimum { .. }
                 | PuzzleRule::Maximum { .. }
                 | PuzzleRule::Kropki { .. }
+                | PuzzleRule::KropkiCompleteness { .. }
                 | PuzzleRule::AntiKropki { .. }
                 | PuzzleRule::LabeledDots { .. }
                 | PuzzleRule::Xv { .. }

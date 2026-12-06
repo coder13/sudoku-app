@@ -1,8 +1,9 @@
 import type { VariantRule } from '../engine.ts'
 import type { FogDefinition } from '../fog.ts'
 import { WINDOKU_REGIONS } from '../variants.ts'
+import { kropkiCompletenessPairs } from '../kropki-houses.ts'
 import { readKropkiDots, readPath, readSudokuPadArrowGeometry, readSudokuPadMixedArrowGeometry, readSudokuPadPillArrowGeometry,
-  readSudokuPadWhisperPillArrowGeometry } from '../sized-rule-sudoku-pad.ts'
+  readSudokuPadWhisperPillArrowGeometry, withoutSudokuPadSolutionAnnotation } from '../sized-rule-sudoku-pad.ts'
 import { makeImportedPuzzle, record } from './shared.ts'
 
 const FIELDS = new Set(['id', 'metadata', 'cells', 'regions', 'cages', 'overlays', 'underlays', 'lines', 'arrows',
@@ -253,6 +254,7 @@ const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb t
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
 const KROPKI_BLACK_RULE = /^Kropki: Two digits separated by a black dot have a 1:2 ratio\.?$/i
+const KROPKI_HOUSE_COMPLETENESS_RULE = /^If a row, column or 3x3 box contains at least one entire kropki dot, then all dots are given for that row, column, or 3x3 box\.?$/i
 const KROPKI_PAIR_RULES = /^If two adjacent cells are separated by a white dot, the difference between their values must be exactly 1\.?\s*If two adjacent cells are separated by a black dot, one value must be exactly double the other\.?\s*Not all dots are given\.?$/i
 const FAST_THERMOMETER_RULE = /^Also,?\s*digits along thermometers? must increase by at least ([23]) at each step(?:\s+\([^)]*\))?\.?$/i
 const THERMOMETER_RULES = [
@@ -354,7 +356,8 @@ function germanWhispersDifference(clause: string) {
 
 function isDynamicFogDescription(clause: string) {
   return /^The grid is covered in dynamic fog\. Entering a correct digit will clear fog in an unknown number of other cells in the grid\. No guessing is necessary to complete this puzzle\.?$/i.test(clause) ||
-    /^Shaded cells are hidden\. When a cell is filled with the correct digit it may reveal other shaded cells\. No guessing is required\.?$/i.test(clause)
+    /^Shaded cells are hidden\. When a cell is filled with the correct digit it may reveal other shaded cells\. No guessing is required\.?$/i.test(clause) ||
+    /^When you place a correct digit in a cell, it clears the fog of that cell, and potentially from some other cells\. No guessing is required\.?$/i.test(clause)
 }
 
 function normalizeClassicRuleHeadings(clauses: string[]) {
@@ -385,6 +388,15 @@ function normalizeClassicRuleHeadings(clauses: string[]) {
     } else if (clause === '🌫️ Dynamic Fog of War:' && isDynamicFogDescription(detail ?? '')) {
       normalized.push('Dynamic fog:', detail!)
       index++
+    } else if (/^Fog of war:?$/i.test(clause) && isDynamicFogDescription(detail ?? '')) {
+      normalized.push('Dynamic fog:', detail!)
+      index++
+    } else if (/^Kropki dots?:?$/i.test(clause) &&
+      /^Cells separated by a black dot have a 1:2 ratio\.?$/i.test(detail ?? '') &&
+      /^Cells separated by a white dot must be consecutive\.?$/i.test(clauses[index + 2] ?? '')) {
+      normalized.push('Kropki: Two digits separated by a black dot have a 1:2 ratio.',
+        'Kropki: Two digits separated by a white dot are consecutive.')
+      index += 2
     } else normalized.push(clause)
   }
   return normalized
@@ -471,6 +483,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasDutchFlatmates = false
   let hasKropki = false
   let hasBlackKropki = false
+  let hasKropkiHouseCompleteness = false
   let hasThermometers = false
   let hasSlowThermometers = false
   let hasFastThermometers = false
@@ -531,6 +544,8 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasKropki = true
     } else if (KROPKI_BLACK_RULE.test(clause) && !hasBlackKropki) {
       hasBlackKropki = true
+    } else if (KROPKI_HOUSE_COMPLETENESS_RULE.test(clause) && !hasKropkiHouseCompleteness) {
+      hasKropkiHouseCompleteness = true
     } else if (BULBLESS_THERMOMETER_RULE.test(clause) && !hasBulblessThermometers) {
       hasBulblessThermometers = true
     } else if (THERMOMETER_RULES.some(pattern => pattern.test(clause)) && !hasThermometers) {
@@ -577,6 +592,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (hasDynamicFog !== hasDynamicFogDescription || hasDynamicFog !== hasFogData ||
     hasFogData && (foglight === undefined || data.triggereffect === undefined)) {
     return reject('This SudokuPad export has inconsistent dynamic fog rules and data.')
+  }
+  if (hasKropkiHouseCompleteness && !hasKropki && !hasBlackKropki) {
+    return reject('This SudokuPad puzzle has Kropki house rules without any Kropki dots.')
   }
   const fog = hasDynamicFog ? readSudokuPadFog(foglight, data.triggereffect) : undefined
   if (!hasPillWhisperArrow && hasGermanWhispersHeading !== (germanWhispersMinDifference !== undefined) ||
@@ -646,6 +664,13 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       return reject('This SudokuPad puzzle has unsupported Kropki dots.')
     }
     rules.push(dots)
+    if (hasKropkiHouseCompleteness) {
+      const pairs = kropkiCompletenessPairs([
+        ...dots.consecutive?.pairs ?? [],
+        ...dots.ratioTwo?.pairs ?? [],
+      ])
+      if (pairs.length) rules.push({ type: 'kropki-completeness', pairs })
+    }
   }
   const thermometerLines = Array.isArray(data.lines) ? data.lines.filter(record) : []
   const hasTypedStandardThermometers = thermometerLines.some(line => line.type === 'thermometer' || line.slow === false)
@@ -689,7 +714,7 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   if (!hasAverageArrow && !hasProductArrow && !hasPillArrows && data.arrows !== undefined && (!Array.isArray(data.arrows) || data.arrows.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')
   }
-  const sourceCages = fogMask?.cages ?? data.cages
+  const sourceCages = withoutSudokuPadSolutionAnnotation(fogMask?.cages ?? data.cages, data.metadata.solution)
   if (hasKillerCages) rules.push(readCages(sourceCages))
   else if (sourceCages !== undefined && (!Array.isArray(sourceCages) || sourceCages.length)) {
     return reject('This SudokuPad puzzle contains unsupported rules or markings.')

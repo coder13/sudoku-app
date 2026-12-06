@@ -629,6 +629,11 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default))]
         ratio_two: MarkedPairs,
     }
+    /// Forbid both Kropki relationships on adjacent pairs known to have no dot.
+    KropkiCompleteness => "kropki-completeness" {
+        /// Pairs without a Kropki dot in a house where all dots are given.
+        pairs: Vec<[usize; 2]>,
+    }
     /// Match each marked cell to the hidden Kropki-dot count in its region.
     KropkiCounter => "kropki-counter" {
         /// Cells whose digits count hidden white dots in their region.
