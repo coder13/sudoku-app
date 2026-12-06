@@ -809,6 +809,8 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
       (!rule.ends.every(end => !cell(end)) || rule.ends[0].direction !== rule.ends[1].direction || rule.ends[0].index !== rule.ends[1].index)) ||
     (fields(rule, { type: oneOf('double-arrow'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
       new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
+    (size <= 9 && fields(rule, { type: oneOf('split-pea'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
+      new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
     (fields(rule, { type: oneOf('sandwich'), direction: oneOf('north', 'east', 'south', 'west'),
       cells: value => outsideHouse(value, rule.direction), sum: integer(0, size * (size + 1) / 2 - size - 1) })) ||
     (fields(rule, { type: oneOf('x-sum'), direction: oneOf('north', 'east', 'south', 'west'),

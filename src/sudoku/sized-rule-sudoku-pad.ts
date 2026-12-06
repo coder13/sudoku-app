@@ -1868,6 +1868,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     ruleUnderlays = underlays.filter(mark => !fullCellUnderlay(mark, size))
   }
   const doubleArrow = /^Double Arrows: (?:Digits along a grey line have the same sum as the sum of the two connected circles|the sum of the digits along a line (?:is|are) equal to the sum of the digits in the circles at either end of that line|digits along a line sum to the same total as the sum of the digits in its attached circles)\.?$/i
+  const splitPea = /^SPLIT PEAS - Digits on a line between two circles sum to a two digit number written using the digits in the circles\. Example: 3-346-1 is a valid split pea line, as 3\+4\+6=13\.$/i
+  const splitPeaRuleCount = clauses.filter(clause => splitPea.test(clause)).length
+  const authoredSplitPeas = splitPeaRuleCount === 1
+  if (splitPeaRuleCount > 1) throw new Error('This SudokuPad export has duplicate Split Pea rules.')
   const authoredArrows = clauses.some(clause => arrow.test(clause))
   const quadArrowClauseCount = clauses.filter(clause => quadArrow.test(clause)).length
   const differentQuadArrowTotalCount = clauses.filter(clause => differentQuadArrowTotals.test(clause)).length
@@ -2019,7 +2023,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     oddCellMarkerCount > 1 || grayOddEvenMarkerCount > 1 || oddCellMarkerCount > 0 && grayOddEvenMarkerCount > 0 ||
     halversRuleCount > 1 ||
     clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
-      !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
+      !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !splitPea.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
       !countingCircleStatement.test(clause) &&
       !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
@@ -2187,15 +2191,22 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   }
   const doubleCircles = new Map<string, number>()
   const usedDoubleCircles = new Set<number>()
+  const splitPeaLineColors = new Set((Array.isArray(lines) ? lines : []).flatMap(line =>
+    record(line) && typeof line.color === 'string' ? [line.color.toLowerCase()] : []))
+  const splitPeaCircles = authoredSplitPeas && Array.isArray(remainingOverlays)
+    ? readArrowCircles(remainingOverlays).filter(circle => circle.radius > .25 && splitPeaLineColors.has(circle.color)) : []
+  const splitPeaCircleIndexes = new Set(splitPeaCircles.map(circle => circle.index))
+  const usedSplitPeaCircles = new Set<number>()
   if (authoredDoubleArrows && Array.isArray(remainingOverlays) && remainingOverlays.length <= 256) {
     for (const { center, color, index, radius } of readArrowCircles(remainingOverlays)) {
-      if (radius <= .25) continue
+      if (radius <= .25 || splitPeaCircleIndexes.has(index)) continue
       const key = `${color}:${boardCell(center, size, .5)}`
       if (doubleCircles.has(key)) throw new Error('Two Double Arrow circles share a cell and color.')
       doubleCircles.set(key, index)
     }
   }
-  const betweenCircles = authoredBetween && Array.isArray(remainingOverlays) ? readArrowCircles(remainingOverlays) : []
+  const betweenCircles = authoredBetween && Array.isArray(remainingOverlays)
+    ? readArrowCircles(remainingOverlays).filter(circle => !splitPeaCircleIndexes.has(circle.index)) : []
   const usedBetweenCircles = new Set<number>()
   for (const line of authoredQuadArrows || dualZipper || ambiguityZipper || zipperZipper || authoredMarkedDiagonal ? [] : lines ?? []) {
     if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
@@ -2203,14 +2214,46 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       throw new Error('This SudokuPad export has an unsupported line.')
     }
     const mayBeRegionSum = authoredRegionSum &&
-      ((!authoredAnyThermometers && !authoredRenban && !authoredDoubleArrows && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#2ecbff(?:ff)?$/i.test(line.color))
+      ((!authoredAnyThermometers && !authoredRenban && !authoredDoubleArrows && !authoredSplitPeas && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#2ecbff(?:ff)?$/i.test(line.color))
     const mayBeRenban = authoredRenban &&
-      ((!authoredAnyThermometers && !authoredRegionSum && !authoredDoubleArrows && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#f067f0(?:ff)?$/i.test(line.color))
+      ((!authoredAnyThermometers && !authoredRegionSum && !authoredDoubleArrows && !authoredSplitPeas && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#f067f0(?:ff)?$/i.test(line.color))
     const whisperMin = sudokuPadWhispersMinimum(line.color, whisperStatements)
     const mayBeWhispers = authoredWhispers && whisperMin !== undefined && whispersClauses.includes(whisperMin)
-    const unrestrictedPalindromeColors = authoredMultiColorPalindrome && !authoredAnyThermometers && !authoredRenban && !authoredRegionSum && !authoredDoubleArrows && !authoredWhispers && !authoredParityLine && !authoredBetween && !authoredEntropic && !authoredZipper
+    const unrestrictedPalindromeColors = authoredMultiColorPalindrome && !authoredAnyThermometers && !authoredRenban && !authoredRegionSum && !authoredDoubleArrows && !authoredSplitPeas && !authoredWhispers && !authoredParityLine && !authoredBetween && !authoredEntropic && !authoredZipper
     const mayBePalindrome = authoredPalindrome && (unrestrictedPalindromeColors || /^(?:#([a-f\d])\1\1f?|#([a-f\d]{2})\2\2(?:ff)?)$/i.test(line.color))
-    const path = readPath(line.wayPoints, size, mayBeRegionSum || mayBePalindrome || authoredDoubleArrows || authoredEntropic || authoredBetween ? size ** 2 + 1 : size)
+    const path = readPath(line.wayPoints, size, mayBeRegionSum || mayBePalindrome || authoredDoubleArrows || authoredSplitPeas || authoredEntropic || authoredBetween ? size ** 2 + 1 : size)
+    if (authoredSplitPeas) {
+      const color = line.color.toLowerCase()
+      const circleByCell = new Map<number, number>()
+      for (const circle of splitPeaCircles) {
+        if (circle.color !== color) continue
+        const cell = boardCell(circle.center, size, .5)
+        if (circleByCell.has(cell)) throw new Error('Two Split Pea circles share a cell and color.')
+        circleByCell.set(cell, circle.index)
+      }
+      const closed = path.length > 2 && path[0] === path.at(-1)
+      const cells = closed ? path.slice(0, -1) : path
+      if (new Set(cells).size !== cells.length) throw new Error('A Split Pea line path repeats a cell.')
+      const markers = cells.flatMap((cell, index) => {
+        const circle = circleByCell.get(cell)
+        return circle === undefined ? [] : [{ index, circle }]
+      })
+      if (markers.length) {
+        if (closed || markers.length < 2 || markers[0].index !== 0 || markers.at(-1)!.index !== cells.length - 1) {
+          throw new Error('Every Split Pea line must connect its endpoint circles.')
+        }
+        for (let index = 0; index < markers.length - 1; index++) {
+          const start = markers[index].index
+          const end = markers[index + 1].index
+          const segment = cells.slice(start, end + 1)
+          if (segment.length < 3) throw new Error('Each Split Pea segment needs an interior cell.')
+          rules.push({ type: 'split-pea', ends: [segment[0], segment.at(-1)!], cells: segment.slice(1, -1) })
+          usedSplitPeaCircles.add(markers[index].circle)
+          usedSplitPeaCircles.add(markers[index + 1].circle)
+        }
+        continue
+      }
+    }
     if (authoredBetween) {
       const color = line.color.toLowerCase()
       const circleByCell = new Map<number, number>()
@@ -2319,13 +2362,17 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   if (authoredBetween) {
     const unused = betweenCircles.filter(circle => !usedBetweenCircles.has(circle.index))
     if (unused.length) throw new Error('A Between line circle is not connected to a line.')
-    const unusedOverlays = Array.isArray(remainingOverlays)
-      ? remainingOverlays.filter((_: unknown, index: number) => !usedBetweenCircles.has(index)) : []
-    remainingOverlays = unusedOverlays.length ? unusedOverlays : undefined
     if (!rules.some(rule => rule.type === 'between')) throw new Error('The SudokuPad Between lines are missing.')
   }
-  if (usedDoubleCircles.size && Array.isArray(remainingOverlays)) {
-    const unused = remainingOverlays.filter((_, index) => !usedDoubleCircles.has(index))
+  if (authoredSplitPeas) {
+    const unused = splitPeaCircles.filter(circle => !usedSplitPeaCircles.has(circle.index))
+    if (unused.length || !rules.some(rule => rule.type === 'split-pea')) {
+      throw new Error('The SudokuPad Split Pea circles are missing or disconnected from a line.')
+    }
+  }
+  const usedCircleOverlays = new Set([...usedBetweenCircles, ...usedDoubleCircles, ...usedSplitPeaCircles])
+  if (usedCircleOverlays.size && Array.isArray(remainingOverlays)) {
+    const unused = remainingOverlays.filter((_, index) => !usedCircleOverlays.has(index))
     remainingOverlays = unused.length ? unused : undefined
   }
   if (authoredXv || authoredSandwich) {
@@ -2364,6 +2411,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     shadedNoRepeatCount > 1 || multiColorPalindromeCount > 1 || quadrupleCount > 1 ||
     authoredRenban !== rules.some(rule => rule.type === 'renban') ||
     authoredDoubleArrows !== rules.some(rule => rule.type === 'double-arrow') ||
+    authoredSplitPeas !== rules.some(rule => rule.type === 'split-pea') ||
     authoredBetween !== rules.some(rule => rule.type === 'between') ||
     authoredAntiKing !== rules.some(rule => rule.type === 'anti-king') ||
     authoredAntiKnight !== rules.some(rule => rule.type === 'anti-knight') ||
