@@ -495,6 +495,12 @@ The published [Rule Of Eight](https://logic-masters.de/Raetselportal/Raetsel/zei
 
 The source regression imports the published link through the Worker. It checks all rules and validates the completion. The existing Wasm regression checks hints, exact solving, and shared export.
 
+## 8×8 SudokuPad A Dot of Killer Heat
+
+Chip Sounder's [A Dot of Killer Heat](https://sudokupad.app/j1609txzkd) uses regular 2 × 4 boxes, ten Thermometers, one white and one black Kropki dot, and two Killer cages. One cage has a sum; the other has eight cells and no sum. The SCL export includes an authored completion.
+
+The importer checks both cage rules and all marked paths. It keeps the unsummed no-repeat cage as an all-different region. It also preserves the authored solution.
+
 ## 8×8 SudokuPad Sixty-Four
 
 The published [Sixty-Four](https://sudokupad.app/blobz/sixty-four) by Blobz is an irregular 8 × 8 Sudoku with three Killer cages, two slow thermometers, and two black Kropki dots. One slow thermometer has nine cells, so equal digits can appear on the line.
