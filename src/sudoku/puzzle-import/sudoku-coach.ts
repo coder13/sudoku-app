@@ -263,6 +263,8 @@ const distantNeighborsCoachExport = '218c74ffea2442270e3873b0e44919ba2be1da43eed
 // The published AsnF instructions name these authored cosmetic labels as X-Sums.
 // Restrict that interpretation to the exact reviewed export, since raw text is otherwise ambiguous.
 const authoredAsnFXSumsCoachExport = '40049b467057c5860aea9fd909abd6eba8f1ea3694287117fec71a35041fe259'
+// E9uu's exact source export stores its X-Sum totals as cosmetic text.
+const authoredE9uuXSumsCoachExport = '9187c347e30b5b85ab6b13e0224dcaf72337b2ea3117030ae995adbd7ca6cb97'
 // K95q's description supplies the complete-black-dot rule, which is absent
 // from the copied SCv7 payload. Recognize only this reviewed source fingerprint.
 const allBlackDotsCoachExport = 'd23c1148acfca2fe7c543a29fc3c4b52bd1aa70d9287fab8088333239d54d4e0'
@@ -1136,6 +1138,9 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   const standalone = publication !== null && !publication?.hasAuthorInstructions ? readCoachStandalone(data) : undefined
   if (standalone) return { ...standalone, ...(publication?.title && { title: publication.title }) }
   if (data.gridSize === 4 || isRectangularSize(data.gridSize) || isJigsawSize(data.gridSize)) {
+    const reviewedE9uuXSums = !publication && data.gridSize === 6 &&
+      await coachConstraintPrefixHash(code, data, 1) === authoredE9uuXSumsCoachExport
+    const reviewedXSums = publication?.authoredRule === 'x-sum' || reviewedE9uuXSums
     const reviewedEntropicRunaround = publication?.authoredRule === 'sized-entropic-runaround' && data.gridSize === 6 &&
       await coachConstraintPrefixHash(code, data, 3) === '80e6ee3c1b96047b9e28201a75d19e68c6886f4bf61e3a01932b9bf4ec274cca'
     const reviewedSkyscrapers = publication?.authoredRule === 'sized-skyscrapers' ||
@@ -1149,13 +1154,14 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
     }
     const { givens, grid, rules, progress, givenCellColors, reviewedTitle } = await readCoachSized(data, code,
       reviewedNonogram, reviewedSkyscrapers,
-      publication?.authoredRule === 'x-sum')
+      reviewedXSums)
     if (publication?.hasAuthorInstructions && rules.some(rule => rule.type === 'quadruple')) {
       throw new Error('This puzzle has author instructions. Open it in Sudoku Coach to play with all its rules.')
     }
+    const title = publication?.title ?? (reviewedE9uuXSums ? 'L19' : reviewedTitle)
     return { givens, grid, ...(grid.size !== 4 || 'regions' in grid || rules.length ? { sizedRules: rules } : {}), ...(progress && { progress }),
       ...(givenCellColors && { givenCellColors }),
-      ...((publication?.title ?? reviewedTitle) && { title: publication?.title ?? reviewedTitle }) }
+      ...(title && { title }) }
   }
   if (data.gridSize !== 9) {
     throw new Error('Import supports 4 × 4, 5 × 5 Jigsaw, 6 × 6, 7 × 7 Jigsaw, 8 × 8, and 9 × 9 Sudoku Coach grids.')

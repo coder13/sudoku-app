@@ -80,10 +80,12 @@ function declaresCoachXSums(lines) {
   if (/^Special request by [\w-]{1,32} :D$/i.test(lines[0])) lines.shift()
   if (/^(?:Normal|Standard) Sudoku rules apply\.$/i.test(lines[0])) lines.shift()
   if (coachRatingNote.test(lines.at(-1))) lines.pop()
-  return lines.length === 3 &&
-    /^Variant Rules \(X[ -]Sums\):$/i.test(lines[0]) &&
-    /^- Clues outside the grid indicate the sum of the first X digits in the corresponding direction\.$/i.test(lines[1]) &&
-    /^- X is the first digit in the corresponding direction\.$/i.test(lines[2])
+  return (lines.length === 1 &&
+    /^Each number outside the grid is the sum of the first X numbers in the corresponding direction, where X is the first number placed in that direction\.$/i.test(lines[0])) ||
+    (lines.length === 3 &&
+      /^Variant Rules \(X[ -]Sums\):$/i.test(lines[0]) &&
+      /^- Clues outside the grid indicate the sum of the first X digits in the corresponding direction\.$/i.test(lines[1]) &&
+      /^- X is the first digit in the corresponding direction\.$/i.test(lines[2]))
 }
 
 function coachAuthoredRule(lines) {
