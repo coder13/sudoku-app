@@ -7,7 +7,7 @@ import { gridDiagonalCells, gridValueOffset, rowColumnSumTotal, type SizedGrid }
 import { expandSizedRuleAlternativeBranches, expandSizedRuleAlternatives, runSizedRuleAlternatives, sizedRulePosition, sizedRuleSourceIndex, type SizedRuleGame } from './sized-rule-game.ts'
 import { positionDigit, positionText } from './digit-symbols.ts'
 
-export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-split-pea', 'sized-region-sum', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
+export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-split-pea', 'sized-product-sum', 'sized-region-sum', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
 
 function kropkiPairRule({ relation, negative, value }: SizedKropkiPair) {
   const white = relation === 'consecutive'
@@ -91,7 +91,7 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
     : rule.type === 'quadruple' ? [...quadrupleCells(rule.topLeft, size)]
     : rule.type === 'arrow' ? [rule.circle, ...rule.cells]
       : rule.type === 'double-arrow' ? [rule.ends[0], ...rule.cells, rule.ends[1]]
-        : rule.type === 'split-pea' ? [rule.ends[0], ...rule.cells, rule.ends[1]]
+        : rule.type === 'split-pea' || rule.type === 'product-sum' ? [rule.ends[0], ...rule.cells, rule.ends[1]]
         : rule.type === 'linked-double-arrow' ? linkedDoubleArrowCells(rule, size)
           : rule.type === 'x-sum-dot' ? [...new Set(rule.ends.flatMap(end => sizedSumEndCells(end, size)))]
           : rule.type === 'xv' ? [...(rule.five?.pairs ?? []), ...(rule.ten?.pairs ?? [])].flat()
@@ -163,6 +163,9 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
   } else if (rule.type === 'split-pea') {
     description = 'The digits between these circles add to a two-digit number formed by the digits in the circles, in either order.'
     reason = 'Add only the interior digits. Keep an endpoint order only when the interior cells can reach its two-digit total.'
+  } else if (rule.type === 'product-sum') {
+    description = 'The interior digits on this Product-Sum line add to the product of its endpoint digits.'
+    reason = 'Add only the interior digits. Remove candidates that cannot reach the endpoint product.'
   } else if (step.type === 'row-column-sum') {
     const [a, b] = step.cells
     const unit = b - a === 1 ? 'row' : 'column'
@@ -239,6 +242,9 @@ function contradictionHint(rules: SizedRuleGame['rules'], { assumption, placemen
     } else if (rule.type === 'split-pea') {
       locations.push(rule.ends[0], ...rule.cells, rule.ends[1])
       conflict = 'The interior digits cannot add to either number formed by the two circle digits.'
+    } else if (rule.type === 'product-sum') {
+      locations.push(rule.ends[0], ...rule.cells, rule.ends[1])
+      conflict = 'The interior digits do not add to the product of the two endpoint digits.'
     } else if (rule.type === 'quadruple') {
       locations.push(...quadrupleCells(rule.topLeft, size))
       conflict = 'There is no way to place all the digits in the circle in separate surrounding cells.'

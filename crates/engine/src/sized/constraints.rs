@@ -12,6 +12,7 @@ mod linked_double_arrow;
 mod little_killer;
 mod nonogram;
 mod pairs;
+mod product_sum;
 mod quadruple;
 mod quadruple_overlap;
 mod region_sum;
@@ -154,6 +155,7 @@ fn digit_count_support(
 use self::nonogram::NonogramLine;
 pub use self::nonogram::RunAxis;
 use self::pairs::{RowColumnSum, SizedPairLink, UnmarkedSumSupport, compile_pairs};
+use self::product_sum::ProductSum;
 use self::quadruple::SizedQuadruple;
 use self::region_sum::RegionSum;
 pub use self::row_equation::EquationOperator;
@@ -310,6 +312,10 @@ pub enum SizedConstraint {
         cells: Vec<usize>,
     },
     SplitPea {
+        ends: [usize; 2],
+        cells: Vec<usize>,
+    },
+    ProductSum {
         ends: [usize; 2],
         cells: Vec<usize>,
     },
@@ -572,6 +578,7 @@ pub struct SizedConstraintGrid {
     all_arrows_given: Vec<Option<Vec<ArrowNotEqual>>>,
     double_arrows: Vec<Option<DoubleArrow>>,
     split_peas: Vec<Option<SplitPea>>,
+    product_sums: Vec<Option<ProductSum>>,
     region_sums: Vec<Option<RegionSum>>,
     nonograms: Vec<Option<NonogramLine>>,
     skyscrapers: Vec<Option<SkyscrapersLine>>,
@@ -702,6 +709,7 @@ impl SizedConstraintGrid {
         let mut all_arrows_given = Vec::new();
         let mut double_arrows = Vec::new();
         let mut split_peas = Vec::new();
+        let mut product_sums = Vec::new();
         let mut linked_double_arrows = Vec::new();
         let mut region_sums = Vec::new();
         let mut nonograms = Vec::new();
@@ -917,6 +925,10 @@ impl SizedConstraintGrid {
                 SizedConstraint::SplitPea { ends, cells } => {
                     split_peas.resize_with(index + 1, || None);
                     split_peas[index] = Some(SplitPea::compile(&layout, *ends, cells)?);
+                }
+                SizedConstraint::ProductSum { ends, cells } => {
+                    product_sums.resize_with(index + 1, || None);
+                    product_sums[index] = Some(ProductSum::compile(&layout, *ends, cells)?);
                 }
                 SizedConstraint::LinkedDoubleArrow { ends, cells } => {
                     linked_double_arrows.resize_with(index + 1, || None);
@@ -1168,6 +1180,7 @@ impl SizedConstraintGrid {
             all_arrows_given,
             double_arrows,
             split_peas,
+            product_sums,
             region_sums,
             nonograms,
             skyscrapers,
@@ -1883,6 +1896,21 @@ impl SizedConstraintGrid {
                         eliminations_for(cell, candidates[cell] & !mask, &mut actions);
                     }
                 }
+                SizedConstraint::ProductSum { ends, cells } => {
+                    let (end_masks, line_masks) = self.product_sums[rule]
+                        .as_ref()?
+                        .support(&domains, self.value_offset);
+                    if end_masks.contains(&0) {
+                        return None;
+                    }
+                    for (&cell, mask) in ends
+                        .iter()
+                        .zip(end_masks)
+                        .chain(cells.iter().zip(line_masks))
+                    {
+                        eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                    }
+                }
                 SizedConstraint::Arrow { circle, .. } => {
                     let arrow = self.arrows[rule].as_ref()?;
                     let (bulb, shaft) = arrow.support(&domains);
@@ -2551,6 +2579,11 @@ impl SizedConstraintGrid {
                     .support(&domains, self.value_offset)
                     .0
                     .contains(&0),
+                SizedConstraint::ProductSum { .. } => self.product_sums[rule]
+                    .as_ref()?
+                    .support(&domains, self.value_offset)
+                    .0
+                    .contains(&0),
                 SizedConstraint::ExtraHouse { cells } => {
                     extra_house_support(cells, &domains, self.layout.full_mask)[..cells.len()]
                         .contains(&0)
@@ -2878,6 +2911,11 @@ impl SizedConstraintGrid {
                 .iter()
                 .flatten()
                 .all(|split_pea| split_pea.permits(digits, self.value_offset))
+            && self
+                .product_sums
+                .iter()
+                .flatten()
+                .all(|product_sum| product_sum.permits(digits, self.value_offset))
             && self
                 .linked_double_arrows
                 .iter()

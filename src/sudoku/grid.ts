@@ -477,6 +477,60 @@ export function sizedSplitPeaState(rules: readonly (SizedConstraintRule | Varian
   return { allowed, conflicts }
 }
 
+export function sizedProductSumState(rules: readonly (SizedConstraintRule | VariantRule)[] | undefined, values: string, size: number, valueOffset = 0) {
+  const productSums = rules?.filter(rule => rule.type === 'product-sum')
+  if (!productSums?.length) return
+  const allowed = Array<number>(values.length).fill((1 << size) - 1)
+  const conflicts = new Set<number>()
+  const choices = (cell: number) => values[cell] !== '0'
+    ? [positionDigit(values[cell]) - valueOffset]
+    : Array.from({ length: size }, (_, index) => index + 1 - valueOffset)
+  const add = (left: ReadonlySet<number>, right: readonly number[]) =>
+    new Set([...left].flatMap(total => right.map(digit => total + digit)))
+  const sums = (domains: readonly (readonly number[])[]) => domains.reduce<ReadonlySet<number>>(
+    (totals, domain) => add(totals, domain), new Set([0]),
+  )
+  const mask = (digits: ReadonlySet<number>) => [...digits].reduce((value, digit) => value | 1 << (digit + valueOffset - 1), 0)
+  for (const rule of productSums) {
+    const involved = [...rule.ends, ...rule.cells]
+    const endpointDomains = rule.ends.map(choices)
+    const lineDomains = rule.cells.map(choices)
+    const reachable = sums(lineDomains)
+    const totals = new Set<number>()
+    const endpointSupport = [new Set<number>(), new Set<number>()]
+    for (const first of endpointDomains[0]) for (const second of endpointDomains[1]) {
+      const total = first * second
+      if (reachable.has(total)) {
+        totals.add(total)
+        endpointSupport[0].add(first)
+        endpointSupport[1].add(second)
+      }
+    }
+    if (!totals.size) {
+      for (const cell of involved) if (values[cell] !== '0') conflicts.add(cell)
+      continue
+    }
+    rule.ends.forEach((cell, index) => { if (values[cell] === '0') allowed[cell] &= mask(endpointSupport[index]) })
+    const prefix = [new Set<number>([0])]
+    for (const domain of lineDomains) prefix.push(add(prefix.at(-1)!, domain))
+    const suffix = Array<Set<number>>(lineDomains.length + 1)
+    suffix[lineDomains.length] = new Set([0])
+    for (let index = lineDomains.length - 1; index >= 0; index--) {
+      suffix[index] = add(suffix[index + 1], lineDomains[index])
+    }
+    rule.cells.forEach((cell, index) => {
+      if (values[cell] !== '0') return
+      const supported = new Set<number>()
+      for (const digit of lineDomains[index]) {
+        const fits = [...prefix[index]].some(before => [...suffix[index + 1]].some(after => totals.has(before + digit + after)))
+        if (fits) supported.add(digit)
+      }
+      allowed[cell] &= mask(supported)
+    })
+  }
+  return { allowed, conflicts }
+}
+
 export function gridHouseCells(house: House, grid: PlayGrid = CLASSIC_GRID) {
   const { size } = grid
   if ('row' in house) return Array.from({ length: size }, (_, index) => house.row * size + index)

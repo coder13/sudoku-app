@@ -82,6 +82,7 @@ const TECHNIQUE_LABELS: Record<string, string> = {
   'sized-arrow': 'Arrow',
   'sized-double-arrow': 'Double Arrow',
   'sized-split-pea': 'Split Pea Line',
+  'sized-product-sum': 'Product-Sum Line',
   'sized-region-sum': 'Region Sum',
   'sized-coupled-sums': 'Shared Path Totals',
   'sized-clue-interpretation': 'Clue Interpretation',
