@@ -197,7 +197,7 @@ test('#404 imports the published 6×6 Coach X-Sums source from code and its publ
       metadata: { sudoku_id: string; sudoku: string; solution: string; name: string; description: string }
     }
   const workerReply = { code: metadata.sudoku, coach: {
-    hasAuthorInstructions: true, authoredRule: 'x-sum', title: metadata.name,
+    hasAuthorInstructions: true, authoredRule: 'x-sum', authoredSolution: metadata.solution, title: metadata.name,
   } }
   mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(workerReply), {
     headers: { 'content-type': 'application/json' },
@@ -206,10 +206,14 @@ test('#404 imports the published 6×6 Coach X-Sums source from code and its publ
   const pasted = await detectPuzzle(metadata.sudoku)
   const linked = await detectPuzzle(source)
   assert.equal(pasted.title, 'L19')
+  assert.equal(pasted.authoredSolution, metadata.solution)
+  assert.equal(pasted.authoredSolutionOnly, true)
   assert.deepEqual(pasted.grid, { size: 6, boxRows: 2, boxColumns: 3 })
   assert.equal(pasted.givens, '0'.repeat(36))
   assert.deepEqual(linked.sizedRules, pasted.sizedRules)
   assert.equal(linked.title, metadata.name)
+  assert.equal(linked.authoredSolution, metadata.solution)
+  assert.equal(linked.authoredSolutionOnly, true)
   const clues = pasted.sizedRules?.filter(rule => rule.type === 'x-sum') ?? []
   assert.equal(clues.length, 12)
   for (const rule of clues) {
