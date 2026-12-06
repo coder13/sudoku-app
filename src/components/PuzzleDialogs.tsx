@@ -160,9 +160,10 @@ export function SharePuzzle({ game, close }: { game: Game; close: () => void }) 
   const size = game.grid?.size ?? 9
   const includesShadeMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups') &&
     /[12]/.test(game.position.shades ?? ''))
-  const includesValueModifierMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') &&
+  const includesValueModifierMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges') &&
     /[12]/.test(game.position.doublerMarks ?? ''))
-  const valueModifierName = game.variant?.puzzle.rules?.some(rule => rule.type === 'halvers') ? 'Halver' : 'Doubler'
+  const valueModifierName = game.variant?.puzzle.rules?.some(rule => rule.type === 'nudges') ? 'Nudge'
+    : game.variant?.puzzle.rules?.some(rule => rule.type === 'halvers') ? 'Halver' : 'Doubler'
   const includesColoredGroupsColors = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'colored-groups'))
   const value = format === 'link' ? link : exportPuzzle(game.givens, format, size)
   useEffect(() => () => pending.current?.abort(), [])
@@ -236,9 +237,10 @@ export function ExportPuzzle({ game, close }: { game: Game; close: () => void })
   const value = puzzleExportText(game)
   const includesShadeMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'kurodoko' || rule.type === 'colored-groups') &&
     /[12]/.test(game.position.shades ?? ''))
-  const includesValueModifierMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') &&
+  const includesValueModifierMarks = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges') &&
     /[12]/.test(game.position.doublerMarks ?? ''))
-  const valueModifierName = game.variant?.puzzle.rules?.some(rule => rule.type === 'halvers') ? 'Halver' : 'Doubler'
+  const valueModifierName = game.variant?.puzzle.rules?.some(rule => rule.type === 'nudges') ? 'Nudge'
+    : game.variant?.puzzle.rules?.some(rule => rule.type === 'halvers') ? 'Halver' : 'Doubler'
   const includesColoredGroupsColors = Boolean(game.variant?.puzzle.rules?.some(rule => rule.type === 'colored-groups'))
 
   async function copy() {

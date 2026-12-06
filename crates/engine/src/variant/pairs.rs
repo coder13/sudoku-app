@@ -23,6 +23,19 @@ pub(super) struct PositiveSum {
     pub xv: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) enum NudgePairRelation {
+    Consecutive,
+    RatioTwo,
+    MinimumDifference(u8),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct NudgePairConstraint {
+    pub cells: [usize; 2],
+    pub relation: NudgePairRelation,
+}
+
 pub(super) fn positive_sums(rules: &[PuzzleRule]) -> Vec<PositiveSum> {
     let mut sums = Vec::new();
     for (rule, clue) in rules.iter().enumerate() {
@@ -435,13 +448,41 @@ impl PairCompiler {
                 consecutive,
                 ratio_two,
             } => {
-                add_markers(
-                    &mut self.kropki,
-                    index,
-                    [consecutive, ratio_two],
-                    KROPKI,
-                    invalid,
-                )?;
+                if puzzle.nudges {
+                    if consecutive.negative || ratio_two.negative {
+                        return Err(invalid);
+                    }
+                    let mut seen = BTreeSet::new();
+                    for (marked, relation) in [
+                        (consecutive, NudgePairRelation::Consecutive),
+                        (ratio_two, NudgePairRelation::RatioTwo),
+                    ] {
+                        for &[first, second] in &marked.pairs {
+                            if first >= CELLS
+                                || second >= CELLS
+                                || first.abs_diff(second) != 9
+                                    && !(first / 9 == second / 9 && first.abs_diff(second) == 1)
+                            {
+                                return Err(invalid);
+                            }
+                            let cells = [first.min(second), first.max(second)];
+                            if !seen.insert(cells) {
+                                return Err(invalid);
+                            }
+                            puzzle
+                                .nudge_pairs
+                                .push(NudgePairConstraint { cells, relation });
+                        }
+                    }
+                } else {
+                    add_markers(
+                        &mut self.kropki,
+                        index,
+                        [consecutive, ratio_two],
+                        KROPKI,
+                        invalid,
+                    )?;
+                }
             }
             PuzzleRule::AntiKropki { pairs } => {
                 if pairs.is_empty() || pairs.len() > 144 {
@@ -572,9 +613,18 @@ impl PairCompiler {
                 if !(1..=8).contains(min_difference) {
                     return Err(invalid);
                 }
-                self.clues.push(path(&source, cells, |a, b| {
-                    a.abs_diff(b) >= *min_difference
-                }));
+                if puzzle.nudges {
+                    puzzle
+                        .nudge_pairs
+                        .extend(cells.windows(2).map(|pair| NudgePairConstraint {
+                            cells: [pair[0].min(pair[1]), pair[0].max(pair[1])],
+                            relation: NudgePairRelation::MinimumDifference(*min_difference),
+                        }));
+                } else {
+                    self.clues.push(path(&source, cells, |a, b| {
+                        a.abs_diff(b) >= *min_difference
+                    }));
+                }
             }
             PuzzleRule::SameParityLine { cells } | PuzzleRule::ParityLine { cells } => {
                 let same_parity = matches!(rule, PuzzleRule::SameParityLine { .. });

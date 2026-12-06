@@ -185,7 +185,7 @@ export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unsha
 }
 
 export function setValueModifierMark(game: Game, cell: number, mark: 'unknown' | 'not-modifier' | 'modifier'): Game {
-  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') ||
+  if (!game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges') ||
     !Number.isInteger(cell) || cell < 0 || cell >= game.position.entries.length) return game
   const current = game.position.doublerMarks ?? '0'.repeat(game.position.entries.length)
   const value = mark === 'unknown' ? '0' : mark === 'not-modifier' ? '1' : '2'
@@ -201,7 +201,7 @@ export function setDoublerMark(game: Game, cell: number, mark: 'unknown' | 'not-
 }
 
 export function valueModifierMarkConflicts(values: string, puzzle: VariantPuzzle | undefined, marks: string | undefined): Set<number> {
-  if (!puzzle?.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers')) return new Set()
+  if (!puzzle?.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges')) return new Set()
   const statuses = marks ?? '0'.repeat(values.length)
   const conflicts = new Set<number>()
   if (statuses.length !== values.length || !/^[012]+$/.test(statuses)) return new Set(values.split('').map((_, cell) => cell))

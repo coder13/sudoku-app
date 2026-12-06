@@ -447,6 +447,13 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "Option::is_none"))]
         color: Option<String>,
     }
+    /// Require transformed values in a clue family to be distinct.
+    ValueDistinct => "value-distinct" {
+        /// The clue family whose transformed values must be distinct.
+        clue_type: String,
+        /// The cells that use one value for each transformed value.
+        cells: Vec<usize>,
+    }
     /// Add Aqre shading rules to a Sudoku or Latin square.
     Aqre => "aqre" {
         /// Aqre Snake rules or the digit-consecutive Aqre+ rules.
@@ -486,6 +493,8 @@ rules! {
     Doublers => "doublers" {}
     /// Require one Halver in every row, column, and region, with digits 1–9 used once.
     Halvers => "halvers" {}
+    /// Require one Nudge in every row, column, and region, with digits 1–9 used once.
+    Nudges => "nudges" {}
     /// Require mirrored cells on each path to have equal weighted sums.
     Zipper => "zipper" {
         /// Ordered cells along the line.
@@ -1204,6 +1213,9 @@ pub struct CompiledVariant {
     cages: Vec<CompiledCage>,
     doubler_houses: Vec<usize>,
     halvers: bool,
+    nudges: bool,
+    value_distincts: Vec<Vec<usize>>,
+    nudge_pairs: Vec<pairs::NudgePairConstraint>,
     zippers: Vec<Vec<usize>>,
     cage_house_sums: OnceLock<Vec<CageHouseSum>>,
     rule_proofs: OnceLock<logical::RuleProofIndex>,

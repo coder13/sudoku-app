@@ -266,7 +266,8 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
         }
         case 'anti-kropki': return { ...rule, pairs: rule.pairs.map(([a, b]) => [cell(a), cell(b)] as const) }
         case 'adjacent-total': return { ...rule, cells: [cell(rule.cells[0]), cell(rule.cells[1])] as const }
-        case 'doublers': case 'halvers': return rule
+        case 'value-distinct': return { ...rule, cells: rule.cells.map(cell) }
+        case 'doublers': case 'halvers': case 'nudges': return rule
         case 'xv': {
           const reflectMarks = (marks: typeof rule.five) =>
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }

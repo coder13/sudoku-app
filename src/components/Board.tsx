@@ -128,7 +128,7 @@ export type BoardInteraction = {
   onCellPointerMove?: (index: number | null, event: PointerEvent) => void
   onGridPointerLeave?: () => void
   onCellShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
-  /** @deprecated Use onValueModifierMark for Doubler and Halver puzzles. */
+  /** @deprecated Use onValueModifierMark for value-modifier puzzles. */
   onDoublerMark?: (cell: number, mark: 'not-doubler' | 'doubler' | 'unknown') => void
   onValueModifierMark?: (cell: number, mark: 'not-modifier' | 'modifier' | 'unknown') => void
   /** @deprecated Use onCellShade for all two-color Sudoku variants. */
@@ -317,8 +317,9 @@ export function Board(props: BoardProps) {
   const hasKillerNonogram = variantRules?.some(rule => rule.type === 'killer-nonogram') ?? false
   const hasDoublers = variantRules?.some(rule => rule.type === 'doublers') ?? false
   const hasHalvers = variantRules?.some(rule => rule.type === 'halvers') ?? false
-  const hasValueModifier = hasDoublers || hasHalvers
-  const valueModifierName = hasHalvers ? 'Halver' : 'Doubler'
+  const hasNudges = variantRules?.some(rule => rule.type === 'nudges') ?? false
+  const hasValueModifier = hasDoublers || hasHalvers || hasNudges
+  const valueModifierName = hasNudges ? 'Nudge' : hasHalvers ? 'Halver' : 'Doubler'
   const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups || hasKillerNonogram
   const onShade = onCellShade ?? onAqreShade
   const cellShades = savedCellShades ?? aqreShades

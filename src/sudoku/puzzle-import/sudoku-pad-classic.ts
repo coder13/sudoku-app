@@ -21,7 +21,7 @@ function cellIndex(value: unknown) {
   return Number(value[0]) * 9 + Number(value[1])
 }
 
-function readGivens(cells: unknown) {
+export function readGivens(cells: unknown) {
   if (!Array.isArray(cells) || cells.length !== 9 || cells.some(row => !Array.isArray(row) || row.length !== 9)) {
     return reject('This SudokuPad export requires a 9 × 9 grid.')
   }
@@ -34,7 +34,7 @@ function readGivens(cells: unknown) {
   }).join('')
 }
 
-function readRegions(regions: unknown) {
+export function readRegions(regions: unknown) {
   if (!Array.isArray(regions) || regions.length !== 9) return reject('This SudokuPad puzzle requires nine 3 × 3 boxes.')
   const seen = new Set<number>()
   for (const region of regions) {
