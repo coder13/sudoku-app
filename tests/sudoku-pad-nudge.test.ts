@@ -8,6 +8,9 @@ import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
 import { makeGame, redo, setValueModifierMark, undo, valueModifierMarkConflicts } from '../src/sudoku/game.ts'
 import { parsePuzzleExport, puzzleDefinitionForSharing, puzzleExportText } from '../src/sudoku/puzzle-sharing.ts'
 import { readGame } from '../src/sudoku/storage.ts'
+import { reflectVariant } from '../src/sudoku/variant-generation.ts'
+import { isPlayablePuzzle } from '../src/sudoku/variants.ts'
+import { readSudokuPadNudge } from '../src/sudoku/puzzle-import/sudoku-pad-nudge.ts'
 import { variantPosition } from '../src/sudoku/variant-play.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
 
@@ -48,6 +51,41 @@ test('imports the published Nudge puzzle from its compact SudokuPad export', asy
   assertImported(await detectPuzzle(JSON.stringify(source)))
 })
 
+test('transforms Nudge value-distinct groups with every board symmetry', async () => {
+  const imported = await detectPuzzle(code)
+  assert.ok(imported.variant)
+  const mapCell = (index: number, symmetry: number) => {
+    let row = Math.floor(index / 9), column = index % 9
+    if (symmetry & 1) [row, column] = [column, row]
+    if (symmetry & 2) row = 8 - row
+    if (symmetry & 4) column = 8 - column
+    return row * 9 + column
+  }
+
+  for (let symmetry = 0; symmetry < 8; symmetry++) {
+    const transformed = reflectVariant(imported.variant.puzzle, symmetry)
+    const originalGroups = imported.variant.puzzle.rules?.filter(rule => rule.type === 'value-distinct') ?? []
+    const transformedGroups = transformed.rules?.filter(rule => rule.type === 'value-distinct') ?? []
+    assert.equal(transformedGroups.length, originalGroups.length)
+    for (let index = 0; index < originalGroups.length; index++) {
+      assert.deepEqual(transformedGroups[index].cells, originalGroups[index].cells.map(cell => mapCell(cell, symmetry)))
+    }
+  }
+})
+
+test('allows one-to-nine cell distinct groups only in Nudge puzzles', () => {
+  const empty = '0'.repeat(81)
+  const ordinary = (cells: number[]) => ({ version: 1, givens: empty, rules: [{ type: 'distinct-cells' as const, cells }] })
+  const nudged = (cells: number[]) => ({ version: 1, givens: empty, rules: [
+    { type: 'nudges' as const }, { type: 'distinct-cells' as const, cells },
+  ] })
+
+  assert.equal(isPlayablePuzzle('mixed', ordinary([4])), false)
+  assert.equal(isPlayablePuzzle('mixed', ordinary(Array.from({ length: 9 }, (_, index) => index))), false)
+  assert.equal(isPlayablePuzzle('mixed', nudged([4])), true)
+  assert.equal(isPlayablePuzzle('mixed', nudged(Array.from({ length: 9 }, (_, index) => index))), true)
+})
+
 test('imports the published Nudge link and checks its authored completion in Preview', async context => {
   const requests: string[] = []
   context.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
@@ -82,16 +120,16 @@ test('keeps Nudge marks through undo, saved games, and shared progress', async (
   assert.deepEqual([...valueModifierMarkConflicts(solution, imported.variant.puzzle, '22' + '0'.repeat(79))], [0, 1])
 })
 
-test('rejects changed Nudge rules, cage geometry, and diagonal artwork', async () => {
+test('rejects changed Nudge rules, cage geometry, and diagonal artwork', () => {
   const changedRules = structuredClone(source)
   changedRules.metadata.rules = changedRules.metadata.rules.replace('digit + 1', 'digit + 2')
-  await assert.rejects(detectPuzzle(JSON.stringify(changedRules)), /does not match the published puzzle/)
+  assert.throws(() => readSudokuPadNudge(changedRules), /does not match the published puzzle/)
 
   const changedCage = structuredClone(source)
   changedCage.cages[0].cells.pop()
-  await assert.rejects(detectPuzzle(JSON.stringify(changedCage)), /cages do not match/)
+  assert.throws(() => readSudokuPadNudge(changedCage), /cages do not match/)
 
   const changedDiagonal = structuredClone(source)
   changedDiagonal.lines[4].color = '#123456'
-  await assert.rejects(detectPuzzle(JSON.stringify(changedDiagonal)), /lines do not match/)
+  assert.throws(() => readSudokuPadNudge(changedDiagonal), /lines do not match/)
 })
