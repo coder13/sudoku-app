@@ -1,0 +1,21 @@
+{
+  "source": "https://sudoku.coach/en/s/E9uu",
+  "metadata": {
+    "sudoku_id": "E9uu",
+    "sudoku": "SCv7_32_f2e9b4ubdb1j0425vtitcikgth4b9nnm0ep4glhlboc7m442v20qp15korvtt4a2o0k4a9mspn0docof66d42mujjr62ugl131cd8pn84sk4lgdsmag7b7073m1ddc8ca90qne32k36grupflbl6orbqsu5suo2q5026fo3u8rl0pj9genk4osu6nc1gc4va1qftc1hf2sfpaetuivmb15ol2kemmmojg6b34cpohsav00ebo9h20io04bvovo09s8pg457pomdvtl0a5s9nig5um5pksvklda84ag5m0n216ub0itta6u14no2rpj146o4hs4bicc5kbvma3ub779mn47hgvvrr32te758cg82ufop3914udp8fqu4f68o",
+    "solution": "342651516243435126621435263514154362",
+    "name": "L19",
+    "author": null,
+    "description": "Each number outside the grid is the sum of the first X numbers in the corresponding direction, where X is the first number placed in that direction.",
+    "difficulty": 3,
+    "comment_count": 5,
+    "solve_count": 18,
+    "likes": 0,
+    "host_id": 55446,
+    "host_name": null,
+    "custom_constraints": true,
+    "published": true,
+    "published_date_utc": "2026-03-26 22:11:37",
+    "blocked": false
+  }
+}

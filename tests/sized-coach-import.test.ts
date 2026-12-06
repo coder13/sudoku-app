@@ -190,6 +190,55 @@ test('six-by-six Coach decoding imports Sandwich clues with other typed rules', 
     givenConstraints: [sandwich('top', 6, 0)] })), /invalid Sandwich clue/)
 })
 
+test('#404 imports the published 6×6 Coach X-Sums source from code and its public link', async ({ mock }) => {
+  const { source, metadata } = JSON.parse(readFileSync(
+    new URL('./fixtures/sized-coach-xsums-E9uu.json', import.meta.url), 'utf8')) as {
+      source: string
+      metadata: { sudoku_id: string; sudoku: string; solution: string; name: string; description: string }
+    }
+  const workerReply = { code: metadata.sudoku, coach: {
+    hasAuthorInstructions: true, authoredRule: 'x-sum', authoredSolution: metadata.solution, title: metadata.name,
+  } }
+  mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(workerReply), {
+    headers: { 'content-type': 'application/json' },
+  }))
+
+  const pasted = await detectPuzzle(metadata.sudoku)
+  const linked = await detectPuzzle(source)
+  assert.equal(pasted.title, 'L19')
+  assert.equal(pasted.authoredSolution, metadata.solution)
+  assert.equal(pasted.authoredSolutionOnly, true)
+  assert.deepEqual(pasted.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.equal(pasted.givens, '0'.repeat(36))
+  assert.deepEqual(linked.sizedRules, pasted.sizedRules)
+  assert.equal(linked.title, metadata.name)
+  assert.equal(linked.authoredSolution, metadata.solution)
+  assert.equal(linked.authoredSolutionOnly, true)
+  const clues = pasted.sizedRules?.filter(rule => rule.type === 'x-sum') ?? []
+  assert.equal(clues.length, 12)
+  for (const rule of clues) {
+    const digits = rule.cells.map(cell => Number(metadata.solution[cell]))
+    assert.equal(digits.slice(0, digits[0]).reduce((sum, digit) => sum + digit, 0), rule.sum)
+  }
+
+  const solutionDigits = [...metadata.solution].map(Number)
+  const houses = [
+    ...Array.from({ length: 6 }, (_, row) => Array.from({ length: 6 }, (_, col) => row * 6 + col)),
+    ...Array.from({ length: 6 }, (_, col) => Array.from({ length: 6 }, (_, row) => row * 6 + col)),
+    ...Array.from({ length: 6 }, (_, box) => Array.from({ length: 6 }, (_, i) =>
+      (Math.floor(box / 2) * 2 + Math.floor(i / 3)) * 6 + box % 2 * 3 + i % 3)),
+  ]
+  for (const house of houses) {
+    assert.deepEqual([...new Set(house.map(cell => solutionDigits[cell]))].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6])
+  }
+
+  const changed = await decodeSudokuCoachPayload(metadata.sudoku)
+  const layer = (changed.givenConstraints as { segments: { parameters: Record<string, unknown> }[] }[])[0]
+  assert.ok(layer)
+  layer.segments[0].parameters.text = '7'
+  await assert.rejects(detectPuzzle(coachCode(changed)), /unsupported|invalid/i)
+})
+
 test('synthetic sized Coach X-Sums parse outside labels against the grid size', async ({ mock }) => {
   const code = coachCode({ ...six, regions: rectangularRegions(2, 3), givenConstraints: [{
     type: 'cosmeticText', settings: {}, segments: [

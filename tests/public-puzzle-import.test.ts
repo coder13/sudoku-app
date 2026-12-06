@@ -987,6 +987,31 @@ test('the published X-Sums declaration must describe the complete rules', async 
   while (codes.length) assert.deepEqual(await (await request('sudoku-coach/AsnF')).json(), expected)
 })
 
+test('the import worker recognizes the published 6×6 Coach X-Sums wording', async ({ mock }) => {
+  const { metadata } = JSON.parse(readFileSync(
+    new URL('./fixtures/sized-coach-xsums-E9uu.json', import.meta.url), 'utf8')) as {
+      metadata: { sudoku_id: string; sudoku: string; name: string; description: string; custom_constraints: boolean }
+    }
+  const descriptions = [
+    metadata.description,
+    metadata.description.replace('first X numbers', 'first X digits'),
+    metadata.description + '\nOdd cells must contain odd digits.',
+  ]
+  const page = (description: string) => '<script>let mainInitData = ' + JSON.stringify({
+    specificSudoku: { ...metadata, description },
+  }) + '</script>'
+  mock.method(globalThis, 'fetch', async () => new Response(page(descriptions.shift()!)))
+  const expected = { code: metadata.sudoku, coach: {
+    title: metadata.name, hasAuthorInstructions: true, authoredRule: 'x-sum', authoredSolution: metadata.solution,
+  } }
+  assert.deepEqual(await (await request('sudoku-coach/E9uu')).json(), expected)
+  while (descriptions.length) {
+    assert.deepEqual(await (await request('sudoku-coach/E9uu')).json(), {
+      code: metadata.sudoku, coach: { title: metadata.name, hasAuthorInstructions: true },
+    })
+  }
+})
+
 test('#404 the Coach import worker connects a mocked sized X-Sums publication to its structured clues', async ({ mock }) => {
   const solution = '123456456123234561561234345612612345'
   const regions = Array.from({ length: 36 }, (_, cell) =>
