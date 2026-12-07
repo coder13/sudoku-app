@@ -123,7 +123,7 @@ const expectedRejections = new Map([
 ])
 
 test('every preserved raw Coach fixture imports or matches its explicit unsupported control', async () => {
-  assert.equal(codes.size, 133)
+  assert.equal(codes.size, 134)
   const rejected = new Set<string>()
 
   for (const [code, source] of [...codes].sort(([, left], [, right]) => left.localeCompare(right))) {
@@ -377,7 +377,7 @@ test('K95q keeps its authored complete-black-dot rule with an appended Ratio com
 })
 
 test('all preserved published Coach links import the same rules as their raw exports', async ({ mock }) => {
-  assert.equal(publicCoachLinks.size, 86)
+  assert.equal(publicCoachLinks.size, 87)
   const authoredRules: Record<string, string> = {
     K95q: 'all-black-dots',
     '7rs9': 'line-colours',

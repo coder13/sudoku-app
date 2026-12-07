@@ -185,12 +185,13 @@ function drawingLocation([x, y]: readonly [number, number]): string {
 }
 
 /** Render the artwork saved in the puzzle definition in full-board coordinates. */
-export const BoardArtwork = memo(function BoardArtwork({ artwork, region }: {
+export const BoardArtwork = memo(function BoardArtwork({ artwork, gridSize, region }: {
   artwork: readonly AuthoredMark[]
+  gridSize: number
   region?: BoardRegion
 }) {
   const id = useId()
-  const bounds = region ? `${region.column} ${region.row} ${region.columns} ${region.rows}` : '0 0 9 9'
+  const bounds = region ? `${region.column} ${region.row} ${region.columns} ${region.rows}` : `0 0 ${gridSize} ${gridSize}`
   return <svg className="board-authored-artwork" viewBox={bounds} aria-hidden="true">
     <defs>{artwork.map((mark, index) => mark.type === 'arrow' && <marker key={index} id={`${id}-authored-arrow-${index}`}
       markerWidth=".3" markerHeight=".3" refX=".3" refY=".15" markerUnits="userSpaceOnUse" orient="auto">
@@ -200,16 +201,22 @@ export const BoardArtwork = memo(function BoardArtwork({ artwork, region }: {
       ? <polyline key={index} data-authored-divider={mark.type === 'divider' || undefined} points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')}
         fill="none" stroke="var(--board-ink)" strokeWidth={mark.thickness} strokeLinejoin="round" />
       : mark.type === 'line'
-        ? <polyline key={index} data-authored-line points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
-          stroke={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} strokeWidth={mark.thickness}
-          strokeLinecap="round" strokeLinejoin="round" />
+        ? <g key={index} data-authored-line opacity={mark.opacity === undefined ? undefined : mark.opacity / 255}>
+          {mark.borderColor !== undefined && <polyline points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
+            stroke={mark.borderColor === 'board-ink' ? 'var(--board-ink)' : mark.borderColor} strokeWidth={mark.borderThickness}
+            strokeLinecap="round" strokeLinejoin="round" />}
+          <polyline points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
+            stroke={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} strokeWidth={mark.thickness}
+            strokeLinecap="round" strokeLinejoin="round" />
+        </g>
       : mark.type === 'arrow'
         ? <polyline key={index} data-authored-arrow points={mark.points.map(([x, y]) => `${x},${y}`).join(' ')} fill="none"
           stroke={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} strokeWidth={mark.thickness}
           strokeLinecap="round" strokeLinejoin="round" markerEnd={`url(#${id}-authored-arrow-${index})`} />
       : mark.type === 'disc'
         ? <circle key={index} cx={mark.center[0]} cy={mark.center[1]} r={mark.radius}
-          fill={`color-mix(in srgb, ${mark.color} 50%, var(--board-ink))`} fillOpacity=".4" />
+          fill={mark.opacity === undefined ? `color-mix(in srgb, ${mark.color} 50%, var(--board-ink))` : mark.color}
+          fillOpacity={mark.opacity === undefined ? '.4' : mark.opacity / 255} />
         : mark.type === 'tile'
           ? <rect key={index} x={mark.center[0] - mark.size / 2} y={mark.center[1] - mark.size / 2}
             width={mark.size} height={mark.size} fill={mark.color === 'board-ink' ? 'var(--board-ink)' : mark.color} fillOpacity={mark.opacity / 255}

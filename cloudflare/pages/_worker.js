@@ -542,6 +542,8 @@ const zeroBasedGrid = value => fields(value, { size: oneOf(10), boxRows: oneOf(2
   value.boxRows * value.boxColumns === value.size
 const sharesGridEdge = (a, b, size) =>
   Math.abs(Math.floor(a / size) - Math.floor(b / size)) + Math.abs(a % size - b % size) === 1
+const sharesGridEdgeOrCorner = (a, b, size) =>
+  Math.abs(Math.floor(a / size) - Math.floor(b / size)) <= 1 && Math.abs(a % size - b % size) <= 1
 function jigsawGrid(value) {
   const size = value?.size
   if (![3, 4, 5, 6, 7].includes(size)) return false
@@ -825,7 +827,7 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     (fields(rule, { type: oneOf('bulbless-thermometer'), cells: list(cell, 2, 9) }) &&
       new Set(rule.cells).size === rule.cells.length) ||
     (fields(rule, { type: oneOf('palindrome'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
-      rule.cells.every((index, offset) => offset === 0 || sharesGridEdge(index, rule.cells[offset - 1], size))) ||
+      rule.cells.every((index, offset) => offset === 0 || sharesGridEdgeOrCorner(index, rule.cells[offset - 1], size))) ||
     (fields(rule, { type: oneOf('renban'), cells: list(cell, 1, size) }, { segments: drawing }) && coversCells(rule)) ||
     (!noRegions && fields(rule, { type: oneOf('region-sum'), cells: list(cell, 2, size * size) }, { segments: drawing, groupByRegion: boolean }) &&
       coversCells(rule) && new Set(rule.cells.map(region)).size >= 2)
@@ -885,6 +887,8 @@ const givenCellColors = (value, variant, grid) => {
   return regionLegend(value, regions.regions, 9)
 }
 const artworkSize = value => typeof value === 'number' && value > 0 && value <= .5
+const artworkLineThickness = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1
+const artworkOpacity = value => Number.isInteger(value) && value >= 0 && value <= 255
 const artworkCorner = list(integer(0, 9), 2, 2)
 const artworkCenter = list(value => typeof value === 'number' && value >= .5 && value <= 8.5 && Number.isInteger(value - .5), 2, 2)
 const closedArtworkOutline = points => list(artworkCorner, 4, 128)(points) &&
@@ -919,10 +923,13 @@ const artworkCageCaptionOffset = mark => fields(mark, {
 })
 const authoredArtwork = list(mark => fields(mark, { type: oneOf('outline'), points: closedArtworkOutline, thickness: artworkSize }) ||
   fields(mark, { type: oneOf('divider'), points: artworkDivider, thickness: artworkSize }) ||
-  fields(mark, { type: oneOf('line'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
+  (fields(mark, { type: oneOf('line'), points: list(artworkPoint, 2, 128), thickness: artworkLineThickness, color: artworkColor }, {
+    opacity: artworkOpacity, borderColor: artworkColor, borderThickness: artworkLineThickness,
+  }) && (mark.borderColor === undefined) === (mark.borderThickness === undefined) &&
+    (mark.borderColor === undefined || mark.borderThickness > mark.thickness)) ||
   fields(mark, { type: oneOf('arrow'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
   fields(mark, { type: oneOf('disc'), center: artworkCenter, radius: artworkSize,
-    color: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) }) ||
+    color: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) }, { opacity: artworkOpacity }) ||
   artworkTile(mark) || artworkText(mark) || artworkCageCaptionOffset(mark), 1, 512)
 const pairs = list(list(cell, 2, 2), 0)
 const house = list(cell, 9, 9)
@@ -1354,7 +1361,7 @@ async function sharePuzzle(request, db, path) {
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => (data.grid === undefined
         ? data.variant?.fog === undefined
-        : data.grid.size === 9) && authoredArtwork(value),
+        : true) && authoredArtwork(value),
       twoWrongGivens: value => validTwoWrongGivens(value, data),
       progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data) || validSizedFogProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&
