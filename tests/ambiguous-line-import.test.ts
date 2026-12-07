@@ -78,7 +78,7 @@ test('imports the archived Group Theory export and keeps its three rule choices 
   assert.equal(imported.title, 'Photocopied Series #4: Group Theory')
   assert.equal(imported.givens, '0'.repeat(81))
   assert.equal(imported.authoredSolution, groupTheorySolution)
-  assert.equal(imported.authoredSolutionOnly, true)
+  assert.equal(imported.requiresUniqueSolution, true)
   assert.equal(imported.variant?.author, 'Gabriel Kammer')
   const rules = imported.variant?.puzzle.rules ?? []
   assert.equal(rules.length, 1)

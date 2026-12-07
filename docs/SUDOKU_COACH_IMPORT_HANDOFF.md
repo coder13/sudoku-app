@@ -134,7 +134,7 @@ only when the export omits authored meaning or an identity such as its title.
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
   published board.
-- Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
+- Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum. It verifies that the published completion is the puzzle's only solution. The published-link regression covers Preview, Play, save/reload, and export.
 - Imports James Sinclair's published SudokuPad [Gauntlet](https://sudokupad.app/HjmmTp4M6t) from its legacy compact API response and compressed code. The importer keeps two two-digit Pill Arrows, eight Killer cages, the Even cell, and the authored completion.
 - Legacy compact SudokuPad payloads use the same puzzle-kind and grid-size dispatch as encoded `scl`/`ctc` exports. Tests cover the Gauntlet public API route and compact-marker dispatch for the 6×6 Blizzard and 9×9 Group Theory sources.
 - Imports James Kopp's published SudokuPad [Magic Centre](https://sudokupad.app/pp1t6f58l1). It keeps the Magic Square in Box 5, eight green Whispers lines, four positive black Kropki dots, and the authored solution. It checks the gray cell markings against the declared box. Unmarked black pairs impose no rule.
@@ -163,7 +163,7 @@ only when the export omits authored meaning or an identity such as its title.
   and that the share Worker rejected its rule. The importer now provides the
   published completion for validation, and the Worker validates the outside
   clues.
-- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression resolves the link through the Worker, checks all eight ambiguous paths, and verifies that the authored solution is unique. It covers Import Preview, Play, save/reload, and export.
 - The `HjmmTp4M6t` regression resolves SudokuPad's compact API response through the Worker and compares its imported puzzle with the compressed code. It checks both Pill Arrows, all eight Killer cages, the Even cell, and the authored completion against every rule.
 - The `pp1t6f58l1` regression imports Magic Centre through the Worker. It checks Box 5, all eight Whispers paths, four positive black dots, and the authored solution. It rejects missing markings, a mismatched box, missing dot rules, or a changed line color.
 - The `yacyceao2d` regression imports the embedded F-Puzzles export through the Worker. It checks all eight Zipper paths and the authored solution through Import Preview, Play, save/reload, and sharing. It rejects undeclared Zipper paths and lines without a center cell.

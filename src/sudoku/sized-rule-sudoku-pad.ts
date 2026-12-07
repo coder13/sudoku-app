@@ -757,7 +757,7 @@ function readSudokuPadReconstructedLines(data: Record<string, unknown>, metadata
     variant: { id: 'mixed', puzzle, author: metadata.author.trim().slice(0, 72) || undefined },
     title: metadata.title.trim().slice(0, 72) || undefined,
     authoredSolution: solution,
-    authoredSolutionOnly: true,
+    requiresUniqueSolution: true,
   }
 }
 
