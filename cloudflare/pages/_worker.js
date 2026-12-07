@@ -254,6 +254,9 @@ async function coachPublication(puzzle, id, code) {
   const sizedEntropicRunaround = id === 'Cmki' &&
     await digest(code) === 'eaa3711145076e992c920d15677b5f02651e829cbec2b1ba95a0d37c7f93162f' &&
     await digest(normalizedDescription) === '5a81c40e9790e9877d160f43b0bf70947717ea2cea43b9cd36a804abf53ec3a1'
+  const sizedRatioFreeZone = id === '9UHP' &&
+    await digest(code) === 'ae973135eb78470ca1e0f68d22423996cda824e7c669874532c4e68aa2ba4bdf' &&
+    await digest(normalizedDescription) === 'ec69801777c9a3efa14c10260a9d9f4b9b7dbfca56ad7052fbad8834f30d0115'
   const tunnelThermometer = id === '7TN4' &&
     await digest(code) === 'e167c68aabc2b67cd4b7734b2f3554aae39696f5b21bc7fc138ce5906ef7260e'
   const killerNonogram = id === '8wWe' && title === 'Killer Nonogram' &&
@@ -265,7 +268,7 @@ async function coachPublication(puzzle, id, code) {
         : aqrePlus ? 'aqre-plus' : reviewedArtwork ? 'reviewed-artwork'
       : entropicBreaks ? 'entropic-breaks' : entropicGroupOrder ? 'entropic-group-order'
         : wrappedRegions ? 'wrapped-regions' : sizedNonogram ? 'sized-nonogram' : sizedSkyscrapers ? 'sized-skyscrapers'
-          : sizedEntropicRunaround ? 'sized-entropic-runaround' : undefined)
+          : sizedEntropicRunaround ? 'sized-entropic-runaround' : sizedRatioFreeZone ? 'sized-ratio-free-zone' : undefined)
   // The published Whispers lesson explains the encoded rules and its digit guide.
   const whispersGuide = !puzzle.custom_constraints && id === 'B5mt' &&
     await digest(lines.join('\n')) === '1096372a68245ca1a72bcc77b65c1fba8d89ca5559c3d4666e8463d2ed5b219d'
@@ -275,9 +278,12 @@ async function coachPublication(puzzle, id, code) {
     reviewedNoteDigest === '64d94be814557c8b9e2445e0e6e9118ce7888ae6f0f41a0a2a2ca7d7f4294748'
   const hasAuthorInstructions = puzzle.custom_constraints || !lines.every(line => coachGreeting.test(line) || coachRatingNote.test(line)) &&
     (!reviewedNote || reviewedNoteDigest !== reviewedNote) && !alternateFwuVNote
+  const solution = typeof puzzle.solution === 'string' && /^[1-9]{9,81}$/.test(puzzle.solution) &&
+    Number.isInteger(Math.sqrt(puzzle.solution.length)) ? puzzle.solution : undefined
   return {
     hasAuthorInstructions,
     ...(authoredRule && { authoredRule }),
+    ...(solution && { solution }),
     ...(declaredRules && { declaredRules }),
     ...(whispersGuide && { whispersGuide: true }),
     ...(title && { title }),
