@@ -754,7 +754,7 @@ function readSudokuPadReconstructedLines(data: Record<string, unknown>, metadata
   const puzzle: VariantPuzzle = { version: 1, givens, rules: [{ type: 'ambiguous-lines', lines }] }
   return {
     givens,
-    variant: { id: 'mixed', puzzle },
+    variant: { id: 'mixed', puzzle, author: metadata.author.trim().slice(0, 72) || undefined },
     title: metadata.title.trim().slice(0, 72) || undefined,
     authoredSolution: solution,
     authoredSolutionOnly: true,
