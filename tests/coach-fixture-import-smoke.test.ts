@@ -467,7 +467,7 @@ test('every imported sized Coach rule rejects unknown engine fields', async () =
       mutations++
     })
   }
-  assert.equal(mutations, 130)
+  assert.equal(mutations, 136)
 })
 
 test('preserved Coach exports reject unknown root, layer, setting, segment and parameter fields', async () => {
@@ -531,7 +531,7 @@ test('preserved Coach exports reject unknown root, layer, setting, segment and p
       }
     }
   }
-  assert.equal(mutations, 7571)
+  assert.equal(mutations, 7620)
 })
 
 test('every preserved Coach Sudoku export survives public sharing and reopen', async () => {
