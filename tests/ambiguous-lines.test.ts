@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { AMBIGUOUS_LINE_INTERPRETATION_PAIRS, ambiguousLineInterpretationPairSupport, ambiguousLineSupport } from '../src/sudoku/ambiguous-lines.ts'
+import { conflictsOf } from '../src/sudoku/game.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import type { VariantPuzzle } from '../src/sudoku/engine.ts'
 
 const digits = (...values: number[]) => values.reduce((mask, digit) => mask | 1 << (digit - 1), 0)
 const groupTheoryCode = readFileSync(new URL('./fixtures/sudokupad-group-theory.scl', import.meta.url), 'utf8').trim()
@@ -66,6 +68,24 @@ test('reconstructed ambiguous lines reject a partial assignment that forces two 
 
   assert.deepEqual(support, [0, 0, 0])
   assert.deepEqual(validSupport, [digits(1), digits(8), digits(2, 3)])
+})
+
+test('game conflict state rejects entries that leave no exact-one line completion', () => {
+  const puzzle: VariantPuzzle = {
+    version: 1,
+    givens: '0'.repeat(81),
+    rules: [{ type: 'ambiguous-lines', lines: [{
+      cells: [0, 1, 3], exactly: 1, interpretations: ['renban', 'whispers', 'region-sum'],
+    }] }],
+  }
+  const impossible = Array.from('0'.repeat(81))
+  impossible[0] = '1'
+  impossible[1] = '2'
+  const possible = [...impossible]
+  possible[1] = '8'
+
+  assert.deepEqual([...conflictsOf(impossible.join(''), puzzle)], [0, 1])
+  assert.deepEqual([...conflictsOf(possible.join(''), puzzle)], [])
 })
 
 test('the published Group Theory completion satisfies exactly one rule on every line', async () => {
