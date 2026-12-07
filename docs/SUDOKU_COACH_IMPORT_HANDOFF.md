@@ -163,7 +163,7 @@ only when the export omits authored meaning or an identity such as its title.
   and that the share Worker rejected its rule. The importer now provides the
   published completion for validation, and the Worker validates the outside
   clues.
-- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression resolves the link through the Worker, checks all eight ambiguous paths, and verifies that the authored solution is unique. It covers Import Preview, Play, save/reload, and export.
+- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression resolves the link through the Worker, checks all eight ambiguous paths, and validates the published completion against every rule. The puzzle has multiple valid solutions, so the importer keeps that completion without requiring uniqueness. It covers Import Preview, Play, save/reload, and export.
 - The `HjmmTp4M6t` regression resolves SudokuPad's compact API response through the Worker and compares its imported puzzle with the compressed code. It checks both Pill Arrows, all eight Killer cages, the Even cell, and the authored completion against every rule.
 - The `pp1t6f58l1` regression imports Magic Centre through the Worker. It checks Box 5, all eight Whispers paths, four positive black dots, and the authored solution. It rejects missing markings, a mismatched box, missing dot rules, or a changed line color.
 - The `yacyceao2d` regression imports the embedded F-Puzzles export through the Worker. It checks all eight Zipper paths and the authored solution through Import Preview, Play, save/reload, and sharing. It rejects undeclared Zipper paths and lines without a center cell.
