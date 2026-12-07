@@ -309,23 +309,33 @@ test('published 6×6 SudokuPad Blizzard preserves its Killer cages, palindrome l
 
   const direct = await detectPuzzle(code)
   const linked = await detectPuzzle('https://sudokupad.app/b1ow3wrqvu')
-  const expectedRules = [
-    { type: 'killer-cages', cages: [
-      { cells: [0, 6], sum: 6 }, { cells: [5, 11, 17], sum: 10 },
-      { cells: [30, 31, 32], sum: 8 }, { cells: [29, 35], sum: 9 },
-    ] },
-    { type: 'palindrome', cells: [32, 25, 18, 13, 8, 9, 15] },
-    { type: 'palindrome', cells: [14, 21, 16, 10, 3, 2, 1] },
-    { type: 'palindrome', cells: [20, 27, 22, 17] },
-    { type: 'palindrome', cells: [33, 28, 23] },
-    { type: 'palindrome', cells: [7, 12] },
+  const expectedRules = [{ type: 'killer-cages', cages: [
+    { cells: [0, 6], sum: 6 }, { cells: [5, 11, 17], sum: 10 },
+    { cells: [30, 31, 32], sum: 8 }, { cells: [29, 35], sum: 9 },
+  ] }]
+  const expectedPalindromes = [
+    [32, 25, 18, 13, 8, 9, 15], [14, 21, 16, 10, 3, 2, 1],
+    [20, 27, 22, 17], [33, 28, 23], [7, 12],
   ]
   for (const imported of [direct, linked]) {
     assert.equal(imported.format, 'SudokuPad')
     assert.equal(imported.title, 'Blizzard')
     assert.equal(imported.givens, '0'.repeat(36))
     assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
-    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.deepEqual(imported.sizedRules.filter(rule => rule.type !== 'palindrome' &&
+      !(rule.type === 'constraint-alternatives' && rule.family === 'diagonal-palindrome')), expectedRules)
+    const palindromes = imported.sizedRules.flatMap(rule => rule.type === 'constraint-alternatives' && rule.family === 'diagonal-palindrome'
+      ? (rule.displayRules ?? []).flatMap(display => display.type === 'palindrome' ? [display.cells] : [])
+      : rule.type === 'palindrome' ? [rule.cells] : [])
+    assert.deepEqual(palindromes, expectedPalindromes)
+    for (const rule of imported.sizedRules) {
+      if (rule.type !== 'constraint-alternatives' || rule.family !== 'diagonal-palindrome') continue
+      const path = rule.displayRules?.find(display => display.type === 'palindrome')
+      assert.ok(path && path.type === 'palindrome')
+      assert.deepEqual(rule.choices, [[{ type: 'clone', groups: Array.from(
+        { length: Math.floor(path.cells.length / 2) }, (_, index) =>
+          [path.cells[index]!, path.cells[path.cells.length - index - 1]!]) }]])
+    }
     assert.equal(imported.authoredSolution, '546321123564264135315642652413431256')
     assert.equal(imported.authoredSolutionOnly, true)
   }
