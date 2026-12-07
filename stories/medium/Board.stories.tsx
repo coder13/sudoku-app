@@ -29,6 +29,7 @@ import irregularFortress from '../../tests/fixtures/aspartagcus-irregular-fortre
 import coachDistantNeighbors from '../../tests/fixtures/sudoku-coach-distant-neighbors.json'
 import coachInsideDigitGroups from '../../tests/fixtures/little-killer-symmetrical-inside.json'
 import coachWrappedJigsaw from '../../tests/fixtures/coach-mini-wrapped-jigsaw.json'
+import coachMiniTrees from '../../tests/fixtures/coach-mini-trees-ME2B.json'
 import coachWindoku from '../../tests/fixtures/sudoku-coach-windoku-v.json'
 import underpromotion from '../../tests/fixtures/coach-underpromotion.json'
 import coachEntropy from '../../tests/fixtures/entropic-coach.json'
@@ -907,6 +908,19 @@ export const MiniSudoku: Story = {
       </Width>
     ),
   ],
+}
+function CoachMiniTreesBoard() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    void detectPuzzle(coachMiniTrees.code).then(setPuzzle)
+  }, [])
+  if (!puzzle?.grid || !puzzle.sizedRules || !puzzle.authoredArtwork) return <p>Loading the published Mini Sudoku…</p>
+  return <BoardExample givens={puzzle.givens} values={puzzle.givens} grid={puzzle.grid} sizedRules={puzzle.sizedRules}
+    givenCellColors={puzzle.givenCellColors} authoredArtwork={puzzle.authoredArtwork} />
+}
+export const CoachMiniTreesArtwork: Story = {
+  render: () => <CoachMiniTreesBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 export const SixWithCombinedRules: Story = {
   args: {

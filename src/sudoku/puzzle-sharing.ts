@@ -227,7 +227,7 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     (whispersGuide !== undefined && (whispersGuide !== true || variant?.id !== 'whispers' || !whispersLinkCounts(variant.puzzle))) ||
     (givenCellColors !== undefined && (variant?.fog !== undefined ||
       !validGivenCellColors(givenCellColors, variant, grid))) ||
-    (authoredArtwork !== undefined && ((grid !== undefined ? grid.size !== 9 : variant?.fog !== undefined) ||
+    (authoredArtwork !== undefined && ((grid === undefined && variant?.fog !== undefined) ||
       !validAuthoredArtwork(authoredArtwork))) ||
     (twoWrongGivens !== undefined && (grid !== undefined || variant !== undefined || algebraic !== undefined ||
       sizedRules !== undefined || !validTwoWrongGivens(twoWrongGivens, givens) ||

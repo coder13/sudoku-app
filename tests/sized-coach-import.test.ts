@@ -11,6 +11,7 @@ import { publishFixture } from './helpers/shared-puzzle.ts'
 import { decodeCoachSix, detectPuzzle } from '../src/sudoku/puzzle-import.ts'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
+import { parsePuzzleExport, puzzleExportText } from '../src/sudoku/puzzle-sharing.ts'
 import { tournamentQuadrupleCode, tournamentQuadrupleRules, tournamentQuadrupleSolution } from './fixtures/tournament-quadruple.ts'
 import { coachCode } from './helpers/coach-code.ts'
 import { useWasmWorker } from './helpers/wasm-worker.ts'
@@ -27,10 +28,68 @@ const coachInsideDigitGroups = JSON.parse(readFileSync(new URL('./fixtures/littl
   metadata: { sudoku: string; solution: string }
   decoded: Record<string, unknown>
 }
+const coachMiniTrees = JSON.parse(readFileSync(new URL('./fixtures/coach-mini-trees-ME2B.json', import.meta.url), 'utf8')) as {
+  url: string; title: string; code: string; solution: string
+}
 
 const six = { gridSize: 6, givenDigits: '000000000000000000000000000030000400' }
 const rectangularRegions = (rows: number, columns: number) => Array.from({ length: 36 }, (_, cell) =>
   Math.floor(cell / 6 / rows) * (6 / columns) + Math.floor(cell % 6 / columns) + 1)
+
+test('ME2B keeps its Mini rules, colors, and reviewed tree artwork through save and sharing', async ({ mock }) => {
+  mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
+    code: coachMiniTrees.code,
+    coach: { hasAuthorInstructions: false, title: coachMiniTrees.title },
+  }), { headers: { 'content-type': 'application/json' } }))
+  const imported = await detectPuzzle(coachMiniTrees.code)
+  assert.equal(imported.title, coachMiniTrees.title)
+  assert.deepEqual(imported.grid, { size: 4, boxRows: 2, boxColumns: 2 })
+  assert.deepEqual(imported.sizedRules?.map(rule => rule.type), [
+    'palindrome', 'parity', 'renban', 'thermometer', 'inequality', 'inequality',
+  ])
+  assert.deepEqual(imported.givenCellColors, { 12: ['lime'], 13: ['lime'], 14: ['lime'], 15: ['lime'] })
+  assert.equal(imported.authoredArtwork?.length, 9)
+  assert.equal(imported.authoredArtwork?.filter(mark => mark.type === 'line').length, 8)
+  assert.equal(imported.authoredArtwork?.filter(mark => mark.type === 'disc').length, 1)
+  assert.equal(imported.authoredArtwork?.filter(mark => mark.type === 'line')
+    .every(mark => mark.opacity === 59 || mark.opacity === 62), true)
+
+  const linked = await detectPuzzle(coachMiniTrees.url)
+  assert.deepEqual(linked.sizedRules, imported.sizedRules)
+  assert.deepEqual(linked.authoredArtwork, imported.authoredArtwork)
+  assert.deepEqual(linked.givenCellColors, imported.givenCellColors)
+
+  const game = { ...makeGame('coach-mini-trees-me2b', coachMiniTrees.title, imported.givens, 'imported', 1, imported.grid),
+    sized: { rules: imported.sizedRules!, solution: coachMiniTrees.solution },
+    authoredArtwork: imported.authoredArtwork, givenCellColors: imported.givenCellColors }
+  assert.deepEqual(game.sized.rules, imported.sizedRules)
+  assert.deepEqual(readGame(game.id, JSON.stringify(game))?.authoredArtwork, imported.authoredArtwork)
+  assert.deepEqual(readGame(game.id, JSON.stringify(game))?.givenCellColors, imported.givenCellColors)
+
+  const exported = parsePuzzleExport(puzzleExportText(game))
+  assert.deepEqual(exported.grid, imported.grid)
+  assert.deepEqual(exported.sizedRules, imported.sizedRules)
+  assert.deepEqual(exported.authoredArtwork, imported.authoredArtwork)
+  assert.deepEqual(exported.givenCellColors, imported.givenCellColors)
+  const shared = await publishFixture(game)
+  assert.deepEqual(shared.authoredArtwork, imported.authoredArtwork)
+  assert.deepEqual(shared.givenCellColors, imported.givenCellColors)
+  const reimported = await detectPuzzle(puzzleExportText(game))
+  assert.deepEqual(reimported.authoredArtwork, imported.authoredArtwork)
+  assert.deepEqual(reimported.sizedRules, imported.sizedRules)
+
+  const data = await decodeSudokuCoachPayload(coachMiniTrees.code)
+  const constraints = data.givenConstraints as Record<string, unknown>[]
+  const appended = await detectPuzzle(coachCode({ ...data, givenConstraints: [
+    ...constraints, { type: 'antiKnight', segments: [], settings: {} },
+  ] }))
+  assert.ok(appended.sizedRules?.some(rule => rule.type === 'anti-knight'))
+  assert.deepEqual(appended.authoredArtwork, imported.authoredArtwork)
+  const changed = constraints.map(layer => layer.id === 18 && layer.type === 'cosmeticLine' && layer.settings
+    ? { ...layer, settings: { ...(layer.settings as Record<string, unknown>), opacity: 58 } }
+    : layer)
+  await assert.rejects(detectPuzzle(coachCode({ ...data, givenConstraints: changed })), /unsupported authored markings|unsupported active rule/)
+})
 
 test('published Symmetrical Inside imports outside-digit rules with its Renban paths', async () => {
   const imported = await detectPuzzle(coachInsideDigitGroups.metadata.sudoku)

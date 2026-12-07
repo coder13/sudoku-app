@@ -1147,7 +1147,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
       publication.authoredRule !== 'sized-skyscrapers' && publication.authoredRule !== 'x-sum' && !reviewedEntropicRunaround) {
       throw new Error('This puzzle has author instructions. Open it in Sudoku Coach to play with all its rules.')
     }
-    const { givens, grid, rules, progress, givenCellColors, reviewedTitle } = await readCoachSized(data, code,
+    const { givens, grid, rules, progress, givenCellColors, authoredArtwork, reviewedTitle } = await readCoachSized(data, code,
       reviewedNonogram, reviewedSkyscrapers,
       publication?.authoredRule === 'x-sum')
     if (publication?.hasAuthorInstructions && rules.some(rule => rule.type === 'quadruple')) {
@@ -1155,6 +1155,7 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
     }
     return { givens, grid, ...(grid.size !== 4 || 'regions' in grid || rules.length ? { sizedRules: rules } : {}), ...(progress && { progress }),
       ...(givenCellColors && { givenCellColors }),
+      ...(authoredArtwork && { authoredArtwork }),
       ...((publication?.title ?? reviewedTitle) && { title: publication?.title ?? reviewedTitle }) }
   }
   if (data.gridSize !== 9) {
@@ -2174,13 +2175,15 @@ async function readCoachSized(data: Record<string, unknown>, code?: string, publ
   }
   const constraints = data.givenConstraints === undefined ? [] : data.givenConstraints
   if (!Array.isArray(constraints)) throw new Error('This Sudoku Coach puzzle has invalid rules.')
+  const reviewedArtwork = code ? await readReviewedCoachArtwork(code, constraints, data) : undefined
   const active = constraints.filter(rule => !fractionalRegions?.artwork.has(rule) &&
+    !reviewedArtwork?.layers?.includes(rule) &&
     !(rowEquations && record(rule) && (rule.type === 'cosmeticCage' || rule.type === 'cosmeticText')) && !(record(rule) &&
     ['odd', 'even', 'thermometer', 'palindromeLine', 'renban'].includes(String(rule.type)) &&
     Object.keys(rule).every(key => ['id', 'type', 'segments', 'settings'].includes(key)) &&
     Array.isArray(rule.segments) && rule.segments.length === 0 &&
     (rule.settings === undefined || rule.settings === null || record(rule.settings) && Object.keys(rule.settings).length === 0)))
-  const supported = ['diagonalNegative', 'diagonalPositive', 'antiKnight', 'antiKing', 'nonconsecutive', 'greaterLess', 'cage', 'region', 'odd', 'even', 'thermometer', 'betweenLine', 'renban', 'difference', 'ratio', 'arrow', 'regionSumLine', 'whisper', 'quadruple', 'modularLine', 'twoCellSum', 'littleKiller', 'sandwich', 'globalEntropy', ...(publishedNonogram || publishedSkyscrapers || publishedXSums ? ['cosmeticText'] : [])]
+  const supported = ['diagonalNegative', 'diagonalPositive', 'antiKnight', 'antiKing', 'nonconsecutive', 'greaterLess', 'cage', 'region', 'odd', 'even', 'thermometer', 'palindromeLine', 'betweenLine', 'renban', 'difference', 'ratio', 'arrow', 'regionSumLine', 'whisper', 'quadruple', 'modularLine', 'twoCellSum', 'littleKiller', 'sandwich', 'globalEntropy', ...(publishedNonogram || publishedSkyscrapers || publishedXSums ? ['cosmeticText'] : [])]
   if (active.some(rule => !record(rule) || !supported.includes(String(rule.type)))) {
     throw new Error(`This ${grid.size} × ${grid.size} Sudoku Coach export includes an unsupported active rule.`)
   }
@@ -2273,8 +2276,10 @@ async function readCoachSized(data: Record<string, unknown>, code?: string, publ
     throw new Error('This Sudoku Coach X-Sums puzzle has no outside totals.')
   }
   if (!isSizedRuleList(rules, grid)) throw new Error('This Sudoku Coach export contains invalid rules.')
+  const artworkTitle = reviewedTitle ?? reviewedArtwork?.title
   return { version: 2 as const, grid, givens, rules, ...(progress && { progress }),
-    ...(givenCellColors && { givenCellColors }), ...(reviewedTitle && { reviewedTitle }) }
+    ...(givenCellColors && { givenCellColors }), ...(reviewedArtwork?.artwork && { authoredArtwork: reviewedArtwork.artwork }),
+    ...(artworkTitle && { reviewedTitle: artworkTitle }) }
 }
 
 function readCoachSizedLittleKiller(constraint: Record<string, unknown>, size: number): VariantRule[] {

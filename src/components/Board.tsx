@@ -934,7 +934,7 @@ export function Board(props: BoardProps) {
         >
           {gridRows}
         </div>
-        {authoredArtwork && !overlay?.visible && <BoardArtwork artwork={authoredArtwork} region={visibleRegion} />}
+        {authoredArtwork && !overlay?.visible && <BoardArtwork artwork={authoredArtwork} gridSize={gridSize} region={visibleRegion} />}
         <BoardMarks items={variantClues} />
         {sizedGrid && sizedRules && sizedRules.length > 0 && (
           <div className="board-variant-clues">
