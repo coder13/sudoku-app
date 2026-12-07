@@ -1,6 +1,7 @@
 import { closedRegionSumCells } from './region-sum.ts'
 import { positionSymbol } from './digit-symbols.ts'
 import { readCornerKropki } from './corner-kropki.ts'
+import { countingCirclesRule } from './counting-circles.ts'
 import type { AmbiguousLineInterpretation, SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd, VariantPuzzle, VariantRule } from './engine.ts'
 import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, SIX_BOXLESS_GRID } from './grid.ts'
 import { isSizedRuleList } from './sized-rule-game.ts'
@@ -187,31 +188,6 @@ function readCountingCircleOverlays(overlays: unknown, size: number) {
   }
   if (!cells.length || new Set(cells).size !== cells.length) return fail()
   return { cells, unused }
-}
-
-function countingCircleChoices(cells: readonly number[], size: number) {
-  const choices: SizedConstraintRule[][] = []
-  const digits: number[] = []
-  const visit = (digit: number, remaining: number) => {
-    if (remaining === 0) {
-      const selected = [...digits]
-      choices.push([
-        { type: 'digit-restriction', cells, digits: selected, shape: 'circle' },
-        ...selected.map(value => ({ type: 'digit-count' as const, cells, digit: value, minimum: value, maximum: value })),
-      ])
-      return
-    }
-    if (digit > size || remaining < 0) return
-    visit(digit + 1, remaining)
-    digits.push(digit)
-    visit(digit + 1, remaining - digit)
-    digits.pop()
-  }
-  visit(1, cells.length)
-  if (!choices.length || choices.length > 64) {
-    throw new Error('This SudokuPad Counting Circles puzzle has too many possible digit sets.')
-  }
-  return choices
 }
 
 function readShadedNoRepeatRegions(cages: unknown, underlays: unknown, size: number): SizedConstraintRule[] {
@@ -2211,11 +2187,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   let remainingOverlays = dualZipper || ambiguityZipper ? undefined : overlays
   if (authoredCountingCircles) {
     const parsed = readCountingCircleOverlays(remainingOverlays, size)
-    rules.push({ type: 'constraint-alternatives', family: 'counting-circles',
-      choices: countingCircleChoices(parsed.cells, size),
-      displayRules: [{ type: 'digit-restriction', cells: parsed.cells,
-        digits: Array.from({ length: size }, (_, index) => index + 1), shape: 'circle' }],
-    })
+    rules.push(countingCirclesRule(parsed.cells, size))
     remainingOverlays = parsed.unused.length ? parsed.unused : undefined
   }
   let singleArrows: SizedConstraintRule[] = []
