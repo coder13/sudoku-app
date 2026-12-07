@@ -13,6 +13,7 @@ import { sizedKillerState, validSizedKillerRule } from './sized-killer.ts'
 import { validation } from './puzzle-validation.ts'
 import { validRowEquation } from './row-equation.ts'
 import { FRACTIONAL_REGIONS_DESCRIPTION, validFractionalRegions } from './fractional-regions.ts'
+import { isMinesweeperRule } from './minesweeper.ts'
 import type { VariantRuleSection } from './variants.ts'
 import { isFogDefinition, type FogDefinition } from './fog.ts'
 
@@ -53,9 +54,11 @@ function validKropkiMarks(value: unknown, size: number): value is MarkedPairs {
 export function isSizedRuleList(value: unknown, grid: SizedGrid, displayOnly = false): value is SizedRuleDefinition['rules'] {
   const { size } = grid
   if (!Array.isArray(value) || value.length > 128) return false
+  if (value.filter(rule => rule && typeof rule === 'object' && !Array.isArray(rule) && rule.type === 'minesweeper').length > 1) return false
   const occupiedCages = new Set<number>()
   return value.filter(rule => rule?.type === 'all-arrows-given').length <= 1 && value.every(rule => {
     if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return false
+    if (rule.type === 'minesweeper') return isMinesweeperRule(rule, grid)
     if (rule.type === 'all-arrows-given') return Object.keys(rule).length === 1 && size === 6 && gridValueOffset(grid) === 0
     if (rule.type === 'constraint-alternatives') {
       return Object.keys(rule).every(key => ['type', 'family', 'choices', 'choiceLabels', 'displayRules', 'circleDigits'].includes(key)) &&
@@ -68,10 +71,10 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid, displayOnly = f
           rule.choiceLabels.every((label: unknown) => typeof label === 'string' && !!label.trim() && label.length <= 96)) &&
         rule.choices.every((choice: unknown) => Array.isArray(choice) && choice.length > 0 && choice.length <= 128 &&
           choice.every((item: unknown) => !!item && typeof item === 'object' && !Array.isArray(item) &&
-            (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleList(choice, grid)) &&
+            (item as { type?: unknown }).type !== 'constraint-alternatives' && (item as { type?: unknown }).type !== 'minesweeper') && isSizedRuleList(choice, grid)) &&
         (rule.displayRules === undefined || Array.isArray(rule.displayRules) && rule.displayRules.length > 0 &&
           rule.displayRules.every((item: unknown) => !!item && typeof item === 'object' && !Array.isArray(item) &&
-            (item as { type?: unknown }).type !== 'constraint-alternatives') && isSizedRuleList(rule.displayRules, grid, true))
+            (item as { type?: unknown }).type !== 'constraint-alternatives' && (item as { type?: unknown }).type !== 'minesweeper') && isSizedRuleList(rule.displayRules, grid, true))
     }
     if (rule.type === 'source-note') return Object.keys(rule).length === 3 && size === 9 &&
       typeof rule.title === 'string' && !!rule.title.trim() && rule.title.length <= 72 &&
@@ -491,7 +494,8 @@ export async function runSizedRuleAlternatives<T extends EngineRequest>(
 }
 
 export function sizedRulePosition(grid: SizedGrid, { rules }: Pick<SizedRuleGame, 'rules'>, values: string): SizedConstraintPosition {
-  return { ...sizedClassicPosition(grid, values), rules: rules.filter(rule => rule.type !== 'outside-text' && rule.type !== 'source-note'),
+  return { ...sizedClassicPosition(grid, values), rules: rules.filter(rule =>
+    rule.type !== 'outside-text' && rule.type !== 'source-note' && rule.type !== 'minesweeper'),
     ...('notation' in grid && grid.notation === 'zero-based' && { zeroBased: true }) }
 }
 
@@ -499,7 +503,7 @@ export function sizedRulePosition(grid: SizedGrid, { rules }: Pick<SizedRuleGame
 export function sizedRuleSourceIndex(rules: SizedRuleGame['rules'], engineIndex: number) {
   let index = -1
   for (let sourceIndex = 0; sourceIndex < rules.length; sourceIndex++) {
-    if (rules[sourceIndex]!.type === 'outside-text' || rules[sourceIndex]!.type === 'source-note') continue
+    if (rules[sourceIndex]!.type === 'outside-text' || rules[sourceIndex]!.type === 'source-note' || rules[sourceIndex]!.type === 'minesweeper') continue
     if (++index === engineIndex) return sourceIndex
   }
   throw new RangeError('The sized engine returned an unknown rule index.')
@@ -712,7 +716,12 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
   const group = 'regions' in grid ? 'region' : 'box'
   const clues = new Set<string>()
   for (const rule of rules) {
-    if (rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows')
+    if (rule.type === 'minesweeper') {
+      clues.add('Mark each cell as a Mine or Cleared.')
+      clues.add('In each cleared cell, the digit equals the number of mines among its adjacent cells.')
+      clues.add('Each 2 × 3 box has a different number of mines.')
+    }
+    else if (rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows')
       clues.add("Each arrow's digits add to one of the digits in its Quadruple circle. Arrows from the same circle must have different totals. Digits may repeat along an arrow when other rules allow.")
     else if (rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total')
       clues.add('Each Little Killer clue shows the sum of the digits along its arrow. All question marks show the same total.')
@@ -836,6 +845,7 @@ const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = 
   'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',
   'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',
   'source-note': 'Puzzle Instructions',
+  minesweeper: 'Minesweeper',
 }
 
 function sizedRuleTitle(type: SizedConstraintRule['type']) {

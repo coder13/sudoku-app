@@ -8,6 +8,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-group-theory.scl` preserves an archived export of Photocopied Series #4: Group Theory. SudokuPad later reused its public ID for Clockwork, but the live link now returns Group Theory again. Tests import this saved export, check the current published route, and route its uncompressed source through the compact-data marker. Its eight gray paths each satisfy exactly one of Renban, German Whispers or Equal-Sum. The import keeps both closed loops and the authored solution. The full app test checks the rules during Import Preview, Play, save/reload and sharing.
 
+`sudokupad-minesweeper.scl` preserves TalkingFredish and Michael Lefkowitz's published 6×6 Minesweeper puzzle. The import keeps its two initial Cleared cells and Sudoku completion. Play checks adjacent mine counts and requires each 2×3 box to have a different mine total. Tests cover the public link, shade controls, save/reload and sharing.
+
 `sudokupad-gauntlet.scl` preserves James Sinclair's published [Gauntlet](https://sudokupad.app/HjmmTp4M6t). Its legacy compact export has two two-digit Pill Arrows, eight Killer cages, and an Even cell marker. The regression tests both the code and public link, then checks the authored completion against every imported rule.
 
 `sudokupad-horse-pill-armor.scl` preserves ChinStrap's published [Horse Pill Armor DLC](https://sudokupad.app/hl4ylsm0pi). Its 11 × 11 padded export has a 9 × 9 Sudoku grid, two fixed Numbered Room clues, and four Pill Arrows whose digits can come from Numbered Rooms. The import keeps the authored solution and drawing. Its regression checks the published route and each arrow total.

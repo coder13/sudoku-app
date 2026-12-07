@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Game } from '../sudoku/game'
 import { ALGEBRAIC_CAGES_NAME, sizedGridName } from '../sudoku/new-puzzle'
 import { sizedRuleDescriptions } from '../sudoku/sized-rule-game'
+import { minesweeperRuleOf, minesweeperShades } from '../sudoku/minesweeper'
 import { algebraicRules } from '../sudoku/algebraic-play'
 import { prepareSharedPuzzle, type PuzzlePreview } from '../sudoku/puzzle-preview'
 import { findSharedAttempt, isSharedPuzzleId } from '../sudoku/puzzle-sharing'
@@ -83,6 +84,8 @@ export function SharedPuzzlePage({ id, games, linked, syncReady }: { id: string;
                 fog: fog,
                 algebraicCages: puzzle.algebraic?.rules,
                 sizedRules: fog && 'sizedRules' in fog ? fog.sizedRules : puzzle.sized?.rules,
+                cellShades: puzzle.sized && minesweeperRuleOf(puzzle.sized.rules)
+                  ? minesweeperShades(minesweeperRuleOf(puzzle.sized.rules)!, puzzle.position.shades) : undefined,
               }}
               appearance={{
                 label: 'Puzzle preview',

@@ -271,6 +271,7 @@ export type SizedLineType =
   | { type: 'renban' }
 
 export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'slow-thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'distinct-cells' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
+  | { type: 'minesweeper'; clearCells: readonly number[] }
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean; shaded?: true }
   | { type: 'parity-line'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[] }

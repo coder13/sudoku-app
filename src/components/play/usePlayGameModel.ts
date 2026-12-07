@@ -5,6 +5,7 @@ import { coloredGroupsShadeConflicts, completeCandidateMasks, conflictsOf, value
 import { VARIANTS, variantRuleSections } from '../../sudoku/variants'
 import { sizedRuleSections } from '../../sudoku/sized-rule-game'
 import { algebraicRules } from '../../sudoku/algebraic-play'
+import { minesweeperConflicts, minesweeperRuleOf, minesweeperShadeCandidates, minesweeperShades } from '../../sudoku/minesweeper'
 import type { HintPosition } from '../../sudoku/puzzle-help'
 import { runEngine } from '../../sudoku/engine'
 import { candidateDigitColorSummaries } from './play-model'
@@ -23,8 +24,10 @@ export function usePlayGameModel(game: Game) {
     : visibleGivens[centerCell] === '0' ? centerCell : Math.max(0, visibleGivens.indexOf('0'))
   const values = useMemo(() => valuesOf(game), [givens, game.position.entries, variant])
   const { center, corner, eliminations, shades } = game.position
-  const cellShades = useMemo(() => variant ? variantPosition(variant, game.position).shades : undefined,
-    [variant, game.position.entries, game.position.shades, game.position.doublerMarks])
+  const minesweeper = minesweeperRuleOf(sized?.rules)
+  const cellShades = useMemo(() => variant ? variantPosition(variant, game.position).shades
+    : minesweeper ? minesweeperShades(minesweeper, game.position.shades) : undefined,
+  [variant, minesweeper, game.position.entries, game.position.shades, game.position.doublerMarks])
   const coloredGroups = variant?.puzzle.rules?.some(rule => rule.type === 'colored-groups') ?? false
   const shadeCandidateGame = useMemo(() => variant ? {
     ...game,
@@ -50,6 +53,8 @@ export function usePlayGameModel(game: Game) {
   const shadeCandidates = shadeCandidateState && shadeCandidateState.puzzle === variant?.puzzle && shadeCandidateState.shades === cellShades
     && shadeCandidateState.entries === shadeCandidateGame?.position.entries && shadeCandidateState.doublerMarks === shadeCandidateGame?.position.doublerMarks
     ? shadeCandidateState.masks : undefined
+  const displayedShadeCandidates = minesweeper
+    ? minesweeperShadeCandidates(values, minesweeper, game.position.shades) : shadeCandidates
   const displayedCandidates = useMemo(() => completeCandidateMasks(game), [values, center, corner])
   const candidateDigitColors = useMemo(() => candidateDigitColorSummaries({ values, masks: displayedCandidates,
     colors: game.position.candidateColors, gridSize, visibleCells: fog?.cells }),
@@ -65,9 +70,10 @@ export function usePlayGameModel(game: Game) {
     const result = conflictsOf(values, puzzle, grid, sizedRules)
     for (const cell of kurodokoShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
     for (const cell of coloredGroupsShadeConflicts(values, puzzle, game.position.shades)) result.add(cell)
+    if (minesweeper) for (const cell of minesweeperConflicts(values, minesweeper, game.position.shades)) result.add(cell)
     for (const cell of valueModifierMarkConflicts(values, puzzle, game.position.doublerMarks)) result.add(cell)
     return result
-  }, [values, puzzle, grid, sizedRules, game.position.shades, game.position.doublerMarks])
+  }, [values, puzzle, grid, sizedRules, minesweeper, game.position.shades, game.position.doublerMarks])
   const draft = game.source === 'draft'
   const mixedVariant = !grid && variant?.id === 'mixed'
   const ruleSections = useMemo(() => {
@@ -87,7 +93,8 @@ export function usePlayGameModel(game: Game) {
   return {
     id, givens, difficulty, score, variant, algebraic, sized, grid, gridSize, source, uniquenessProof,
     generatedWithAuto: game.generatedWithAuto, nonUnique: game.nonUnique,
-    fog, visibleGivens, start, values, center, corner, eliminations, displayedCandidates, candidateDigitColors, cellShades, shadeCandidates,
+    fog, visibleGivens, start, values, center, corner, eliminations, displayedCandidates, candidateDigitColors, cellShades,
+    shadeCandidates: displayedShadeCandidates,
     sizedRules,
     puzzle, hintPosition, conflicts, draft, mixedVariant, ruleSections, solutionIdentity, verifiedOriginal,
   }
