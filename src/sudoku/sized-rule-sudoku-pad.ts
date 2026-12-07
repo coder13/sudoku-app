@@ -35,6 +35,13 @@ export function hasSudokuPadSolutionAnnotation(cages: unknown, solution: unknown
 }
 
 const JIGSAW_BASE = /^Place the digits (1)[-–](\d+) once each into every row, column,? and region\.$/i
+const countingCircleText = String.raw`A digit in a circle indicates (?:exactly how many circles contain that digit|how many times that digit appears in circles)\.`
+const countingCircleStatement = new RegExp(`^${countingCircleText}$`, 'i')
+const countingCircleDeclaration = new RegExp(countingCircleText, 'i')
+
+export function hasSudokuPadCountingCirclesRule(rules: unknown) {
+  return typeof rules === 'string' && countingCircleDeclaration.test(rules)
+}
 
 export function hasDeclaredSudokuPadJigsaw(rules: unknown) {
   return typeof rules === 'string' && JIGSAW_BASE.test(rules.trim().split(/\r?\n/)[0])
@@ -849,7 +856,7 @@ function sudokuPadRuleClauses(text: string) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
   if (!lines.some(line => /^-{3,}/.test(line))) {
-  return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a (?:gray )?(?:circle|square)|Digits (?:strictly increase along a thermometer|along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot|along a thermometer increase)|The digits in each killer cage|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|Digits cannot repeat in a cage|If a number is shown, that is the sum of the cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
+  return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a (?:gray )?(?:circle|square)|Digits (?:strictly increase along a thermometer|along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot|along a thermometer increase)|In each cage|The digits in each killer cage|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|Digits cannot repeat in a cage|If a number is shown, that is the sum of the cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
       .map(part => {
@@ -1834,7 +1841,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const quadruple = /^(?:The four digits in the large white circle must appear in the four cells touching the circle|Quads: Digits in circles must appear in a cell touching the circle|Quads: Digits in a white circle must appear in a square touching that circle|A digit in a circle must appear in one of the four cells the circle touches|Quadruples: Digits appearing in circles placed on grid intersections must appear in the surrounding cells\. If a digit appears in a circle more than once, it appears in the surrounding cells more than once)\.$/i
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
-  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|The digits in each killer cage do not repeat and sum to (?:the )?given total in the top left corner(?: of the cage)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
+  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|The digits in each killer cage do not repeat and sum to (?:the )?given total in the top left corner(?: of the cage)?\.|In each cage, digits do not repeat and sum to the given total\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
   const singleKillerCage = /^The (one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage sum to (\d+)\.$/i
   const numberWords: Record<string, number> = {
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
@@ -1864,7 +1871,6 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     const match = cornerDigitStatement.exec(clause)
     return match ? [Number(match[1])] : []
   })
-  const countingCircleStatement = /^A digit in a circle indicates exactly how many circles contain that digit\.$/i
   const countingCircleCount = clauses.filter(clause => countingCircleStatement.test(clause)).length
   const authoredCountingCircles = countingCircleCount === 1
   if (productStatements.length > 1 || cornerDigits.length > 1 || countingCircleCount > 1 || singleKillerDeclarations.length > 1 ||
