@@ -1105,7 +1105,9 @@ test('the published X-Sums declaration must describe the complete rules', async 
   ]
   mock.method(globalThis, 'fetch', async () => new Response(
     '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: { ...metadata, description: codes.shift() } }) + '</script>'))
-  const expected = { code: metadata.sudoku, coach: { title: metadata.name, hasAuthorInstructions: true } }
+  const expected = { code: metadata.sudoku, coach: {
+    title: metadata.name, hasAuthorInstructions: true, solution: metadata.solution,
+  } }
   assert.deepEqual(await (await request('sudoku-coach/AsnF')).json(),
     { ...expected, coach: { ...expected.coach, authoredRule: 'x-sum' } })
   while (codes.length) assert.deepEqual(await (await request('sudoku-coach/AsnF')).json(), expected)

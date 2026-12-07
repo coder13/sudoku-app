@@ -50,11 +50,7 @@ test('published Coach Ratio Free Zone keeps its 7 × 7 regions, negative ratios 
     return new Response('Not found.', { status: 404 })
   })
 
-  let imported: Awaited<ReturnType<typeof detectPuzzle>> | undefined
-  const preview = await prepareImportedPuzzle(ratioFreeZone.sourceUrl, [], {
-    deferRating: true,
-    onDecoded: puzzle => { imported = puzzle },
-  })
+  const imported = await detectPuzzle(ratioFreeZone.sourceUrl)
   const pasted = await detectPuzzle(ratioFreeZone.sudoku)
   const expectedRules = [
     { type: 'kropki', ratioTwo: { pairs: [], negative: true } },
@@ -82,11 +78,15 @@ test('published Coach Ratio Free Zone keeps its 7 × 7 regions, negative ratios 
   assert.equal(isSizedRuleList(expectedRules, imported.grid), true)
   assert.deepEqual(conflictsOf(ratioFreeZone.solution, undefined, imported.grid, expectedRules), new Set())
 
+  const preview = await prepareImportedPuzzle(ratioFreeZone.sourceUrl, [], { deferRating: true })
   assert.equal(preview.sourceTitle, ratioFreeZone.name)
   assert.equal(preview.game.sized?.solution, ratioFreeZone.solution)
   assert.deepEqual(preview.game.sized?.rules, expectedRules)
   assert.deepEqual(readGame(preview.game.id, JSON.stringify(preview.game))?.sized, preview.game.sized)
   assert.deepEqual(requests, [
+    '/api/v1/import/sudoku-coach/9UHP',
+    'https://sudoku.coach/en/s/9UHP',
+    'https://sudoku.coach/beapi/get-sudoku/9UHP',
     '/api/v1/import/sudoku-coach/9UHP',
     'https://sudoku.coach/en/s/9UHP',
     'https://sudoku.coach/beapi/get-sudoku/9UHP',
