@@ -1437,7 +1437,7 @@ function fromFPuzzlesSixBySix(data: Record<string, unknown>, givens: string, fog
   return { givens, grid, sizedRules: rules, ...(fog && { sizedFog: fog }),
     ...(typeof data.title === 'string' && data.title.trim() && { title: data.title.trim().slice(0, 72) }),
     ...(typeof data.author === 'string' && data.author.trim() && { sizedAuthor: data.author.trim().slice(0, 72) }),
-    ...(solution && { authoredSolution: solution }) }
+    ...(solution && { authoredSolution: solution, authoredSolutionOnly: true }) }
 }
 
 function fpJigsawArrows(value: unknown, size: number): Extract<VariantRule, { type: 'arrow' }>[] {
