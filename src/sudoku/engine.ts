@@ -255,6 +255,7 @@ export type SizedConstraintAlternativesRule = {
   choices: readonly (readonly SizedConstraintRule[])[]
   choiceLabels?: readonly string[]
   displayRules?: readonly SizedConstraintRule[]
+  circleDigits?: readonly number[]
 }
 export type SizedSumModuloRule = { type: 'sum-modulo'; cells: readonly number[]; modulus: number; remainder: number }
 export type SizedOutsideTextRule = {
@@ -269,7 +270,7 @@ export type SizedLineType =
   | { type: 'region-sum' }
   | { type: 'renban' }
 
-export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'slow-thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
+export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'slow-thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'distinct-cells' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean; shaded?: true }
   | { type: 'parity-line'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[] }

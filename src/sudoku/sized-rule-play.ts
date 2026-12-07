@@ -368,9 +368,16 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
         continue
       }
       if (rule.family === 'counting-circles') {
-        const digits = rule.choices[selected].flatMap(choice => choice.type === 'digit-count' ? [choice.digit] : [])
-        forcedInterpretations.push(`The digits in the circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
-          'Each digit appears in as many circles as the digit says.')
+        const dynamicDigits = rule.choices[selected].flatMap(choice => choice.type === 'digit-count' ? [choice.digit] : [])
+        const digits = rule.circleDigits?.length
+          ? [...new Set([...rule.circleDigits, ...dynamicDigits])].sort((a, b) => a - b)
+          : dynamicDigits
+        forcedInterpretations.push(rule.circleDigits?.length
+          ? `The digits in all circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
+            `Each digit appears as many times as its value. The printed circle digits are ` +
+            `${new Intl.ListFormat('en').format(rule.circleDigits.map(String))}. The circled cells complete those counts.`
+          : `The digits in the circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
+            'Each digit appears in as many circles as the digit says.')
         alternativeIndex++
         continue
       }
