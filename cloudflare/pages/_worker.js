@@ -410,10 +410,15 @@ async function tinyUrlDeprecatedPreview(id, location, signal) {
   return tinyUrlPreviewTarget(html)
 }
 
-async function resolveTinyUrlTarget(id, signal) {
+const publicShortLinkHosts = Object.freeze({ tinyurl: 'tinyurl.com', bitly: 'bit.ly' })
+
+async function resolveShortLinkTarget(provider, id, signal) {
+  const host = publicShortLinkHosts[provider]
+  if (!host) return
+  const origin = 'https://' + host
   let response
   try {
-    response = await fetch(`https://tinyurl.com/${id}`, { redirect: 'manual', signal })
+    response = await fetch(origin + '/' + id, { redirect: 'manual', signal })
   } catch {
     throw new HttpError(502, 'Could not open the published puzzle.')
   }
@@ -427,15 +432,19 @@ async function resolveTinyUrlTarget(id, signal) {
   }
 
   const location = response.headers.get('Location')
-  const isDeprecatedPreview = response.headers.get('x-tinyurl-redirect-type') === 'preview'
+  const isDeprecatedPreview = provider === 'tinyurl' && response.headers.get('x-tinyurl-redirect-type') === 'preview'
   await response.body?.cancel()
   let target
-  try { target = location ? new URL(location, 'https://tinyurl.com') : undefined } catch { /* Reject malformed redirects. */ }
-  if (isDeprecatedPreview && target?.origin === 'https://tinyurl.com' &&
-      target.pathname === `/preview/deprecated/${id}` && !target.search && !target.hash) {
+  try { target = location ? new URL(location, origin) : undefined } catch { /* Reject malformed redirects. */ }
+  if (isDeprecatedPreview && target?.origin === origin &&
+      target.pathname === '/preview/deprecated/' + id && !target.search && !target.hash) {
     target = await tinyUrlDeprecatedPreview(id, target.href, signal)
   }
   return target
+}
+
+async function resolveTinyUrlTarget(id, signal) {
+  return resolveShortLinkTarget('tinyurl', id, signal)
 }
 
 function isSupportedPuzzleLinkTarget(target) {
@@ -464,11 +473,11 @@ async function loadPublicPuzzle(request, path) {
   const [, provider, ...parts] = path.split('/')
   const id = parts.pop()
   if (provider === 'short-link') {
-    if (parts.length !== 1 || parts[0] !== 'tinyurl' || !/^[A-Za-z0-9_-]{1,64}$/.test(id ?? '')) {
+    if (parts.length !== 1 || !Object.hasOwn(publicShortLinkHosts, parts[0]) || !/^[A-Za-z0-9_-]{1,64}$/.test(id ?? '')) {
       throw new HttpError(404, 'Unknown puzzle link.')
     }
     if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
-    const target = await resolveTinyUrlTarget(id, AbortSignal.timeout(5_000))
+    const target = await resolveShortLinkTarget(parts[0], id, AbortSignal.timeout(5_000))
     if (!isSupportedPuzzleLinkTarget(target)) {
       throw new HttpError(502, 'The shortened link does not point to a supported puzzle site.')
     }

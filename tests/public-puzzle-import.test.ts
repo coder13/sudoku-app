@@ -162,6 +162,24 @@ test('standalone TinyURL links resolve only to supported puzzle sites', async ({
   assert.equal(fetcher.mock.callCount(), 2)
 })
 
+test('standalone Bitly links resolve only to supported puzzle sites', async ({ mock }) => {
+  let target = 'https://sudokupad.app/dwa3x2ld09'
+  const fetcher = mock.method(globalThis, 'fetch', async (_url: string, options?: RequestInit) =>
+    new Response(null, { status: 302, headers: { Location: target } }))
+
+  const path = 'short-link/bitly/3TBFcPM'
+  assert.deepEqual(await (await request(path)).json(), { url: target })
+  assert.equal(fetcher.mock.calls[0].arguments[0], 'https://bit.ly/3TBFcPM')
+  assert.equal(fetcher.mock.calls[0].arguments[1]?.redirect, 'manual')
+  assert.equal((await request('short-link/bitly/3TBFcPM/extra')).status, 404)
+  assert.equal((await request(path, { method: 'POST' })).status, 405)
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  target = 'https://attacker.example/collect'
+  assert.equal((await request(path)).status, 502)
+  assert.equal(fetcher.mock.callCount(), 2)
+})
+
 test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', async ({ mock }) => {
   const groupTheoryCode = readFileSync(new URL('./fixtures/sudokupad-group-theory.scl', import.meta.url), 'utf8').trim()
   const coach = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-enigma-Ghje.json', import.meta.url), 'utf8'))
@@ -170,7 +188,7 @@ test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', a
   mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
     const url = String(input)
     requests.push(url)
-    if (url === 'https://tinyurl.com/group-theory') {
+    if (url === 'https://tinyurl.com/group-theory' || url === 'https://bit.ly/group-theory') {
       return new Response(null, { status: 302, headers: { Location: 'https://sudokupad.app/dwa3x2ld09' } })
     }
     if (url === 'https://tinyurl.com/coach-enigma') {
@@ -189,6 +207,9 @@ test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', a
   assert.equal(groupTheory.format, 'SudokuPad')
   assert.equal(groupTheory.title, 'Photocopied Series #4: Group Theory')
   assert.equal(groupTheory.variant?.puzzle.rules[0]?.type, 'ambiguous-lines')
+  const bitlyPuzzle = await detectPuzzle('bit.ly/group-theory')
+  assert.equal(bitlyPuzzle.format, 'SudokuPad')
+  assert.equal(bitlyPuzzle.title, 'Photocopied Series #4: Group Theory')
   const coachPuzzle = await detectPuzzle('https://www.tinyurl.com/coach-enigma')
   assert.equal(coachPuzzle.format, 'Sudoku Coach')
   assert.equal(coachPuzzle.title, 'SUDOKU ENIGMA')
@@ -196,6 +217,10 @@ test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', a
   assert.deepEqual(requests, [
     '/api/v1/import/short-link/tinyurl/group-theory',
     'https://tinyurl.com/group-theory',
+    '/api/v1/import/sudokupad/dwa3x2ld09',
+    'https://sudokupad.app/api/puzzle/dwa3x2ld09',
+    '/api/v1/import/short-link/bitly/group-theory',
+    'https://bit.ly/group-theory',
     '/api/v1/import/sudokupad/dwa3x2ld09',
     'https://sudokupad.app/api/puzzle/dwa3x2ld09',
     '/api/v1/import/short-link/tinyurl/coach-enigma',
