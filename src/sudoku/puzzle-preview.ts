@@ -141,7 +141,7 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
     }
   }
   const { givens, variant, format, title, collection, sharedPuzzleId, grid, algebraic, sizedRules, sizedAuthor, roll, deconstruction,
-    authoredSolution, authoredSolutionOnly, requiresUniqueSolution, progress, whispersGuide, givenCellColors, authoredArtwork, twoWrongGivens,
+    authoredSolution, authoredSolutionOnly, progress, whispersGuide, givenCellColors, authoredArtwork, twoWrongGivens,
     sizedFog } = imported
   const existing = twoWrongGivens ? undefined : findImportedPuzzle(games, imported)
   if (roll) {
@@ -217,21 +217,7 @@ async function preparePuzzlePreview(imported: ImportedPuzzle, games: readonly Ga
   if (variant && !grid) {
     const position = { puzzle: variant.puzzle }
     if (existing?.variant && hasUniquenessProof(existing)) {
-      if (requiresUniqueSolution && existing.variant.solution !== authoredSolution) {
-        throw new Error('The published solution does not match this puzzle’s unique solution.')
-      }
       game.variant = { ...variant, solution: existing.variant.solution }
-    } else if (requiresUniqueSolution) {
-      if (!authoredSolution || !/^[1-9]{81}$/.test(authoredSolution) ||
-        Array.from(givens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell])) {
-        throw new Error('The authored solution conflicts with the puzzle’s rules.')
-      }
-      const result = await run({ type: 'variant', operation: 'solve-unique', position, maxNodes: IMPORT_VARIANT_SEARCH_NODES })
-      if (result.status !== 'unique') throw new PuzzleVerificationError(result.status)
-      if (result.solution !== authoredSolution) {
-        throw new Error('The published solution does not match this puzzle’s unique solution.')
-      }
-      game.variant = { ...variant, solution: result.solution }
     } else if (authoredSolutionOnly && authoredSolution !== undefined) {
       if (!/^[1-9]{81}$/.test(authoredSolution) ||
         Array.from(givens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell])) {

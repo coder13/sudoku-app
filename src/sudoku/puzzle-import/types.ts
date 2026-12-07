@@ -24,7 +24,6 @@ export type ImportResult = {
   sizedAuthor?: string
   authoredSolution?: string
   authoredSolutionOnly?: true
-  requiresUniqueSolution?: true
   algebraic?: AlgebraicDefinition
   title?: string
   sharedPuzzleId?: string
