@@ -188,7 +188,7 @@ test('zero-based Region Sum accepts filled zero and unequal segment lengths', as
   const alternatingCandidates = await runEngine({ type: 'sized-variant', operation: 'candidates', position: alternating })
   assert.equal(alternatingCandidates?.[1], 0b1010, 'neighboring parity-line cells use opposite parity')
   await assert.rejects(runEngine({ type: 'sized-variant', operation: 'candidates', position: {
-    ...alternating, rules: [{ type: 'parity-line', cells: [0, 5] }],
+    ...alternating, rules: [{ type: 'parity-line', cells: [0, 6] }],
   } }), /cells and paths/)
   const parityConflictValues = ['1', '3', ...Array(14).fill('0')].join('')
   assert.deepEqual(conflictsOf(parityConflictValues, undefined, grid, alternating.rules), new Set([0, 1]))
