@@ -146,6 +146,8 @@ const reviewedCoachNotes = new Map([
   ['DD1N', 'b1fd849b96f752b4ab3fc985405a0428859a2e1f34beafab47edf44229498e59'],
   ['EoGB', '3878f1cf8dcc3a108d0f9f4232b70b519c93e726c15249dbe8f1fb8a2055a2cc'],
   ['HCHW', '466fb79c06a194a1fe0134d57c30d96bd01c302aa6b88f64b539ce245a658136'],
+  // M6PC's short recap points to the encoded Arrow and Whisper rules.
+  ['M6PC', '6b8e492104939773e2d1eafcc0ab84b87958d2c314461c3ceb9d63153fa808b0'],
   // This exact legend labels the two encoded line styles; it adds no rule.
   ['7hzU', '8c6d7c65ce35ea28fec297a68be7363fc37c08b5749febfd17a6d406c9333aaf'],
   // 9ZMr's note gives a solve-time estimate and points to a hint; its math rules are encoded.

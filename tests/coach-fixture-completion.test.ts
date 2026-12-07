@@ -28,7 +28,7 @@ function assertClassicCompletion(givens: string, solution: string, source: strin
 }
 
 test('published completions satisfy every preserved Sudoku Coach fixture combination', async () => {
-  assert.equal(sources.size, 85)
+  assert.equal(sources.size, 86)
   const standaloneSeen = new Set<string>()
   const ruleFamilies = new Set<string>()
   const ruleInventories = new Set<string>()
@@ -84,7 +84,7 @@ test('published Sudoku Coach variant sources pass full import preview verificati
     }
     checked++
   }
-  assert.equal(checked, 62)
+  assert.equal(checked, 63)
 })
 
 test('every published 9 × 9 Coach combination preserves its completion under all eight symmetries', async () => {
@@ -97,7 +97,7 @@ test('every published 9 × 9 Coach combination preserves its completion under al
       transformed++
     }
   }
-  assert.equal(transformed, 496)
+  assert.equal(transformed, 504)
 })
 
 test('all published 9 × 9 Coach combinations survive actual library reload with progress and undo history', async () => {
@@ -163,7 +163,7 @@ test('all published 9 × 9 Coach combinations survive actual library reload with
       expectedGames.set(game.id, game)
       restoredCount++
     }
-    assert.equal(restoredCount, 62)
+    assert.equal(restoredCount, 63)
 
     const reloaded = (await import('../src/sudoku/storage.ts?coach-combinations-library-reload')).roomStore.getSnapshot()
     assert.equal(reloaded.games.length, expectedGames.size, 'every imported Coach combination remains in the library')
