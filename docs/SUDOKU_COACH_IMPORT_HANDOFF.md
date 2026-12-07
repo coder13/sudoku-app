@@ -705,3 +705,13 @@ The regression uses the live [Romeo and Juliet puzzle](https://sudoku.coach/en/s
 
 
 The published [Little killer and between lines part 3](https://sudoku.coach/en/s/GJBz) is a 6 × 6 puzzle with three Little Killer clues and two Between Lines. Its description has one difficulty comment; the Worker allows that exact note only for the reviewed source. The regression verifies the public-link fallback and checks the authored completion against all five rules.
+
+## Current SudokuPad source gap: Magic Eggs
+
+James Kopp's published [Magic Eggs](https://sudokupad.app/6gv40dsdo2) combines a Box 1 Magic Square, green German Whispers lines, purple Renban lines, blue even lines, orange odd lines, and black Kropki dots. Its published rules also say that not all black dots are shown.
+
+The current classic SudokuPad importer does not cover this source yet. Its Kropki text patterns do not match the published plural wording or the phrase “are shown.” It has no classic Renban rule-text parser, and it cannot separate the puzzle's mixed line families or preserve the fixed parity of its blue and orange lines. The Magic Square and German Whispers text are recognized, but that does not make the full puzzle importable.
+
+The indexed source page exposes the rule text, but the live export endpoint was unavailable in this environment. Before changing the parser, retrieve and preserve the published export so the regression can check every dot, ordered line path, line style, and authored completion. Add a mixed-line regression through the direct link and Worker import path, including rejection of changed or unsupported clue styling.
+
+Ten Lines are a separate app feature. SudokuPad's published Ten-Oh puzzle declares contiguous groups along each line whose digits sum to 10. The app does not have the Ten Lines rule model; see [issue #54](https://github.com/coder13/sudoku-app/issues/54) for its engine, rendering, hints, and import scope.
