@@ -375,6 +375,11 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
         continue
       }
       const label = (index: number) => rule.choiceLabels?.[index] ?? `${rule.family} clue ${index + 1}`
+      if (rule.family === 'knightly-parity') {
+        forcedInterpretations.push(`The Knightly Parity clues force this pattern: ${label(selected)}.`)
+        alternativeIndex++
+        continue
+      }
       const clueName = (index: number) => label(index).replace(/^Double the /, '').replace(/^Double /, '')
       const excluded = rule.choices.map((_, index) => index).filter(index => index !== selected)
       forcedInterpretations.push(

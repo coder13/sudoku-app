@@ -8,7 +8,7 @@ import { readSudokuPadForkingPaths } from '../src/sudoku/puzzle-import/sudoku-pa
 import { fromSudokuPad } from '../src/sudoku/puzzle-import/sudoku-pad.ts'
 import { isFogDefinition } from '../src/sudoku/fog.ts'
 import { decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
-import { isSizedRuleList, sizedRuleDescriptions, sizedRulePosition } from '../src/sudoku/sized-rule-game.ts'
+import { isSizedRuleList, restoreSizedRuleGame, sizedRuleDescriptions, sizedRulePosition, sizedRuleSections } from '../src/sudoku/sized-rule-game.ts'
 
 const code = readFileSync(new URL('./fixtures/sudokupad-grid-of-forking-paths.scl', import.meta.url), 'utf8').trim()
 const solution = '914568723283147956765239418349726185872451369651983247597814632438692571126375894'
@@ -26,10 +26,24 @@ test('imports The grid of forking paths with its central grid, clues, fog, and s
     consecutive: { pairs: [[45, 54], [19, 20], [13, 22]] },
     ratioTwo: { pairs: [[74, 75], [62, 71], [51, 52]] },
   })
-  assert.equal(imported.sizedRules?.filter(rule => rule.type === 'source-note').length, 6)
+  assert.equal(imported.sizedRules?.filter(rule => rule.type === 'source-note').length, 5)
   assert.ok(imported.grid && imported.sizedRules && isSizedRuleList(imported.sizedRules, imported.grid))
+  const knightlyParity = imported.sizedRules.find(rule => rule.type === 'constraint-alternatives' && rule.family === 'knightly-parity')
+  assert.ok(knightlyParity && knightlyParity.type === 'constraint-alternatives')
+  assert.equal(knightlyParity.choices.length, 4)
+  assert.deepEqual(knightlyParity.choices[0], [
+    { type: 'parity', cells: [18, 29, 37], parity: 'odd' },
+    { type: 'parity', cells: [28, 38, 45], parity: 'odd' },
+  ])
+  const solutionChoices = knightlyParity.choices.filter(choice => choice.every(rule => rule.type === 'parity' &&
+    rule.cells.every(cell => Number(solution[cell]) % 2 === (rule.parity === 'odd' ? 1 : 0))))
+  assert.equal(solutionChoices.length, 1)
+  assert.ok(restoreSizedRuleGame({ rules: imported.sizedRules, solution }, imported.grid, imported.givens))
+  const parityDescription = 'A digit in a diamond has the same parity as every same-room digit a knight’s move away.'
+  assert.ok(sizedRuleDescriptions(imported.grid, imported.sizedRules).includes(parityDescription))
+  assert.equal(sizedRuleSections(imported.grid, imported.sizedRules).find(section => section.title === 'Knightly Parity')?.descriptions[0], parityDescription)
   assert.deepEqual(sizedRulePosition(imported.grid, { rules: imported.sizedRules }, '0'.repeat(81)).rules,
-    [imported.sizedRules[0]])
+    [imported.sizedRules[0], knightlyParity])
   assert.ok(sizedRuleDescriptions(imported.grid, imported.sizedRules).some(description =>
     description.includes('The source completion conflicts')))
 

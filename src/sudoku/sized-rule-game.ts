@@ -708,6 +708,8 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
       clues.add('Each Little Killer clue shows the sum of the digits along its arrow. All question marks show the same total.')
     else if (rule.type === 'constraint-alternatives' && rule.family === 'counting-circles')
       clues.add('A digit in a circle indicates exactly how many circles contain that digit.')
+    else if (rule.type === 'constraint-alternatives' && rule.family === 'knightly-parity')
+      clues.add('A digit in a diamond has the same parity as every same-room digit a knight’s move away.')
     else if (rule.type === 'diagonal') clues.add(`Place each digit from 1 to ${grid.size} once on the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal.`)
     else if (rule.type === 'extra-house') clues.add(`Place each digit from 1 to ${grid.size} once in each marked extra region.`)
     else if (rule.type === 'killer-cages') clues.add(rule.allowRepeats
@@ -834,7 +836,8 @@ export function sizedRuleSections(grid: SizedGrid, rules: SizedRuleGame['rules']
     const title = rule.type === 'source-note' ? rule.title : rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows'
       ? 'Quadruple Arrows' : rule.type === 'constraint-alternatives' && rule.family === 'shared-little-killer-total'
       ? 'Little Killer' : rule.type === 'constraint-alternatives' && rule.family === 'counting-circles'
-        ? 'Counting Circles' : sizedRuleTitle(rule.type)
+        ? 'Counting Circles' : rule.type === 'constraint-alternatives' && rule.family === 'knightly-parity'
+          ? 'Knightly Parity' : sizedRuleTitle(rule.type)
     const descriptions = sizedRuleDescriptions(grid, [rule]).slice(1)
     if (!descriptions.length) descriptions.push(`Follow the marked ${title.toLowerCase()} clues.`)
     const id = rule.type
