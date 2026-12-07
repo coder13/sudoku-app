@@ -206,11 +206,61 @@ function reconstructedRuleCount(domains: readonly number[], options: Reconstruct
   return count
 }
 
+function hasReconstructedCompletion(
+  domains: readonly number[], exactly: number, options: ReconstructedLineOptions,
+): boolean | undefined {
+  if (domains.some(mask => !(mask & DIGITS))) return
+
+  const values = Array(domains.length).fill(0)
+  const allowed = new Set(options.interpretations)
+  const renbanAllowed = domains.length <= 9 && allowed.has('renban')
+  const whispersAllowed = allowed.has('whispers')
+  const nodeLimit = 10_000
+  let nodes = 0
+  let exceededLimit = false
+  let found = false
+
+  const visit = (index: number, used: number, minimum: number, maximum: number, whispersPossible: boolean) => {
+    if (found || exceededLimit) return
+    if (++nodes > nodeLimit) {
+      exceededLimit = true
+      return
+    }
+    if (index === domains.length) {
+      const singletonDomains = values.map(digit => 1 << (digit - 1))
+      found = reconstructedRuleCount(singletonDomains, options) === exactly
+      return
+    }
+
+    for (let digit = 1; digit <= 9; digit++) {
+      const bit = 1 << (digit - 1)
+      if (!(domains[index] & bit)) continue
+
+      const nextUsed = used | bit
+      const nextMinimum = index === 0 ? digit : Math.min(minimum, digit)
+      const nextMaximum = index === 0 ? digit : Math.max(maximum, digit)
+      const renbanPossible = renbanAllowed && nextUsed === used + bit && nextMaximum - nextMinimum < domains.length
+      const nextWhispersPossible = whispersPossible &&
+        (index === 0 || Math.abs(values[index - 1] - digit) >= 5)
+      if (!renbanPossible && !nextWhispersPossible && !allowed.has('region-sum')) continue
+
+      values[index] = digit
+      visit(index + 1, nextUsed, nextMinimum, nextMaximum, nextWhispersPossible)
+      if (found || exceededLimit) return
+    }
+  }
+
+  visit(0, 0, 10, 0, whispersAllowed)
+  return exceededLimit ? undefined : found
+}
+
 function reconstructedAmbiguousLineSupport(domains: readonly number[], exactly: number, options: ReconstructedLineOptions) {
   if (domains.length !== options.cells.length) return domains.map(() => 0)
   if (domains.every(mask => mask !== 0 && (mask & (mask - 1)) === 0)) {
     return reconstructedRuleCount(domains, options) === exactly ? [...domains] : domains.map(() => 0)
   }
+  if (hasReconstructedCompletion(domains, exactly, options) === false) return domains.map(() => 0)
+
   const support = domains.map(() => 0)
   for (const interpretation of options.interpretations) {
     const current = interpretation === 'renban' ? renbanSupport(domains)
