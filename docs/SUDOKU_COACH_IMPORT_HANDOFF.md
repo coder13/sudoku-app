@@ -702,3 +702,6 @@ This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-the
 Some current Sudoku Coach pages serve an empty `mainInitData` shell. Other pages may expose a code without a valid matching publication record. The Worker now reads `/beapi/get-sudoku/<id>` whenever page metadata is missing or invalid, and returns a linked puzzle only when its code and publication metadata match.
 
 The regression uses the live [Romeo and Juliet puzzle](https://sudoku.coach/en/s/5NW), verifies the page-shell/API route, and rejects missing or mismatched publication data.
+
+
+The published [Little killer and between lines part 3](https://sudoku.coach/en/s/GJBz) is a 6 × 6 puzzle with three Little Killer clues and two Between Lines. Its description has one difficulty comment; the Worker allows that exact note only for the reviewed source. The regression verifies the public-link fallback and checks the authored completion against all five rules.
