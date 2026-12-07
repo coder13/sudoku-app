@@ -514,15 +514,7 @@ export async function verifySizedRulePuzzle({ grid, givens, rules, author, fog, 
     throw new Error('This grid has invalid or unsupported rules.')
   }
   if (authoredSolutionOnly && authoredSolution !== undefined) {
-    if (!isGridText(authoredSolution, grid) || authoredSolution.includes('0') ||
-      Array.from(givens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell])) {
-      throw new Error('The authored solution conflicts with the puzzle’s rules.')
-    }
-    const completions = await runSizedRuleAlternatives({ type: 'sized-variant', operation: 'analyze', position:
-      sizedRulePosition(grid, { rules }, authoredSolution) }, run)
-    if (!completions.some(completion => completion === 'unique')) {
-      throw new Error('The authored solution conflicts with the puzzle’s rules.')
-    }
+    await verifyAuthoredSizedSolution(grid, givens, rules, authoredSolution, run)
     return { rules, solution: authoredSolution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
   }
   const position = sizedRulePosition(grid, { rules }, givens)
@@ -530,7 +522,9 @@ export async function verifySizedRulePuzzle({ grid, givens, rules, author, fog, 
   const unique = results.flatMap(result => result.status === 'unique' ? [result.solution.digits] : [])
   const distinctSolutions = new Map(unique.map(digits => [digits.join(''), digits]))
   if (results.some(result => result.status === 'multiple') || distinctSolutions.size > 1) {
-    throw new Error(validation.multiple.text)
+    if (authoredSolution === undefined) throw new Error(validation.multiple.text)
+    await verifyAuthoredSizedSolution(grid, givens, rules, authoredSolution, run)
+    return { rules, solution: authoredSolution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
   }
   if (results.some(result => result.status === 'search-limit')) throw new Error(validation['search-limit'].text)
   if (!distinctSolutions.size) {
@@ -542,6 +536,18 @@ export async function verifySizedRulePuzzle({ grid, givens, rules, author, fog, 
     throw new Error('The authored solution conflicts with the puzzle’s rules.')
   }
   return { rules, solution, ...(isSizedRuleAuthor(author) && { author }), ...(fog && { fog }) }
+}
+
+async function verifyAuthoredSizedSolution(grid: SizedGrid, givens: string, rules: SizedRuleGame['rules'], authoredSolution: string, run: EngineRunner) {
+  if (!isGridText(authoredSolution, grid) || authoredSolution.includes('0') ||
+    Array.from(givens).some((digit, cell) => digit !== '0' && digit !== authoredSolution[cell])) {
+    throw new Error('The authored solution conflicts with the puzzle’s rules.')
+  }
+  const completions = await runSizedRuleAlternatives({ type: 'sized-variant', operation: 'analyze', position:
+    sizedRulePosition(grid, { rules }, authoredSolution) }, run)
+  if (!completions.some(completion => completion === 'unique')) {
+    throw new Error('The authored solution conflicts with the puzzle’s rules.')
+  }
 }
 
 export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRuleGame, grid: SizedGrid, givens: string): SizedRuleGame | undefined {
