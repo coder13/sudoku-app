@@ -752,6 +752,11 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
       minimum: value => Number.isInteger(value) && value >= 1 && value <= rule.cells.length },
       { maximum: value => Number.isInteger(value) && value >= rule.minimum && value <= rule.cells.length }) &&
       new Set(rule.cells).size === rule.cells.length) ||
+    (fields(rule, { type: oneOf('ten-line'), cells: list(cell, 1, size * size) },
+      { color: value => typeof value === 'string' && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) }) &&
+      new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell, index) => index === 0 ||
+        Math.max(Math.abs(Math.floor(cell / size) - Math.floor(rule.cells[index - 1] / size)),
+          Math.abs(cell % size - rule.cells[index - 1] % size)) === 1)) ||
     (fields(rule, { type: oneOf('zipper'), cells: list(cell, 3, size * size) }) && new Set(rule.cells).size === rule.cells.length) ||
     (fields(rule, { type: oneOf('entropic'), cells: list(cell, 3, size * size + 1), groups: entropyGroups }) && new Set(rule.groups.flat()).size === size) ||
     (fields(rule, { type: oneOf('parity-line'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&

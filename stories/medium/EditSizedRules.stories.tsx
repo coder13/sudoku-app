@@ -12,6 +12,9 @@ import xSumTwinsWhiteDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-w
 const xSum = { type: 'x-sum', direction: 'south', cells: [1, 5, 9, 13], sum: 6 } as const
 const draft = makeGame('sized-x-sum-editor', 'Sized X-Sum draft', '0'.repeat(16), 'draft', 0, MINI_GRID)
 const game = { ...draft, position: { ...draft.position, draftSizedRules: [xSum] } }
+const tenLine = { type: 'ten-line', cells: [0, 1, 5, 6], color: '#808080' } as const
+const tenLineDraft = makeGame('sized-ten-line-editor', 'Ten Line draft', '0'.repeat(16), 'draft', 0, MINI_GRID)
+const tenLineGame = { ...tenLineDraft, position: { ...tenLineDraft.position, draftSizedRules: [tenLine] } }
 
 const meta = {
   title: 'Medium/Play/Sized rule editor',
@@ -31,6 +34,18 @@ export const EditOutsideXSum: Story = {
     await expect(editor.getByRole('combobox', { name: 'Column' })).toHaveValue('1')
     await expect(editor.getByRole('spinbutton', { name: 'Outside total' })).toHaveValue(6)
     await expect(editor.getByRole('img', { name: /X-Sum/ }).querySelector('[data-outside-clue="x-sum"]')).toBeVisible()
+  },
+}
+
+export const EditTenLine: Story = {
+  args: { game: tenLineGame, layout: MINI_GRID, close: () => {} },
+  play: async ({ canvas, userEvent }) => {
+    const dialog = await canvas.findByRole('dialog', { name: 'Edit 4 × 4 rules' })
+    const editor = within(dialog)
+    await userEvent.selectOptions(editor.getByRole('combobox', { name: 'Clue' }), '0')
+    await expect(editor.getByRole('combobox', { name: 'Rule' })).toHaveValue('ten-line')
+    await expect(editor.getByText(/Split each Ten Line into segments that each add up to 10/)).toBeVisible()
+    await expect(editor.getByRole('grid', { name: 'Rule editor' }).querySelector('[data-ten-line]')).toBeVisible()
   },
 }
 

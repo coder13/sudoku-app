@@ -9,6 +9,7 @@ import { conflictsOf } from './game.ts'
 import { isGridText, gridCellsShareEdge, gridCellsShareEdgeOrCorner, gridDiagonalCells, gridValueOffset, kropkiDigitExclusions, rowColumnSumTotal, sizedClassicPosition, type SizedGrid } from './grid.ts'
 import { positionDigit, positionText } from './digit-symbols.ts'
 import { sizedRegionSumParts } from './region-sum.ts'
+import { tenLineConflict, TEN_LINE_RULE } from './ten-line.ts'
 import { sizedKillerState, validSizedKillerRule } from './sized-killer.ts'
 import { validation } from './puzzle-validation.ts'
 import { validRowEquation } from './row-equation.ts'
@@ -208,6 +209,12 @@ export function isSizedRuleList(value: unknown, grid: SizedGrid): value is Sized
       Array.isArray(rule.cells) && rule.cells.length >= 3 && rule.cells.length <= size ** 2 &&
       rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
       new Set(rule.cells).size === rule.cells.length
+    if (rule.type === 'ten-line') return Object.keys(rule).every(key => key === 'type' || key === 'cells' || key === 'color') &&
+      Array.isArray(rule.cells) && rule.cells.length > 0 && rule.cells.length <= size ** 2 &&
+      rule.cells.every((cell: unknown) => Number.isInteger(cell) && Number(cell) >= 0 && Number(cell) < size ** 2) &&
+      new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell: number, index: number) =>
+        index === 0 || gridCellsShareEdgeOrCorner(rule.cells[index - 1], cell, size)) &&
+      (rule.color === undefined || typeof rule.color === 'string' && /^#[\da-f]{3,8}$/i.test(rule.color))
     if (rule.type === 'line-assignments') {
       if (Object.keys(rule).length !== 3 || !Array.isArray(rule.paths) || !Array.isArray(rule.types) ||
         rule.paths.length !== rule.types.length || rule.types.length < 2 || rule.types.length > 3) return false
@@ -576,6 +583,8 @@ export function restoreSizedRuleGame({ rules, solution, author, fog }: SizedRule
         digit(rule.cells[index]) + digit(rule.cells[rule.cells.length - index - 1]))
       if (new Set(pairTotals).size > 1 || rule.cells.length % 2 &&
         pairTotals.some(total => total !== digit(rule.cells[Math.floor(rule.cells.length / 2)]))) return
+    } else if (rule.type === 'ten-line') {
+      if (tenLineConflict(rule.cells, solution, grid.size, valueOffset)) return
     } else if (rule.type === 'renban') {
       const digits = rule.cells.map(cell => positionDigit(solution[cell]))
       if (new Set(digits).size !== digits.length || Math.max(...digits) - Math.min(...digits) !== digits.length - 1) return
@@ -727,6 +736,7 @@ export function sizedRuleDescriptions(grid: SizedGrid, rules: SizedRuleGame['rul
     else if (rule.type === 'zipper') clues.add(rule.cells.length % 2
       ? 'Each pair of cells equally far from the Zipper center has a total equal to the center digit.'
       : 'Each pair of cells equally far from the Zipper center has the same total as every other pair.')
+    else if (rule.type === 'ten-line') clues.add(TEN_LINE_RULE)
     else if (rule.type === 'renban') clues.add('The cells on each Renban line contain different consecutive digits in any order.')
     else if (rule.type === 'region-sum') clues.add(rule.groupByRegion
       ? `The digits on a Region Sum line have the same total in each ${group}. All cells in the same ${group} count together.`
@@ -813,7 +823,7 @@ const SIZED_RULE_TITLES: Partial<Record<SizedConstraintRule['type'], string>> = 
   'all-arrows-given': 'All Arrows Are Given',
   'x-sum-dot': 'X-Sum Totals', 'row-equation': 'Row Equations', 'fractional-regions': 'Fractional Regions',
   'labeled-dots': 'Numbered Dots', 'corner-kropki': 'Corner Kropki', 'parity-line': 'Parity Lines',
-  'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',
+  'ten-line': 'Ten Lines', 'line-assignments': 'Line Rules', 'outside-text': 'Outside Clues', 'sum-modulo': 'Sum Modulo',
   'source-note': 'Puzzle Instructions',
 }
 

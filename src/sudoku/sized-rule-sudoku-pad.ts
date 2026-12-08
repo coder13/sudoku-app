@@ -884,7 +884,8 @@ function sudokuPadRuleClauses(text: string) {
   return clauses
 }
 
-function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean, negativeXv: boolean) {
+function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean,
+  negativeXv: boolean, negativeX: boolean, hasPositiveXv: boolean) {
   if (overlays !== undefined && (!Array.isArray(overlays) || overlays.length > 4 * size * (size - 1) + 4 * size)) {
     throw new Error('This SudokuPad export has invalid outside or XV clues.')
   }
@@ -907,6 +908,8 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
       throw new Error('This SudokuPad export has an unsupported clue marking.')
     }
     if (overlay.text === 'X' || overlay.text === 'x' || overlay.text === 'V' || overlay.text === 'v') {
+      const isV = overlay.text.toUpperCase() === 'V'
+      if (isV && !hasPositiveXv) throw new Error('This SudokuPad export has a V without a matching rule.')
       if (!authoredXv || overlay.width > .5 || overlay.stroke !== undefined && !/^#(?:000|000000|000000ff)$/i.test(String(overlay.stroke)) ||
         overlay.backgroundColor !== undefined && !/^#(?:fff|ffffff|ffffffff)$/i.test(String(overlay.backgroundColor))) {
         throw new Error('This SudokuPad export has an unsupported XV marker.')
@@ -918,7 +921,7 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
       } else if (Number.isInteger(row) && Number.isInteger(column - .5)) {
         cells = [boardCell([row - .5, column], size, .5), boardCell([row + .5, column], size, .5)]
       } else throw new Error('An XV marker must lie between two neighboring cells.')
-      const marks = (overlay.text.toUpperCase() === 'V' ? five : ten)
+      const marks = (isV ? five : ten)
       if (marks.some(([a, b]) => a === cells[0] && b === cells[1] || a === cells[1] && b === cells[0])) {
         throw new Error('This SudokuPad export repeats an XV marker.')
       }
@@ -954,13 +957,13 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
     }
     throw new Error('This SudokuPad export has an unsupported clue marking.')
   }
-  if (authoredXv && !five.length && !ten.length) throw new Error('The SudokuPad XV markers are missing.')
+  if (authoredXv && !five.length && !ten.length && !negativeXv && !negativeX) throw new Error('The SudokuPad XV markers are missing.')
   if (authoredSandwich && !sandwiches.length) throw new Error('The SudokuPad sandwich clue is missing.')
   return {
     rules: [
-      ...(five.length || ten.length || negativeXv ? [{ type: 'xv',
+      ...(five.length || ten.length || negativeXv || negativeX ? [{ type: 'xv',
         ...((five.length || negativeXv) && { five: { pairs: five, ...(negativeXv && { negative: true }) } }),
-        ...((ten.length || negativeXv) && { ten: { pairs: ten, ...(negativeXv && { negative: true }) } }) } as SizedConstraintRule] : []),
+        ...((ten.length || negativeXv || negativeX) && { ten: { pairs: ten, ...((negativeXv || negativeX) && { negative: true }) } }) } as SizedConstraintRule] : []),
       ...sandwiches,
     ],
     unused: unused.length ? unused : undefined,
@@ -1761,6 +1764,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     isRectangularSize(size) && grid !== undefined && 'boxRows' in grid && 'boxColumns' in grid)
   const sourceClassicBase = /^Rules: Normal Sudoku rules apply\. Put the digits 1 to 9 once each into every row, column and box\.$/i.test(rulesText[0]) &&
     size === 9 && grid === CLASSIC_GRID
+  const bareBoxBase = /^Place the digits 1[-–](\d+) once each in every row, column,? and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const plainBoxBase = /^Place the digits 1\s*[–-]\s*(\d+) in the grid so they each appear exactly once in every row, column and box\.$/i.exec(rulesText[0])
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
   const rowColumnBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1\s*[–-]\s*(\d+)(?: once each)? in every row and column\.?$/i.exec(rulesText[0])
@@ -1791,7 +1795,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const zipperZipperWhiteKropki = /^Digits on a white dot are consecutive\.$/i
   const separateBlackKropki = /^Digits separated by a black dot (?:(?:are in|have) a 1:2 ratio|have a ratio of 1:2)\.?$/i
   const separateWhiteCircleKropki = /^Cells separated by a white dot are consecutive\.?$/i
-  const sourceBlackKropki = /^(?:Kropki dots|Kropki Pairs): A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.$/i
+  const sourceBlackKropki = /^(?:(?:Kropki dots|Kropki Pairs): A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.|Black Kropki dots: a black dot indicates one digit is exactly double the other\.)$/i
   const zipperZipperRule = /^Digits an equal distance from the center of a lavender 'Zipper Line' sum to the digits in the middle of that line\.$/i
   const zipperZipperDoublerRules = [
     /^Nine cells in the grid \(one per row, column, and box\) are Doublers, which count as double their value on Zipper lines\.$/i,
@@ -2001,13 +2005,21 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const authoredPalindrome = authoredMultiColorPalindrome || clauses.some(clause => palindrome.test(clause))
   const authoredParityLine = clauses.some(clause => parityLine.test(clause))
   const xv = /^XV-Pairs: Cells joined by an X or V must sum to 10\(X\) or 5\(V\)\.(?: All possible XV markings are given\.)?$/i
+  const completeX = /^X sums: an X connects two digits that sum to 10\. All Xs are given\.$/i
+  const hasPositiveXv = clauses.some(clause => xv.test(clause))
   const negativeXv = clauses.some(clause => xv.test(clause) && /All possible XV markings are given\.$/i.test(clause))
-  const authoredXv = clauses.some(clause => xv.test(clause))
+  const negativeX = clauses.some(clause => completeX.test(clause))
+  const authoredXv = hasPositiveXv || negativeX
   const sandwich = /^Sandwich sum: (?:Digits between 1 and (\d+) in the indicated row or column must sum to the indicated value|Clues on the edge of the grid show the sum of the digits sandwiched between the 1 and the (\d+) in that row or column)\.$/i
   const authoredSandwich = clauses.some(clause => {
     const match = sandwich.exec(clause)
     return !!match && Number(match[1] ?? match[2]) === size
   })
+  const allTenLines = /^Completely divide each line into (?:one or more )?non-overlapping strings of adjacent digits that sum to 10\.$/i
+  const grayTenLines = /^Ten Lines?: (?:Each gr[ae]y line|A gr[ae]y line) (?:must|can) be (?:completely )?divided into (?:one or more )?non-overlapping (?:contiguous )?segments that each sum to 10\.$/i
+  const isTenLine = (clause: string) => allTenLines.test(clause) || grayTenLines.test(clause)
+  const tenLineClauseCount = clauses.filter(isTenLine).length
+  const authoredTen = tenLineClauseCount === 1
   const betweenLine = /^Between Lines: Digits along a grey line must be strictly between the digits in two connected circles\.?$/i
   const authoredBetween = clauses.some(clause => betweenLine.test(clause))
   const isSandwich = (clause: string) => {
@@ -2051,11 +2063,13 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     ? normalBoxBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
     : explicitBoxBase
     ? Number(explicitBoxBase[1]) === size && matchesBoxDimensions(explicitBoxBase[2], explicitBoxBase[3])
+    : bareBoxBase
+    ? Number(bareBoxBase[1]) === size && matchesBoxDimensions(bareBoxBase[2], bareBoxBase[3])
     : Number(markedDiagonalBase?.[1]) === size || Number(compactBase?.[1]) === size || Number(shortBase?.[1]) === size && Number(shortBase?.[2]) === size ||
       Number(semicolonBase?.[1]) === size && Number(semicolonBase?.[2]) === size ||
       Number(authoredSizedBase?.[1]) === size && Number(authoredSizedBase?.[2]) === size && Number(authoredSizedBase?.[5]) === size &&
       (!authoredSizedBase?.[3] || matchesBoxDimensions(authoredSizedBase[3], authoredSizedBase[4]))
-  if (!validBase || authoredThermometers && authoredSlowThermometers ||
+  if (!validBase || tenLineClauseCount > 1 || authoredThermometers && authoredSlowThermometers ||
     (quadArrowClauseCount > 0 || differentQuadArrowTotalCount > 0) &&
       (!authoredQuadArrows || !authoredQuadruple || authoredArrows) ||
     conflictingWhisperMinimums || whispersClauses.some(difference => difference < 1 || difference >= size) ||
@@ -2068,7 +2082,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !splitPea.test(clause) && !sharedSplitPeaProductSum.test(clause) && !namedSplitPea.test(clause) && !namedProductSum.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
       !countingCircleStatement.test(clause) &&
-      !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
+      !xv.test(clause) && !completeX.test(clause) && !isTenLine(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
       !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !multiColorPalindrome.test(clause) &&
       !parityLine.test(clause) && !nonConsecutive.test(clause) && !oddCellMarker.test(clause) && !grayOddEvenMarker.test(clause) &&
       !(zipperZipper && (sourceZipperRule.test(clause) || zipperZipperDoublerRules.some(pattern => pattern.test(clause)) || notAllDotsGiven.test(clause))) &&
@@ -2255,6 +2269,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const betweenCircles = authoredBetween && Array.isArray(remainingOverlays)
     ? readArrowCircles(remainingOverlays).filter(circle => !splitPeaCircleIndexes.has(circle.index)) : []
   const usedBetweenCircles = new Set<number>()
+  const everyStrokeIsTen = clauses.some(clause => allTenLines.test(clause)) &&
+    !authoredPalindrome && !authoredParityLine && !authoredZipper && !authoredRegionSum && !authoredRenban &&
+    !authoredEntropic && !authoredAnyThermometers && !authoredWhispers && !authoredBetween &&
+    !authoredDoubleArrows && !authoredSplitPeas && !authoredProductSums
+  const grayStroke = /^#(?:([0-9a-f])\1\1f?|([0-9a-f]{2})\2\2(?:ff)?)$/i
+  const explicitGrayTen = clauses.some(clause => grayTenLines.test(clause))
   for (const line of authoredQuadArrows || dualZipper || ambiguityZipper || zipperZipper || authoredMarkedDiagonal ? [] : lines ?? []) {
     if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
       typeof line.color !== 'string' || typeof line.thickness !== 'number' || line.thickness <= 0) {
@@ -2268,7 +2288,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     const mayBeWhispers = authoredWhispers && whisperMin !== undefined && whispersClauses.includes(whisperMin)
     const unrestrictedPalindromeColors = authoredMultiColorPalindrome && !authoredAnyThermometers && !authoredRenban && !authoredRegionSum && !authoredDoubleArrows && !authoredSplitPeas && !authoredWhispers && !authoredParityLine && !authoredBetween && !authoredEntropic && !authoredZipper
     const mayBePalindrome = authoredPalindrome && (unrestrictedPalindromeColors || /^(?:#([a-f\d])\1\1f?|#([a-f\d]{2})\2\2(?:ff)?)$/i.test(line.color))
-    const path = readPath(line.wayPoints, size, mayBeRegionSum || mayBePalindrome || authoredDoubleArrows || authoredSplitPeas || authoredProductSums || authoredEntropic || authoredBetween ? size ** 2 + 1 : size)
+    const path = readPath(line.wayPoints, size, mayBeRegionSum || mayBePalindrome || authoredDoubleArrows || authoredSplitPeas || authoredProductSums || authoredEntropic || authoredBetween || authoredTen ? size ** 2 + 1 : size)
     if (authoredSplitPeas) {
       const color = line.color.toLowerCase()
       const circleByCell = new Map<number, number>()
@@ -2411,6 +2431,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       const bulb = bulbs[bulbIndex]!
       usedBulbs.add(bulbIndex)
       rules.push({ type: authoredSlowThermometers ? 'slow-thermometer' : 'thermometer', cells: bulb.cell === path[0] ? path : path.reverse() })
+    } else if (matching.length === 0 && (everyStrokeIsTen || explicitGrayTen && grayStroke.test(line.color)) && !authoredPalindrome) {
+      rules.push({ type: 'ten-line', cells: path, color: line.color })
     } else if (matching.length === 0 && mayBeRegionSum) {
       const unique = [...new Set(path)]
       const cells = closedRegionSumCells(unique, [path], cell => gridRegionIndex(grid, cell))
@@ -2461,7 +2483,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     remainingOverlays = unused.length ? unused : undefined
   }
   if (authoredXv || authoredSandwich) {
-    const parsed = readXvAndSandwichOverlays(remainingOverlays, size, authoredXv, authoredSandwich, negativeXv)
+    const parsed = readXvAndSandwichOverlays(remainingOverlays, size, authoredXv, authoredSandwich,
+      negativeXv, negativeX, hasPositiveXv)
     rules.push(...parsed.rules)
     remainingOverlays = parsed.unused
   }
@@ -2511,7 +2534,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     authoredParityLine !== rules.some(rule => rule.type === 'parity-line') ||
     clauses.some(clause => namedEntropicRule.test(clause)) && rules.filter(rule => rule.type === 'entropic').length !== 2 ||
     authoredRegionSum !== rules.some(rule => rule.type === 'region-sum') ||
-    authoredZipper !== rules.some(rule => rule.type === 'zipper') || !isSizedRuleList(rules, grid) ||
+    authoredZipper !== rules.some(rule => rule.type === 'zipper') || authoredTen !== rules.some(rule => rule.type === 'ten-line') || !isSizedRuleList(rules, grid) ||
     (isMiniGrid(grid) && !rules.length)) {
     throw new Error('This SudokuPad export has incomplete or invalid lines.')
   }
