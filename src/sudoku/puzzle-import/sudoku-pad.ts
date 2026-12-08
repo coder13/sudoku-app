@@ -1,12 +1,13 @@
 import { isJigsawSize, isRectangularSize, SIX_BOXLESS_GRID } from '../grid.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope, normalizeSudokuPadText } from '../sized-sudoku-pad.ts'
-import { hasDeclaredSudokuPadJigsaw, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadAmbiguousLines, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
+import { hasDeclaredSudokuPadJigsaw, hasSudokuPadCountingCirclesRule, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadAmbiguousLines, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
 import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
 import { readClassicSudokuPad } from './sudoku-pad-classic.ts'
 import { readSudokuPadHorsePillArmor } from './sudoku-pad-horse-pill-armor.ts'
 import { readSudokuPadDigital } from './sudoku-pad-digital.ts'
+import { readSudokuPadMinesweeper } from './sudoku-pad-minesweeper.ts'
 import { isSudokuPadForkingPaths, readSudokuPadForkingPaths } from './sudoku-pad-forking-paths.ts'
 import { decodeRollSudokuPad, isRollSudokuPadEnvelope } from '../roll-import.ts'
 import { isDeconstructionSudokuPadEnvelope, readDeconstructionSudokuPad } from '../deconstruction.ts'
@@ -33,6 +34,8 @@ function chaosConstructionSeven(): ImportResult {
 
 function fromSudokuPadData(data: unknown, code: string): ImportResult {
   if (isSudokuPadForkingPaths(data)) return readSudokuPadForkingPaths(data)
+  if (record(data) && record(data.metadata) && typeof data.metadata.rules === 'string' &&
+    /\bminesweeper\b/i.test(data.metadata.rules)) return readSudokuPadMinesweeper(data)
   if (record(data) && (data.id === 'sxsm_ChinStrap_318d071f97b30885a289f7176a572720' ||
     record(data.metadata) && data.metadata.title === 'Horse Pill Armor DLC')) return readSudokuPadHorsePillArmor(data)
   if (isRollSudokuPadEnvelope(data)) {
@@ -61,7 +64,7 @@ function fromSudokuPadData(data: unknown, code: string): ImportResult {
   if (record(data) && Array.isArray(data.cells) && data.cells.length === 9 &&
     record(data.metadata) && typeof data.metadata.rules === 'string' &&
     (/\bDouble Arrows:/i.test(data.metadata.rules) ||
-      /A digit in a circle indicates exactly how many circles contain that digit\./i.test(data.metadata.rules) ||
+      hasSudokuPadCountingCirclesRule(data.metadata.rules) ||
       /(?:^|\n)Product-Sum Lines:/i.test(data.metadata.rules))) {
     return { ...readSizedRuleSudokuPad(data) }
   }

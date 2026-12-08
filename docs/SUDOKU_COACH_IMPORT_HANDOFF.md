@@ -134,7 +134,7 @@ only when the export omits authored meaning or an identity such as its title.
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
   published board.
-- Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
+- Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum. It validates the published completion against all eight lines; the puzzle can have multiple solutions. The published-link regression covers Preview, Play, save/reload, and export.
 - Imports James Sinclair's published SudokuPad [Gauntlet](https://sudokupad.app/HjmmTp4M6t) from its legacy compact API response and compressed code. The importer keeps two two-digit Pill Arrows, eight Killer cages, the Even cell, and the authored completion.
 - Legacy compact SudokuPad payloads use the same puzzle-kind and grid-size dispatch as encoded `scl`/`ctc` exports. Tests cover the Gauntlet public API route and compact-marker dispatch for the 6×6 Blizzard and 9×9 Group Theory sources.
 - Imports James Kopp's published SudokuPad [Magic Centre](https://sudokupad.app/pp1t6f58l1). It keeps the Magic Square in Box 5, eight green Whispers lines, four positive black Kropki dots, and the authored solution. It checks the gray cell markings against the declared box. Unmarked black pairs impose no rule.
@@ -163,7 +163,7 @@ only when the export omits authored meaning or an identity such as its title.
   and that the share Worker rejected its rule. The importer now provides the
   published completion for validation, and the Worker validates the outside
   clues.
-- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression resolves the link through the Worker, checks all eight ambiguous paths, and validates the published completion against every rule. The puzzle has multiple valid solutions, so the importer keeps that completion without requiring uniqueness. It covers Import Preview, Play, save/reload, and export.
 - The `HjmmTp4M6t` regression resolves SudokuPad's compact API response through the Worker and compares its imported puzzle with the compressed code. It checks both Pill Arrows, all eight Killer cages, the Even cell, and the authored completion against every rule.
 - The `pp1t6f58l1` regression imports Magic Centre through the Worker. It checks Box 5, all eight Whispers paths, four positive black dots, and the authored solution. It rejects missing markings, a mismatched box, missing dot rules, or a changed line color.
 - The `yacyceao2d` regression imports the embedded F-Puzzles export through the Worker. It checks all eight Zipper paths and the authored solution through Import Preview, Play, save/reload, and sharing. It rejects undeclared Zipper paths and lines without a center cell.
@@ -634,9 +634,9 @@ Official F-Puzzles 1.11.3 also supports typed Clone objects with parallel
 `cells` and `cloneCells` arrays. The importer handles those through raw and
 compressed exports and encoded links. These controls cover two published 9×9
 sources; they do not establish support for every Clone export. General
-Standalone TinyURL links can now be pasted and resolve only when they point to
-F-Puzzles, Sudoku Coach, or SudokuPad. Other shortener hosts and additional
-native SudokuPad formats remain open.
+Standalone TinyURL and Bitly links can now be pasted and resolve only when they
+point to F-Puzzles, Sudoku Coach, or SudokuPad. Other shortener hosts and
+additional native SudokuPad formats remain open.
 
 ## Published Disjointages
 
@@ -702,3 +702,16 @@ This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-the
 Some current Sudoku Coach pages serve an empty `mainInitData` shell. Other pages may expose a code without a valid matching publication record. The Worker now reads `/beapi/get-sudoku/<id>` whenever page metadata is missing or invalid, and returns a linked puzzle only when its code and publication metadata match.
 
 The regression uses the live [Romeo and Juliet puzzle](https://sudoku.coach/en/s/5NW), verifies the page-shell/API route, and rejects missing or mismatched publication data.
+
+
+The published [Little killer and between lines part 3](https://sudoku.coach/en/s/GJBz) is a 6 × 6 puzzle with three Little Killer clues and two Between Lines. Its description has one difficulty comment; the Worker allows that exact note only for the reviewed source. The regression verifies the public-link fallback and checks the authored completion against all five rules.
+
+## Published SudokuPad Magic Eggs import
+
+James Kopp's published [Magic Eggs](https://sudokupad.app/6gv40dsdo2) uses a Magic Square in Box 1. It has two green German Whispers loops and two purple Renban lines. It also has one blue Even line, one orange Odd line, and two black Kropki dots. The rules say that not all black dots are shown.
+
+The live API export matches `tests/fixtures/sudokupad-magic-eggs.scl` byte for byte. It has no gray underlays for the Magic Square, so the importer uses the named box. It maps each colored path to its declared line rule. It preserves fixed parity on the blue and orange paths.
+
+The regression checks all six ordered paths, both dots, and the authored completion. It imports the published link through the Worker. It checks Preview, save/reload, and sharing. It rejects changed Kropki text, missing line declarations, and unsupported line colors.
+
+Ten Lines are a separate app feature. SudokuPad's published Ten-Oh puzzle declares contiguous groups along each line whose digits sum to 10. The app does not have the Ten Lines rule model; see [issue #54](https://github.com/coder13/sudoku-app/issues/54) for its engine, rendering, hints, and import scope.

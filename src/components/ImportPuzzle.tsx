@@ -7,6 +7,7 @@ import { DIFFICULTY_LABELS } from '../sudoku/difficulty'
 import { deviceSync } from '../sudoku/device-sync'
 import { hasUniquenessProof, uniquenessKey, valuesOf } from '../sudoku/game'
 import { sizedRuleDescriptions } from '../sudoku/sized-rule-game'
+import { minesweeperRuleOf, minesweeperShades } from '../sudoku/minesweeper'
 import { algebraicRules } from '../sudoku/algebraic-play'
 import { PHOTO_TYPES } from '../sudoku/photo-image'
 import type { VariantRule, VariantPuzzle } from '../sudoku/engine'
@@ -464,6 +465,8 @@ export function ImportPuzzle({
           fog: fog,
           algebraicCages: preview?.game.algebraic?.rules,
           sizedRules: preview?.game.sized?.rules,
+          cellShades: preview?.game.sized && minesweeperRuleOf(preview.game.sized.rules)
+            ? minesweeperShades(minesweeperRuleOf(preview.game.sized.rules)!, progress?.shades) : undefined,
         }}
         appearance={{
           label: 'Puzzle preview',

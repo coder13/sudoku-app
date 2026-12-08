@@ -259,9 +259,12 @@ const THERMOMETER_RULE = /^Digits on a thermometer must increase from the bulb t
 const BULBLESS_THERMOMETER_RULE = /^Bulbless Thermometers?: Along grey lines, the digits must be in ascending or descending order \(i\.e\. the missing bulb must be at one end of the line\)\.?$/i
 const KROPKI_RULE = /^Kropki: Two digits separated by a white dot are consecutive\.?$/i
 const KROPKI_BLACK_RULE = /^Kropki: Two digits separated by a black dot have a 1:2 ratio\.?$/i
-const PARTIAL_BLACK_KROPKI_RULE = /^Cells separated by a black dot are in the ratio 1 to 2\. Not all possible black dots are (?:necessarily )?(?:are )?given\.?$/i
+const PARTIAL_BLACK_KROPKI_RULE = /^Cells separated by (?:a )?black dots? are in the ratio(?: of)? 1 to 2\. Not all possible black dots? are (?:necessarily )?(?:are )?(?:given|shown)\.?$/i
 const KROPKI_PAIR_RULES = /^If two adjacent cells are separated by a white dot, the difference between their values must be exactly 1\.?\s*If two adjacent cells are separated by a black dot, one value must be exactly double the other\.?\s*Not all dots are given\.?$/i
 const MAGIC_SQUARE_RULE = /^Box ([1-9]) is a magic square in which all the rows, columns,? and both diagonals sum to the same total\.?$/i
+const RENBAN_LINE_RULE = /^Digits along a purple line are a set of consecutive digits in any order with no repeats\.?$/i
+const EVEN_LINE_RULE = /^Digits on the blue line are even\.?$/i
+const ODD_LINE_RULE = /^Digits on the orange line are odd\.?$/i
 const FAST_THERMOMETER_RULE = /^Also,?\s*digits along thermometers? must increase by at least ([23]) at each step(?:\s+\([^)]*\))?\.?$/i
 const THERMOMETER_RULES = [
   THERMOMETER_RULE,
@@ -319,16 +322,19 @@ function isMagicSquareUnderlay(mark: unknown): mark is Record<string, unknown> &
 }
 
 function readMagicSquareUnderlays(underlays: unknown, box: number) {
-  if (!Array.isArray(underlays) || underlays.length > 128) {
-    return reject('This SudokuPad Magic Square is missing its marked box.')
-  }
-  const marks = underlays.filter(isMagicSquareUnderlay)
-  if (marks.length !== 9) return reject('This SudokuPad Magic Square needs nine gray cell markings.')
-  const cells = marks.map(mark => cellIndex([mark.center[0] - .5, mark.center[1] - .5]))
   const rowStart = Math.floor(box / 3) * 3
   const columnStart = box % 3 * 3
   const expected = new Set(Array.from({ length: 9 }, (_, index) =>
     (rowStart + Math.floor(index / 3)) * 9 + columnStart + index % 3))
+  if (underlays === undefined || Array.isArray(underlays) && !underlays.length) {
+    return { cells: [...expected].sort((left, right) => left - right), unused: undefined }
+  }
+  if (!Array.isArray(underlays) || underlays.length > 128) {
+    return reject('This SudokuPad Magic Square has unsupported markings.')
+  }
+  const marks = underlays.filter(isMagicSquareUnderlay)
+  if (marks.length !== 9) return reject('This SudokuPad Magic Square needs nine gray cell markings.')
+  const cells = marks.map(mark => cellIndex([mark.center[0] - .5, mark.center[1] - .5]))
   if (new Set(cells).size !== 9 || cells.some(cell => !expected.has(cell))) {
     return reject('This SudokuPad Magic Square marking does not match its declared box.')
   }
@@ -398,6 +404,42 @@ function germanWhispersDifference(clause: string) {
   if (match) return Number(match[1])
   return /^Adjacent digits along (?:a green line|green lines) have a difference of at least (?:five|5)\.?$/i.test(clause)
     ? 5 : undefined
+}
+
+function readClassicColoredLines(
+  lines: unknown,
+  rules: { whispers: boolean; renban: boolean; even: boolean; odd: boolean },
+): VariantRule[] {
+  if (!Array.isArray(lines) || !lines.length || lines.length > 128) {
+    return reject('This SudokuPad colored-line puzzle is missing its line paths.')
+  }
+  const counts = { whispers: 0, renban: 0, even: 0, odd: 0 }
+  const parsed: VariantRule[] = []
+  for (const line of lines) {
+    if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
+      typeof line.color !== 'string' || typeof line.thickness !== 'number' || line.thickness <= 0) {
+      return reject('This SudokuPad export has unsupported colored-line styling.')
+    }
+    const color = line.color.toLowerCase()
+    const kind = /^#67f067(?:ff)?$/.test(color) ? 'whispers'
+      : /^#f067f0(?:ff)?$/.test(color) ? 'renban'
+      : /^#00baff(?:ff)?$/.test(color) ? 'even'
+      : /^#ffaf00(?:ff)?$/.test(color) ? 'odd' : undefined
+    if (!kind || !rules[kind]) return reject('This SudokuPad export has unsupported colored-line styling.')
+    const cells = readPath(line.wayPoints, 9, 82)
+    if (cells.length < 2 || cells.some((cell, index) => index > 0 && cell === cells[index - 1]) ||
+      kind !== 'whispers' && new Set(cells).size !== cells.length) {
+      return reject(`This SudokuPad ${kind === 'whispers' ? 'German Whispers' : kind} line has an invalid path.`)
+    }
+    counts[kind]++
+    if (kind === 'whispers') parsed.push({ type: 'whispers', cells, minDifference: 5 })
+    else if (kind === 'renban') parsed.push({ type: 'renban', cells })
+    else parsed.push({ type: 'parity', parity: kind, cells })
+  }
+  if ((Object.keys(rules) as (keyof typeof rules)[]).some(kind => rules[kind] !== (counts[kind] > 0))) {
+    return reject('This SudokuPad export has line markings that do not match its rules.')
+  }
+  return parsed
 }
 
 function isDynamicFogDescription(clause: string) {
@@ -529,6 +571,9 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   let hasWindoku = false
   let hasXSudoku = false
   let hasSameParityLines = false
+  let hasRenbanLines = false
+  let hasEvenLines = false
+  let hasOddLines = false
   let magicSquareBox: number | undefined
   let hasDynamicFog = false
   let hasDynamicFogDescription = false
@@ -604,6 +649,12 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
       hasWindoku = true
     } else if (X_SUDOKU_RULE.test(clause) && !hasXSudoku) {
       hasXSudoku = true
+    } else if (RENBAN_LINE_RULE.test(clause) && !hasRenbanLines) {
+      hasRenbanLines = true
+    } else if (EVEN_LINE_RULE.test(clause) && !hasEvenLines) {
+      hasEvenLines = true
+    } else if (ODD_LINE_RULE.test(clause) && !hasOddLines) {
+      hasOddLines = true
     } else if (SAME_PARITY_LINE_RULE.test(clause) && !hasSameParityLines) {
       hasSameParityLines = true
     } else if (EVEN_CELL_RULE.test(clause) && !hasEvenCells) {
@@ -701,6 +752,11 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
   }
   hasAntiKing ||= data.metadata.antiking === true
   hasAntiKnight ||= data.metadata.antiknight === true
+  const hasColoredLineRules = hasRenbanLines || hasEvenLines || hasOddLines
+  if (hasColoredLineRules && (hasXSudoku || hasSameParityLines || hasThermometers || hasSlowThermometers ||
+    hasFastThermometers || hasBulblessThermometers || hasGermanWhisperArrow)) {
+    return reject('This SudokuPad export combines line rules this importer cannot separate.')
+  }
   if (hasSameParityLines && (hasXSudoku || hasThermometers || hasSlowThermometers || hasFastThermometers || hasBulblessThermometers) ||
     germanWhispersMinDifference !== undefined && (hasSameParityLines || hasXSudoku || hasThermometers || hasSlowThermometers ||
       hasFastThermometers || hasBulblessThermometers)) {
@@ -747,7 +803,13 @@ export function readClassicSudokuPad(data: Record<string, unknown>) {
     else if (remainingUnderlays !== undefined && (!Array.isArray(remainingUnderlays) || remainingUnderlays.length)) {
       return reject('This SudokuPad puzzle contains unsupported rules or markings.')
     }
-    if (germanWhispersMinDifference !== undefined) rules.push(...readGermanWhispers(
+    if (hasColoredLineRules) rules.push(...readClassicColoredLines(data.lines, {
+      whispers: germanWhispersMinDifference !== undefined,
+      renban: hasRenbanLines,
+      even: hasEvenLines,
+      odd: hasOddLines,
+    }))
+    else if (germanWhispersMinDifference !== undefined) rules.push(...readGermanWhispers(
       whisperArrowLine ? [whisperArrowLine] : data.lines, germanWhispersMinDifference))
     else if (hasXSudoku && Array.isArray(data.lines) && data.lines.length) readDiagonalLines(data.lines)
     else if (hasSameParityLines) rules.push(...readSameParityLines(data.lines))

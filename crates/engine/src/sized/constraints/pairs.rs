@@ -46,6 +46,16 @@ fn adjacent_edge([first, second]: [usize; 2], size: usize) -> Option<[usize; 2]>
     (b < size * size && (b - a == size || b - a == 1 && a / size == b / size)).then_some([a, b])
 }
 
+fn adjacent_edge_or_corner([first, second]: [usize; 2], size: usize) -> Option<[usize; 2]> {
+    let [a, b] = [first.min(second), first.max(second)];
+    if size == 0 || b >= size * size || a == b {
+        return None;
+    }
+    let rows = (a / size).abs_diff(b / size);
+    let columns = (a % size).abs_diff(b % size);
+    (rows <= 1 && columns <= 1).then_some([a, b])
+}
+
 fn orthogonal_edges(size: usize) -> impl Iterator<Item = [usize; 2]> {
     (0..size * size).flat_map(move |cell| {
         [
@@ -288,7 +298,7 @@ pub(super) fn compile_pairs(
             }
             if cells
                 .windows(2)
-                .any(|pair| adjacent_edge([pair[0], pair[1]], size).is_none())
+                .any(|pair| adjacent_edge_or_corner([pair[0], pair[1]], size).is_none())
             {
                 return None;
             }

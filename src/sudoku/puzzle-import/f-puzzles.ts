@@ -1,7 +1,8 @@
 import lzString from 'lz-string'
-import type { SizedConstraintRule, VariantRule } from '../engine.ts'
+import type { SizedConstraintAlternativesRule, SizedConstraintRule, VariantRule } from '../engine.ts'
+import { countingCirclesRule } from '../counting-circles.ts'
 import { isFogDefinition, type FogDefinition } from '../fog.ts'
-import { gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, type SizedGrid } from '../grid.ts'
+import { CLASSIC_GRID, gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, type SizedGrid } from '../grid.ts'
 import { closedRegionSumCells } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
 import { MAX_DECODED_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, standardRegion } from './shared.ts'
@@ -101,7 +102,8 @@ const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circle
 const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
 const FP_NINE_DISJOINT_GROUPS_RULE = /Disjoint (?:Set|Groups):\s*Cells in the same relative position in different boxes cannot contain the same digits\.?/ig
 const FP_NINE_LITTLE_KILLER_RULE = /Digits along diagonals pointed to by arrows outside the grid must sum to the number listed\. Digits may repeat along the diagonal if allowed by normal Sudoku rules\.?/ig
-const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?|Digits in a cage do not repeat and sum to the clue in the top left\.?|Killer cages:\s*digits in each cage add up to the given number\.?|Killer Cages:\s*The digits in cages add up to the number in the upper left corner of the cage\.?/ig
+const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?|Digits in a cage do not repeat and sum to the clue in the top left\.?|In each cage, digits do not repeat and sum to the given total\.?|Killer cages:\s*digits in each cage add up to the given number\.?|Killer Cages:\s*The digits in cages add up to the number in the upper left corner of the cage\.?/ig
+const FP_NINE_COUNTING_CIRCLES_RULE = /A digit in a circle indicates (?:how many times that digit appears in circles|exactly how many circles contain that digit)\.?/ig
 const FP_NINE_DESCRIPTION_KILLER_RULE = /In the grid, there are some cages surrounded by dashed lines\. The digits within a cage must sum to the number written in the upper-left corner of the cage\. Digits may not repeat within a cage\./ig
 const FP_NINE_ODD_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?circle(?: in it)? must contain an odd digit|cells? in (?:gray|grey) circles? must contain odd digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?circles? must contain odd digits?|(?:digits?|numbers?) in (?:a )?(?:gray|grey) circles? (?:are|must be|have to be) odd\b|(?:digits?|numbers?) in (?:gray|grey) circles? (?:must be|have to be) odd\b|(?:every|each|one|a) (?:gray|grey )?circle cell must (?:contain|be) (?:an? )?odd digits?|(?:every|each|one|a) (?:gray|grey )?circle cell (?:has to be|must be) odd\b|cells? with a filled circle must be odd\b/ig
 const FP_NINE_EVEN_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?square(?: in it)? must contain an even digit|cells? in (?:gray|grey) squares? must contain even digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?squares? must contain even digits?|(?:digits?|numbers?) in (?:a )?cell with (?:a )?(?:gray|grey) square (?:are|must be|have to be) even\b|(?:digits?|numbers?) in (?:a )?(?:gray|grey) squares? (?:are|must be|have to be) even\b|(?:digits?|numbers?) in (?:gray|grey) squares? (?:must be|have to be) even\b|(?:every|each|one|a) (?:gray|grey )?square cell must (?:contain|be) (?:an? )?even digits?|(?:every|each|one|a) (?:gray|grey )?square cell (?:has to be|must be) even\b/ig
@@ -237,6 +239,35 @@ function fpAntiKropkiRules(value: unknown, size: number, declared: boolean): Ext
     pairs.push(cells)
   }
   return [{ type: 'anti-kropki', pairs }]
+}
+
+function fpNineCountingCircles(value: unknown, size: number, declared: boolean) {
+  if (!declared) {
+    if (Array.isArray(value) && value.some(circle => record(circle) && Array.isArray(circle.cells) && circle.cells.length === 1)) {
+      throw new Error('This f-puzzles export has circle clues without a Counting Circles rules declaration.')
+    }
+    return { remaining: value }
+  }
+  const fail = (): never => { throw new Error('This f-puzzles Counting Circles rule does not match its circle clues.') }
+  if (!Array.isArray(value) || value.length < 1 || value.length > size ** 2) return fail()
+  const cells: number[] = []
+  const remaining: unknown[] = []
+  for (const circle of value) {
+    if (!record(circle) || !Array.isArray(circle.cells) || circle.cells.length !== 1) {
+      remaining.push(circle)
+      continue
+    }
+    if (Object.keys(circle).some(key => !['cells', 'baseC', 'outlineC', 'fontC', 'width', 'height'].includes(key)) ||
+      typeof circle.baseC !== 'string' || !/^#ffffff$/i.test(circle.baseC) ||
+      typeof circle.outlineC !== 'string' || !/^#000000$/i.test(circle.outlineC) ||
+      typeof circle.fontC !== 'string' || !/^#000000$/i.test(circle.fontC) ||
+      circle.width !== .8 || circle.height !== .8) return fail()
+    try {
+      cells.push(fpCellIndex(circle.cells[0], size))
+    } catch { return fail() }
+  }
+  if (!cells.length || new Set(cells).size !== cells.length) return fail()
+  return { rule: countingCirclesRule(cells, size), remaining: remaining.length ? remaining : undefined }
 }
 
 type FPKropkiDeclarations = {
@@ -1668,13 +1699,13 @@ function nineRuleset(value: unknown): {
   minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; betweenLinesDeclared: boolean; arrowsDeclared: boolean
   pillArrowDigits: (2 | 3)[]; palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean; zipperDeclared: boolean
   oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean; disjointGroupsDeclared: boolean
-  quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean
+  quadruplesDeclared: boolean; killerDeclared: boolean; countingCirclesDeclared: boolean; xSumsDeclared: boolean
   xvFiveDeclared: boolean; xvTenDeclared: boolean; xvAllGivenDeclared: boolean; kropki: FPKropkiDeclarations
 } | undefined {
   if (value === undefined || value === null || value === '') {
     return { thermometersDeclared: false, arrowsDeclared: false, pillArrowDigits: [], palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
-      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, zipperDeclared: false,
+      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, countingCirclesDeclared: false, zipperDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
@@ -1683,7 +1714,7 @@ function nineRuleset(value: unknown): {
   if (!text || PLAIN_RULES.test(text)) {
     return { thermometersDeclared: false, arrowsDeclared: false, pillArrowDigits: [], palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
-      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, zipperDeclared: false,
+      xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, countingCirclesDeclared: false, zipperDeclared: false,
       minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   const descriptionIntro = FP_NINE_DESCRIPTION_INTRO.exec(text)
@@ -1754,6 +1785,8 @@ function nineRuleset(value: unknown): {
     ...(remainder.match(FP_NINE_DESCRIPTION_KILLER_RULE) ?? []),
   ]
   remainder = remainder.replace(FP_NINE_KILLER_RULE, '').replace(FP_NINE_DESCRIPTION_KILLER_RULE, '')
+  const countingCircleRules = remainder.match(FP_NINE_COUNTING_CIRCLES_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_COUNTING_CIRCLES_RULE, '')
   const antiKnightRules = remainder.match(FP_NINE_ANTI_KNIGHT_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ANTI_KNIGHT_RULE, '')
   const disjointGroupsRules = remainder.match(FP_NINE_DISJOINT_GROUPS_RULE) ?? []
@@ -1789,7 +1822,7 @@ function nineRuleset(value: unknown): {
     minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 || betweenLineDeclarations.length > 1 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
     zipperDeclarations.length > 1 ||
-    quadrupleRules.length > 1 || killerRules.length > 1 || xSumRules.length > 1 ||
+    quadrupleRules.length > 1 || killerRules.length > 1 || countingCircleRules.length > 1 || xSumRules.length > 1 ||
     xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 ||
     antiKnightRules.length > 1 || disjointGroupsRules.length > 1 || littleKillerRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
@@ -1803,7 +1836,8 @@ function nineRuleset(value: unknown): {
     antiKnightDeclared: antiKnightRules.length === 1 || /Anti-Knight Sudoku/i.test(introducedRules),
     disjointGroupsDeclared: disjointGroupsRules.length === 1,
     oddDeclared, evenDeclared, antiKropkiDeclared: antiKropkiRules.length === 1, quadruplesDeclared: quadrupleRules.length === 1,
-    killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules), xSumsDeclared: xSumRules.length === 1,
+    killerDeclared: killerRules.length === 1 || /Killer Sudoku/i.test(introducedRules),
+    countingCirclesDeclared: countingCircleRules.length === 1, xSumsDeclared: xSumRules.length === 1,
     xvFiveDeclared: xvFiveRules.length === 1, xvTenDeclared: xvTenRules.length === 1,
     xvAllGivenDeclared: xvAllGivenRules.length === 1, kropki, zipperDeclared: zipperDeclarations.length === 1 }
 }
@@ -2267,6 +2301,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     return { ...metadata, givens: digits.join(''), grid: MINI_GRID, ...(fog && { sizedFog: fog }) }
   }
   const rules: VariantRule[] = []
+  let countingCircleRule: SizedConstraintAlternativesRule | undefined
   if (eight) {
     const thermometerPaths = hasData(data.thermometer) ? fpLinePaths(data.thermometer, size, 'thermometer', true) : []
     const palindromePaths = hasData(data.palindrome) ? fpLinePaths(data.palindrome, size, 'palindrome', true) : []
@@ -2360,7 +2395,9 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     })
     const { oddRules, evenRules } = fpParityData(data, size)
     const dotRules = fpDotRules(data, size, nineSourceRules?.kropki)
-    const antiKropkiRules = fpAntiKropkiRules(data.circle, size, nineSourceRules?.antiKropkiDeclared ?? false)
+    const countingCircles = fpNineCountingCircles(data.circle, size, nineSourceRules?.countingCirclesDeclared ?? false)
+    countingCircleRule = countingCircles.rule
+    const antiKropkiRules = fpAntiKropkiRules(countingCircles.remaining, size, nineSourceRules?.antiKropkiDeclared ?? false)
     const parityDeclared = Boolean(nineSourceRules?.oddDeclared || nineSourceRules?.evenDeclared)
     const conflictingParityCells = oddRules.some(odd => odd.type === 'parity' && evenRules.some(even => even.type === 'parity' &&
       odd.cells.some(cell => even.cells.includes(cell))))
@@ -2440,7 +2477,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     return { givens: digits.join(''), grid, sizedRules: rules, ...(fog && { sizedFog: fog }), ...(title && { title }), ...(author && { sizedAuthor: author }),
       ...(authoredSolution && { authoredSolution }) }
   }
-  const imported = makeImportedPuzzle(digits.join(''), rules, readRegions(labels), fog)
+  const regions = readRegions(labels)
   const title = typeof data.title === 'string' ? data.title.trim().slice(0, 72) : ''
   const author = typeof data.author === 'string' ? data.author.trim().slice(0, 72) : ''
   const solutionField = Array.isArray(data.solution) && data.solution.length === 81 &&
@@ -2451,6 +2488,19 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     ? data.grid.flatMap(row => row.map((cell: Record<string, unknown>) => String(cell.value))).join('')
     : undefined
   const authoredSolution = solutionField ?? gridSolution
+  if (countingCircleRule) {
+    if (regions?.type === 'jigsaw') {
+      throw new Error('This F-Puzzles Counting Circles puzzle needs a regular 9 × 9 grid.')
+    }
+    const grid: SizedGrid = CLASSIC_GRID
+    const sizedRules: unknown[] = [...rules, countingCircleRule]
+    if (!isSizedRuleList(sizedRules, grid)) {
+      throw new Error('This f-puzzles Counting Circles puzzle has an unsupported rule combination.')
+    }
+    return { givens: digits.join(''), grid, sizedRules, ...(fog && { sizedFog: fog }), ...(title && { title }),
+      ...(author && { sizedAuthor: author }), ...(authoredSolution && { authoredSolution }) }
+  }
+  const imported = makeImportedPuzzle(digits.join(''), rules, regions, fog)
   return {
     ...imported,
     ...(authoredClone && { givenCellColors: authoredClone.givenCellColors }),

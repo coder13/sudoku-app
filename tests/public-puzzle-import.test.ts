@@ -162,6 +162,24 @@ test('standalone TinyURL links resolve only to supported puzzle sites', async ({
   assert.equal(fetcher.mock.callCount(), 2)
 })
 
+test('standalone Bitly links resolve only to supported puzzle sites', async ({ mock }) => {
+  let target = 'https://sudokupad.app/dwa3x2ld09'
+  const fetcher = mock.method(globalThis, 'fetch', async (_url: string, options?: RequestInit) =>
+    new Response(null, { status: 302, headers: { Location: target } }))
+
+  const path = 'short-link/bitly/3TBFcPM'
+  assert.deepEqual(await (await request(path)).json(), { url: target })
+  assert.equal(fetcher.mock.calls[0].arguments[0], 'https://bit.ly/3TBFcPM')
+  assert.equal(fetcher.mock.calls[0].arguments[1]?.redirect, 'manual')
+  assert.equal((await request('short-link/bitly/3TBFcPM/extra')).status, 404)
+  assert.equal((await request(path, { method: 'POST' })).status, 405)
+  assert.equal(fetcher.mock.callCount(), 1)
+
+  target = 'https://attacker.example/collect'
+  assert.equal((await request(path)).status, 502)
+  assert.equal(fetcher.mock.callCount(), 2)
+})
+
 test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', async ({ mock }) => {
   const groupTheoryCode = readFileSync(new URL('./fixtures/sudokupad-group-theory.scl', import.meta.url), 'utf8').trim()
   const coach = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-enigma-Ghje.json', import.meta.url), 'utf8'))
@@ -170,7 +188,7 @@ test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', a
   mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
     const url = String(input)
     requests.push(url)
-    if (url === 'https://tinyurl.com/group-theory') {
+    if (url === 'https://tinyurl.com/group-theory' || url === 'https://bit.ly/group-theory') {
       return new Response(null, { status: 302, headers: { Location: 'https://sudokupad.app/dwa3x2ld09' } })
     }
     if (url === 'https://tinyurl.com/coach-enigma') {
@@ -189,6 +207,9 @@ test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', a
   assert.equal(groupTheory.format, 'SudokuPad')
   assert.equal(groupTheory.title, 'Photocopied Series #4: Group Theory')
   assert.equal(groupTheory.variant?.puzzle.rules[0]?.type, 'ambiguous-lines')
+  const bitlyPuzzle = await detectPuzzle('bit.ly/group-theory')
+  assert.equal(bitlyPuzzle.format, 'SudokuPad')
+  assert.equal(bitlyPuzzle.title, 'Photocopied Series #4: Group Theory')
   const coachPuzzle = await detectPuzzle('https://www.tinyurl.com/coach-enigma')
   assert.equal(coachPuzzle.format, 'Sudoku Coach')
   assert.equal(coachPuzzle.title, 'SUDOKU ENIGMA')
@@ -196,6 +217,10 @@ test('standalone TinyURL links import SudokuPad and Sudoku Coach puzzle URLs', a
   assert.deepEqual(requests, [
     '/api/v1/import/short-link/tinyurl/group-theory',
     'https://tinyurl.com/group-theory',
+    '/api/v1/import/sudokupad/dwa3x2ld09',
+    'https://sudokupad.app/api/puzzle/dwa3x2ld09',
+    '/api/v1/import/short-link/bitly/group-theory',
+    'https://bit.ly/group-theory',
     '/api/v1/import/sudokupad/dwa3x2ld09',
     'https://sudokupad.app/api/puzzle/dwa3x2ld09',
     '/api/v1/import/short-link/tinyurl/coach-enigma',
@@ -309,23 +334,33 @@ test('published 6×6 SudokuPad Blizzard preserves its Killer cages, palindrome l
 
   const direct = await detectPuzzle(code)
   const linked = await detectPuzzle('https://sudokupad.app/b1ow3wrqvu')
-  const expectedRules = [
-    { type: 'killer-cages', cages: [
-      { cells: [0, 6], sum: 6 }, { cells: [5, 11, 17], sum: 10 },
-      { cells: [30, 31, 32], sum: 8 }, { cells: [29, 35], sum: 9 },
-    ] },
-    { type: 'palindrome', cells: [32, 25, 18, 13, 8, 9, 15] },
-    { type: 'palindrome', cells: [14, 21, 16, 10, 3, 2, 1] },
-    { type: 'palindrome', cells: [20, 27, 22, 17] },
-    { type: 'palindrome', cells: [33, 28, 23] },
-    { type: 'palindrome', cells: [7, 12] },
+  const expectedRules = [{ type: 'killer-cages', cages: [
+    { cells: [0, 6], sum: 6 }, { cells: [5, 11, 17], sum: 10 },
+    { cells: [30, 31, 32], sum: 8 }, { cells: [29, 35], sum: 9 },
+  ] }]
+  const expectedPalindromes = [
+    [32, 25, 18, 13, 8, 9, 15], [14, 21, 16, 10, 3, 2, 1],
+    [20, 27, 22, 17], [33, 28, 23], [7, 12],
   ]
   for (const imported of [direct, linked]) {
     assert.equal(imported.format, 'SudokuPad')
     assert.equal(imported.title, 'Blizzard')
     assert.equal(imported.givens, '0'.repeat(36))
     assert.deepEqual(imported.grid, { size: 6, boxRows: 2, boxColumns: 3 })
-    assert.deepEqual(imported.sizedRules, expectedRules)
+    assert.deepEqual(imported.sizedRules.filter(rule => rule.type !== 'palindrome' &&
+      !(rule.type === 'constraint-alternatives' && rule.family === 'diagonal-palindrome')), expectedRules)
+    const palindromes = imported.sizedRules.flatMap(rule => rule.type === 'constraint-alternatives' && rule.family === 'diagonal-palindrome'
+      ? (rule.displayRules ?? []).flatMap(display => display.type === 'palindrome' ? [display.cells] : [])
+      : rule.type === 'palindrome' ? [rule.cells] : [])
+    assert.deepEqual(palindromes, expectedPalindromes)
+    for (const rule of imported.sizedRules) {
+      if (rule.type !== 'constraint-alternatives' || rule.family !== 'diagonal-palindrome') continue
+      const path = rule.displayRules?.find(display => display.type === 'palindrome')
+      assert.ok(path && path.type === 'palindrome')
+      assert.deepEqual(rule.choices, [[{ type: 'clone', groups: Array.from(
+        { length: Math.floor(path.cells.length / 2) }, (_, index) =>
+          [path.cells[index]!, path.cells[path.cells.length - index - 1]!]) }]])
+    }
     assert.equal(imported.authoredSolution, '546321123564264135315642652413431256')
     assert.equal(imported.authoredSolutionOnly, true)
   }
@@ -1105,7 +1140,9 @@ test('the published X-Sums declaration must describe the complete rules', async 
   ]
   mock.method(globalThis, 'fetch', async () => new Response(
     '<script>let mainInitData = ' + JSON.stringify({ specificSudoku: { ...metadata, description: codes.shift() } }) + '</script>'))
-  const expected = { code: metadata.sudoku, coach: { title: metadata.name, hasAuthorInstructions: true } }
+  const expected = { code: metadata.sudoku, coach: {
+    title: metadata.name, hasAuthorInstructions: true, solution: metadata.solution,
+  } }
   assert.deepEqual(await (await request('sudoku-coach/AsnF')).json(),
     { ...expected, coach: { ...expected.coach, authoredRule: 'x-sum' } })
   while (codes.length) assert.deepEqual(await (await request('sudoku-coach/AsnF')).json(), expected)

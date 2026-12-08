@@ -79,6 +79,7 @@ test('imports the archived Group Theory export and keeps its three rule choices 
   assert.equal(imported.givens, '0'.repeat(81))
   assert.equal(imported.authoredSolution, groupTheorySolution)
   assert.equal(imported.authoredSolutionOnly, true)
+  assert.equal(imported.variant?.author, 'Gabriel Kammer')
   const rules = imported.variant?.puzzle.rules ?? []
   assert.equal(rules.length, 1)
   const ambiguous = rules[0]
@@ -107,7 +108,7 @@ test('imports the archived Group Theory export and keeps its three rule choices 
   assert.ok(restored)
   assert.deepEqual(restored.variant, played.variant)
   const exported = parsePuzzleExport(puzzleExportText(played))
-  assert.deepEqual(exported.variant, { id: 'mixed', puzzle: imported.variant?.puzzle })
+  assert.deepEqual(exported.variant, { id: 'mixed', puzzle: imported.variant?.puzzle, author: 'Gabriel Kammer' })
 })
 
 test('imports the current Group Theory puzzle at its reused SudokuPad link', async ({ mock }) => {
@@ -143,6 +144,7 @@ test('imports the current Group Theory puzzle at its reused SudokuPad link', asy
   assert.deepEqual(parsePuzzleExport(puzzleExportText(played)).variant, {
     id: 'mixed',
     puzzle: archived.variant?.puzzle,
+    author: 'Gabriel Kammer',
   })
   assert.deepEqual(requests, [
     '/api/v1/import/sudokupad/dwa3x2ld09',

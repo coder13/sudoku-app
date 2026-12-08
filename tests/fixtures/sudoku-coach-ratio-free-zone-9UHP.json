@@ -1,0 +1,12 @@
+{
+  "sourceUrl": "https://sudoku.coach/en/s/9UHP",
+  "sudoku_id": "9UHP",
+  "sudoku": "SCv7_32_f2e7b4e1dr1i0424vtisuup8j0c9iqpu473ik1tbb4gq8627f29qhdfousn8t78ap7alotn0f43f031ugn5ijv0g725p1i47657e0fgl2qclap9uh06bd2pbmcamrjlelp0vrnmpjhfefoiu59pn6hngs50v2a3tjjt11eekpo82to6k0s17vnv49i87k3h3416e81rq67ju5623ujh6d274glst0nog7177figpqsqfajn3stsa9qvlegfuli0pnpi7jedn86mq9oemktv219lkeh6f50bbiv20rl0tdaugv6gqmjc9gvdglf0hcldn1sl5b48dvo9lgdorv5qoevegspe3v8vovg5she517s",
+  "solution": "4671352326541757231461352674614723574165232534761",
+  "name": "Ratio Free Zone",
+  "author": null,
+  "description": "There are no 2:1 ratios of orthogonally adjacent digits in this puzzle",
+  "host_name": "vajrajames",
+  "blocked": false,
+  "custom_constraints": false
+}

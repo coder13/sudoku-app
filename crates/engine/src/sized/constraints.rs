@@ -3070,6 +3070,24 @@ mod tests {
     }
 
     #[test]
+    fn parity_lines_allow_diagonal_steps() {
+        let grid = SizedConstraintGrid::new(
+            GridSpec {
+                size: 4,
+                box_rows: 2,
+                box_columns: 2,
+            },
+            &[SizedConstraint::ParityLine { cells: vec![0, 5] }],
+        )
+        .unwrap();
+
+        assert_eq!(
+            grid.analyze(&digits("1234341221434321"), 64),
+            Analysis::Unique
+        );
+    }
+
+    #[test]
     fn crossed_zipper_and_region_sum_produce_a_joint_hint() {
         let grid = SizedConstraintGrid::new(
             GridSpec {
