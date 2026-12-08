@@ -94,6 +94,7 @@ only when the export omits authored meaning or an identity such as its title.
   F-Puzzles decoder mapping follows the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
 - The published native 9×9 SudokuPad Kropki source imports both white and black
   dots. Its “not all dots are given” rule keeps the imported pairs positive.
+- Imports Florian Wortmann's published [Fondue](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0008N9) from its [SudokuPad link](https://sudokupad.app/6rmlyf765l). The parser recognizes the source's repeatable-Arrow note, Killer cage totals, and Kropki wording. Tests check eight Arrows, two cages, eight dots, the authored solution, and the published route.
 - Imports Killer cages on standard 6×6 grids when the rules text declares
   non-repeating cage digits and cage sums. The published 6×6 puzzle from
   [GAS Leak 32](https://sudokutheory.com/gas/leaks/GAS_Leak_32_-_September_2023.pdf)
