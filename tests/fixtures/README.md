@@ -1829,6 +1829,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudokupad-magic-centre.scl` preserves James Kopp's published [Magic Centre](https://sudokupad.app/pp1t6f58l1). Its gray underlays mark Box 5 as a Magic Square. The import keeps all eight green Whispers paths, four positive black Kropki dots, and the authored solution. The source does not show every black dot, so unmarked pairs impose no rule.
 
+`sudokupad-magic-eggs.scl` preserves James Kopp's published [Magic Eggs](https://sudokupad.app/6gv40dsdo2). Its rules name Box 1 as a Magic Square, two green Whispers loops, and two purple Renban lines. The puzzle also has one blue Even line, one orange Odd line, and two black Kropki dots. Tests check every clue against the authored solution, import the published link through the Worker, and reject changed rules or line colors.
+
 `sudokupad-six-by-six-xv-sums-dynamic-fog.scl` preserves Sudoku Joker's published [6×6 XV Sums with Dynamic fog](https://sudokupad.app/uw0kj03bri) puzzle. Its single starting cell, 40 reveal triggers, complete XV markings, and authored solution survive import, play, save, and share.
 
 `f-puzzles-anti-knight-killer.json` preserves the published [Anti-Knight Killer Sudoku](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0003FA) and its F-Puzzles and SudokuPad links. Its prose rules state classic Sudoku, non-repeating sum cages, and Anti-Knight; the published payload has one given and eight cages. The test covers raw JSON, compressed data, F-Puzzles `?load=` and `?id=` links, and the SudokuPad `fpuz` and published-link routes.
