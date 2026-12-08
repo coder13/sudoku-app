@@ -44,7 +44,7 @@ test('the original Some Ten Lines link replays to its authored solution without 
   const candidates = await runEngine({ type: 'sized-variant', operation: 'candidates', position })
   assert.deepEqual(candidates?.slice(0, 2), [40, 40])
   const hint = (await sizedRuleHintChoices(sized, grid, givens))?.choices.find(choice => choice.technique === 'sized-ten-line')
-  assert.match(hint?.evidence?.variant?.reason ?? '', /segment totals of 10/)
+  assert.match(hint?.evidence?.variant?.reason ?? '', /segment totals 10/)
   const trace = await sizedRuleSolutionTrace(sized, grid, givens)
   assert.equal(trace.status, 'solved')
   assert.equal(trace.board, answer)

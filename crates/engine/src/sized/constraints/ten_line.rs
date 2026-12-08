@@ -1,4 +1,4 @@
-use super::super::{NO_REGION, SizedGrid};
+use super::super::{SizedGrid, NO_REGION};
 use super::MAX_CELLS;
 
 const TOTAL: usize = 10;
@@ -129,13 +129,12 @@ impl TenLine {
                     .zip(assignment)
                     .all(|(&cell, &digit)| domains[cell] & digit != 0)
                 {
-                    for (mask, &digit) in support.iter_mut().zip(assignment).take(self.cells.len())
-                    {
-                        *mask |= digit;
+                    for (&cell, &digit) in self.cells.iter().zip(assignment) {
+                        support[cell] |= digit;
                     }
                 }
             }
-            return (support[0] != 0).then_some(support);
+            return (support[self.cells[0]] != 0).then_some(support);
         }
 
         let mut prefixes = [0; MAX_CELLS + 1];
@@ -161,7 +160,7 @@ impl TenLine {
                     ((suffix >> value) & extend) | (u32::from(suffix & COMPLETE != 0) * finish);
                 let reachable = prefixes[index] & predecessors;
                 if reachable != 0 {
-                    support[index] |= bit;
+                    support[cell] |= bit;
                     previous |= reachable;
                 }
             }
@@ -250,11 +249,51 @@ mod tests {
                     }
                     let actual = line
                         .support(&domains)
-                        .map(|support| std::array::from_fn(|index| support[index]));
+                        .map(|support| std::array::from_fn(|index| support[cells[index]]));
                     assert_eq!(actual, (expected[0] != 0).then_some(expected));
                 }
             }
         }
+    }
+
+    #[test]
+    fn support_accepts_a_line_that_does_not_include_cell_zero() {
+        let grid = SizedGrid::new(GridSpec {
+            size: 6,
+            box_rows: 2,
+            box_columns: 3,
+        })
+        .unwrap();
+        let cells = [11, 17, 23, 29, 35];
+        let values = [4, 6, 2, 3, 5];
+        let line = TenLine::compile(&grid, &cells, 0).unwrap();
+        let mut domains = [0; 36];
+        for (&cell, &value) in cells.iter().zip(&values) {
+            domains[cell] = 1 << (value - 1);
+        }
+
+        let support = line.support(&domains).unwrap();
+        assert!(cells.iter().all(|&cell| support[cell] == domains[cell]));
+    }
+
+    #[test]
+    fn support_uses_grid_cell_indexes_for_long_lines_away_from_zero() {
+        let grid = SizedGrid::new(GridSpec {
+            size: 6,
+            box_rows: 2,
+            box_columns: 3,
+        })
+        .unwrap();
+        let cells = [30, 25, 20, 15, 10, 5];
+        let values = [3, 4, 3, 5, 2, 3];
+        let line = TenLine::compile(&grid, &cells, 0).unwrap();
+        let mut domains = [0; 36];
+        for (&cell, &value) in cells.iter().zip(&values) {
+            domains[cell] = 1 << (value - 1);
+        }
+
+        let support = line.support(&domains).unwrap();
+        assert!(cells.iter().all(|&cell| support[cell] == domains[cell]));
     }
 
     #[test]
