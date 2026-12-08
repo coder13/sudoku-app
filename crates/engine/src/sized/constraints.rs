@@ -20,6 +20,7 @@ mod row_equation;
 mod sandwich;
 mod skyscrapers;
 mod split_pea;
+mod ten_line;
 mod x_sum;
 mod zipper;
 
@@ -163,6 +164,7 @@ use self::row_equation::{RowEquation, RowEquationTables};
 use self::sandwich::Sandwich;
 use self::skyscrapers::SkyscrapersLine;
 use self::split_pea::SplitPea;
+use self::ten_line::TenLine;
 use self::x_sum::XSum;
 use self::x_sum::XSumDot;
 use self::zipper::ZipperLine;
@@ -203,6 +205,9 @@ pub enum SizedConstraint {
     AntiKnight,
     AntiKing,
     Zipper {
+        cells: Vec<usize>,
+    },
+    TenLine {
         cells: Vec<usize>,
     },
     Diagonal(SizedDiagonal),
@@ -600,6 +605,7 @@ pub struct SizedConstraintGrid {
     global_entropy: Vec<Option<([u16; 3], Vec<[usize; 4]>)>>,
     entropic_lines: Vec<Option<EntropicLine>>,
     zippers: Vec<Option<ZipperLine>>,
+    ten_lines: Vec<Option<TenLine>>,
     equal_sums: Vec<Option<EqualSums>>,
     line_assignments: Vec<Option<LineAssignments>>,
     coupled_sums: Vec<CoupledSums>,
@@ -727,6 +733,7 @@ impl SizedConstraintGrid {
         let mut global_entropy = Vec::new();
         let mut entropic_lines = Vec::new();
         let mut zippers = Vec::new();
+        let mut ten_lines = Vec::new();
         let mut equal_sums = Vec::new();
         let mut line_assignments = Vec::new();
         let mut cages = Vec::new();
@@ -1206,6 +1213,7 @@ impl SizedConstraintGrid {
             global_entropy,
             entropic_lines,
             zippers,
+            ten_lines,
             equal_sums,
             line_assignments,
             coupled_sums,
@@ -1550,6 +1558,15 @@ impl SizedConstraintGrid {
                 if !line.support(candidates, &mut support) {
                     return false;
                 }
+                for &cell in &line.cells {
+                    changed |= candidates[cell] != support[cell];
+                    candidates[cell] = support[cell];
+                }
+            }
+            for line in self.ten_lines.iter().flatten() {
+                let Some(support) = line.support(candidates) else {
+                    return false;
+                };
                 for &cell in &line.cells {
                     changed |= candidates[cell] != support[cell];
                     candidates[cell] = support[cell];
@@ -2121,6 +2138,13 @@ impl SizedConstraintGrid {
                         eliminations_for(cell, candidates[cell] & !support[cell], &mut actions);
                     }
                 }
+                SizedConstraint::TenLine { .. } => {
+                    let line = self.ten_lines[rule].as_ref()?;
+                    let support = line.support(&domains)?;
+                    for &cell in &line.cells {
+                        eliminations_for(cell, candidates[cell] & !support[cell], &mut actions);
+                    }
+                }
                 SizedConstraint::RowColumnSum { .. } => {
                     let layer = self.row_column_sums[rule].as_ref()?;
                     let witness = match layer.unmarked_support(&domains) {
@@ -2678,6 +2702,10 @@ impl SizedConstraintGrid {
                 SizedConstraint::Zipper { .. } => !self.zippers[rule]
                     .as_ref()?
                     .support(&domains, &mut [0; MAX_CELLS]),
+                SizedConstraint::TenLine { .. } => self.ten_lines[rule]
+                    .as_ref()?
+                    .support(&domains)
+                    .is_none(),
                 SizedConstraint::RowColumnSum { .. } => {
                     let layer = self.row_column_sums[rule].as_ref()?;
                     if let Some(link) = layer.marked.iter().find(|link| {
@@ -2991,6 +3019,7 @@ impl SizedConstraintGrid {
                 .iter()
                 .flatten()
                 .all(|line| line.permits(digits, self.layout.size()))
+            && self.ten_lines.iter().flatten().all(|line| line.permits(digits))
             && self
                 .nonograms
                 .iter()

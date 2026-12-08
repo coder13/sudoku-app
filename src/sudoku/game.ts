@@ -9,6 +9,7 @@ import { sizedProductState } from './sized-product.ts'
 import { variantPlacedRuleState } from './variant-placed-rules.ts'
 import { CLASSIC_GRID, gridCellsShareEdge, gridHouseCells, gridRegionIndex, isGridText, sizedGridIdentity, gridDiagonalCells, gridValueOffset, sizedArrowState, sizedSplitPeaState, sizedProductSumState, sizedDigitExclusions, type SizedGrid, type PlayGrid, type JigsawGrid } from './grid.ts'
 import { positionDigit, positionSymbol } from './digit-symbols.ts'
+import { tenLineConflict } from './ten-line.ts'
 import type { Candidate, DeductionAction, Difficulty, VariantPuzzle, VariantRule } from './engine.ts'
 import { globalEntropyState } from './global-entropy.ts'
 import { endpointLineState } from './between.ts'
@@ -540,6 +541,9 @@ export function conflictsOf(values: string, puzzle?: VariantPuzzle, grid: PlayGr
   }
   for (const rule of sizedRules ?? []) if (rule.type === 'linked-double-arrow' && linkedDoubleArrowConflicts(rule, values, grid.size)) {
     for (const cell of linkedDoubleArrowCells(rule, grid.size)) if (values[cell] !== '0') conflicts.add(cell)
+  }
+  for (const rule of sizedRules ?? []) if (rule.type === 'ten-line' && tenLineConflict(rule.cells, values, grid.size, valueOffset)) {
+    for (const cell of rule.cells) if (values[cell] !== '0') conflicts.add(cell)
   }
   for (const cell of placedRuleState(puzzle, values, grid, sizedRules)?.conflicts ?? []) conflicts.add(cell)
   return conflicts

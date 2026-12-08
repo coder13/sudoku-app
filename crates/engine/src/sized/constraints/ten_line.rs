@@ -1,4 +1,5 @@
-use super::super::{MAX_CELLS, NO_REGION, SizedGrid};
+use super::super::{NO_REGION, SizedGrid};
+use super::MAX_CELLS;
 
 const TOTAL: usize = 10;
 const COMPLETE: u32 = 1 << TOTAL;

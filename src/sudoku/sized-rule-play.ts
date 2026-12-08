@@ -6,8 +6,9 @@ import { MINI_TECHNIQUES, miniHintChoice, type MiniSolutionTrace } from './mini-
 import { gridDiagonalCells, gridValueOffset, rowColumnSumTotal, type SizedGrid } from './grid.ts'
 import { expandSizedRuleAlternativeBranches, expandSizedRuleAlternatives, runSizedRuleAlternatives, sizedRulePosition, sizedRuleSourceIndex, type SizedRuleGame } from './sized-rule-game.ts'
 import { positionDigit, positionText } from './digit-symbols.ts'
+import { TEN_LINE_RULE } from './ten-line.ts'
 
-export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-split-pea', 'sized-product-sum', 'sized-region-sum', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
+export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-split-pea', 'sized-product-sum', 'sized-region-sum', 'sized-ten-line', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
 
 function kropkiPairRule({ relation, negative, value }: SizedKropkiPair) {
   const white = relation === 'consecutive'
@@ -146,6 +147,9 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
       ? `The cells on this line have the same total in each ${irregular ? 'region' : 'box'}.`
       : `${irregular ? 'Region' : 'Box'} borders split this line into segments with the same total.`
     reason = 'Remove the candidates that cannot contribute to a total shared by every part of the line.'
+  } else if (rule.type === 'ten-line') {
+    description = TEN_LINE_RULE
+    reason = 'Check each way to split the line into consecutive segments. Every segment totals 10. Remove candidates that fit no valid split while respecting shared rows, columns, and regions.'
   } else if (rule.type === 'arrow') {
     description = 'The digits along this arrow add up to the digit in its bulb.'
     reason = 'Remove the candidates that cannot appear in an arrow sum that fits the bulb.'
@@ -258,6 +262,7 @@ function contradictionHint(rules: SizedRuleGame['rules'], { assumption, placemen
       conflict = rule.type === 'parity' ? 'A marked cell has no digit of the required parity.'
         : rule.type === 'extra-house' ? 'The extra region cannot contain each digit once.'
         : rule.type === 'renban' ? 'No set of different consecutive digits fits the Renban line.'
+          : rule.type === 'ten-line' ? 'The whole line cannot split into segments that each total 10.'
           : rule.type === 'difference' ? `No pair of digits differs by exactly ${rule.difference} across the marker.`
             : rule.type === 'region-sum' ? 'No total fits every part of this Region Sum line.'
               : rule.type === 'whispers' ? 'No neighboring digits meet the minimum difference on this Whispers line.'

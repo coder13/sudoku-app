@@ -1224,11 +1224,13 @@ export const SevenBoxlessKiller: Story = {
 }
 export const SixTenLineWithRatioDot: Story = {
   args: {
-    grid: { size: 6, boxRows: 2, boxColumns: 3 }, givens: '0'.repeat(36), values: '0'.repeat(36),
-    sizedRules: [
-      { type: 'ten-line', cells: [0, 1, 2, 8, 14], color: '#808080' },
-      { type: 'kropki', ratioTwo: { pairs: [[1, 2]] } },
-    ],
+    content: {
+      grid: { size: 6, boxRows: 2, boxColumns: 3 }, givens: '0'.repeat(36), values: '0'.repeat(36),
+      sizedRules: [
+        { type: 'ten-line', cells: [0, 1, 2, 8, 14], color: '#808080' },
+        { type: 'kropki', ratioTwo: { pairs: [[1, 2]] } },
+      ],
+    },
   },
   decorators: [(Story) => <Width width={340}><Story /></Width>],
 }

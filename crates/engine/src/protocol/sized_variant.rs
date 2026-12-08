@@ -43,6 +43,11 @@ enum SizedRule {
     Zipper {
         cells: Vec<usize>,
     },
+    TenLine {
+        cells: Vec<usize>,
+        #[serde(default, rename = "color", skip_serializing_if = "Option::is_none")]
+        _color: Option<String>,
+    },
     Entropic {
         cells: Vec<usize>,
         groups: Vec<Vec<u8>>,
@@ -223,6 +228,7 @@ impl TryFrom<Rule> for SizedConstraint {
             Rule::Variant(PuzzleRule::AntiKing {}) => Self::AntiKing,
             Rule::Variant(PuzzleRule::Clone { groups }) => Self::Clone { groups },
             Rule::Sized(SizedRule::Zipper { cells }) => Self::Zipper { cells },
+            Rule::Sized(SizedRule::TenLine { cells, .. }) => Self::TenLine { cells },
             Rule::Sized(SizedRule::Entropic { cells, groups }) => Self::Entropic { cells, groups },
             Rule::Sized(SizedRule::SumModulo {
                 cells,

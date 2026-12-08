@@ -68,8 +68,8 @@ test('a little tenacity xx combines a Ten Line, black dots, and an independent n
   assert.ok(grid && rules)
   assert.deepEqual(rules, [
     { type: 'ten-line', cells: [30, 25, 20, 15, 10, 5], color: '#808080' },
-    { type: 'kropki', ratioTwo: { pairs: [[12, 13], [13, 14], [16, 17], [1, 7], [2, 3]] } },
     { type: 'xv', ten: { pairs: [], negative: true } },
+    { type: 'kropki', ratioTwo: { pairs: [[12, 13], [13, 14], [16, 17], [1, 7], [2, 3]] } },
   ])
   assert.equal(authoredSolution, mixedAnswer)
   const sized = await verifySizedRulePuzzle({ grid, givens, rules })
