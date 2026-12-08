@@ -1,7 +1,7 @@
 import lzString from 'lz-string'
 import type { SizedConstraintRule, VariantRule } from '../engine.ts'
 import { isFogDefinition, type FogDefinition } from '../fog.ts'
-import { gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, type SizedGrid } from '../grid.ts'
+import { CLASSIC_GRID, gridCellsShareEdgeOrCorner, gridRegionIndex, isJigsawGrid, isJigsawSize, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, type SizedGrid } from '../grid.ts'
 import { closedRegionSumCells } from '../region-sum.ts'
 import { isSizedRuleList } from '../sized-rule-game.ts'
 import { MAX_DECODED_LENGTH, hasData, hasMiniBoxes, jigsawLayoutError, makeImportedPuzzle, parseJSON, readRegions, record, standardRegion } from './shared.ts'
@@ -43,6 +43,7 @@ const FP_KROPKI_WHITE = [
   /A white dot between cells indicates cells with consecutive values\.?/ig,
   /digits separated by a white dot are consecutive\.?/ig,
   /cells separated by a white dot must be consecutive\.?/ig,
+  /cells connected by a white dot are consecutive\.?/ig,
   /A white dot separates two digits that are consecutive\.?/ig,
   /(?:digits|cells) separated by a white dot contain consecutive digits\.?/ig,
   /(?:digits|cells) on either side of a white dot (?:are|must be) consecutive\.?/ig,
@@ -77,7 +78,7 @@ const FP_NINE_THERMOMETER = /(?:Digits along thermometers? must increase, starti
 const FP_NINE_BETWEEN_LINE_RULE = /(?:Between Lines?:\s*(?:Digits along a gr[ae]y line must be strictly between the digits in the attached circles|Digits along a line must have values strictly between (?:the )?values in the circles on the ends of that line|Digits along lines must be numerically between digits in (?:the )?circles at either end|Digits on each line must have a value between the digits in the circles at both ends of the line|Digits on a line connecting two circles must be strictly between the digits in those circles)|Normal Between Lines? rules apply)\.?/ig
 const FP_NINE_FAST_THERMOMETER = /(?:Also,?\s*)?Digits along thermometers? must increase by at least (\d+) at each step(?:\s+\([^)]*\))?\.?/ig
 const FP_NINE_FAST_THERMOMETER_SHORT = /Fast thermometers?:\s*digits(?: along each thermometer)? must increase by at least (\d+) at each step\.?/ig
-const FP_NINE_ARROW_RULE = /(?:Arrows?:\s*)?(?:Numbers along (?:an )?arrows? must sum to the number shown in the circled cells|Digits along an arrow sum to the value in the corresponding circle|Digits along an arrow must add up to the total in the attached circle|The digits along each arrow must sum to the digit in the circled cell)\.?/ig
+const FP_NINE_ARROW_RULE = /(?:Arrows?:\s*)?(?:Numbers along (?:an )?arrows? must sum to the number shown in the circled cells|Digits along an arrow sum to (?:the value in the corresponding circle|the total in the circled cell)|Digits along an arrow must add up to the total in the attached circle|The digits along each arrow must sum to the digit in the circled cell)\.?/ig
 const FP_NINE_PILL_ARROW_RULE = /When the circle contains (two|three) digits, read them as a single \1-digit number from left to right\.?/ig
 const FP_NINE_PILL_ARROW_SUM_RULE = /Digits along each arrow sum to the (two|three)-digit number shown in the attached pill\.?/ig
 const FP_NINE_WHISPERS_RULE = /(?:German Whispers:\s*digits along each green line have a difference of at least (\d+) to their neighbor(?:\(s\)|s)?|German Whisper Lines:\s*Along a green line, two adjacent digits must have a difference of at least (\d+))\.?/ig
@@ -85,6 +86,7 @@ const FP_NINE_ZIPPER_RULE = /(?:Along each line, every pair of digits that are e
 const FP_NINE_DUTCH_WHISPERS_RULE = /Dutch Whisper Lines:\s*Along an orange line, two adjacent digits must have a difference of at least (\d+)\.?/ig
 const FP_NINE_MINIMUM_MAXIMUM_RULE = /Minimum\/Maximum:\s*Digits in cells with four arrows facing inward are smaller than all orthogonally connected digits\. Digits in cells with four arrows facing outward are greater than all orthogonally connected digits\.?/ig
 const FP_NINE_SAME_PARITY_LINE_RULE = /Same Parity Line:\s*Digits along the turquoise line share the same parity\.?/ig
+const FP_NINE_REGION_SUM_RULE = /Region Sum:\s*A blue line has the same sum along each line segment in a 3\s*[×x]\s*3 box(?:\s*\(i\.e\., [^)]+\))?\. The total may vary for different lines and different segments in a box are not summed together(?:,\s*i\.e\., [^.]+)?\.?/ig
 const FP_NINE_PALINDROME_RULE = /(?:Palindrome:\s*)?(?:The (?:(\d+|one|two|three|four|five|six|seven|eight|nine|ten) )?(?:gray|grey) lines? (?:is|are) palindromes?\b|The (?:gray|grey) line reads the same way from both ends\b)/ig
 const FP_SIX_THERMOMETER_RULE = /Digits along the therm?ometers? must be in ascending order beginning at the bulb\.?/ig
 const FP_SIX_PALINDROME_RULE = /The\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+simple lines?\s+on\s+(?:the\s+)?grid\s+(?:is|are)\s+palindromes?(?:\s+and can be read the same in both directions)?\.?/ig
@@ -94,14 +96,15 @@ const FP_SIX_PARITY_LINE_RULE = /Digits along the red line alternate between eve
 const FP_SIX_ENTROPIC_LINE_RULE = /Any set of 3 consecutive cells along a yellow line must include a digit from \[12\], a digit from \[34\], and a digit from \[56\]\.?/ig
 const FP_SIX_REGION_SUM_RULE = /Box borders divide the blue line into segments with the same sum\.?/ig
 const FP_NINE_X_SUM_RULE = /(?:X-Sums:\s*clues outside the grid are X-Sums\. They represent the sum of the first X digits in the row or column where X is the first number along that row or column|A clue outside the grid gives the sum of the first X digits of that row or column from the direction of the clue, where X is the digit placed in the cell next to the clue)\.?/ig
-const FP_NINE_XV_TEN_RULE = /(?:Cells connected by an? X must sum to 10|Digits separated by an? X sum to 10)\.?/ig
-const FP_NINE_XV_FIVE_RULE = /(?:Cells connected by an? V must sum to 5|Digits separated by an? V sum to 5)\.?/ig
-const FP_NINE_XV_ALL_GIVEN_RULE = /All X(?:['’]s)? and V(?:['’]s)? are given\.?/ig
+const FP_NINE_XV_TEN_RULE = /(?:XV:\s*)?(?:Cells connected by an? X must sum to 10|Digits separated by an? X sum to 10)\.?/ig
+const FP_NINE_XV_FIVE_RULE = /(?:XV:\s*)?(?:Cells connected by an? V must sum to 5|Digits separated by an? V sum to 5)\.?/ig
+const FP_NINE_XV_ALL_GIVEN_RULE = /(?:XV:\s*)?All X(?:['’]?s)? and V(?:['’]?s)? are given\.?/ig
+const FP_NINE_XV_NOT_ALL_GIVEN_RULE = /(?:XV:\s*)?Not all (?:possible )?(?:X(?:['’]?s)?|V(?:['’]?s)?) are (?:necessarily )?given\.?/ig
 const FP_NINE_QUADRUPLE_RULE = /(?:Quadruples?:\s*)?Digits in (?:corner )?circles? must (?:appear|be present) in the surrounding four cells(?:, in some order)?\.?/ig
 const FP_NINE_ANTI_KNIGHT_RULE = /(?:Anti[- ]Knight(?: (?:Sudoku )?constraint| Sudoku rules apply)|Two cells separated by a knight(?:'|’)s move(?: \(as in chess\))? cannot contain the same digit)\.?/ig
 const FP_NINE_DISJOINT_GROUPS_RULE = /Disjoint (?:Set|Groups):\s*Cells in the same relative position in different boxes cannot contain the same digits\.?/ig
 const FP_NINE_LITTLE_KILLER_RULE = /Digits along diagonals pointed to by arrows outside the grid must sum to the number listed\. Digits may repeat along the diagonal if allowed by normal Sudoku rules\.?/ig
-const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)\.?|Digits in a cage do not repeat and sum to the clue in the top left\.?|Killer cages:\s*digits in each cage add up to the given number\.?|Killer Cages:\s*The digits in cages add up to the number in the upper left corner of the cage\.?/ig
+const FP_NINE_KILLER_RULE = /(?:Killer:\s*)?(?:Digits in cages (?:(?:cannot|must not) repeat and )?(?:must )?sum to (?:the total given|the indicated totals?|the value shown in the (?:upper left )?corner of (?:the )?cage)|In cages, digits cannot repeat and must sum to the small number)\.?|Digits in a cage do not repeat and sum to the clue in the top left\.?|Killer cages:\s*digits in each cage add up to the given number\.?|Killer Cages:\s*The digits in cages add up to the number in the upper left corner of the cage\.?/ig
 const FP_NINE_DESCRIPTION_KILLER_RULE = /In the grid, there are some cages surrounded by dashed lines\. The digits within a cage must sum to the number written in the upper-left corner of the cage\. Digits may not repeat within a cage\./ig
 const FP_NINE_ODD_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?circle(?: in it)? must contain an odd digit|cells? in (?:gray|grey) circles? must contain odd digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?circles? must contain odd digits?|(?:digits?|numbers?) in (?:a )?(?:gray|grey) circles? (?:are|must be|have to be) odd\b|(?:digits?|numbers?) in (?:gray|grey) circles? (?:must be|have to be) odd\b|(?:every|each|one|a) (?:gray|grey )?circle cell must (?:contain|be) (?:an? )?odd digits?|(?:every|each|one|a) (?:gray|grey )?circle cell (?:has to be|must be) odd\b|cells? with a filled circle must be odd\b/ig
 const FP_NINE_EVEN_RULE = /(?:every )?cell with (?:a )?(?:(?:gray|grey|the) )?square(?: in it)? must contain an even digit|cells? in (?:gray|grey) squares? must contain even digits?|cells? with (?:a )?(?:(?:gray|grey|the) )?squares? must contain even digits?|(?:digits?|numbers?) in (?:a )?cell with (?:a )?(?:gray|grey) square (?:are|must be|have to be) even\b|(?:digits?|numbers?) in (?:a )?(?:gray|grey) squares? (?:are|must be|have to be) even\b|(?:digits?|numbers?) in (?:gray|grey) squares? (?:must be|have to be) even\b|(?:every|each|one|a) (?:gray|grey )?square cell must (?:contain|be) (?:an? )?even digits?|(?:every|each|one|a) (?:gray|grey )?square cell (?:has to be|must be) even\b/ig
@@ -1665,7 +1668,7 @@ function knownJigsawRuleset(text: string, size: number) {
 
 function nineRuleset(value: unknown): {
   thermometersDeclared: boolean; minStep?: 2 | 3; whispersMinDifference?: number; dutchWhispersMinDifference?: number
-  minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; betweenLinesDeclared: boolean; arrowsDeclared: boolean
+  minimumMaximumDeclared: boolean; sameParityLineDeclared: boolean; regionSumDeclared: boolean; betweenLinesDeclared: boolean; arrowsDeclared: boolean
   pillArrowDigits: (2 | 3)[]; palindromeCount?: number; palindromesDeclared: boolean; antiKnightDeclared: boolean; zipperDeclared: boolean
   oddDeclared: boolean; evenDeclared: boolean; antiKropkiDeclared: boolean; disjointGroupsDeclared: boolean
   quadruplesDeclared: boolean; killerDeclared: boolean; xSumsDeclared: boolean
@@ -1675,7 +1678,8 @@ function nineRuleset(value: unknown): {
     return { thermometersDeclared: false, arrowsDeclared: false, pillArrowDigits: [], palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
       xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, zipperDeclared: false,
-      minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
+      minimumMaximumDeclared: false, sameParityLineDeclared: false, regionSumDeclared: false, betweenLinesDeclared: false,
+      kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   if (typeof value !== 'string') return
   let text = value.replace(/\r\n?/g, '\n').replace(/^[ \t]*(?:[•*]|-|\d+[.)])[ \t]*/gm, '')
@@ -1684,7 +1688,8 @@ function nineRuleset(value: unknown): {
     return { thermometersDeclared: false, arrowsDeclared: false, pillArrowDigits: [], palindromesDeclared: false, antiKnightDeclared: false,
       oddDeclared: false, evenDeclared: false, antiKropkiDeclared: false, disjointGroupsDeclared: false, quadruplesDeclared: false, killerDeclared: false, xSumsDeclared: false,
       xvFiveDeclared: false, xvTenDeclared: false, xvAllGivenDeclared: false, zipperDeclared: false,
-      minimumMaximumDeclared: false, sameParityLineDeclared: false, betweenLinesDeclared: false, kropki: FP_NO_KROPKI_DECLARATIONS }
+      minimumMaximumDeclared: false, sameParityLineDeclared: false, regionSumDeclared: false, betweenLinesDeclared: false,
+      kropki: FP_NO_KROPKI_DECLARATIONS }
   }
   const descriptionIntro = FP_NINE_DESCRIPTION_INTRO.exec(text)
   const introducedRules = descriptionIntro?.[1] ?? ''
@@ -1706,6 +1711,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_MINIMUM_MAXIMUM_RULE, '')
   const sameParityLineDeclarations = remainder.match(FP_NINE_SAME_PARITY_LINE_RULE) ?? []
   remainder = remainder.replace(FP_NINE_SAME_PARITY_LINE_RULE, '')
+  const regionSumDeclarations = remainder.match(FP_NINE_REGION_SUM_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_REGION_SUM_RULE, '')
   const betweenLineDeclarations = remainder.match(FP_NINE_BETWEEN_LINE_RULE) ?? []
   remainder = remainder.replace(FP_NINE_BETWEEN_LINE_RULE, '')
   const zipperDeclarations = remainder.match(FP_NINE_ZIPPER_RULE) ?? []
@@ -1768,6 +1775,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_XV_FIVE_RULE, '')
   const xvAllGivenRules = remainder.match(FP_NINE_XV_ALL_GIVEN_RULE) ?? []
   remainder = remainder.replace(FP_NINE_XV_ALL_GIVEN_RULE, '')
+  const xvNotAllGivenRules = remainder.match(FP_NINE_XV_NOT_ALL_GIVEN_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_XV_NOT_ALL_GIVEN_RULE, '')
   const parityDeclarations = fpParityDeclarations(remainder)
   if (!parityDeclarations) return
   if (parityHeaders.length > 1 || parityHeaderRequiresBoth &&
@@ -1786,17 +1795,19 @@ function nineRuleset(value: unknown): {
   if (steps.some(step => step !== minStep) || minStep !== undefined && minStep !== 2 && minStep !== 3 ||
     whisperDeclarations.length > 1 || whisperDeclarations.some(difference => !Number.isInteger(difference) || difference < 1 || difference > 8) ||
     dutchWhisperDeclarations.length > 1 || dutchWhisperDeclarations.some(difference => !Number.isInteger(difference) || difference < 1 || difference > 8) ||
-    minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 || betweenLineDeclarations.length > 1 ||
+    minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 || regionSumDeclarations.length > 1 || betweenLineDeclarations.length > 1 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
     zipperDeclarations.length > 1 ||
     quadrupleRules.length > 1 || killerRules.length > 1 || xSumRules.length > 1 ||
-    xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 ||
+    xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 || xvNotAllGivenRules.length > 1 ||
+    xvAllGivenRules.length > 0 && xvNotAllGivenRules.length > 0 ||
     antiKnightRules.length > 1 || disjointGroupsRules.length > 1 || littleKillerRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }),
     ...(whisperDeclarations[0] !== undefined && { whispersMinDifference: whisperDeclarations[0] }), arrowsDeclared, pillArrowDigits,
     ...(dutchWhisperDeclarations[0] !== undefined && { dutchWhispersMinDifference: dutchWhisperDeclarations[0] }),
     minimumMaximumDeclared: minimumMaximumDeclarations.length === 1, sameParityLineDeclared: sameParityLineDeclarations.length === 1,
+    regionSumDeclared: regionSumDeclarations.length === 1,
     betweenLinesDeclared: betweenLineDeclarations.length === 1,
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
     palindromesDeclared: palindromeDeclarations.length === 1,
@@ -1809,17 +1820,19 @@ function nineRuleset(value: unknown): {
 }
 
 function fpNineStyledLines(value: unknown, minDifferences: { german?: number; dutch?: number; zipper?: boolean }) {
-  const empty = { rules: [] as VariantRule[], germanWhispers: false, dutchWhispers: false, sameParityLine: false, zipper: false }
+  const empty = { rules: [] as VariantRule[], germanWhispers: false, dutchWhispers: false, sameParityLine: false, zipper: false,
+    regionSum: false }
   if (!hasData(value)) return empty
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid colored lines.')
   const germanWhispersOnly = minDifferences.german !== undefined && minDifferences.dutch === undefined
-  const styles: Record<string, { width: number; type: 'german' | 'dutch' | 'same-parity' | 'zipper' }> = {
+  const styles: Record<string, { width: number; type: 'german' | 'dutch' | 'same-parity' | 'zipper' | 'region-sum' }> = {
     '#90fc6c': { width: 0.4, type: 'german' },
     '#66ff66': { width: 0.3, type: 'german' },
     '#75f204': { width: 0.5, type: 'german' },
     '#ff8000': { width: 0.5, type: 'dutch' },
     '#94ffc2': { width: 0.25, type: 'same-parity' },
     '#cdb1ec': { width: 0.15625, type: 'zipper' },
+    '#008ff2': { width: 0.25, type: 'region-sum' },
   }
   const result = { ...empty }
   for (const overlay of value) {
@@ -1833,14 +1846,17 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
         : 'This f-puzzles export has unsupported colored line styling.')
     }
     for (const path of overlay.lines) {
-      if (!Array.isArray(path) || path.length < (style.type === 'zipper' ? 3 : 2) || path.length > 81 ||
+      if (!Array.isArray(path) || path.length < (style.type === 'zipper' ? 3 : 2) ||
+        path.length > (style.type === 'region-sum' ? 82 : 81) ||
         style.type === 'zipper' && path.length % 2 !== 1) {
         throw new Error(germanWhispersOnly && style.type === 'german'
           ? 'This f-puzzles export has an invalid German Whispers path.'
           : 'This f-puzzles export has an invalid colored line path.')
       }
       const cells = path.map(cell => fpCellIndex(cell, 9))
-      if (new Set(cells).size !== cells.length || cells.some((cell, index) => {
+      const closedRegionSum = style.type === 'region-sum' && cells.length > 2 && cells[0] === cells.at(-1)
+      const uniqueCells = closedRegionSum ? cells.slice(0, -1) : cells
+      if (new Set(uniqueCells).size !== uniqueCells.length || cells.some((cell, index) => {
         if (index === 0) return false
         const previous = cells[index - 1]
         return Math.max(
@@ -1864,9 +1880,18 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
         if (minDifferences.zipper !== true) throw new Error('This f-puzzles export has Zipper lines that do not match its ruleset.')
         result.zipper = true
         result.rules.push({ type: 'zipper', cells })
-      } else {
+      } else if (style.type === 'same-parity') {
         result.sameParityLine = true
         result.rules.push({ type: 'same-parity-line', cells })
+      } else {
+        const regionOf = (cell: number) => gridRegionIndex(CLASSIC_GRID, cell)
+        if (new Set(uniqueCells.map(regionOf)).size < 2) {
+          throw new Error('This f-puzzles Region Sum path does not cross a box border.')
+        }
+        const normalized = closedRegionSumCells(uniqueCells, [cells], regionOf)
+        result.regionSum = true
+        result.rules.push({ type: 'region-sum', cells: normalized,
+          ...(closedRegionSum || normalized !== uniqueCells ? { segments: [cells] } : {}) })
       }
     }
   }
@@ -2335,6 +2360,9 @@ function fromFPuzzlesData(data: unknown): ImportResult {
     }
     if (Boolean(nineSourceRules?.zipperDeclared) !== styledLines.zipper) {
       throw new Error('This f-puzzles export has Zipper lines that do not match its clues.')
+    }
+    if (Boolean(nineSourceRules?.regionSumDeclared) !== styledLines.regionSum) {
+      throw new Error('This f-puzzles export has Region Sum rules that do not match its clues.')
     }
     const minimumRules = fpNineMinimumMaximum(data.minimum, 'minimum')
     const maximumRules = fpNineMinimumMaximum(data.maximum, 'maximum')
