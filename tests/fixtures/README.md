@@ -1865,6 +1865,10 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 `sudoku-coach-6x6-race-track-9uMo.json` preserves the published [6×6 Race track](https://sudoku.coach/en/s/9uMo) source. It has two overlapping Renban lines and difference clues 1, 2, and 3. The regression imports the code and short link, verifies the published completion against the decoded rules, accepts the exact solve-time/hint note, and rejects changed prose.
 
 
+## Irregular Killer pack
+
+`sudokupad-irregular-killer-5x5.fpuz` and `sudokupad-irregular-killer-6x6.fpuz` preserve [Aspartagcus's published irregular Killer pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=00088R). The author confirms the unnumbered cages in these two puzzles are decorative. Tests verify both published SudokuPad links and direct exports while keeping every numbered cage and irregular region.
+
 ## Irregular Kropki pack
 
 The five `sudokupad-irregular-kropki-*.fpuz` fixtures preserve [Aspartagcus’s published pack](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?code=2022&id=000832&loesung=L%C3%B6sungscode+absenden&print=true&submit_loesung=L%C3%B6sungscode+absenden). The tests import its 3 × 3 through 5 × 5 direct links and its 6 × 6 and 7 × 7 SudokuPad links. They check each region and both dot layers.
