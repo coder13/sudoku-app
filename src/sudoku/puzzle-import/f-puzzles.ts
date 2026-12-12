@@ -35,7 +35,7 @@ const FP_ANTI_SUM = /^Anti-Sum(?: \((\d{1,2})\))?: Digits in orthogonally (?:adj
 const FP_JIGSAW_NO_SUM = /^No(\d{1,2})\s*[-:]\s*Orthogonally connected cells may not sum to (\d{1,2})\.?$/i
 const FP_JIGSAW_ANTI_KNIGHT = /^Anti-knight Sudoku rules apply\.$/i
 const FP_JIGSAW_DOTS = /^A white dot with a number in it implies the difference between two cells\. A black dot with a number in it implies the ratio relationship between two cells\.$/i
-const FP_JIGSAW_KILLER = /^Killer Cages?\s*[-:]\s*Digits may not repeat and must sum to the given total\.?$/i
+const FP_JIGSAW_KILLER = /^(?:Killer Cages?\s*[-:]\s*Digits may not repeat and must sum to the given total|Killer cage rules apply:\s*Digits in a cage sum to the number in the cage\.\s*Digits may not repeat in a cage)\.?$/i
 const FP_JIGSAW_WHISPERS = /^Whispers?\s*[-:]\s*Adjacent cells must differ by at least (\d+)\.?$/i
 const FP_JIGSAW_ODD_CIRCLE = /^Circle\s*[-:]\s*This must be an odd digit\.?$/i
 const FP_KROPKI_HEADER = /(?:Classic )?Kropki(?: pair)? rules apply:?|Kropki Dots?(?: Rules?)?:?|(?<!Anti[- ])Kropki:/ig
@@ -912,15 +912,30 @@ function fpSizedBooleanRules(data: Record<string, unknown>, size: number, boxRow
   return rules
 }
 
-function fpSizedKillerCages(data: Record<string, unknown>, size: number): Extract<SizedConstraintRule, { type: 'killer-cages' }>[] {
+const FP_DECORATIVE_JIGSAW_KILLER_CAGES = [
+  { size: 5, title: 'Irregular killer sudokus: 5x5', author: 'Aron Lidé (Aspartagcus)', count: 8, cells: [7, 8] },
+  { size: 6, title: 'Irregular killer sudokus: 6x6', author: 'Aron Lidé (Aspartagcus)', count: 6, cells: [0, 1, 2] },
+] as const
+
+function fpDecorativeJigsawKillerCages(data: Record<string, unknown>, size: number): Set<string> {
+  // The author confirms these unsummed outlines in the 5×5 and 6×6 puzzles are decorative.
+  const source = FP_DECORATIVE_JIGSAW_KILLER_CAGES.find(candidate =>
+    candidate.size === size && candidate.title === data.title && candidate.author === data.author &&
+    Array.isArray(data.killercage) && data.killercage.length === candidate.count)
+  return new Set(source ? [source.cells.join(',')] : [])
+}
+
+function fpSizedKillerCages(data: Record<string, unknown>, size: number, decorativeCages = new Set<string>()): Extract<SizedConstraintRule, { type: 'killer-cages' }>[] {
   const value = data.killercage
   if (value === undefined || value === null) return []
   if (!Array.isArray(value) || value.length > size ** 2) throw new Error('This f-puzzles export has invalid Killer cages.')
-  const cages = value.map((cage: unknown) => {
+  const cages = value.flatMap((cage: unknown) => {
     if (!record(cage) || Object.keys(cage).some(key => key !== 'cells' && key !== 'value') || !Array.isArray(cage.cells)) {
       throw new Error('This f-puzzles export has an invalid Killer cage.')
     }
     const cells = cage.cells.map(cell => fpCellIndex(cell, size))
+    const shape = [...cells].sort((a, b) => a - b).join(',')
+    if (cage.value === undefined && decorativeCages.delete(shape)) return []
     if (!/^[0-9]{1,2}$/.test(String(cage.value))) throw new Error('This f-puzzles export has a Killer cage without a valid sum.')
     return { cells, sum: Number(cage.value) }
   })
@@ -1536,7 +1551,7 @@ function fromFPuzzlesJigsaw(data: Record<string, unknown>, size: 3 | 4 | 5 | 6 |
   const kropkiDeclarations = fpKropkiRuleset(kropkiClauses.join(' ')) ?? FP_NO_KROPKI_DECLARATIONS
   const rules: SizedConstraintRule[] = []
   const killerDeclarations = clauses.filter(clause => FP_JIGSAW_KILLER.test(clause))
-  const killerRules = fpSizedKillerCages(data, size)
+  const killerRules = fpSizedKillerCages(data, size, fpDecorativeJigsawKillerCages(data, size))
   if (killerDeclarations.length > 1 || Boolean(killerDeclarations.length) !== Boolean(killerRules.length)) {
     throw new Error('This f-puzzles export has Killer rules that do not match its cages.')
   }
