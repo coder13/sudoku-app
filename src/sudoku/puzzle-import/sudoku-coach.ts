@@ -238,7 +238,8 @@ type CoachTypedDeclaration = { globalEntropy: true; adjacentTotals: readonly [7,
 type CoachPublication = {
   hasAuthorInstructions: boolean
   title?: string
-  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'boxless-extra-houses' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'row-indexer' | 'border-sum' | 'sandwich-region' | 'tunnel-thermometer' | 'killer-nonogram'
+  solution?: string
+  authoredRule?: 'x-sum' | 'all-black-dots' | 'line-colours' | 'mirrored-renban' | 'quad-arrows' | 'partial-regions' | 'boxless-extra-houses' | 'inside-grid' | 'lettered-quadruples' | 'neighbor-match' | 'magic-square' | 'unknown-cage-sums' | 'distant-neighbors' | 'entropic-breaks' | 'entropic-group-order' | 'entropy-window-groups' | 'aqre-snake' | 'xv-empty-cosmetic-cage' | 'aqre-plus' | 'reviewed-artwork' | 'wrapped-regions' | 'sized-nonogram' | 'sized-skyscrapers' | 'sized-entropic-runaround' | 'sized-ratio-free-zone' | 'row-indexer' | 'border-sum' | 'sandwich-region' | 'tunnel-thermometer' | 'killer-nonogram'
   declaredRules?: CoachTypedDeclaration
   whispersGuide?: true
 }
@@ -256,6 +257,7 @@ function isCoachTypedDeclaration(value: unknown): value is CoachTypedDeclaration
 
 const tunnelThermometerCoachExport = '4eb3adbabca5a15df20ccc0ba1382e6fd9985ab6de64e872d4e33ed3dc94c5a7'
 const tunnelThermometerSolution = '912745386638912745574638912291574638863291574457863291129457863386129457745386129'
+const coachRatioFreeZoneExport = '65f14bc175f4eee667d04eedf8157510caf2963b26614515bd37e2ca82e662b4'
 const magicSquareCoachExport = '4de7af4ee0071d371302535620f15328e3ca59ca121e142e71e53bf025951f07'
 const unknownCageSumsCoachExport = 'c9b4e2692c037851140027b3f59b7c5ed6706dadfbcf049d01a9973bf74dcb8b'
 const unknownCageSumsPublishedSolution = '513879462296154378748623591635291784127348659489567123851936247972415836364782915'
@@ -1138,23 +1140,34 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
   if (data.gridSize === 4 || isRectangularSize(data.gridSize) || isJigsawSize(data.gridSize)) {
     const reviewedEntropicRunaround = publication?.authoredRule === 'sized-entropic-runaround' && data.gridSize === 6 &&
       await coachConstraintPrefixHash(code, data, 3) === '80e6ee3c1b96047b9e28201a75d19e68c6886f4bf61e3a01932b9bf4ec274cca'
+    const reviewedRatioFreeZone = publication?.authoredRule === 'sized-ratio-free-zone' && data.gridSize === 7 &&
+      await sourceHash(code, data) === coachRatioFreeZoneExport
+    if (publication?.authoredRule === 'sized-ratio-free-zone' && !reviewedRatioFreeZone) {
+      throw new Error('The Sudoku Coach export does not match the published Ratio Free Zone puzzle.')
+    }
     const reviewedSkyscrapers = publication?.authoredRule === 'sized-skyscrapers' ||
       await coachConstraintPrefixHash(code, data, 1) === coachSkyscrapersExport
     const reviewedNonogram = publication?.authoredRule === 'sized-nonogram' ||
       await coachConstraintPrefixHash(code, data, 4) === coachNonogramExport
     if (fromCollection && (!publication || publication.hasAuthorInstructions) ||
       publication?.hasAuthorInstructions && publication.authoredRule !== 'wrapped-regions' && publication.authoredRule !== 'sized-nonogram' &&
-      publication.authoredRule !== 'sized-skyscrapers' && publication.authoredRule !== 'x-sum' && !reviewedEntropicRunaround) {
+      publication.authoredRule !== 'sized-skyscrapers' && publication.authoredRule !== 'x-sum' &&
+      !reviewedEntropicRunaround && !reviewedRatioFreeZone) {
       throw new Error('This puzzle has author instructions. Open it in Sudoku Coach to play with all its rules.')
     }
     const { givens, grid, rules, progress, givenCellColors, reviewedTitle } = await readCoachSized(data, code,
       reviewedNonogram, reviewedSkyscrapers,
       publication?.authoredRule === 'x-sum')
+    const publishedSolution = publication?.solution
+    const authoredSolution = publishedSolution && isGridText(publishedSolution, grid) && !publishedSolution.includes('0') &&
+      Array.from(givens).every((digit, cell) => digit === '0' || digit === publishedSolution[cell])
+      ? publishedSolution : undefined
     if (publication?.hasAuthorInstructions && rules.some(rule => rule.type === 'quadruple')) {
       throw new Error('This puzzle has author instructions. Open it in Sudoku Coach to play with all its rules.')
     }
     return { givens, grid, ...(grid.size !== 4 || 'regions' in grid || rules.length ? { sizedRules: rules } : {}), ...(progress && { progress }),
       ...(givenCellColors && { givenCellColors }),
+      ...(authoredSolution && { authoredSolution, authoredSolutionOnly: true as const }),
       ...((publication?.title ?? reviewedTitle) && { title: publication?.title ?? reviewedTitle }) }
   }
   if (data.gridSize !== 9) {
@@ -2312,6 +2325,9 @@ function readPublication(coach: unknown): CoachPublication | null {
       ...((coach.authoredRule === 'x-sum' || coach.authoredRule === 'all-black-dots' ||
         coach.authoredRule === 'line-colours' || coach.authoredRule === 'mirrored-renban' || coach.authoredRule === 'quad-arrows' || coach.authoredRule === 'partial-regions' || coach.authoredRule === 'boxless-extra-houses' || coach.authoredRule === 'inside-grid' || coach.authoredRule === 'lettered-quadruples' || coach.authoredRule === 'neighbor-match' || coach.authoredRule === 'magic-square' || coach.authoredRule === 'unknown-cage-sums' || coach.authoredRule === 'distant-neighbors' || coach.authoredRule === 'entropic-breaks' || coach.authoredRule === 'entropic-group-order' || coach.authoredRule === 'entropy-window-groups' || coach.authoredRule === 'aqre-snake' || coach.authoredRule === 'xv-empty-cosmetic-cage' || coach.authoredRule === 'aqre-plus' || coach.authoredRule === 'reviewed-artwork' || coach.authoredRule === 'wrapped-regions' || coach.authoredRule === 'sized-nonogram' || coach.authoredRule === 'sized-skyscrapers' || coach.authoredRule === 'sized-entropic-runaround' || coach.authoredRule === 'row-indexer' || coach.authoredRule === 'border-sum' || coach.authoredRule === 'sandwich-region' || coach.authoredRule === 'tunnel-thermometer') && { authoredRule: coach.authoredRule }),
       ...(coach.authoredRule === 'killer-nonogram' && { authoredRule: coach.authoredRule }),
+      ...(coach.authoredRule === 'sized-ratio-free-zone' && { authoredRule: coach.authoredRule }),
+      ...(typeof coach.solution === 'string' && /^[1-9]{9,81}$/.test(coach.solution) &&
+        Number.isInteger(Math.sqrt(coach.solution.length)) && { solution: coach.solution }),
       ...(isCoachTypedDeclaration(coach.declaredRules) && { declaredRules: coach.declaredRules }),
       ...(coach.whispersGuide === true && { whispersGuide: true }),
       title: typeof coach.title === 'string' ? coach.title.trim().slice(0, 72) : undefined }

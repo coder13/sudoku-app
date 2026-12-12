@@ -39,6 +39,8 @@ import zipperZipperCode from '../../tests/fixtures/sudokupad-zipper-zipper.scl?r
 import xSumTwinsWhiteDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-white-dots.scl?raw'
 import xSumTwinsBlackDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-black.scl?raw'
 import countingCirclesCode from '../../tests/fixtures/sudokupad-clockwork-counting-circles.scl?raw'
+import minesweeperCode from '../../tests/fixtures/sudokupad-minesweeper.scl?raw'
+import { minesweeperRuleOf, minesweeperShadeCandidates, minesweeperShades } from '../../src/sudoku/minesweeper'
 import { lessonDiagram, lessonValues } from '../../src/sudoku/lesson-diagram'
 import { inProgress, lessonExamples, starter } from '../support/fixtures'
 import { LessonFrame, Width } from '../support/frames'
@@ -147,6 +149,29 @@ function CountingCirclesBoard() {
 export const CountingCircles: Story = { render: () => <CountingCirclesBoard /> }
 export const CountingCirclesNarrow: Story = {
   render: () => <CountingCirclesBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
+}
+
+function MinesweeperBoard() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  const [marks, setMarks] = useState(() => '0'.repeat(36))
+  useEffect(() => {
+    void detectPuzzle(minesweeperCode.trim()).then(setPuzzle)
+  }, [])
+  const rule = minesweeperRuleOf(puzzle?.sizedRules)
+  if (!puzzle?.grid || !puzzle.sizedRules || !rule) return <p>Loading the published Minesweeper puzzle…</p>
+  return <div>
+    <p>Mark cells as Mine or Cleared. Each Cleared digit counts nearby mines. Every 2 × 3 box has a different mine count.</p>
+    <BoardExample givens={puzzle.givens} values={puzzle.givens} grid={puzzle.grid} sizedRules={puzzle.sizedRules}
+      cellShades={minesweeperShades(rule, marks)} shadeCandidates={minesweeperShadeCandidates(puzzle.givens, rule, marks)}
+      selected={[19]} onCellShade={(cell, shade) => setMarks(current => rule.clearCells.includes(cell) ? current :
+        current.slice(0, cell) + (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1))} />
+  </div>
+}
+
+export const MinesweeperShading: Story = { render: () => <MinesweeperBoard /> }
+export const MinesweeperShadingNarrow: Story = {
+  render: () => <MinesweeperBoard />,
   decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 
