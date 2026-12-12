@@ -23,6 +23,7 @@ import { regionSumState, sizedRegionSumState } from './region-sum.ts'
 import { isPuzzleVariantId, puzzleForVariantTools, variantDigitExclusions, variantHouseCells, variantPeers, type VariantGame, type VariantToolId } from './variants.ts'
 import { ambiguousLineSupport } from './ambiguous-lines.ts'
 import { killerNonogramShadeString } from './killer-nonogram.ts'
+import { minesweeperRuleOf, validMinesweeperCompletion } from './minesweeper.ts'
 import type { RatingAttempt } from './player-rating.ts'
 import type { ActionHistoryEntry } from './action-history.ts'
 import { createUuid } from '../uuid.ts'
@@ -175,10 +176,12 @@ export function setCellShade(game: Game, cell: number, shade: 'unknown' | 'unsha
   const hasColoredGroups = rules.some(rule => rule.type === 'colored-groups')
   const hasKillerNonogram = rules.some(rule => rule.type === 'killer-nonogram')
   const hasAqre = rules.some(rule => rule.type === 'aqre')
-  if (game.givens[cell] !== '0' && (!hasKurodoko && !hasColoredGroups && !hasKillerNonogram || hasAqre)) return game
+  const minesweeper = minesweeperRuleOf(game.sized?.rules)
+  if (game.givens[cell] !== '0' && (!hasKurodoko && !hasColoredGroups && !hasKillerNonogram && !minesweeper || hasAqre)) return game
   if (rules.some(rule =>
     rule.type === 'aqre' && rule.givenShades.some(given => given.cell === cell) ||
     rule.type === 'kurodoko' && rule.clueCells.includes(cell))) return game
+  if (minesweeper?.clearCells.includes(cell)) return game
   const current = game.position.shades ?? '0'.repeat(game.position.entries.length)
   const next = current.slice(0, cell) + (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1)
   return next === current ? game : move(game, { ...game.position, shades: next })
@@ -812,6 +815,13 @@ export function isSolved(game: Game): boolean {
   const kurodokoRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'kurodoko' }> => rule.type === 'kurodoko') ?? []
   const coloredGroupsRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'colored-groups' }> => rule.type === 'colored-groups') ?? []
   const killerNonogramRules = game.variant?.puzzle.rules?.filter((rule): rule is Extract<VariantRule, { type: 'killer-nonogram' }> => rule.type === 'killer-nonogram') ?? []
+  const minesweeper = minesweeperRuleOf(game.sized?.rules)
+  if (minesweeper) {
+    const sizedRules = game.sized?.rules.filter(rule => rule.type !== 'minesweeper') ?? []
+    return game.source !== 'draft' && !values.includes('0') && (!solution || values === solution) &&
+      !conflictsOf(values, undefined, game.grid, sizedRules).size &&
+      validMinesweeperCompletion(values, minesweeper, game.position.shades)
+  }
   if (aqreRules.length || kurodokoRules.length || coloredGroupsRules.length || killerNonogramRules.length) {
     const shades = [...(game.position.shades ?? '0'.repeat(game.givens.length))]
     for (const rule of game.variant?.puzzle.rules ?? []) {
