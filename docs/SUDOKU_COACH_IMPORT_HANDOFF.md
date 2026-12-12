@@ -715,4 +715,4 @@ The live API export matches `tests/fixtures/sudokupad-magic-eggs.scl` byte for b
 
 The regression checks all six ordered paths, both dots, and the authored completion. It imports the published link through the Worker. It checks Preview, save/reload, and sharing. It rejects changed Kropki text, missing line declarations, and unsupported line colors.
 
-Ten Lines are a separate app feature. SudokuPad's published Ten-Oh puzzle declares contiguous groups along each line whose digits sum to 10. The app does not have the Ten Lines rule model; see [issue #54](https://github.com/coder13/sudoku-app/issues/54) for its engine, rendering, hints, and import scope.
+The app supports Ten Lines in the engine, editor, and importers. The import tests cover SudokuPad's published “Some Ten Lines” puzzle and the direct F-Puzzles link for “Ten-Oh.” The Ten-Oh test checks all 30 line paths and its authored solution. More published Ten Lines examples remain untested.
