@@ -10,6 +10,8 @@ These fixtures test the complete imported puzzle definition. They include author
 
 `sudokupad-fondue.fpuz` preserves Florian Wortmann's published [Fondue](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0008N9) export from its [SudokuPad link](https://sudokupad.app/6rmlyf765l). It combines eight Arrows, two Killer cages, seven white Kropki dots, one black Kropki dot, and an authored solution. The test checks the F-Puzzles rules text, all clues, the published link, and the solution.
 
+`sudokupad-simultaneous-region-sum.scl` preserves ivansingo's published [Simultaneous Sudoku](https://sudokupad.app/mg4y48dr7j). It has four 9 × 9 Region Sum lines with Killer cages, Arrows, XV clues, and white Kropki dots. The import test checks the published link and every imported rule family.
+
 `sudokupad-gauntlet.scl` preserves James Sinclair's published [Gauntlet](https://sudokupad.app/HjmmTp4M6t). Its legacy compact export has two two-digit Pill Arrows, eight Killer cages, and an Even cell marker. The regression tests both the code and public link, then checks the authored completion against every imported rule.
 
 `sudokupad-horse-pill-armor.scl` preserves ChinStrap's published [Horse Pill Armor DLC](https://sudokupad.app/hl4ylsm0pi). Its 11 × 11 padded export has a 9 × 9 Sudoku grid, two fixed Numbered Room clues, and four Pill Arrows whose digits can come from Numbered Rooms. The import keeps the authored solution and drawing. Its regression checks the published route and each arrow total.
