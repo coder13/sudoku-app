@@ -742,7 +742,7 @@ test('GJBz imports its encoded 6×6 rules when the exact note describes its diff
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/little-killer-between-GJBz.json', import.meta.url), 'utf8')) as {
     source: string
     metadata: {
-      sudoku_id: string; sudoku: string; name: string; description: string
+      sudoku_id: string; sudoku: string; solution: string; name: string; description: string
       blocked: boolean; custom_constraints: boolean
     }
   }
@@ -760,7 +760,7 @@ test('GJBz imports its encoded 6×6 rules when the exact note describes its diff
 
   const response = await request('sudoku-coach/GJBz')
   assert.deepEqual(await response.json(), { code: published.sudoku, coach: {
-    hasAuthorInstructions: false, title: published.name,
+    hasAuthorInstructions: false, solution: published.solution, title: published.name,
   } })
   const linked = await detectPuzzle(source)
   const copiedCode = await detectPuzzle(published.sudoku)
@@ -772,7 +772,7 @@ test('GJBz imports its encoded 6×6 rules when the exact note describes its diff
 
   description += '\nThe puzzle also follows another rule.'
   assert.deepEqual((await (await request('sudoku-coach/GJBz')).json()).coach, {
-    hasAuthorInstructions: true, title: published.name,
+    hasAuthorInstructions: true, solution: published.solution, title: published.name,
   })
   await assert.rejects(detectPuzzle(source), /author instructions/)
 })
