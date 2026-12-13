@@ -2003,13 +2003,11 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_REGION_SUM_RULE, '')
   const betweenLineDeclarations = remainder.match(FP_NINE_BETWEEN_LINE_RULE) ?? []
   remainder = remainder.replace(FP_NINE_BETWEEN_LINE_RULE, '')
-  const zipperDeclarations = remainder.match(FP_NINE_ZIPPER_RULE) ?? []
-  remainder = remainder.replace(FP_NINE_ZIPPER_RULE, '')
   const zipperLineDeclarations = remainder.match(FP_NINE_ZIPPER_LINE_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ZIPPER_LINE_RULE, '')
   const zipperDeclarations = remainder.match(FP_NINE_ZIPPER_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ZIPPER_RULE, '')
-  if (zipperLineDeclarations.length !== zipperDeclarations.length) return
+  if (zipperLineDeclarations.length > 0 && zipperDeclarations.length === 0) return
   const copycatDeclarations = remainder.match(FP_NINE_COPYCAT_RULE) ?? []
   remainder = remainder.replace(FP_NINE_COPYCAT_RULE, '')
   const parityHeaders = remainder.match(FP_NINE_PARITY_HEADER) ?? []
@@ -2100,19 +2098,20 @@ function nineRuleset(value: unknown): {
     minimumMaximumDeclarations.length > 1 || sameParityLineDeclarations.length > 1 || regionSumDeclarations.length > 1 || betweenLineDeclarations.length > 1 ||
     zipperLineDeclarations.length > 1 || zipperDeclarations.length > 1 || copycatDeclarations.length > 1 || palindromeDetails.length > 1 ||
     palindromeDeclarations.length > 1 || palindromeDeclarations.some(count => count !== undefined && (!Number.isInteger(count) || count < 1 || count > 128)) ||
-    zipperDeclarations.length > 1 || tenLineDeclarations.length > 1 ||
+    tenLineDeclarations.length > 1 ||
     quadrupleRules.length > 1 || killerRules.length > 1 || countingCircleRules.length > 1 || xSumRules.length > 1 ||
     xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 || xvNotAllGivenRules.length > 1 ||
     xvNotAllGivenRules.length > 0 && (xvAllGivenRules.length > 0 || !xvTenRules.length && !xvFiveRules.length) ||
     antiKnightRules.length > 1 || disjointGroupsRules.length > 1 || littleKillerRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }),
-    ...(whisperDeclarations[0] !== undefined && { whispersMinDifference: whisperDeclarations[0] }), arrowsDeclared, pillArrowDigits,
+    ...(whisperDeclarations[0] !== undefined && { whispersMinDifference: whisperDeclarations[0] }), arrowsDeclared,
+    twoDigitArrowsDeclared: pillArrowDigits.includes(2), pillArrowDigits,
     ...(dutchWhisperDeclarations[0] !== undefined && { dutchWhispersMinDifference: dutchWhisperDeclarations[0] }),
     minimumMaximumDeclared: minimumMaximumDeclarations.length === 1, sameParityLineDeclared: sameParityLineDeclarations.length === 1,
     regionSumDeclared: regionSumDeclarations.length === 1,
     betweenLinesDeclared: betweenLineDeclarations.length === 1,
-    zipperDeclared: zipperLineDeclarations.length === 1 && zipperDeclarations.length === 1,
+    zipperDeclared: zipperDeclarations.length === 1,
     copycatDeclared: copycatDeclarations.length === 1,
     ...(palindromeDeclarations[0] !== undefined && { palindromeCount: palindromeDeclarations[0] }),
     palindromesDeclared: palindromeDeclarations.length === 1,
