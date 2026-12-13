@@ -1009,7 +1009,7 @@ function sudokuPadRuleClauses(text: string) {
   return clauses
 }
 
-function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean,
+export function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean,
   negativeXv: boolean, negativeX: boolean, hasPositiveXv: boolean) {
   if (overlays !== undefined && (!Array.isArray(overlays) || overlays.length > 4 * size * (size - 1) + 4 * size)) {
     throw new Error('This SudokuPad export has invalid outside or XV clues.')
