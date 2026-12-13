@@ -3410,6 +3410,8 @@ svg { flex-shrink: 0; }
 .import-page > :is(.import-form, .import-preview, .photo-import) { flex: none; }
 .import-preview { --board-frame-width: min(100%, 430px); display: grid; gap: var(--space-16); }
 .import-preview-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-10); }
+.import-preview-title { max-width: 100%; overflow-wrap: anywhere; }
+.import-preview-type { color: var(--muted); font-size: 0.875rem; }
 .import-preview-rating { display: inline-flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); color: var(--muted); }
 .import-preview-rating strong { color: var(--ink); }
 .import-preview-instructions { margin: 0; color: var(--muted); }
@@ -4991,6 +4993,8 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .variant-parity { fill: var(--board-ink); fill-opacity: .13; stroke: var(--board-ink); stroke-opacity: .4; stroke-width: .022; }
 .variant-preview .variant-parity { fill-opacity: .28; stroke-opacity: .8; stroke-width: .07; }
 .variant-digit-restriction { fill: none; stroke: var(--board-ink); stroke-opacity: .5; stroke-width: .035; stroke-linecap: round; }
+.variant-kropki-counter rect, .variant-kropki-counter circle { fill: none; stroke: var(--board-ink); stroke-opacity: .62; stroke-width: .045; }
+.variant-preview .variant-kropki-counter rect, .variant-preview .variant-kropki-counter circle { stroke-opacity: .9; stroke-width: .075; }
 .variant-preview .variant-digit-restriction { stroke-opacity: .85; stroke-width: .09; }
 .variant-row-indexer-cell { fill: #1a90ff; fill-opacity: .2; stroke: #1a90ff; stroke-opacity: .65; stroke-width: .035; }
 .variant-preview .variant-row-indexer-cell { fill-opacity: .36; stroke-width: .09; }
@@ -5116,6 +5120,8 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .board-body[data-highlighted-rule="quadruple-sum"] .variant-quadruple[data-quadruple-sum] text { font-weight: 800; }
 .board-body[data-highlighted-rule="parity"] .variant-parity { fill: var(--rule-accent); fill-opacity: .2; stroke: var(--rule-accent); stroke-opacity: 1; }
 .board-body[data-highlighted-rule="digit-restriction"] .variant-digit-restriction { stroke: var(--rule-accent); stroke-opacity: 1; }
+.board-body[data-highlighted-rule="kropki-counter"] .variant-kropki-counter rect,
+.board-body[data-highlighted-rule="kropki-counter"] .variant-kropki-counter circle { stroke: var(--rule-accent); stroke-opacity: 1; stroke-width: .075; }
 .board-body[data-highlighted-rule="row-indexer"] .variant-row-indexer-cell { fill: var(--rule-accent); fill-opacity: .32; stroke: var(--rule-accent); stroke-opacity: 1; }
 .board-body[data-highlighted-rule="kropki"] .variant-dot { stroke: var(--rule-accent); stroke-width: .055; }
 .board-body[data-highlighted-rule="arrow"] :is(.variant-arrow-line, .variant-arrow-circle, .variant-arrow-head):not(.variant-pill-arrow *):not(.variant-product-arrow *) {
@@ -5145,7 +5151,10 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .board-body[data-highlighted-rule="same-parity-line"] :is(.variant-same-parity-line, .variant-same-parity-line-overlap) :is(polyline, line),
 .board-body[data-highlighted-rule="parity-line"] :is(.variant-parity-line, .variant-parity-line-overlap) :is(polyline, line),
 .board-body[data-highlighted-rule="renban"] :is(.variant-renban, .variant-renban-overlap) :is(polyline, line),
+.board-body[data-highlighted-rule="nabner"] .variant-nabner polyline,
 .board-body[data-highlighted-rule="between"] :is(.variant-between, .variant-between-overlap) :is(polyline, line, circle),
+.board-body[data-highlighted-rule="product-sum"] .variant-product-sum :is(polyline, line),
+.board-body[data-highlighted-rule="product-sum"] .variant-product-sum-ends rect,
 .board-body[data-highlighted-rule="region-sum"] :is(.variant-region-sum, .variant-region-sum-overlap) :is(polyline, line, circle),
 .board-body[data-highlighted-rule="entropic"] :is(.variant-entropic, .variant-entropic-overlap) :is(polyline, line, circle),
 .board-body[data-highlighted-rule="modular"] :is(.variant-modular, .variant-modular-overlap) :is(polyline, line, circle),
@@ -5221,6 +5230,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 }
 .variant-renban circle { stroke: none; opacity: .72; }
 .variant-renban-overlap line { stroke-linecap: round; }
+.variant-nabner polyline { fill: none; stroke: currentColor; stroke-width: .24; stroke-linecap: round; stroke-linejoin: round; opacity: .72; }
 .variant-palindrome polyline {
   fill: none;
   stroke: var(--board-ink);
@@ -5239,7 +5249,20 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 }
 .variant-between .variant-between-jump, .variant-lockout .variant-between-jump { stroke-dasharray: .1 .08; }
 .variant-between-node { fill: var(--board-ink); opacity: .65; }
-.variant-clues { --lockout-ink: light-dark(#764eaa, #c2a2ee); }
+.variant-product-sum polyline, .variant-product-sum line {
+  fill: none;
+  stroke: var(--board-ink);
+  stroke-width: .075;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .55;
+}
+.variant-product-sum-ends rect {
+  fill: var(--board-bg);
+  stroke: var(--board-ink);
+  stroke-width: .055;
+}
+.variant-clues { --lockout-ink: light-dark(#764eaa, #c2a2ee); --nabner-line-ink: light-dark(#8a8028, #d6cd68); }
 .variant-lockout polyline, .variant-lockout line { stroke: var(--lockout-ink); opacity: .8; }
 .variant-lockout .variant-between-node { fill: var(--lockout-ink); }
 .variant-region-sum polyline, .variant-region-sum line {
@@ -5254,6 +5277,9 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .variant-region-sum-node { fill: currentColor; opacity: .8; }
 .variant-zipper { fill: none; stroke: light-dark(#875bb0, #c49be5); stroke-width: .11; stroke-linecap: round; stroke-linejoin: round; }
 .variant-zipper-center { fill: var(--board-bg); stroke: light-dark(#875bb0, #c49be5); stroke-width: .055; }
+.variant-ten-line { color: light-dark(#727272, #a9a9a9); }
+.variant-ten-line polyline { fill: none; stroke: currentColor; stroke-width: .15; stroke-linecap: round; stroke-linejoin: round; }
+.variant-ten-line circle { fill: currentColor; }
 .variant-between-endpoints circle, .variant-lockout-endpoints path {
   fill: var(--board-bg);
   stroke: var(--board-ink);
@@ -5369,6 +5395,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .variant-colored-groups-clues circle { fill: var(--board-bg); stroke: var(--board-ink); stroke-width: .045; }
 .board-body[data-highlighted-rule="colored-groups"] .variant-colored-groups-clues circle { stroke: var(--rule-accent); stroke-width: .075; }
 .cell.cell-shaded, .cell.aqre-shaded { --cell-fill: color-mix(in srgb, var(--board-ink) 28%, var(--board-selected-bg)); }
+.cell.cell-minesweeper-cleared { --cell-fill: color-mix(in srgb, var(--board-selected-border) 12%, var(--board-bg)); }
 .cell.cell-kurodoko-dark { --cell-fill: #252329; --candidate-ink: #fff; color: #fff; }
 .cell.cell-kurodoko-dark.conflict { --cell-fill: var(--danger-bg); color: var(--danger-ink); }
 .cell-shade-controls { grid-column: 2; grid-row: 3; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .4rem; margin: .4rem auto 0; color: var(--muted); font-size: .8rem; }
@@ -5776,3 +5803,4 @@ button.deconstruction-cell { cursor: pointer; }
   .roll-workspace { grid-template-columns: minmax(0, 1fr); }
   .deconstruction-workspace { grid-template-columns: minmax(0, 1fr); }
 }
+

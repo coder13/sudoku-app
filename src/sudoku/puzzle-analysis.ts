@@ -9,7 +9,7 @@ export const CLASSIC_SINGLES = ['full-house', 'hidden-single-box', 'naked-single
 export const ANALYSIS_GROUPS = [
   { title: 'Singles', techniques: CLASSIC_SINGLES },
   { title: 'Candidate restrictions', techniques: [
-    'parity', 'digit-restriction', 'row-indexer', 'anti-knight', 'knight-pair-relations', 'anti-king', 'non-consecutive', 'inequality',
+    'parity', 'digit-restriction', 'counting-circles', 'row-indexer', 'anti-knight', 'knight-pair-relations', 'anti-king', 'non-consecutive', 'inequality',
     'conditional-neighbor', 'distinct-cells', 'kropki', 'non-consecutive-bivalue',
     'non-consecutive-trivalue', 'global-entropy', 'quadruple',
     'sized-parity', 'sized-diagonal', 'sized-extra-house', 'sized-minimum', 'sized-maximum',
@@ -26,12 +26,12 @@ export const ANALYSIS_GROUPS = [
   { title: 'Lines and matching digits', techniques: [
     'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer', 'slow-thermometer', 'bulbless-thermometer',
     'whispers', 'same-parity-line', 'parity-line', 'entropic', 'modular', 'ambiguous-line', 'digit-order', 'renban',
-    'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban',
+    'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban', 'sized-nabner', 'sized-ten-line',
   ] },
   { title: 'Cages and sums', techniques: [
     'xv', 'adjacent-total', 'cage-combinations', 'alternative-cage', 'pill-arrow', 'numbered-room-pill-arrow', 'product-arrow', 'average-arrow', 'arrow', 'region-sum',
     'cage-house-sum', 'algebraic-cage-bounds', 'sized-xv', 'sized-anti-sum', 'sized-killer-cages',
-    'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum',
+    'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-split-pea', 'sized-product-sum', 'sized-region-sum',
   ] },
   { title: 'Wings', techniques: [
     'w-wing', 'xy-wing', 'xyz-wing', 'wxyz-wing',
