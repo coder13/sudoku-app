@@ -72,6 +72,8 @@ export type VariantRule =
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean }
   | SizedLabeledDotsRule
   | { type: 'kropki'; consecutive?: MarkedPairs; ratioTwo?: MarkedPairs }
+  | { type: 'kropki-completeness'; pairs: readonly (readonly [number, number])[] }
+  | { type: 'kropki-counter'; squareCells: readonly number[]; circleCells: readonly number[]; shownWhitePairs: readonly (readonly [number, number])[] }
   | { type: 'anti-kropki'; pairs: readonly (readonly [number, number])[] }
   | { type: 'xv'; five?: MarkedPairs; ten?: MarkedPairs }
   | { type: 'adjacent-total'; cells: readonly [number, number]; sum: number }
@@ -256,6 +258,7 @@ export type SizedConstraintAlternativesRule = {
   choices: readonly (readonly SizedConstraintRule[])[]
   choiceLabels?: readonly string[]
   displayRules?: readonly SizedConstraintRule[]
+  circleDigits?: readonly number[]
 }
 export type SizedSumModuloRule = { type: 'sum-modulo'; cells: readonly number[]; modulus: number; remainder: number }
 export type SizedOutsideTextRule = {
@@ -270,14 +273,16 @@ export type SizedLineType =
   | { type: 'region-sum' }
   | { type: 'renban' }
 
-export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'slow-thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
+export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'parity' | 'thermometer' | 'slow-thermometer' | 'between' | 'whispers' | 'non-consecutive' | 'inequality' | 'xv' | 'adjacent-total' | 'sandwich' | 'x-sum' | 'renban' | 'kropki' | 'quadruple' | 'arrow' | 'region-sum' | 'extra-house' | 'distinct-cells' | 'killer-cages' | 'modular' | 'little-killer' | 'global-entropy' | 'clone' }>
+  | { type: 'minesweeper'; clearCells: readonly number[] }
   | { type: 'minimum' | 'maximum'; cells: readonly number[]; ignoreMarkedNeighbors?: boolean; shaded?: true }
-  | { type: 'parity-line'; cells: readonly number[] }
+  | { type: 'same-parity-line' | 'parity-line'; cells: readonly number[] }
   | { type: 'palindrome'; cells: readonly number[] }
   | { type: 'line-assignments'; paths: readonly (readonly number[])[]; types: readonly SizedLineType[] }
   | Extract<VariantRule, { type: 'digit-restriction' }>
   | { type: 'anti-knight' | 'anti-king' }
   | { type: 'zipper'; cells: readonly number[] }
+  | { type: 'ten-line'; cells: readonly number[]; color?: string }
   | { type: 'entropic'; cells: readonly number[]; groups: readonly (readonly number[])[] }
   | SizedDifferenceRule | SizedLabeledDotsRule | SizedLinkedDoubleArrow | SizedXSumDot | SizedCornerKropkiRule | SizedNonogramRule | SizedSkyscrapersRule
   | SizedProductCageRule | SizedDigitCountRule | SizedConstraintAlternativesRule | SizedSumModuloRule | SizedOutsideTextRule
@@ -287,6 +292,8 @@ export type SizedConstraintRule = Extract<VariantRule, { type: 'diagonal' | 'par
   | SizedSourceNoteRule
   | { type: 'fractional-regions'; pieces: readonly { quarters: readonly number[]; color: string }[] }
   | { type: 'double-arrow'; ends: readonly [number, number]; cells: readonly number[] }
+  | { type: 'split-pea'; ends: readonly [number, number]; cells: readonly number[] }
+  | { type: 'product-sum'; ends: readonly [number, number]; cells: readonly number[] }
   | { type: 'all-arrows-given' }
   | { type: 'crust'; clues: readonly { direction: 'north' | 'east' | 'south' | 'west'; cells: readonly number[]; sum: number; crossed?: number }[]; sharedRegion?: readonly [number, number]; fixedEdges?: readonly (readonly [number, number])[] }
   | ChaosConstructionRule
@@ -1282,3 +1289,5 @@ export async function runGeneration<T extends GenerationRequest>(
     session.close()
   }
 }
+
+

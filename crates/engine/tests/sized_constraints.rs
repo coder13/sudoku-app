@@ -10,6 +10,22 @@ const SIX: GridSpec = GridSpec {
     box_rows: 2,
     box_columns: 3,
 };
+const MINI: GridSpec = GridSpec {
+    size: 4,
+    box_rows: 2,
+    box_columns: 2,
+};
+
+#[test]
+fn palindrome_paths_allow_diagonal_neighbors_but_reject_long_jumps() {
+    let rules = [Rule::Palindrome { cells: vec![10, 7] }];
+    let grid = SizedConstraintGrid::new(MINI, &rules).unwrap();
+    let mut entries = [0; 16];
+    entries[10] = 1;
+    assert_eq!(grid.candidates(&entries).unwrap().unwrap()[7], 1);
+
+    assert!(SizedConstraintGrid::new(MINI, &[Rule::Palindrome { cells: vec![0, 6] }]).is_none());
+}
 
 #[test]
 fn all_arrows_given_rejects_an_unshown_straight_arrow() {

@@ -37,6 +37,15 @@ function DigitRestrictionClue({ shape, cells, size = 9 }: {
   </g>
 }
 
+function KropkiCounterClue({ squareCells, circleCells }: Extract<VariantRule, { type: 'kropki-counter' }>) {
+  return <g className="variant-kropki-counter">
+    {squareCells.map(cell => <rect key={`square-${cell}`} data-kropki-counter="square" data-cell={cell}
+      x={x(cell) + .09} y={y(cell) + .09} width=".82" height=".82" />)}
+    {circleCells.map(cell => <circle key={`circle-${cell}`} data-kropki-counter="circle" data-cell={cell}
+      cx={center(cell)[0]} cy={center(cell)[1]} r=".43" />)}
+  </g>
+}
+
 function EntropyWindowGroupClue({ cells, group }: Extract<VariantRule, { type: 'entropy-window-group' }>) {
   const [first] = cells
   const cx = first % 9 + 1
@@ -259,6 +268,10 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
   const lanes = coloredLineOverlapLanes(colored.map(({ rule }) => rule), size)
   const doubleArrows = rules.filter(rule => rule.type === 'double-arrow')
   const doubleArrowEnds = new Set(doubleArrows.flatMap(rule => rule.ends))
+  const splitPeas = rules.filter(rule => rule.type === 'split-pea')
+  const splitPeaEnds = new Set(splitPeas.flatMap(rule => rule.ends))
+  const productSums = rules.filter(rule => rule.type === 'product-sum')
+  const productSumEnds = new Set(productSums.flatMap(rule => rule.ends))
   const dots = kropkiDots(rules, size)
   const diamondEdges = new Map(rules.flatMap(rule => rule.type === 'row-column-sum'
     ? rule.pairs.map(pair => [pairKey(...pair, size), pair] as const) : []))
@@ -374,6 +387,12 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
         return <circle className="variant-zipper-center" data-zipper-center cx={cx} cy={cy} r=".12" />
       })()}
     </g>)}
+    {rules.map((rule, index) => rule.type === 'ten-line' && <g key={index} className="variant-ten-line"
+      data-ten-line={index + 1} style={rule.color ? { color: rule.color } : undefined}>
+      {rule.cells.length === 1
+        ? <circle cx={center(rule.cells[0], size)[0]} cy={center(rule.cells[0], size)[1]} r=".09" />
+        : <polyline points={points(rule.cells, size)} />}
+    </g>)}
     {colored.map(({ rule, number, color }, index) => rule.type === 'renban'
       ? <RenbanClue key={index} {...rule} number={number} size={size} />
       : <RegionSumClue key={index} rule={rule} color={color} number={number} size={size} />)}
@@ -394,6 +413,24 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
     {doubleArrowEnds.size > 0 && <g className="variant-between-endpoints" data-double-arrow-ends>
       {[...doubleArrowEnds].map(cell =>
         <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
+    </g>}
+    {splitPeas.map(({ ends: [start, finish], cells }, index) =>
+      <g key={index} data-split-pea>
+        <EndpointLine cells={[start, ...cells, finish]} size={size} />
+      </g>)}
+    {splitPeaEnds.size > 0 && <g className="variant-between-endpoints" data-split-pea-ends>
+      {[...splitPeaEnds].map(cell =>
+        <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
+    </g>}
+    {productSums.map(({ ends: [start, finish], cells }, index) =>
+      <g key={index} className="variant-product-sum" data-product-sum>
+        <EndpointPath path={[start, ...cells, finish].map(cell => center(cell, size))} />
+      </g>)}
+    {productSumEnds.size > 0 && <g className="variant-product-sum-ends" data-product-sum-ends>
+      {[...productSumEnds].map(cell => {
+        const [cx, cy] = center(cell, size)
+        return <rect key={cell} x={cx - .32} y={cy - .32} width=".64" height=".64" />
+      })}
     </g>}
     {[...dots].flatMap(([edge, marks]) => {
       const a = Math.floor(edge / (size ** 2)), b = edge % (size ** 2)
@@ -843,6 +880,8 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           return <DigitRestrictionClue key={index} {...rule} />
         case 'counting-circles':
           return <DigitRestrictionClue key={index} shape="circle" cells={rule.cells} />
+        case 'kropki-counter':
+          return <KropkiCounterClue key={index} {...rule} />
         case 'entropy-window-group':
           return <EntropyWindowGroupClue key={index} {...rule} />
         case 'forbidden-entropic-connection': {
@@ -975,3 +1014,4 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
     </g>)}
   </>
 })
+
