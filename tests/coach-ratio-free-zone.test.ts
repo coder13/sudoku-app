@@ -33,7 +33,7 @@ test('9UHP imports its published negative adjacent Ratio rule only when it is en
 
   const metadata = await (await request('sudoku-coach/9UHP')).json()
   assert.deepEqual(metadata, { code, coach: { hasAuthorInstructions: true,
-    declaredRules: { noAdjacentRatioTwo: true }, title: source.title } })
+    authoredRule: 'sized-ratio-free-zone', declaredRules: { noAdjacentRatioTwo: true }, title: source.title } })
 
   const direct = await detectPuzzle(code)
   const linked = await detectPuzzle(source.url)
