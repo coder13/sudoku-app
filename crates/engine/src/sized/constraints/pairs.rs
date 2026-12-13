@@ -246,7 +246,7 @@ pub(super) fn compile_pairs(
             }
             if cells
                 .windows(2)
-                .any(|pair| adjacent_edge([pair[0], pair[1]], size).is_none())
+                .any(|pair| adjacent_edge_or_corner([pair[0], pair[1]], size).is_none())
             {
                 return None;
             }
