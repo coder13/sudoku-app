@@ -1307,11 +1307,12 @@ test('the import worker recognizes the published 6×6 Coach X-Sums wording', asy
   mock.method(globalThis, 'fetch', async () => new Response(page(descriptions.shift()!)))
   const expected = { code: metadata.sudoku, coach: {
     title: metadata.name, hasAuthorInstructions: true, authoredRule: 'x-sum', authoredSolution: metadata.solution,
+    solution: metadata.solution,
   } }
   assert.deepEqual(await (await request('sudoku-coach/E9uu')).json(), expected)
   while (descriptions.length) {
     assert.deepEqual(await (await request('sudoku-coach/E9uu')).json(), {
-      code: metadata.sudoku, coach: { title: metadata.name, hasAuthorInstructions: true },
+      code: metadata.sudoku, coach: { title: metadata.name, hasAuthorInstructions: true, solution: metadata.solution },
     })
   }
 })
