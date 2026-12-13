@@ -9,7 +9,7 @@
     },
     "points": 84420,
     "scoringVersion": 27,
-    "traceDigest": "5db10f294d4e3bf269df3bacd40275700664b14f39fec3ce231e81c93b7bbb86"
+    "traceDigest": "01528d0b59384922191a45f74047bbde7c1f7eb19aa938346aa361179fbb3fa7"
   },
   {
     "id": "FhZd",
@@ -21,7 +21,7 @@
     },
     "points": 19264,
     "scoringVersion": 27,
-    "traceDigest": "472cd1814758d64dfc775d4a6f4db8dc4588035810e19a53bcba484a5edf7e6a"
+    "traceDigest": "39cb63bc5f04e99afa81dfb1b8597d4a05758609cb86fc9319f166e110b44206"
   },
   {
     "id": "J6TH",
@@ -33,7 +33,7 @@
     },
     "points": 11586,
     "scoringVersion": 27,
-    "traceDigest": "6a15b66e0beaec6ceaf86d8f3d8ea7abe47a33b1f6d73f17fdcdeb34c47c6a48"
+    "traceDigest": "55d1425f15c0be7162d544ee43e2faa877833e71194113085b95a3eb74f0bf24"
   },
   {
     "id": "Lq4f",
@@ -42,6 +42,6 @@
     "solution": "157342986349786152862951437673428591218579643594613728431865279925137864786294315",
     "status": "stalled",
     "points": 870,
-    "traceDigest": "83173a8833e36cb8f63eb07f37e1a1b206121d9b8c443f484932be2c2fec5401"
+    "traceDigest": "11a247ee4317f7af863c8d3d8cd7db9912d8832a0823bba8b1e5206ee28a9ec1"
   }
 ]
