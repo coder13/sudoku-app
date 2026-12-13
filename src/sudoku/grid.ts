@@ -329,6 +329,10 @@ export function kropkiDigitExclusions(rules: readonly (SizedConstraintRule | Var
 export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | undefined, cell: number, other: number, digit: number, size: number, valueOffset = 0) {
   if (!rules) return 0
   let excluded = kropkiDigitExclusions(rules, cell, other, digit, size, valueOffset)
+  const digitIsOdd = (value: number) => (value - valueOffset) % 2 === 1
+  const parityMask = (odd: boolean) => Array.from({ length: size }, (_, index) => index + 1)
+    .reduce((mask, value) => mask | (digitIsOdd(value) === odd ? 1 << (value - 1) : 0), 0)
+  const fullMask = (1 << size) - 1
   const rowDistance = Math.abs(Math.floor(cell / size) - Math.floor(other / size))
   const columnDistance = Math.abs(cell % size - other % size)
   for (const rule of rules) {
@@ -356,6 +360,14 @@ export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | und
       !rule.except?.some(([a, b]) => a === cell && b === other || a === other && b === cell)) {
       const forbidden = rule.sum + 2 * valueOffset - digit
       if (forbidden >= 1 && forbidden <= size) excluded |= 1 << (forbidden - 1)
+    }
+    if (rule.type === 'same-parity-line' && rule.cells.includes(cell) && rule.cells.includes(other)) {
+      excluded |= fullMask & ~parityMask(digitIsOdd(digit))
+    }
+    if (rule.type === 'parity-line' && rule.cells.includes(cell) && rule.cells.includes(other)) {
+      const distance = Math.abs(rule.cells.indexOf(cell) - rule.cells.indexOf(other))
+      const sameParity = distance % 2 === 0
+      excluded |= fullMask & ~parityMask(sameParity ? digitIsOdd(digit) : !digitIsOdd(digit))
     }
     if (rule.type === 'row-column-sum' && rule.pairs.some(([a, b]) => a === cell && b === other || a === other && b === cell)) {
       const partner = rowColumnSumTotal([cell, other], size) + 2 * valueOffset - digit
