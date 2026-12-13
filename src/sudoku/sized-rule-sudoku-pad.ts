@@ -2038,6 +2038,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const algebraicKillerDeclarations = clauses.flatMap(clause => {
     const match = algebraicKillerClause.exec(clause)
     return match ? [match[1]] : []
+  })
   const singleKillerCage = /^The (one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage sum to (\d+)\.$/i
   const numberWords: Record<string, number> = {
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
@@ -2053,9 +2054,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const killerSums = /^(?:The digits in each cage add up to the number marked in the top left of each cage|If a number is shown, that is the sum of the cage)\.$/i
   const killerNoRepeatCount = clauses.filter(clause => killerNoRepeat.test(clause)).length
   const killerSumsCount = clauses.filter(clause => killerSums.test(clause)).length
-  const isKiller = (clause: string) => killer.test(clause) || algebraicKillerClause.test(clause) || singleKillerCage.test(clause) || killerNoRepeat.test(clause) || killerSums.test(clause)
   const authoredAlgebraicKiller = algebraicKillerDeclarations.length === 1
   const isKiller = (clause: string) => killer.test(clause) || algebraicKillerClause.test(clause) || singleKillerCage.test(clause) || killerNoRepeat.test(clause) || killerSums.test(clause)
+  const authoredKiller = clauses.some(isKiller) || singleKillerDeclarations.length === 1 ||
     killerNoRepeatCount === 1 && killerSumsCount === 1
   const authoredOddCell = oddCellMarkerCount === 1
   const authoredGrayOddEven = grayOddEvenMarkerCount === 1
