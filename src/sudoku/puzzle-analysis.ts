@@ -26,12 +26,12 @@ export const ANALYSIS_GROUPS = [
   { title: 'Lines and matching digits', techniques: [
     'consecutive-run', 'clone', 'palindrome', 'lockout', 'between', 'thermometer', 'slow-thermometer', 'bulbless-thermometer',
     'whispers', 'same-parity-line', 'parity-line', 'entropic', 'modular', 'ambiguous-line', 'digit-order', 'renban',
-    'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban',
+    'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-renban', 'sized-ten-line',
   ] },
   { title: 'Cages and sums', techniques: [
     'xv', 'adjacent-total', 'cage-combinations', 'alternative-cage', 'pill-arrow', 'numbered-room-pill-arrow', 'product-arrow', 'average-arrow', 'arrow', 'region-sum',
     'cage-house-sum', 'algebraic-cage-bounds', 'sized-xv', 'sized-anti-sum', 'sized-killer-cages',
-    'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum',
+    'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-split-pea', 'sized-product-sum', 'sized-region-sum',
   ] },
   { title: 'Wings', techniques: [
     'w-wing', 'xy-wing', 'xyz-wing', 'wxyz-wing',

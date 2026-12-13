@@ -7,6 +7,7 @@ import { DIFFICULTY_LABELS } from '../sudoku/difficulty'
 import { deviceSync } from '../sudoku/device-sync'
 import { hasUniquenessProof, uniquenessKey, valuesOf } from '../sudoku/game'
 import { sizedRuleDescriptions } from '../sudoku/sized-rule-game'
+import { minesweeperRuleOf, minesweeperShades } from '../sudoku/minesweeper'
 import { algebraicRules } from '../sudoku/algebraic-play'
 import { PHOTO_TYPES } from '../sudoku/photo-image'
 import type { VariantRule, VariantPuzzle } from '../sudoku/engine'
@@ -366,6 +367,16 @@ export function ImportPuzzle({
   const standalonePreview = preview && (preview.futoshiki || preview.calcudoku) ? preview : undefined
   const standalone = Boolean(standalonePreview)
   const puzzle = standalone ? undefined : (preview?.game ?? decoded)
+  const puzzleFamilyLabel = puzzle
+    ? puzzle.deconstruction ? 'Deconstruction Sudoku · 11 × 11' : puzzle.roll ? 'Roll Sudoku'
+      : puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant)
+    : undefined
+  const sourceTitle = puzzle?.title?.trim() ?? preview?.sourceTitle ?? decoded?.title
+  const previewTitle = puzzle
+    ? puzzle.deconstruction ? `${sourceTitle || 'Deconstruction Sudoku'} · 11 × 11`
+      : sourceTitle || puzzleFamilyLabel
+    : undefined
+  const previewType = sourceTitle && sourceTitle !== puzzleFamilyLabel ? puzzleFamilyLabel : undefined
   const sizedPuzzle = puzzle && 'sizedRules' in puzzle ? puzzle : undefined
   const progress = preview ? (preview.hasProgress ? preview.game.position : undefined) : decoded?.progress
   const fog = fogView(puzzle?.variant, progress?.entries) ?? (sizedPuzzle?.grid && sizedPuzzle.sizedRules && sizedPuzzle.sizedFog
@@ -382,16 +393,6 @@ export function ImportPuzzle({
       : preview && hasUniquenessProof(preview.game)
         ? 'unique'
         : (verificationError ?? (busy ? 'checking' : 'unverified'))
-  const puzzleFamilyLabel = puzzle
-    ? puzzle.deconstruction ? 'Deconstruction Sudoku · 11 × 11' : puzzle.roll ? 'Roll Sudoku'
-      : puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant)
-    : undefined
-  const sourceTitle = puzzle?.title?.trim()
-  const previewTitle = puzzle
-    ? puzzle.deconstruction ? `${sourceTitle || 'Deconstruction Sudoku'} · 11 × 11`
-      : sourceTitle || puzzleFamilyLabel
-    : undefined
-  const previewType = sourceTitle && sourceTitle !== puzzleFamilyLabel ? puzzleFamilyLabel : undefined
   const puzzlePreview = puzzle && (
     <PuzzleImportPreview
       summaryRef={summary}
@@ -471,6 +472,8 @@ export function ImportPuzzle({
           fog: fog,
           algebraicCages: preview?.game.algebraic?.rules,
           sizedRules: preview?.game.sized?.rules,
+          cellShades: preview?.game.sized && minesweeperRuleOf(preview.game.sized.rules)
+            ? minesweeperShades(minesweeperRuleOf(preview.game.sized.rules)!, progress?.shades) : undefined,
         }}
         appearance={{
           label: 'Puzzle preview',

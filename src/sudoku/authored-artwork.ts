@@ -6,10 +6,11 @@ type ArtworkColor = string | 'board-ink'
 
 export type AuthoredMark = { type: 'outline'; points: readonly Point[]; thickness: number }
   | { type: 'divider'; points: readonly Point[]; thickness: number }
-  | { type: 'line'; points: readonly Point[]; thickness: number; color: ArtworkColor }
+  | { type: 'line'; points: readonly Point[]; thickness: number; color: ArtworkColor; opacity?: number;
+      borderColor?: ArtworkColor; borderThickness?: number }
   | { type: 'arrow'; points: readonly Point[]; thickness: number; color: ArtworkColor }
   | { type: 'cage-caption-offset'; cell: number; offset: number }
-  | { type: 'disc'; center: Point; radius: number; color: string }
+  | { type: 'disc'; center: Point; radius: number; color: string; opacity?: number }
   | { type: 'tile'; center: Point; size: number; rotation: number; color: ArtworkColor; opacity: number;
       borderColor?: ArtworkColor; borderThickness?: number }
   | { type: 'text'; center: Point; text: string; size: number; color: ArtworkColor; opacity: number;
@@ -28,6 +29,14 @@ function size(value: unknown): value is number {
   return typeof value === 'number' && value > 0 && value <= .5
 }
 
+function lineThickness(value: unknown): value is number {
+  return typeof value === 'number' && value > 0 && value <= 1
+}
+
+function artworkOpacity(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 255
+}
+
 function artworkPoint(value: unknown): value is Point {
   return Array.isArray(value) && value.length === 2 && value.every(coordinate =>
     typeof coordinate === 'number' && Number.isFinite(coordinate) && coordinate >= -1 && coordinate <= 10)
@@ -40,7 +49,11 @@ function artworkColor(value: unknown): value is ArtworkColor {
 export function validAuthoredArtwork(value: unknown): value is readonly AuthoredMark[] {
   return Array.isArray(value) && value.length > 0 && value.length <= 512 && value.every(mark => {
     if (!record(mark)) return false
-    if (mark.type === 'line') return Object.keys(mark).length === 4 && size(mark.thickness) &&
+    if (mark.type === 'line') return Object.keys(mark).length === 4 + (mark.opacity === undefined ? 0 : 1) +
+      (mark.borderColor === undefined ? 0 : 2) && (mark.borderColor === undefined) === (mark.borderThickness === undefined) &&
+      lineThickness(mark.thickness) && (mark.opacity === undefined || artworkOpacity(mark.opacity)) &&
+      (mark.borderColor === undefined || artworkColor(mark.borderColor) && lineThickness(mark.borderThickness) &&
+        mark.borderThickness > mark.thickness) &&
       Array.isArray(mark.points) && mark.points.length >= 2 && mark.points.length <= 128 && mark.points.every(artworkPoint) &&
       artworkColor(mark.color)
     if (mark.type === 'outline' || mark.type === 'divider' || mark.type === 'arrow') {
@@ -58,7 +71,8 @@ export function validAuthoredArtwork(value: unknown): value is readonly Authored
     if (mark.type === 'cage-caption-offset') return Object.keys(mark).length === 3 &&
       typeof mark.cell === 'number' && Number.isInteger(mark.cell) && mark.cell >= 0 && mark.cell < 81 &&
       typeof mark.offset === 'number' && Number.isFinite(mark.offset) && mark.offset >= 0 && mark.offset <= 1
-    if (mark.type === 'disc') return Object.keys(mark).length === 4 && size(mark.radius) &&
+    if (mark.type === 'disc') return Object.keys(mark).length === (mark.opacity === undefined ? 4 : 5) && size(mark.radius) &&
+      (mark.opacity === undefined || artworkOpacity(mark.opacity)) &&
       point(mark.center, false) && typeof mark.color === 'string' && /^#[0-9a-f]{6}$/i.test(mark.color)
     if (mark.type === 'tile') return Object.keys(mark).length === (mark.borderColor === undefined ? 6 : 8) &&
       (mark.borderColor === undefined) === (mark.borderThickness === undefined) &&
@@ -91,11 +105,13 @@ export function sameAuthoredArtwork(a?: readonly AuthoredMark[], b?: readonly Au
     if (mark.type === 'arrow') return other.type === 'arrow' && mark.thickness === other.thickness &&
       mark.color === other.color && JSON.stringify(mark.points) === JSON.stringify(other.points)
     if (mark.type === 'line') return other.type === 'line' && mark.thickness === other.thickness &&
-      mark.color === other.color && JSON.stringify(mark.points) === JSON.stringify(other.points)
+      mark.color === other.color && mark.opacity === other.opacity && mark.borderColor === other.borderColor &&
+      mark.borderThickness === other.borderThickness && JSON.stringify(mark.points) === JSON.stringify(other.points)
     if (mark.type === 'cage-caption-offset') return other.type === mark.type &&
       mark.cell === other.cell && mark.offset === other.offset
     if (mark.type === 'disc') return other.type === 'disc' && mark.radius === other.radius &&
-        mark.color === other.color && mark.center[0] === other.center[0] && mark.center[1] === other.center[1]
+        mark.color === other.color && mark.opacity === other.opacity &&
+        mark.center[0] === other.center[0] && mark.center[1] === other.center[1]
     if (mark.type === 'text') return other.type === 'text' && mark.text === other.text && mark.size === other.size &&
       mark.opacity === other.opacity && mark.color === other.color && mark.outlineColor === other.outlineColor &&
       mark.outlineThickness === other.outlineThickness && mark.offsetY === other.offsetY &&
@@ -137,6 +153,7 @@ const reviewedSquareMarkerArtworkConstraintCount = 1
 const reviewedCoachArtworkTitles = new Map([
   ['7050c947c98423d80caa59c3059616d8245ee9f9389aa1ed10e551c8343d7fe2', 'Windoku V'],
 ])
+const reviewedCoachMiniTreesHash = '3c6f4a7833278abd8821ec954e4945f608530a818a55fabf70b285d4bb0bb0f1'
 
 const reviewedTextArtwork = new Map([
   ['babed6a85770d81c9be91fd70f6fa688eba31fc5361639579e82d8030f01cd44',
@@ -159,6 +176,7 @@ const reviewedFills = new Map<string, { title: string; constraintCount?: number 
   ['7a700d2049444a0d0dda80de06bebc2d07e13ab5e71064b296b25e8c5cb7b38b', { title: 'Halloween Candy 3', constraintCount: 0 }],
   ['353a05eade0f1a0fb8ffc7a52f7f07f64d82f228831bb3e95b4d70a81d820ba3', { title: 'Halloween Candy 4', constraintCount: 0 }],
   ['8fe3e67f25f6dab7ad9d38f7b5ccab025ed0bbb426fcf7f08d69068f893f4138', { title: 'Halloween Candy 5', constraintCount: 0 }],
+  ['2a4b5c827e00b90a8c9447036b0d5b03963c354f2da953f81f72a457db5dc7a7', { title: 'trees?', constraintCount: 8 }],
 ])
 
 const fieldsOutsideFillReview = new Set([
@@ -200,6 +218,73 @@ export async function reviewedCoachFillTitle(data: Record<string, unknown>, fill
 
 export async function readReviewedCoachArtwork(code: string, constraints: readonly unknown[], payload: Record<string, unknown>) {
   let hash = await sourceHash(code, payload)
+  if (hash !== reviewedCoachMiniTreesHash && Array.isArray(payload.givenConstraints) &&
+    payload.givenConstraints.length > 8) {
+    const prefixHash = await sourceHashPrefix(code, payload, 8)
+    if (prefixHash === reviewedCoachMiniTreesHash) hash = prefixHash
+  }
+  if (hash === reviewedCoachMiniTreesHash) {
+    const layers = constraints.filter(layer => record(layer) &&
+      (layer.type === 'cosmeticLine' || layer.type === 'cosmeticShape'))
+    const lineLayers = layers.filter(layer => record(layer) && layer.type === 'cosmeticLine')
+    const shapeLayers = layers.filter(layer => record(layer) && layer.type === 'cosmeticShape')
+    const lineSpecs = [
+      { id: 18, keys: ['opacity', 'colour', 'lineThickness', 'lineEndOffset', 'borderThickness', 'gridSnapToCentres'],
+        opacity: 59, colour: '#d4dde4', lineThickness: 34, lineEndOffset: 48, borderThickness: 23, borderColour: '#aaaaaa' },
+      { id: 14, keys: ['opacity', 'colour', 'lineThickness', 'lineEndOffset', 'borderColour'],
+        opacity: 62, colour: '#5fad47', lineThickness: 100, lineEndOffset: 5, borderThickness: 3, borderColour: '#5fad47' },
+    ]
+    if (layers.length !== 3 || lineLayers.length !== 2 || shapeLayers.length !== 1) return
+    const artwork: AuthoredMark[] = []
+    for (const spec of lineSpecs) {
+      const layer = lineLayers.find(candidate => record(candidate) && candidate.id === spec.id)
+      if (!record(layer) || Object.keys(layer).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
+        !record(layer.settings) || Object.keys(layer.settings).length !== spec.keys.length ||
+        Object.keys(layer.settings).some(key => !spec.keys.includes(key)) ||
+        layer.settings.opacity !== spec.opacity || layer.settings.colour !== spec.colour ||
+        layer.settings.lineThickness !== spec.lineThickness || layer.settings.lineEndOffset !== spec.lineEndOffset ||
+        (layer.settings.borderThickness ?? spec.borderThickness) !== spec.borderThickness ||
+        (layer.settings.borderColour ?? spec.borderColour) !== spec.borderColour ||
+        layer.settings.gridSnapToCentres !== (spec.id === 18 ? false : undefined) ||
+        !Array.isArray(layer.segments) || layer.segments.length !== 4) return
+      const trim = spec.lineEndOffset / 100
+      for (const segment of layer.segments) {
+        if (!record(segment) || Object.keys(segment).some(key => key !== 'cells' && key !== 'parameters') ||
+          !Array.isArray(segment.cells) || segment.cells.length < 2 || !segment.cells.every(artworkPoint) ||
+          !record(segment.parameters) || Object.keys(segment.parameters).length !== 0) return
+        const points = segment.cells.map(([x, y]) => [x, y] as const)
+        const moveEndpoint = (endpoint: Point, toward: Point, amount: number): Point | undefined => {
+          const dx = toward[0] - endpoint[0], dy = toward[1] - endpoint[1]
+          const distance = Math.hypot(dx, dy)
+          if (!distance || amount > distance) return
+          return [endpoint[0] + dx / distance * amount, endpoint[1] + dy / distance * amount]
+        }
+        const start = moveEndpoint(points[0], points[1], trim)
+        const end = moveEndpoint(points.at(-1)!, points.at(-2)!, trim)
+        if (!start || !end) return
+        points[0] = start
+        points[points.length - 1] = end
+        artwork.push({ type: 'line', points, color: spec.colour, opacity: spec.opacity,
+          thickness: (spec.lineThickness - spec.borderThickness) / 100,
+          borderColor: spec.borderColour, borderThickness: spec.lineThickness / 100 })
+      }
+    }
+    const sun = shapeLayers[0]
+    if (!record(sun) || sun.id !== 16 || Object.keys(sun).some(key => !['id', 'type', 'segments', 'settings'].includes(key)) ||
+      !record(sun.settings) || Object.keys(sun.settings).some(key =>
+        !['opacity', 'colour', 'shapeSize', 'borderColour', 'borderThickness'].includes(key)) ||
+      Object.keys(sun.settings).length !== 5 || sun.settings.opacity !== 105 || sun.settings.colour !== '#ffcb13' ||
+      sun.settings.shapeSize !== 66 || sun.settings.borderColour !== '#ff8605' || sun.settings.borderThickness !== 0 ||
+      !Array.isArray(sun.segments) || sun.segments.length !== 1) return
+    const [sunSegment] = sun.segments
+    if (!record(sunSegment) || Object.keys(sunSegment).some(key => key !== 'cells' && key !== 'parameters') ||
+      !Array.isArray(sunSegment.cells) || JSON.stringify(sunSegment.cells) !== '[[0.5,0.5]]' ||
+      !record(sunSegment.parameters) || Object.keys(sunSegment.parameters).length !== 1 ||
+      sunSegment.parameters.shape !== 'circle') return
+    artwork.push({ type: 'disc', center: [.5, .5], radius: .33, color: '#ffcb13', opacity: 105 })
+    if (!validAuthoredArtwork(artwork)) return
+    return { layers, artwork, title: 'trees?' }
+  }
   if (!hash || !reviewedSquareMarkerArtwork.has(hash)) {
     const layers = payload.givenConstraints
     if (Array.isArray(layers) && layers.length > reviewedSquareMarkerArtworkConstraintCount) {
