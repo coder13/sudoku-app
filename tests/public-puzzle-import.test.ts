@@ -398,9 +398,10 @@ test('published Simultaneous Sudoku keeps linked Region Sum paths and mixed clue
 
   const rules = linked.variant?.puzzle.rules ?? []
   assert.deepEqual(rules.filter(rule => rule.type === 'region-sum'), [
-    { type: 'region-sum', cells: [16, 24, 33, 41, 50, 51, 52, 61, 62] },
+    { type: 'region-sum', cells: [16, 24, 33, 41, 50, 51, 52] },
     { type: 'region-sum', cells: [38, 29, 21, 12, 2] },
     { type: 'region-sum', cells: [56, 65, 74, 75, 76, 77] },
+    { type: 'region-sum', cells: [52, 61, 62] },
   ])
   assert.deepEqual(rules.filter(rule => rule.type === 'arrow'), [
     { type: 'arrow', circle: 34, cells: [26] },

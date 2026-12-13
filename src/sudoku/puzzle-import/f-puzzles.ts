@@ -734,7 +734,7 @@ function fpSixLineOverlays(value: unknown, size: number, palindromes: readonly n
   }
 }
 
-function fpMergeRegionSumPaths(paths: readonly number[][]) {
+function fpMergeSixRegionSumPaths(paths: readonly number[][]) {
   const joined = paths.map(path => [...path])
   let changed = true
   while (changed) {
@@ -832,7 +832,7 @@ function fpSixColoredLines(
       throw new Error('This f-puzzles export has colored line metadata that does not match its ruleset.')
     }
   }
-  for (const path of fpMergeRegionSumPaths(regionSumPaths)) {
+  for (const path of fpMergeSixRegionSumPaths(regionSumPaths)) {
     const closed = path.length > 2 && path[0] === path.at(-1)
     const cells = closed ? path.slice(0, -1) : path
     if (new Set(cells.map(cell => gridRegionIndex(grid, cell))).size < 2) {
@@ -1974,7 +1974,7 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
       }
     }
   }
-  for (const path of fpMergeRegionSumPaths(regionSumPaths)) {
+  for (const path of regionSumPaths) {
     const closed = path.length > 2 && path[0] === path.at(-1)
     const cells = closed ? path.slice(0, -1) : path
     const regionOf = (cell: number) => gridRegionIndex(CLASSIC_GRID, cell)
