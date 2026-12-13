@@ -376,6 +376,12 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
         return <circle className="variant-zipper-center" data-zipper-center cx={cx} cy={cy} r=".12" />
       })()}
     </g>)}
+    {rules.map((rule, index) => rule.type === 'ten-line' && <g key={index} className="variant-ten-line"
+      data-ten-line={index + 1} style={rule.color ? { color: rule.color } : undefined}>
+      {rule.cells.length === 1
+        ? <circle cx={center(rule.cells[0], size)[0]} cy={center(rule.cells[0], size)[1]} r=".09" />
+        : <polyline points={points(rule.cells, size)} />}
+    </g>)}
     {colored.map(({ rule, number, color }, index) => rule.type === 'renban'
       ? <RenbanClue key={index} {...rule} number={number} size={size} />
       : <RegionSumClue key={index} rule={rule} color={color} number={number} size={size} />)}

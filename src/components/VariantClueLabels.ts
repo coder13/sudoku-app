@@ -13,7 +13,7 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
   const { size } = grid
   const labels: Set<string>[] = Array.from({ length: size * size }, () => new Set())
   const at = (cell: number) => `row ${y(cell, size) + 1}, column ${x(cell, size) + 1}`
-  let renbanNumber = 0, regionSumNumber = 0, doubleArrowNumber = 0, splitPeaNumber = 0, productSumNumber = 0
+  let renbanNumber = 0, regionSumNumber = 0, doubleArrowNumber = 0, splitPeaNumber = 0, productSumNumber = 0, tenLineNumber = 0
   for (const rule of rules) {
     if (rule.type === 'diagonal') {
       for (const cell of gridDiagonalCells(size, rule.diagonal)) labels[cell].add(rule.diagonal === 'main' ? 'top-left diagonal' : 'top-right diagonal')
@@ -70,6 +70,9 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
         labels[left].add(`Zipper pair with ${at(right)}, ${total}`)
         labels[right].add(`Zipper pair with ${at(left)}, ${total}`)
       }
+    } else if (rule.type === 'ten-line') {
+      tenLineNumber++
+      for (const cell of rule.cells) labels[cell].add(`Ten Line ${tenLineNumber}, every cell belongs to a segment that totals 10`)
     } else if (rule.type === 'renban') {
       renbanNumber++
       for (const cell of rule.cells) labels[cell].add(`Renban line ${renbanNumber}, ${rule.cells.length === 1

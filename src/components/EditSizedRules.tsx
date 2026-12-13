@@ -1,4 +1,5 @@
 import { sizedSumEndCells, sizedSumEndKey, sizedSumEndLabel, sizedXSumDirections, type SizedXSumEnd } from '../sudoku/sized-linked-double-arrow'
+import { TEN_LINE_RULE } from '../sudoku/ten-line'
 import { Fragment, useId, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { MarkedPairs, SizedConstraintRule, SizedLabeledDotsRule, SizedSumEnd } from '../sudoku/engine'
 import { gridCellsShareEdge, gridValueOffset, rowColumnSumTotal, sizedGridIdentity, type SizedGrid } from '../sudoku/grid'
@@ -30,6 +31,7 @@ const ruleNames = {
   'x-sum': 'Outside X-Sum',
   'x-sum-dot': 'X-Sum dot',
   'region-sum': 'Region Sum line',
+  'ten-line': 'Ten Line',
   quadruple: 'Quadruple circle',
   'extra-house': 'Extra region',
   'killer-cages': 'Killer cages',
@@ -121,7 +123,7 @@ function draftRule(
     }
   if (kind === 'kropki') return { type: kind, ...marks }
   if (kind === 'main' || kind === 'anti') return { type: 'diagonal', diagonal: kind }
-  if (kind === 'thermometer' || kind === 'slow-thermometer' || kind === 'renban' || kind === 'extra-house') return { type: kind, cells }
+  if (kind === 'thermometer' || kind === 'slow-thermometer' || kind === 'renban' || kind === 'extra-house' || kind === 'ten-line') return { type: kind, cells }
   return { type: 'parity', parity: kind, cells }
 }
 
@@ -210,6 +212,9 @@ export function EditSizedRules({ game, layout, close }: { game: Game; layout: Si
             : draftRule(kind, cells, marks, difference, groupByRegion, labeled, killer,
               Number(productTotal), countDigit, Number(countMinimum), countMaximum === '' ? undefined : Number(countMaximum))
   if (kind === 'product-cage' && rule.type === 'product-cage' && previous?.type === 'product-cage' && previous.color) {
+    rule = { ...rule, color: previous.color }
+  }
+  if (kind === 'ten-line' && rule.type === 'ten-line' && previous?.type === 'ten-line' && previous.color) {
     rule = { ...rule, color: previous.color }
   }
   if (kind === 'renban' && previous?.type === 'renban' && cells === previous.cells) {
@@ -421,6 +426,10 @@ export function EditSizedRules({ game, layout, close }: { game: Game; layout: Si
       }
       if (kind === 'double-arrow') {
         setError('Select two end circles with at least one cell along the line.')
+        return
+      }
+      if (kind === 'ten-line') {
+        setError('Select the Ten Line cells in path order.')
         return
       }
       setError(
@@ -644,7 +653,9 @@ export function EditSizedRules({ game, layout, close }: { game: Game; layout: Si
                   ? 'Select two cells that share an edge.'
                   : kind === 'arrow'
                     ? 'Select the bulb first, then select the cells along the arrow in order.'
-                    : kind === 'extra-house'
+                    : kind === 'ten-line'
+                      ? `Select the cells in path order. ${TEN_LINE_RULE}`
+                      : kind === 'extra-house'
                       ? `Select ${size} cells that contain each digit once.`
                       : kind === 'product-cage'
                         ? 'Select the cells in this product cage.'
