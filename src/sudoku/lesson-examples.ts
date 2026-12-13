@@ -91,6 +91,7 @@ export function variantLessonClues(puzzle: VariantPuzzle) {
       case 'region-sum': return [`Region Sum line · ${path(rule.cells)}${rule.groupByRegion ? '. Combine visits to the same region.' : ''}`]
       case 'little-killer': return [`Little Killer ${rule.sum} · ${path(rule.cells)}`]
       case 'skyscrapers': return [`Skyscrapers ${rule.count} · ${path(rule.cells)}`]
+      case 'elevator': return [`Elevator cells · ${cells(rule.cells)}. Visibility direction: ${rule.direction}.`]
       case 'sandwich': return [`Sandwich ${rule.sum} · ${path(rule.cells)}`]
       case 'x-sum': return [`X-sum ${rule.sum} · ${path(rule.cells)}`]
       default: return []

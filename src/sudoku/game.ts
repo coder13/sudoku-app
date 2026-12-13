@@ -1,6 +1,7 @@
 import { sizedQuadrupleState } from './sized-quadruple.ts'
 import { nonogramState } from './sized-nonogram.ts'
 import { skyscrapersState as sizedSkyscrapersState } from './sized-skyscrapers.ts'
+import { elevatorsState } from './elevators.ts'
 import { fogView, playVariantPuzzle, sizedFogView } from './fog.ts'
 import { linkedDoubleArrowCells, linkedDoubleArrowConflicts } from './sized-linked-double-arrow.ts'
 import { STARTER } from './formats.ts'
@@ -460,7 +461,7 @@ function placedRuleState(puzzle: VariantPuzzle | undefined, values: string, grid
   const rules = puzzle?.rules ?? sizedRules
   const states = [
     globalEntropyState(puzzle, values), endpointLineState(puzzle, values), whispersState(puzzle, values), regionSumState(puzzle, values),
-    sandwichState(puzzle, values), terrainSandwichState(puzzle, values), littleKillerState(puzzle, values), xSumState(puzzle, values), skyscrapersState(puzzle, values),
+    sandwichState(puzzle, values), terrainSandwichState(puzzle, values), littleKillerState(puzzle, values), xSumState(puzzle, values), skyscrapersState(puzzle, values), elevatorsState(puzzle, values),
     variantPlacedRuleState(puzzle, values), pillArrowState(puzzle, values), sizedArrowState(rules, values, grid.size, gridValueOffset(grid)),
     sizedSplitPeaState(rules, values, grid.size, gridValueOffset(grid)),
     sizedProductSumState(rules, values, grid.size, gridValueOffset(grid)),

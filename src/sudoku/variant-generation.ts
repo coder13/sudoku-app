@@ -222,6 +222,16 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
           const cells = rule.cells.map(cell), step = cells[1] - cells[0]
           return { ...rule, cells, direction: step === 1 ? 'east' : step === -1 ? 'west' : step === 9 ? 'south' : 'north' }
         }
+        case 'elevator': {
+          let [row, column] = rule.direction === 'north' ? [-1, 0]
+            : rule.direction === 'south' ? [1, 0]
+              : rule.direction === 'east' ? [0, 1] : [0, -1]
+          if (symmetry & 1) [row, column] = [column, row]
+          if (symmetry & 2) row = -row
+          if (symmetry & 4) column = -column
+          const direction = row < 0 ? 'north' : row > 0 ? 'south' : column < 0 ? 'west' : 'east'
+          return { ...rule, cells: rule.cells.map(cell), direction }
+        }
         case 'sandwich-region': return { ...rule,
           cells: rule.cells.map(cell).sort((a, b) => a - b),
           clues: rule.clues.map(clue => {

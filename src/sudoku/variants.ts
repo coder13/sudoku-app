@@ -186,6 +186,10 @@ export const PUZZLE_VARIANTS = {
     name: 'Row Indexer',
     rule: 'The digit in each blue cell gives the row where the digit matching that cell’s row appears in the same column.',
   },
+  elevator: {
+    name: 'Elevators',
+    rule: 'Each gray rectangle marks a cell whose digit equals the number of digits visible in that column when looking up from the bottom. A larger digit hides every smaller digit behind it. Digits in the gray cells do not repeat.',
+  },
   'border-sum': {
     name: 'Border Sum',
     rule: 'Each outside clue is the sum of the three nearest digits in its row or column.',
@@ -276,6 +280,7 @@ export const VARIANT_TOOL_OPTIONS = [
   { id: 'x-sum', label: 'X-Sums' },
   { id: 'little-killer', label: 'Little Killer' },
   { id: 'skyscrapers', label: 'Skyscrapers' },
+  { id: 'elevator', label: 'Elevators' },
   { id: 'alternative-cages', label: 'Alternative cages' },
   { id: 'row-indexer', label: 'Row Indexer' },
   { id: 'kurodoko', label: 'Kurodoko shading' },
@@ -700,6 +705,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'terrain-sandwich': ['type', 'cells', 'direction', 'maximum', 'transforms'],
   'x-sum': ['type', 'cells', 'direction', 'sum'],
   skyscrapers: ['type', 'cells', 'direction', 'count'],
+  elevator: ['type', 'cells', 'direction'],
   clone: ['type', 'groups'],
   copycat: ['type', 'lines'],
   minimum: ['type', 'cells', 'ignoreMarkedNeighbors'],
@@ -806,6 +812,9 @@ function isPlayableRule(rule: VariantRule, allowNudgeDistinctCells = false): boo
       Number.isInteger(rule.sum) && rule.sum >= 1 && rule.sum <= 45 && validOutsideRay(rule.cells, rule.direction)
     case 'skyscrapers': return Object.keys(rule).every(key => ['type', 'cells', 'direction', 'count'].includes(key)) &&
       Number.isInteger(rule.count) && rule.count >= 1 && rule.count <= 9 && validOutsideRay(rule.cells, rule.direction)
+    case 'elevator': return Object.keys(rule).every(key => ['type', 'cells', 'direction'].includes(key)) &&
+      validCells(rule.cells, 1) && rule.cells.length <= 9 && ['north', 'east', 'south', 'west'].includes(rule.direction) &&
+      new Set(rule.cells.map(cell => rule.direction === 'north' || rule.direction === 'south' ? cell % 9 : Math.floor(cell / 9))).size === rule.cells.length
     case 'clone': return Object.keys(rule).every(key => key === 'type' || key === 'groups') &&
       Array.isArray(rule.groups) && rule.groups.length > 0 && rule.groups.every(group => validCells(group, 2))
     case 'copycat': {
@@ -1192,6 +1201,7 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'terrain-sandwich': 'Terrain Sandwich',
   'x-sum': VARIANTS['x-sum'].name,
   skyscrapers: VARIANTS.skyscrapers.name,
+  elevator: PUZZLE_VARIANTS.elevator.name,
   'global-entropy': PUZZLE_VARIANTS['global-entropy'].name,
   'entropy-window-group': 'Global Entropy shape',
   'digit-order': 'Digit order',
@@ -1322,6 +1332,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'skyscrapers':
         descriptions.push(VARIANTS.skyscrapers.rule, outsideClueLabel(rule))
+        break
+      case 'elevator':
+        descriptions.push(`Each marked cell’s digit gives the number of buildings visible in its ${rule.direction === 'north' || rule.direction === 'south' ? 'column' : 'row'} when looking ${rule.direction === 'south' ? 'up from the bottom' : rule.direction === 'north' ? 'down from the top' : rule.direction === 'east' ? 'left from the right' : 'right from the left'}. A larger digit hides every smaller digit behind it. Elevator digits do not repeat.`)
         break
       case 'clone':
         descriptions.push(VARIANTS.clone.rule)
