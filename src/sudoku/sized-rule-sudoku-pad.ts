@@ -21,7 +21,7 @@ function isSudokuPadSolutionAnnotation(cage: unknown, solution: unknown) {
     typeof solution === 'string' && cage.value === `solution: ${solution}`
 }
 
-function withoutSudokuPadSolutionAnnotation(cages: unknown, solution: unknown) {
+export function withoutSudokuPadSolutionAnnotation(cages: unknown, solution: unknown) {
   if (!Array.isArray(cages)) return cages
   const annotations = cages.flatMap((cage, index) => isSudokuPadSolutionAnnotation(cage, solution) ? [index] : [])
   if (!annotations.length) return cages
@@ -2926,3 +2926,4 @@ export function readLinkedDoubleArrowSudokuPad(data: Record<string, unknown>) {
   const sizedAuthor = typeof metadata.author === 'string' ? metadata.author.trim().slice(0, 72) || undefined : undefined
   return { grid, givens, sizedRules: rules, title, sizedAuthor, authoredSolution }
 }
+
