@@ -1990,7 +1990,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const separateBlackKropki = /^Digits separated by a black dot (?:(?:are in|have) a 1:2 ratio|have a ratio of 1:2)\.?$/i
   const separateWhiteCircleKropki = /^Cells separated by a white dot are consecutive\.?$/i
   const sourceBlackKropki = /^(?:(?:Kropki dots|Kropki Pairs): A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.|Black Kropki dots: a black dot indicates one digit is exactly double the other\.)$/i
-  const sourceWhiteKropki = /^Kropki: Digits separated by a white dot are consecutive\.$/i
+  const sourceWhiteKropki = /^Kropki: Digits separated by a white dot are consecutive(?:\. Not all dots are given)?\.?$/i
   const zipperZipperRule = /^Digits an equal distance from the center of a lavender 'Zipper Line' sum to the digits in the middle of that line\.$/i
   const zipperZipperDoublerRules = [
     /^Nine cells in the grid \(one per row, column, and box\) are Doublers, which count as double their value on Zipper lines\.$/i,
