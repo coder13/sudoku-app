@@ -757,6 +757,8 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   'killer-cages': ['type', 'cages', 'coverGrid'],
   doublers: ['type'],
   halvers: ['type'],
+  nudges: ['type'],
+  'value-distinct': ['type', 'clueType', 'cells'],
   zipper: ['type', 'cells'],
   'killer-nonogram': ['type', 'rows', 'columns', 'cellValues', 'shadedCells'],
   'labeled-dots': ['type', 'relation', 'negative', 'marks'],
@@ -768,7 +770,7 @@ const PLAYABLE_RULE_KEYS: Record<VariantRule['type'], readonly string[]> = {
   xv: ['type', 'five', 'ten'],
 }
 
-function isPlayableRule(rule: VariantRule): boolean {
+function isPlayableRule(rule: VariantRule, allowNudgeDistinctCells = false): boolean {
   if (!rule || typeof rule !== 'object') return false
   if (!Object.hasOwn(PLAYABLE_RULE_KEYS, rule.type) ||
     Object.keys(rule).some(key => !PLAYABLE_RULE_KEYS[rule.type].includes(key))) return false
@@ -930,7 +932,10 @@ function isPlayableRule(rule: VariantRule): boolean {
         validCells(rule.cells, 2) && rule.cells.length <= 9 && (rule.color === undefined || isHexColor(rule.color))
     case 'distinct-cells':
       return Object.keys(rule).every(key => ['type', 'cells', 'color'].includes(key)) &&
-        validCells(rule.cells, 2) && rule.cells.length <= 8 && (rule.color === undefined || isHexColor(rule.color))
+        validCells(rule.cells, allowNudgeDistinctCells ? 1 : 2) &&
+        rule.cells.length <= (allowNudgeDistinctCells ? 9 : 8) && (rule.color === undefined || isHexColor(rule.color))
+    case 'value-distinct': return Object.keys(rule).every(key => ['type', 'clueType', 'cells'].includes(key)) &&
+      ['whispers', 'white-dots', 'black-dots', 'cages'].includes(rule.clueType) && validCells(rule.cells, 2) && rule.cells.length <= 10
     case 'entropic': case 'modular': return Object.keys(rule).every(key => key === 'type' || key === 'cells') && Array.isArray(rule.cells) && rule.cells.length > 0 &&
       rule.cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 81)
     case 'ambiguous-lines': return Object.keys(rule).every(key => key === 'type' || key === 'lines') &&
@@ -1017,6 +1022,7 @@ function isPlayableRule(rule: VariantRule): boolean {
       cage.cells.length - (Array.isArray(cage.ignoredCells) ? cage.ignoredCells.length : 0) <= 9)
     case 'doublers': return true
     case 'halvers': return true
+    case 'nudges': return true
     case 'zipper': return validCells(rule.cells, 3)
     case 'killer-nonogram': return validKillerNonogramRule(rule)
     case 'alternative-cages': {
@@ -1115,11 +1121,12 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
     !(hasAuthoredRegions(regions) && validAuthoredRegions(regions.regions, regions.type === 'partial'))) return false
   // A 9×9 grid has 144 shared edges, so the cell count cannot cap its clues.
   // The interchange decoders bound the encoded and decoded input sizes.
-  if (rules !== undefined && (!Array.isArray(rules) || !rules.every(isPlayableRule) ||
+  const hasNudges = Array.isArray(rules) && rules.some(rule => rule && typeof rule === 'object' && rule.type === 'nudges')
+  if (rules !== undefined && (!Array.isArray(rules) || !rules.every(rule => isPlayableRule(rule, hasNudges)) ||
     rules.filter(rule => rule.type === 'lettered-quadruples').length > 1 ||
     rules.filter(rule => rule.type === 'counting-circles').length > 1 ||
     rules.filter(rule => rule.type === 'kurodoko').length > 1 ||
-    rules.filter(rule => rule.type === 'doublers' || rule.type === 'halvers').length > 1 ||
+    rules.filter(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges').length > 1 ||
     rules.filter(rule => rule.type === 'kropki-completeness').length > 1)) return false
   const kropkiCompleteness = rules?.find((rule): rule is Extract<VariantRule, { type: 'kropki-completeness' }> =>
     rule.type === 'kropki-completeness')
@@ -1134,6 +1141,10 @@ export function isPlayablePuzzle(id: unknown, puzzle: unknown, fog?: unknown): p
   }
   const hasDoublers = rules?.some(rule => rule.type === 'doublers') ?? false
   const hasHalvers = rules?.some(rule => rule.type === 'halvers') ?? false
+  if (rules?.some(rule => rule.type === 'value-distinct') && !hasNudges) return false
+  if (hasNudges && (regions !== undefined && regions.type !== 'boxes' || rules?.some(rule =>
+    !['nudges', 'value-distinct', 'distinct-cells', 'diagonal', 'whispers', 'kropki'].includes(rule.type)) ||
+    rules?.some(rule => rule.type === 'kropki' && (rule.consecutive?.negative || rule.ratioTwo?.negative)))) return false
   if (hasHalvers && (regions !== undefined && regions.type !== 'boxes' || rules?.some(rule =>
     ['killer-cages', 'killer-nonogram', 'alternative-cages', 'magic-square', 'unknown-cage-sums', 'zipper',
       'xv', 'adjacent-total', 'arrow', 'average-arrow', 'product-arrow', 'pill-arrow', 'sandwich',
@@ -1202,6 +1213,8 @@ const RULE_NAMES: Record<VariantRule['type'], string> = {
   'killer-cages': VARIANTS['killer-cages'].name,
   doublers: 'Doublers',
   halvers: 'Halvers',
+  nudges: 'Nudges',
+  'value-distinct': 'Unique clue values',
   zipper: 'Zipper Lines',
   'killer-nonogram': 'Killer Nonogram',
   'anti-knight': VARIANTS['anti-knight'].name,
@@ -1267,6 +1280,7 @@ function baseRuleSection(puzzle: VariantPuzzle): VariantRuleSection {
 function describedVariantRules(puzzle: VariantPuzzle) {
   const rules = puzzle.rules ?? []
   const disjoint = disjointGroupRuleIndices(rules)
+  const hasNudges = rules.some(rule => rule.type === 'nudges')
   return rules.map((rule, index) => {
     const descriptions: string[] = []
     switch (rule.type) {
@@ -1404,8 +1418,18 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         descriptions.push(`The diamonds form a rotated ${rule.rows.length} × ${rule.rows.length} grid. Every row and column of that grid uses the same set of ${rule.rows.length} different digits.`)
         break
       case 'distinct-cells':
-        descriptions.push('The cells in each shaded group contain different digits.')
+        descriptions.push(hasNudges ? 'The cells in each shaded group have different values.' : 'The cells in each shaded group contain different digits.')
         break
+      case 'value-distinct': {
+        const clueName = {
+          whispers: 'German Whispers',
+          'white-dots': 'white-dot',
+          'black-dots': 'black-dot',
+          cages: 'cage',
+        }[rule.clueType]
+        descriptions.push(`Values across all ${clueName} clues must be different.`)
+        break
+      }
       case 'kurodoko':
         descriptions.push(PUZZLE_VARIANTS.kurodoko.rule)
         break
@@ -1458,7 +1482,7 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'whispers': {
         const at = (cell: number) => `r${Math.floor(cell / 9) + 1}c${cell % 9 + 1}`
-        descriptions.push(`Whispers line from ${at(rule.cells[0])} to ${at(rule.cells.at(-1)!)}: neighboring digits along it must differ by at least ${rule.minDifference}. Cells farther apart on the line may repeat a digit if the other rules allow it.`)
+        descriptions.push(`Whispers line from ${at(rule.cells[0])} to ${at(rule.cells.at(-1)!)}: neighboring ${hasNudges ? 'values' : 'digits'} along it must differ by at least ${rule.minDifference}.`)
         break
       }
       case 'same-parity-line':
@@ -1517,7 +1541,9 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         if (rule.type === 'quadruple-sum') descriptions.push(QUADRUPLE_SUM_RULE)
         break
       case 'diagonal':
-        descriptions.push(`The ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal must also contain the digits 1–9 once each.`)
+        descriptions.push(hasNudges
+          ? `Values along the ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal must all differ.`
+          : `The ${rule.diagonal === 'main' ? 'top-left to bottom-right' : 'top-right to bottom-left'} diagonal must also contain the digits 1–9 once each.`)
         break
       case 'extra-house':
         descriptions.push(disjoint.has(index) ? DISJOINT_GROUPS_RULE : 'Each shaded extra region must also contain the digits 1–9 once each.')
@@ -1532,8 +1558,8 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'kropki': {
         const marked = [
-          rule.consecutive?.pairs?.length && 'Digits separated by a white dot are consecutive.',
-          rule.ratioTwo?.pairs?.length && 'Across a black dot, one digit is double the other.',
+          rule.consecutive?.pairs?.length && `${hasNudges ? 'Values' : 'Digits'} separated by a white dot are consecutive.`,
+          rule.ratioTwo?.pairs?.length && `Across a black dot, one ${hasNudges ? 'value' : 'digit'} is double the other.`,
         ].filter(Boolean).join(' ')
         if (marked) descriptions.push(marked)
         if (rule.consecutive?.negative) descriptions.push('Digits in cells sharing an edge without a Kropki dot cannot be consecutive.')
@@ -1557,6 +1583,11 @@ function describedVariantRules(puzzle: VariantPuzzle) {
         break
       case 'halvers':
         descriptions.push('There is one Halver in each row, column, and box. The nine Halver cells contain the digits 1–9 once each. A Halver cell has half its digit value. Every other cell has its digit value. Region Sum lines use these values.')
+        break
+      case 'nudges':
+        descriptions.push('There is one Nudge in each row, column, and box.',
+          'The nine Nudge cells contain the digits 1–9 once each.',
+          'A Nudge cell’s value is one greater than its digit. Every other cell’s value equals its digit.')
         break
       case 'zipper':
         descriptions.push(rule.cells.length % 2

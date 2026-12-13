@@ -173,7 +173,7 @@ export function variantPosition(
     ? [...position.entries].map((digit, cell) => puzzle.givens[cell] === '0' ? digit : '0').join('')
     : position?.entries
   const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko' || rule.type === 'colored-groups')
-  const hasValueModifierLayer = puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers')
+  const hasValueModifierLayer = puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges')
   const shades = hasShadeLayer ? (() => {
     const initial = Array(puzzle.givens.length).fill('0')
     for (const rule of puzzle.rules ?? []) {

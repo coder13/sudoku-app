@@ -163,7 +163,7 @@ For cross-host recipes covering panels, commands, layout anchors, state lifetime
 
 `Board` provides shaded, unshaded, and clear mark controls for Aqre and Kurodoko. It provides Color 1, Color 2, and clear mark controls for Colored Groups. Minesweeper controls mark cells as Mine or Cleared. The Board displays fixed cleared cells and supported shade candidates from clue counts and distinct box mine totals. Pass `cellShades` and `onCellShade` to enable the controls. Kurodoko uses light and dark labels, clue circles, and shade candidates. Colored Groups uses circle clues, color labels, and supported-color markers. Shade marks remain separate from digit entries and player colors.
 
-For puzzles with the `doublers` or `halvers` rule, pass `doublerMarks` and `onValueModifierMark`. Players can mark a cell as a Doubler or Halver, mark it as neither, or clear its mark. The board shows each mark in the cell and includes its name in the accessible label. These marks stay separate from digits and shades. See `DoublerMarking`, `DoublerMarkingNarrow`, `HalverMarking`, and `HalverMarkingNarrow` for the controls on desktop and a narrow grid.
+For puzzles with the `doublers`, `halvers`, or `nudges` rule, pass `doublerMarks` and `onValueModifierMark`. Players can mark a cell as a Doubler, Halver, or Nudge, mark it as neither, or clear its mark. The board shows each mark in the cell and includes its name in the accessible label. These marks stay separate from digits and shades. See `DoublerMarking`, `HalverMarking`, and `NudgeMarking`, plus each `Narrow` story, for the controls on desktop and a narrow grid.
 
 ## Sized Crust clues
 

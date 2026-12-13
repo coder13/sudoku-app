@@ -75,7 +75,7 @@ export type BoardCellContent = {
   colorShades?: readonly number[]
   importedColors?: readonly string[]
   valueModifierMark?: 'not-modifier' | 'modifier'
-  valueModifierName?: 'Doubler' | 'Halver'
+  valueModifierName?: 'Doubler' | 'Halver' | 'Nudge'
 }
 
 export type BoardCellAppearance = {

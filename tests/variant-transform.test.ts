@@ -37,6 +37,23 @@ test('Odd/Even transforms each marked cell while preserving marker kind and rule
   assert.deepEqual(puzzle, original)
 })
 
+test('value-distinct clue cells follow all eight symmetries', () => {
+  const cells = [0, 10, 20]
+  const puzzle: VariantPuzzle = { version: 1, givens: '0'.repeat(81), rules: [
+    { type: 'nudges' },
+    { type: 'value-distinct', clueType: 'whispers', cells },
+  ] }
+  const original = structuredClone(puzzle)
+  const sourceMask = Array.from({ length: 81 }, (_, cell) => cells.includes(cell) ? '1' : '0').join('')
+  for (let symmetry = 0; symmetry < 8; symmetry++) {
+    const transformed = reflectVariant(puzzle, symmetry)
+    const actualMask = Array.from({ length: 81 }, (_, cell) =>
+      transformed.rules?.some(rule => rule.type === 'value-distinct' && rule.cells.includes(cell)) ? '1' : '0').join('')
+    assert.equal(actualMask, transformedBoard(sourceMask, symmetry))
+  }
+  assert.deepEqual(puzzle, original)
+})
+
 test('all eight transformations preserve published Quadruple and Odd/Even completions and sharing', async () => {
   for (const name of ['quadruple-clover', 'parity-big-eight']) {
     const { puzzle, solution } = JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8')) as {
