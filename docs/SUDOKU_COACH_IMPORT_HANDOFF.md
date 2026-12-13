@@ -635,8 +635,9 @@ Official F-Puzzles 1.11.3 also supports typed Clone objects with parallel
 `cells` and `cloneCells` arrays. The importer handles those through raw and
 compressed exports and encoded links. These controls cover two published 9×9
 sources; they do not establish support for every Clone export. General
-Standalone TinyURL and Bitly links can now be pasted and resolve only when they
-point to F-Puzzles, Sudoku Coach, or SudokuPad. Other shortener hosts and
+Standalone links from TinyURL, Bitly, t.co, is.gd, v.gd, ShortURL.at, Tiny.cc,
+Cuttly, and Rebrandly resolve to supported puzzle sites. The Worker accepts only
+F-Puzzles, Sudoku Coach, and SudokuPad destinations. Other shortener hosts and
 additional native SudokuPad formats remain open.
 
 ## Published Disjointages
