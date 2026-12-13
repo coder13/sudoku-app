@@ -1921,3 +1921,4 @@ mod doubler_tests {
         assert!(high_weighted_total.compile().is_ok());
     }
 }
+

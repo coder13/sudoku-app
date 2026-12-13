@@ -222,3 +222,4 @@ export async function variantHintOrder(puzzle: VariantPuzzle) {
   const disabled = new Set(readDisabledHintTechniques())
   return (await getVariantPlayOrder(puzzle)).filter((id) => !disabled.has(id))
 }
+

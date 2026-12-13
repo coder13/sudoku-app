@@ -858,3 +858,5 @@ fn kropki_counter_patterns(
     );
     patterns
 }
+
+

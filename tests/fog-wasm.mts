@@ -780,3 +780,4 @@ test('an exact Fog finish leaves the attempted logical moves as a subtotal and t
   assert.equal(needsPuzzleGrade(game), false)
   assert.equal(await ratePuzzle(game.givens, game.variant), null)
 })
+

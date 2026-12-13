@@ -285,3 +285,5 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
     }),
   }
 }
+
+

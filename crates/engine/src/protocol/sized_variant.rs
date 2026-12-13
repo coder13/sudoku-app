@@ -43,6 +43,11 @@ enum SizedRule {
     Zipper {
         cells: Vec<usize>,
     },
+    TenLine {
+        cells: Vec<usize>,
+        #[serde(default, rename = "color", skip_serializing_if = "Option::is_none")]
+        _color: Option<String>,
+    },
     Entropic {
         cells: Vec<usize>,
         groups: Vec<Vec<u8>>,
@@ -74,6 +79,14 @@ enum SizedRule {
         cells: Vec<usize>,
     },
     DoubleArrow {
+        ends: [usize; 2],
+        cells: Vec<usize>,
+    },
+    SplitPea {
+        ends: [usize; 2],
+        cells: Vec<usize>,
+    },
+    ProductSum {
         ends: [usize; 2],
         cells: Vec<usize>,
     },
@@ -215,6 +228,7 @@ impl TryFrom<Rule> for SizedConstraint {
             Rule::Variant(PuzzleRule::AntiKing {}) => Self::AntiKing,
             Rule::Variant(PuzzleRule::Clone { groups }) => Self::Clone { groups },
             Rule::Sized(SizedRule::Zipper { cells }) => Self::Zipper { cells },
+            Rule::Sized(SizedRule::TenLine { cells, .. }) => Self::TenLine { cells },
             Rule::Sized(SizedRule::Entropic { cells, groups }) => Self::Entropic { cells, groups },
             Rule::Sized(SizedRule::SumModulo {
                 cells,
@@ -300,6 +314,8 @@ impl TryFrom<Rule> for SizedConstraint {
             Rule::Sized(SizedRule::DoubleArrow { ends, cells }) => {
                 Self::DoubleArrow { ends, cells }
             }
+            Rule::Sized(SizedRule::SplitPea { ends, cells }) => Self::SplitPea { ends, cells },
+            Rule::Sized(SizedRule::ProductSum { ends, cells }) => Self::ProductSum { ends, cells },
             Rule::Sized(SizedRule::LinkedDoubleArrow { ends, cells }) => {
                 Self::LinkedDoubleArrow { ends, cells }
             }

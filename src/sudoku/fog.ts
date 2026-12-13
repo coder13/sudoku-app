@@ -524,3 +524,5 @@ export function playVariantPuzzle(variant: VariantGame | undefined, entries?: st
   return fogView(variant, entries)?.puzzle ?? variant?.puzzle
 }
 
+
+

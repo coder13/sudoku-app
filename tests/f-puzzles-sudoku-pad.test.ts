@@ -15,6 +15,8 @@ useWasmWorker()
 
 const code = readFileSync(new URL('./fixtures/sudokupad-stalactites-stalagmites.fpuz', import.meta.url), 'utf8').trim()
 const evenKropkiCode = readFileSync(new URL('./fixtures/sudokupad-even-kropki.fpuz', import.meta.url), 'utf8').trim()
+const irregularKillerFiveCode = readFileSync(new URL('./fixtures/sudokupad-irregular-killer-5x5.fpuz', import.meta.url), 'utf8').trim()
+const irregularKillerSixCode = readFileSync(new URL('./fixtures/sudokupad-irregular-killer-6x6.fpuz', import.meta.url), 'utf8').trim()
 const solution = '8614752375238614648127355372184641683257325741682746538118356472'
 const evenKropkiSolution = '671384592543291687982756413869543721714829356235617849398165274127438965456972138'
 const expected = {
@@ -211,4 +213,44 @@ test('rejects 8 × 8 F-Puzzles clues without matching rule text or artwork', asy
     ...base,
     circle: [{ cells: ['R1C1'] }],
   })), /circle artwork/)
+})
+
+test('imports the published 5×5 and 6×6 irregular Killer puzzles with decorative outlines', async ({ mock }) => {
+  const sources = new Map([
+    ['/api/v1/import/sudokupad/y3ma72nd0h', irregularKillerFiveCode],
+    ['/api/v1/import/sudokupad/ch28c6thj3', irregularKillerSixCode],
+  ])
+  const fetcher = mock.method(globalThis, 'fetch', async (url: string) => {
+    const source = sources.get(url)
+    assert.ok(source, `unexpected puzzle import request: ${url}`)
+    return Response.json({ code: source })
+  })
+
+  const fixtures = [
+    { code: irregularKillerFiveCode, id: 'y3ma72nd0h', size: 5, cages: 7, decorativeCells: [7, 8] },
+    { code: irregularKillerSixCode, id: 'ch28c6thj3', size: 6, cages: 5, decorativeCells: [0, 1, 2] },
+  ] as const
+  for (const fixture of fixtures) {
+    const direct = await detectPuzzle(fixture.code)
+    assert.equal(direct.format, 'f-puzzles')
+    assert.equal(direct.grid?.size, fixture.size)
+    assert.equal(direct.title, `Irregular killer sudokus: ${fixture.size}x${fixture.size}`)
+    const directCages = direct.sizedRules?.find(rule => rule.type === 'killer-cages')
+    assert.ok(directCages?.type === 'killer-cages')
+    assert.equal(directCages.cages.length, fixture.cages)
+    assert.ok(!directCages.cages.some(cage =>
+      [...cage.cells].sort((a, b) => a - b).join(',') === fixture.decorativeCells.join(',')))
+
+    const published = await detectPuzzle(`https://sudokupad.app/${fixture.id}`)
+    assert.equal(published.format, 'SudokuPad')
+    assert.equal(published.grid?.size, fixture.size)
+    assert.deepEqual(published.sizedRules, direct.sizedRules)
+  }
+  assert.equal(fetcher.mock.callCount(), 2)
+
+  const decoded = fpDecompressedPuzzle(irregularKillerFiveCode.replace(/^fpuz/i, ''))
+  assert.ok(decoded)
+  const source = JSON.parse(decoded) as Record<string, unknown>
+  await assert.rejects(detectPuzzle(JSON.stringify({ ...source, title: 'Unrelated 5×5 puzzle' })),
+    /without a valid sum/)
 })

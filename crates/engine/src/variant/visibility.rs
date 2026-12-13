@@ -188,3 +188,4 @@ fn share_standard_house([first, second]: [usize; 2], [third, fourth]: [usize; 2]
         && box_id(first) == box_id(third);
     same_row || same_column || same_box
 }
+

@@ -930,3 +930,4 @@ fn a_variant_unique_loop_checks_every_cell_that_can_swap() {
             .all(|proof| proof.actions != example.expected_actions)
     );
 }
+
