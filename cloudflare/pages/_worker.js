@@ -800,6 +800,8 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
         Math.max(Math.abs(Math.floor(cell / size) - Math.floor(rule.cells[index - 1] / size)),
           Math.abs(cell % size - rule.cells[index - 1] % size)) === 1)) ||
     (fields(rule, { type: oneOf('zipper'), cells: list(cell, 3, size * size) }) && new Set(rule.cells).size === rule.cells.length) ||
+    (fields(rule, { type: oneOf('nabner'), cells: list(cell, 2, Math.ceil(size / 2)) }, { color: clueColor }) &&
+      new Set(rule.cells).size === rule.cells.length) ||
     (fields(rule, { type: oneOf('entropic'), cells: list(cell, 3, size * size + 1), groups: entropyGroups }) && new Set(rule.groups.flat()).size === size) ||
     (fields(rule, { type: oneOf('parity-line'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
       rule.cells.every((index, offset) => offset === 0 || sharesGridEdge(index, rule.cells[offset - 1], size))) ||
