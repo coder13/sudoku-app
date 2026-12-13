@@ -155,7 +155,7 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
     const allowChaosEdges = Boolean(grid.size === 6 && 'noRegions' in grid &&
       value.sized?.rules.some(rule => rule.type === 'chaos-construction'))
     const allowValueModifierMarks = Array.isArray(value.variant?.puzzle?.rules) &&
-      value.variant.puzzle.rules.some(rule => rule.type === 'doublers' || rule.type === 'halvers')
+      value.variant.puzzle.rules.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges')
     if (roll) {
       if (value.source !== 'imported' || value.grid || value.variant || value.algebraic || value.sized || !value.roll ||
         Object.keys(value.roll).some(key => !['code', 'solution'].includes(key)) ||
@@ -178,7 +178,7 @@ export function readGame(id: string, data: string | Game | null): Game | undefin
       (value.givenCellColors === undefined || !draft && !value.variant?.fog &&
         validGivenCellColors(value.givenCellColors, value.variant, value.grid)) &&
       (value.authoredArtwork === undefined || !draft &&
-        (value.grid ? value.grid.size === 9 : !value.variant || !value.variant.fog) && validAuthoredArtwork(value.authoredArtwork)) &&
+        (value.grid ? true : !value.variant || !value.variant.fog) && validAuthoredArtwork(value.authoredArtwork)) &&
       (value.twoWrongGivens === undefined || value.source === 'imported' && !value.grid && !value.variant && !value.algebraic &&
         !value.sized && !roll && !deconstruction && validTwoWrongGivens(value.twoWrongGivens, value.givens) &&
         (value.twoWrongGivens.confirmedPair !== undefined || typeof value.position?.entries === 'string' && /^0{81}$/.test(value.position.entries))) &&

@@ -84,10 +84,14 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
       const candidate = focus.length === 1 ? focus[0] : undefined
       const fixed = candidate && cells.find((cell, i) => cell !== candidate.cell && onlyCandidate(domains[i]) === candidate.digit)
       const locations = new Intl.ListFormat('en', { type: 'conjunction' }).format(cells.map(at))
-      return { description: `The shaded group at ${locations} needs a different digit in each cell.`,
+      const elevatorRule = rules.find(candidate => candidate?.type === 'elevator')
+      const elevator = elevatorRule?.type === 'elevator' && elevatorRule.cells.length === cells.length &&
+        elevatorRule.cells.every(cell => cells.includes(cell))
+      return { description: elevator ? 'The digits in the gray Elevators must not repeat.'
+        : `The shaded group at ${locations} needs a different digit in each cell.`,
         reason: candidate && fixed !== undefined
-          ? `${at(fixed)} must contain ${candidate.digit}. Remove it from ${at(candidate.cell)} in the same shaded group.`
-          : 'No assignment with a crossed-out candidate gives every cell in this group a different digit.' }
+          ? `${at(fixed)} must contain ${candidate.digit}. Remove it from ${at(candidate.cell)} in ${elevator ? 'the gray Elevators' : 'the same shaded group'}.`
+          : `No assignment with a crossed-out candidate gives every cell in ${elevator ? 'the gray Elevators' : 'this group'} a different digit.` }
     }
     case 'global-entropy': {
       const names = ['low (1–3)', 'medium (4–6)', 'high (7–9)']
@@ -145,6 +149,11 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'digit-restriction':
       return { description: `${at(a)} has a ${rule.shape} shape.`, reason:
         `Only ${new Intl.ListFormat('en', { type: 'conjunction' }).format(rule.digits.map(String))} can go in this cell.` }
+    case 'counting-circles':
+      return {
+        description: 'A digit may be absent from the circles. If it appears, it appears in exactly as many circles as its digit.',
+        reason: 'For each digit, either no circle contains it or exactly that many circles contain it. The placed digits and current candidates rule out each crossed-out choice.',
+      }
     case 'conditional-neighbor': {
       const source = cells[0]
       const available = new Set(cells.slice(1))
@@ -294,6 +303,11 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         (affected.length ? affected : pairs).map(([left, right]) => `${at(left)} and ${at(right)} must match`))}.`,
         reason: 'Cells the same distance from opposite ends must match. A digit missing from one cannot go in its partner.' }
     }
+    case 'copycat':
+      return {
+        description: 'The two Copycat lines contain the same number of each digit, in any order.',
+        reason: 'Keep a candidate only if the remaining cells on both lines can still use each digit the same number of times.',
+      }
     case 'between': {
       const last = cells.length - 1
       const firstDigit = onlyCandidate(domains[0])
@@ -438,6 +452,13 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         reason: rule.count === 1 ? `Only a 9 in ${at(a)} can hide every later building. Other first digits would leave the 9 visible behind them.`
           : rule.count === 9 ? 'To see all nine buildings, the heights must rise at every cell. Read 1, 2, 3, 4, 5, 6, 7, 8, 9 from the clue.'
           : 'Count the first building and each new tallest building. No order with a crossed-out digit in its cell gives the required count.' }
+    case 'elevator': {
+      const marker = rule.cells.find(cell => cells.includes(cell)) ?? a
+      const direction = rule.direction === 'south' ? 'up from the bottom' : rule.direction === 'north' ? 'down from the top'
+        : rule.direction === 'east' ? 'left from the right' : 'right from the left'
+      return { description: `Look ${direction} along this ${rule.direction === 'north' || rule.direction === 'south' ? 'column' : 'row'}. The digit in the gray Elevator at ${at(marker)} must equal the number of visible digits.`,
+        reason: 'Count the first digit and each later digit that is taller than every digit before it. The Elevator digit must equal that count.' }
+    }
     case 'sandwich':
       return { description: `The Sandwich clue of ${rule.sum} covers ${at(a)} to ${at(cells[cells.length - 1])}. Only the digits strictly between 1 and 9 count; exclude both endpoints.${rule.sum === 0 ? ' A zero total means 1 and 9 are next to each other.' : ''}`,
         reason: 'No pair of endpoint positions allows that sum with a crossed-out candidate in its cell.' }
@@ -1517,6 +1538,10 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
           }).join(' ')
           break
         }
+        case 'counting-circles':
+          description = 'A digit may be absent from the circles. If it appears, it appears in exactly as many circles as its digit.'
+          reason = 'For each digit, either no circle contains it or exactly that many circles contain it. The placed digits and current candidates rule out each crossed-out choice.'
+          break
       }
       break
     }

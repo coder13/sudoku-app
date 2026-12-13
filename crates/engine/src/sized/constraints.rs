@@ -10,14 +10,18 @@ mod killer;
 mod line_assignments;
 mod linked_double_arrow;
 mod little_killer;
+mod nabner;
 mod nonogram;
 mod pairs;
+mod product_sum;
 mod quadruple;
 mod quadruple_overlap;
 mod region_sum;
 mod row_equation;
 mod sandwich;
 mod skyscrapers;
+mod split_pea;
+mod ten_line;
 mod x_sum;
 mod zipper;
 
@@ -42,6 +46,7 @@ pub use self::line_assignments::SizedLineType;
 use self::linked_double_arrow::LinkedDoubleArrow;
 pub use self::linked_double_arrow::SizedSumEnd;
 use self::little_killer::LittleKiller;
+use self::nabner::NabnerLine;
 
 fn product_cage_support(
     cells: &[usize],
@@ -153,12 +158,15 @@ fn digit_count_support(
 use self::nonogram::NonogramLine;
 pub use self::nonogram::RunAxis;
 use self::pairs::{RowColumnSum, SizedPairLink, UnmarkedSumSupport, compile_pairs};
+use self::product_sum::ProductSum;
 use self::quadruple::SizedQuadruple;
 use self::region_sum::RegionSum;
 pub use self::row_equation::EquationOperator;
 use self::row_equation::{RowEquation, RowEquationTables};
 use self::sandwich::Sandwich;
 use self::skyscrapers::SkyscrapersLine;
+use self::split_pea::SplitPea;
+use self::ten_line::TenLine;
 use self::x_sum::XSum;
 use self::x_sum::XSumDot;
 use self::zipper::ZipperLine;
@@ -199,6 +207,9 @@ pub enum SizedConstraint {
     AntiKnight,
     AntiKing,
     Zipper {
+        cells: Vec<usize>,
+    },
+    TenLine {
         cells: Vec<usize>,
     },
     Diagonal(SizedDiagonal),
@@ -307,6 +318,14 @@ pub enum SizedConstraint {
         ends: [usize; 2],
         cells: Vec<usize>,
     },
+    SplitPea {
+        ends: [usize; 2],
+        cells: Vec<usize>,
+    },
+    ProductSum {
+        ends: [usize; 2],
+        cells: Vec<usize>,
+    },
     LinkedDoubleArrow {
         ends: [SizedSumEnd; 2],
         cells: Vec<usize>,
@@ -325,6 +344,9 @@ pub enum SizedConstraint {
         types: Vec<SizedLineType>,
     },
     Renban {
+        cells: Vec<usize>,
+    },
+    Nabner {
         cells: Vec<usize>,
     },
     Kropki {
@@ -562,9 +584,12 @@ pub struct SizedConstraintGrid {
     thermometers: Vec<(Vec<usize>, bool)>,
     between_lines: Vec<Vec<usize>>,
     renbans: Vec<Vec<usize>>,
+    nabner_lines: Vec<Option<NabnerLine>>,
     arrows: Vec<Option<Arrow>>,
     all_arrows_given: Vec<Option<Vec<ArrowNotEqual>>>,
     double_arrows: Vec<Option<DoubleArrow>>,
+    split_peas: Vec<Option<SplitPea>>,
+    product_sums: Vec<Option<ProductSum>>,
     region_sums: Vec<Option<RegionSum>>,
     nonograms: Vec<Option<NonogramLine>>,
     skyscrapers: Vec<Option<SkyscrapersLine>>,
@@ -586,6 +611,7 @@ pub struct SizedConstraintGrid {
     global_entropy: Vec<Option<([u16; 3], Vec<[usize; 4]>)>>,
     entropic_lines: Vec<Option<EntropicLine>>,
     zippers: Vec<Option<ZipperLine>>,
+    ten_lines: Vec<Option<TenLine>>,
     equal_sums: Vec<Option<EqualSums>>,
     line_assignments: Vec<Option<LineAssignments>>,
     coupled_sums: Vec<CoupledSums>,
@@ -694,6 +720,8 @@ impl SizedConstraintGrid {
         let mut arrows = Vec::new();
         let mut all_arrows_given = Vec::new();
         let mut double_arrows = Vec::new();
+        let mut split_peas = Vec::new();
+        let mut product_sums = Vec::new();
         let mut linked_double_arrows = Vec::new();
         let mut region_sums = Vec::new();
         let mut nonograms = Vec::new();
@@ -701,6 +729,7 @@ impl SizedConstraintGrid {
         let mut row_equations = Vec::new();
         let mut fractional_regions = Vec::new();
         let mut little_killers = Vec::new();
+        let mut nabner_lines = Vec::new();
         let mut row_equation_tables = RowEquationTables::default();
         let mut row_column_sums = Vec::new();
         let mut sandwiches = Vec::new();
@@ -711,6 +740,7 @@ impl SizedConstraintGrid {
         let mut global_entropy = Vec::new();
         let mut entropic_lines = Vec::new();
         let mut zippers = Vec::new();
+        let mut ten_lines = Vec::new();
         let mut equal_sums = Vec::new();
         let mut line_assignments = Vec::new();
         let mut cages = Vec::new();
@@ -876,6 +906,10 @@ impl SizedConstraintGrid {
                         return None;
                     }
                 }
+                SizedConstraint::TenLine { cells } => {
+                    ten_lines.resize_with(index + 1, || None);
+                    ten_lines[index] = Some(TenLine::compile(&layout, cells, value_offset)?);
+                }
                 SizedConstraint::Arrow { circle, cells } => {
                     arrows.resize_with(index + 1, || None);
                     arrows[index] = Some(Arrow::compile(&layout, *circle, cells, value_offset)?);
@@ -905,6 +939,14 @@ impl SizedConstraintGrid {
                 SizedConstraint::DoubleArrow { ends, cells } => {
                     double_arrows.resize_with(index + 1, || None);
                     double_arrows[index] = Some(DoubleArrow::compile(&layout, *ends, cells)?);
+                }
+                SizedConstraint::SplitPea { ends, cells } => {
+                    split_peas.resize_with(index + 1, || None);
+                    split_peas[index] = Some(SplitPea::compile(&layout, *ends, cells)?);
+                }
+                SizedConstraint::ProductSum { ends, cells } => {
+                    product_sums.resize_with(index + 1, || None);
+                    product_sums[index] = Some(ProductSum::compile(&layout, *ends, cells)?);
                 }
                 SizedConstraint::LinkedDoubleArrow { ends, cells } => {
                     linked_double_arrows.resize_with(index + 1, || None);
@@ -1029,6 +1071,10 @@ impl SizedConstraintGrid {
                     }
                     renbans.push(cells.clone());
                 }
+                SizedConstraint::Nabner { cells } => {
+                    nabner_lines.resize_with(index + 1, || None);
+                    nabner_lines[index] = Some(NabnerLine::compile(size, cells)?);
+                }
                 SizedConstraint::GlobalEntropy { groups } => {
                     let groups = entropy_group_masks(size, groups)?;
                     let mut windows = Vec::new();
@@ -1152,9 +1198,12 @@ impl SizedConstraintGrid {
             thermometers,
             between_lines,
             renbans,
+            nabner_lines,
             arrows,
             all_arrows_given,
             double_arrows,
+            split_peas,
+            product_sums,
             region_sums,
             nonograms,
             skyscrapers,
@@ -1176,6 +1225,7 @@ impl SizedConstraintGrid {
             global_entropy,
             entropic_lines,
             zippers,
+            ten_lines,
             equal_sums,
             line_assignments,
             coupled_sums,
@@ -1328,6 +1378,13 @@ impl SizedConstraintGrid {
             }
             for cells in &self.renbans {
                 for (&cell, &mask) in cells.iter().zip(&self.renban_masks(cells, candidates)) {
+                    changed |= candidates[cell] != mask;
+                    candidates[cell] = mask;
+                }
+            }
+            for line in self.nabner_lines.iter().flatten() {
+                let Some(support) = line.support(candidates) else { return false };
+                for (&cell, mask) in line.cells.iter().zip(support) {
                     changed |= candidates[cell] != mask;
                     candidates[cell] = mask;
                 }
@@ -1520,6 +1577,15 @@ impl SizedConstraintGrid {
                 if !line.support(candidates, &mut support) {
                     return false;
                 }
+                for &cell in &line.cells {
+                    changed |= candidates[cell] != support[cell];
+                    candidates[cell] = support[cell];
+                }
+            }
+            for line in self.ten_lines.iter().flatten() {
+                let Some(support) = line.support(candidates) else {
+                    return false;
+                };
                 for &cell in &line.cells {
                     changed |= candidates[cell] != support[cell];
                     candidates[cell] = support[cell];
@@ -1854,6 +1920,37 @@ impl SizedConstraintGrid {
                         eliminations_for(cell, candidates[cell] & !mask, &mut actions);
                     }
                 }
+                SizedConstraint::SplitPea { ends, cells } => {
+                    let (end_masks, line_masks) =
+                        self.split_peas[rule]
+                            .as_ref()?
+                            .support(&domains, self.value_offset);
+                    if end_masks.contains(&0) {
+                        return None;
+                    }
+                    for (&cell, mask) in ends
+                        .iter()
+                        .zip(end_masks)
+                        .chain(cells.iter().zip(line_masks))
+                    {
+                        eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                    }
+                }
+                SizedConstraint::ProductSum { ends, cells } => {
+                    let (end_masks, line_masks) = self.product_sums[rule]
+                        .as_ref()?
+                        .support(&domains, self.value_offset);
+                    if end_masks.contains(&0) {
+                        return None;
+                    }
+                    for (&cell, mask) in ends
+                        .iter()
+                        .zip(end_masks)
+                        .chain(cells.iter().zip(line_masks))
+                    {
+                        eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                    }
+                }
                 SizedConstraint::Arrow { circle, .. } => {
                     let arrow = self.arrows[rule].as_ref()?;
                     let (bulb, shaft) = arrow.support(&domains);
@@ -2028,6 +2125,12 @@ impl SizedConstraintGrid {
                         eliminations_for(cell, candidates[cell] & !mask, &mut actions);
                     }
                 }
+                SizedConstraint::Nabner { cells } => {
+                    let support = self.nabner_lines[rule].as_ref()?.support(&domains)?;
+                    for (&cell, mask) in cells.iter().zip(support) {
+                        eliminations_for(cell, candidates[cell] & !mask, &mut actions);
+                    }
+                }
                 SizedConstraint::GlobalEntropy { .. } => {
                     let (groups, windows) = self.global_entropy[rule].as_ref()?;
                     for cells in windows {
@@ -2056,6 +2159,13 @@ impl SizedConstraintGrid {
                     if !line.support(&domains, &mut support) {
                         return None;
                     }
+                    for &cell in &line.cells {
+                        eliminations_for(cell, candidates[cell] & !support[cell], &mut actions);
+                    }
+                }
+                SizedConstraint::TenLine { .. } => {
+                    let line = self.ten_lines[rule].as_ref()?;
+                    let support = line.support(&domains)?;
                     for &cell in &line.cells {
                         eliminations_for(cell, candidates[cell] & !support[cell], &mut actions);
                     }
@@ -2517,6 +2627,16 @@ impl SizedConstraintGrid {
                     .hint_support(&domains)
                     .0
                     .contains(&0),
+                SizedConstraint::SplitPea { .. } => self.split_peas[rule]
+                    .as_ref()?
+                    .support(&domains, self.value_offset)
+                    .0
+                    .contains(&0),
+                SizedConstraint::ProductSum { .. } => self.product_sums[rule]
+                    .as_ref()?
+                    .support(&domains, self.value_offset)
+                    .0
+                    .contains(&0),
                 SizedConstraint::ExtraHouse { cells } => {
                     extra_house_support(cells, &domains, self.layout.full_mask)[..cells.len()]
                         .contains(&0)
@@ -2590,6 +2710,9 @@ impl SizedConstraintGrid {
                 SizedConstraint::Renban { cells } => {
                     self.renban_masks(cells, &domains)[..cells.len()].contains(&0)
                 }
+                SizedConstraint::Nabner { .. } => {
+                    self.nabner_lines[rule].as_ref()?.support(&domains).is_none()
+                }
                 SizedConstraint::GlobalEntropy { .. } => {
                     let (groups, windows) = self.global_entropy[rule].as_ref()?;
                     windows.iter().any(|cells| {
@@ -2607,6 +2730,10 @@ impl SizedConstraintGrid {
                 SizedConstraint::Zipper { .. } => !self.zippers[rule]
                     .as_ref()?
                     .support(&domains, &mut [0; MAX_CELLS]),
+                SizedConstraint::TenLine { .. } => self.ten_lines[rule]
+                    .as_ref()?
+                    .support(&domains)
+                    .is_none(),
                 SizedConstraint::RowColumnSum { .. } => {
                     let layer = self.row_column_sums[rule].as_ref()?;
                     if let Some(link) = layer.marked.iter().find(|link| {
@@ -2822,6 +2949,7 @@ impl SizedConstraintGrid {
                     || (u16::BITS - used.leading_zeros() - used.trailing_zeros()) as usize
                         <= cells.len()
             })
+            && self.nabner_lines.iter().flatten().all(|line| line.permits(digits))
             && self
                 .arrows
                 .iter()
@@ -2839,6 +2967,16 @@ impl SizedConstraintGrid {
                 let (line_min, line_max) = sum_bounds(&arrow.cells, digits, size);
                 ends_min <= line_max && line_min <= ends_max
             })
+            && self
+                .split_peas
+                .iter()
+                .flatten()
+                .all(|split_pea| split_pea.permits(digits, self.value_offset))
+            && self
+                .product_sums
+                .iter()
+                .flatten()
+                .all(|product_sum| product_sum.permits(digits, self.value_offset))
             && self
                 .linked_double_arrows
                 .iter()
@@ -2910,6 +3048,7 @@ impl SizedConstraintGrid {
                 .iter()
                 .flatten()
                 .all(|line| line.permits(digits, self.layout.size()))
+            && self.ten_lines.iter().flatten().all(|line| line.permits(digits))
             && self
                 .nonograms
                 .iter()
@@ -2990,6 +3129,24 @@ mod tests {
 
     fn digits(solution: &str) -> Vec<u8> {
         solution.bytes().map(|digit| digit - b'0').collect()
+    }
+
+    #[test]
+    fn parity_lines_allow_diagonal_steps() {
+        let grid = SizedConstraintGrid::new(
+            GridSpec {
+                size: 4,
+                box_rows: 2,
+                box_columns: 2,
+            },
+            &[SizedConstraint::ParityLine { cells: vec![0, 5] }],
+        )
+        .unwrap();
+
+        assert_eq!(
+            grid.analyze(&digits("1234341221434321"), 64),
+            Analysis::Unique
+        );
     }
 
     #[test]

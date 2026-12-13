@@ -1,6 +1,6 @@
 import { sizedSumEndKey, sizedSumEndLabel, sizedXSumSide } from '../sudoku/sized-linked-double-arrow'
 import { memo, useId, useMemo, type CSSProperties } from 'react'
-import type { SizedConstraintRule, SizedLinkedDoubleArrow, SizedSumEnd, SizedXSumDot, SizedDifferenceRule, SizedVariantPosition, VariantRule } from '../sudoku/engine'
+import type { SizedConstraintRule, SizedDisplayRule, SizedLinkedDoubleArrow, SizedSumEnd, SizedXSumDot, SizedDifferenceRule, SizedVariantPosition, VariantRule } from '../sudoku/engine'
 import { isQuadrupleRule, quadrupleCells, sumLabel } from '../sudoku/variants'
 import { coloredLineOverlapLanes, lineSkipsCells, sharedPalindromeEdges, sharedRegionSumEnds } from '../sudoku/line-geometry'
 import { sizedRegionSumParts } from '../sudoku/region-sum'
@@ -24,7 +24,9 @@ function ParityClue({ parity, cells, size = 9 }: Extract<SizedConstraintRule, { 
   </g>
 }
 
-function DigitRestrictionClue({ shape, cells, size = 9 }: Extract<VariantRule, { type: 'digit-restriction' }> & { size?: number }) {
+function DigitRestrictionClue({ shape, cells, size = 9 }: {
+  shape: Extract<VariantRule, { type: 'digit-restriction' }>['shape']; cells: readonly number[]; size?: number
+}) {
   return <g className={`variant-digit-restriction variant-digit-restriction-${shape}`}>
     {[...new Set(cells)].map(cell => {
       const [cx, cy] = center(cell, size)
@@ -32,6 +34,15 @@ function DigitRestrictionClue({ shape, cells, size = 9 }: Extract<VariantRule, {
       if (shape === 'square') return <rect key={cell} x={cx - .3} y={cy - .3} width=".6" height=".6" />
       return <path key={cell} d={`M ${cx - .24} ${cy - .24} L ${cx + .24} ${cy + .24} M ${cx - .24} ${cy + .24} L ${cx + .24} ${cy - .24}`} />
     })}
+  </g>
+}
+
+function KropkiCounterClue({ squareCells, circleCells }: Extract<VariantRule, { type: 'kropki-counter' }>) {
+  return <g className="variant-kropki-counter">
+    {squareCells.map(cell => <rect key={`square-${cell}`} data-kropki-counter="square" data-cell={cell}
+      x={x(cell) + .09} y={y(cell) + .09} width=".82" height=".82" />)}
+    {circleCells.map(cell => <circle key={`circle-${cell}`} data-kropki-counter="circle" data-cell={cell}
+      cx={center(cell)[0]} cy={center(cell)[1]} r=".43" />)}
   </g>
 }
 
@@ -91,7 +102,7 @@ function AmbiguousLinesClue({ lines }: {
   </g>
 }
 
-function ExtremumMarks({ rules, size = 9 }: { rules: readonly (VariantRule | SizedConstraintRule)[]; size?: number }) {
+function ExtremumMarks({ rules, size = 9 }: { rules: readonly (VariantRule | SizedDisplayRule)[]; size?: number }) {
   const marks = new Map<number, Set<'minimum' | 'maximum'>>()
   for (const rule of rules) if (rule.type === 'minimum' || rule.type === 'maximum') {
     for (const cell of rule.cells) {
@@ -242,7 +253,7 @@ function QuadrupleClue({ digits, topLeft, size = 9, sum, lettered }: {
   </g>
 }
 
-export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedConstraintRule[]; size: number; values?: string }) {
+export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedDisplayRule[]; size: number; values?: string }) {
   const marker = useId()
   let renbanNumber = 0, regionSumNumber = 0
   const colored = rules.flatMap<{
@@ -257,6 +268,10 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
   const lanes = coloredLineOverlapLanes(colored.map(({ rule }) => rule), size)
   const doubleArrows = rules.filter(rule => rule.type === 'double-arrow')
   const doubleArrowEnds = new Set(doubleArrows.flatMap(rule => rule.ends))
+  const splitPeas = rules.filter(rule => rule.type === 'split-pea')
+  const splitPeaEnds = new Set(splitPeas.flatMap(rule => rule.ends))
+  const productSums = rules.filter(rule => rule.type === 'product-sum')
+  const productSumEnds = new Set(productSums.flatMap(rule => rule.ends))
   const dots = kropkiDots(rules, size)
   const diamondEdges = new Map(rules.flatMap(rule => rule.type === 'row-column-sum'
     ? rule.pairs.map(pair => [pairKey(...pair, size), pair] as const) : []))
@@ -320,6 +335,10 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
         <Cage cells={cells} captionWidth={cageCaptionWidth(sum, size)} captionInset={cageLabelInset(Math.min(...cells), rules, size)} size={size} />
       </g>)}
     </g>)}
+    {rules.map((rule, index) => rule.type === 'algebraic-cage' && <g key={index} data-algebraic-cage={rule.label}>
+      <Cage cells={rule.cells} captionWidth={cageCaptionWidth(rule.label, size)}
+        captionInset={cageLabelInset(Math.min(...rule.cells), rules, size)} size={size} />
+    </g>)}
     {rules.map((rule, index) => rule.type === 'diagonal' && <DiagonalClue key={index} diagonal={rule.diagonal} size={size} />)}
     {rules.map((rule, index) => rule.type === 'crust' && <g key={index} className="variant-crust">
       {rule.fixedEdges?.map(([a, b], edgeIndex) => {
@@ -372,6 +391,16 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
         return <circle className="variant-zipper-center" data-zipper-center cx={cx} cy={cy} r=".12" />
       })()}
     </g>)}
+    {rules.map((rule, index) => rule.type === 'ten-line' && <g key={index} className="variant-ten-line"
+      data-ten-line={index + 1} style={rule.color ? { color: rule.color } : undefined}>
+      {rule.cells.length === 1
+        ? <circle cx={center(rule.cells[0], size)[0]} cy={center(rule.cells[0], size)[1]} r=".09" />
+        : <polyline points={points(rule.cells, size)} />}
+    </g>)}
+    {rules.map((rule, index) => rule.type === 'nabner' && <g key={index} className="variant-nabner" data-nabner-line
+      style={{ color: rule.color ?? 'var(--nabner-line-ink)' }}>
+      <polyline points={points(rule.cells, size)} />
+    </g>)}
     {colored.map(({ rule, number, color }, index) => rule.type === 'renban'
       ? <RenbanClue key={index} {...rule} number={number} size={size} />
       : <RegionSumClue key={index} rule={rule} color={color} number={number} size={size} />)}
@@ -392,6 +421,24 @@ export function SizedRuleClues({ rules, size, values }: { rules: readonly SizedC
     {doubleArrowEnds.size > 0 && <g className="variant-between-endpoints" data-double-arrow-ends>
       {[...doubleArrowEnds].map(cell =>
         <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
+    </g>}
+    {splitPeas.map(({ ends: [start, finish], cells }, index) =>
+      <g key={index} data-split-pea>
+        <EndpointLine cells={[start, ...cells, finish]} size={size} />
+      </g>)}
+    {splitPeaEnds.size > 0 && <g className="variant-between-endpoints" data-split-pea-ends>
+      {[...splitPeaEnds].map(cell =>
+        <circle key={cell} cx={center(cell, size)[0]} cy={center(cell, size)[1]} r=".32" />)}
+    </g>}
+    {productSums.map(({ ends: [start, finish], cells }, index) =>
+      <g key={index} className="variant-product-sum" data-product-sum>
+        <EndpointPath path={[start, ...cells, finish].map(cell => center(cell, size))} />
+      </g>)}
+    {productSumEnds.size > 0 && <g className="variant-product-sum-ends" data-product-sum-ends>
+      {[...productSumEnds].map(cell => {
+        const [cx, cy] = center(cell, size)
+        return <rect key={cell} x={cx - .32} y={cy - .32} width=".64" height=".64" />
+      })}
     </g>}
     {[...dots].flatMap(([edge, marks]) => {
       const a = Math.floor(edge / (size ** 2)), b = edge % (size ** 2)
@@ -487,7 +534,7 @@ function pairCenter(a: number, b: number, offset = 0, size = 9) {
 }
 
 /** Reserve the circle at the caption cell's top-left intersection. */
-export function cageLabelInset(cell: number, rules: readonly (VariantRule | SizedConstraintRule)[], size = 9) {
+export function cageLabelInset(cell: number, rules: readonly (VariantRule | SizedDisplayRule)[], size = 9) {
   return rules.some(rule => (rule.type === 'quadruple' || rule.type === 'quadruple-sum') && rule.topLeft + size + 1 === cell) ? .34 : .1
 }
 
@@ -839,6 +886,10 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
           </g>
         case 'digit-restriction':
           return <DigitRestrictionClue key={index} {...rule} />
+        case 'counting-circles':
+          return <DigitRestrictionClue key={index} shape="circle" cells={rule.cells} />
+        case 'kropki-counter':
+          return <KropkiCounterClue key={index} {...rule} />
         case 'entropy-window-group':
           return <EntropyWindowGroupClue key={index} {...rule} />
         case 'forbidden-entropic-connection': {
@@ -975,3 +1026,4 @@ const VariantClueDrawing = memo(function VariantClueDrawing({ rules, marker, cag
     </g>)}
   </>
 })
+

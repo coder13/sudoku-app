@@ -47,6 +47,7 @@ fn digit_invariant(rule: &PuzzleRule) -> bool {
             | PuzzleRule::AntiKnight {}
             | PuzzleRule::AntiKing {}
             | PuzzleRule::Palindrome { .. }
+            | PuzzleRule::Copycat { .. }
             | PuzzleRule::Clone { .. }
     )
 }
@@ -214,8 +215,14 @@ impl SquareTransform {
     fn rule(self, rule: &mut PuzzleRule) {
         use PuzzleRule::*;
         match rule {
-            Doublers {} | Halvers {} => {}
+            Doublers {} | Halvers {} | Nudges {} => {}
+            ValueDistinct { cells, .. } => self.unordered(cells),
             Zipper { cells } => self.path(cells),
+            Copycat { lines } => {
+                for cells in lines {
+                    self.path(cells);
+                }
+            }
             Diagonal { diagonal } => {
                 let end = match diagonal {
                     super::Diagonal::Main => 0,
@@ -227,7 +234,7 @@ impl SquareTransform {
                     super::Diagonal::Anti
                 };
             }
-            ExtraHouse { cells } | Parity { cells, .. } | DigitRestriction { cells, .. } => {
+            ExtraHouse { cells } | Parity { cells, .. } | DigitRestriction { cells, .. } | CountingCircles { cells } => {
                 self.unordered(cells)
             }
             DistinctCells { cells, color } => {
@@ -455,6 +462,29 @@ impl SquareTransform {
                 self.markers(consecutive);
                 self.markers(ratio_two);
             }
+            KropkiCompleteness { pairs } => {
+                for pair in pairs.iter_mut() {
+                    pair[0] = self.cell(pair[0]);
+                    pair[1] = self.cell(pair[1]);
+                    pair.sort_unstable();
+                }
+                pairs.sort_unstable();
+                pairs.dedup();
+            }
+            KropkiCounter {
+                square_cells,
+                circle_cells,
+                shown_white_pairs,
+            } => {
+                self.unordered(square_cells);
+                self.unordered(circle_cells);
+                for pair in shown_white_pairs.iter_mut() {
+                    pair[0] = self.cell(pair[0]);
+                    pair[1] = self.cell(pair[1]);
+                    pair.sort_unstable();
+                }
+                shown_white_pairs.sort_unstable();
+            }
             AntiKropki { pairs } => {
                 for pair in pairs.iter_mut() {
                     pair[0] = self.cell(pair[0]);
@@ -551,6 +581,10 @@ impl SquareTransform {
                 }
                 clues.sort_unstable();
             }
+            Elevator { cells, direction } => {
+                self.unordered(cells);
+                *direction = self.direction(*direction);
+            }
             Sandwich {
                 cells, direction, ..
             }
@@ -575,3 +609,5 @@ impl SquareTransform {
         }
     }
 }
+
+
