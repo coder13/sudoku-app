@@ -2290,11 +2290,8 @@ fn numbered_room_pill_arrow_support(
         }
         for digit in digits(pill_digits[index]) {
             choices[index] = digit;
-            let value = if pill_digits.len() == 3 {
-                usize::from(digit) * 100usize.pow((2 - index) as u32)
-            } else {
-                usize::from(digit) * 10usize.pow((1 - index) as u32)
-            };
+            let place = 10usize.pow((pill_digits.len() - index - 1) as u32);
+            let value = usize::from(digit) * place;
             accept_totals(
                 index + 1,
                 total + value,
@@ -2678,6 +2675,33 @@ mod numbered_room_tests {
 
         entries[18] = 4;
         assert!(compiled.candidates(&entries, &[0; 81]).is_err());
+    }
+
+    #[test]
+    fn numbered_room_pill_arrow_supports_three_digit_pills() {
+        let mut puzzle = super::super::VariantPuzzle::classic([0; 81]);
+        puzzle.rules.push(PuzzleRule::NumberedRoomPillArrow {
+            pill: vec![
+                PillDigitSource::NumberedRoom {
+                    cells: (0..9).collect(),
+                },
+                PillDigitSource::Cell { cell: 1 },
+                PillDigitSource::Cell { cell: 2 },
+            ],
+            shaft: (9..27)
+                .chain([28, 31, 32, 33, 34])
+                .map(|cell| PillDigitSource::Cell { cell })
+                .collect(),
+        });
+        let compiled = puzzle.compile().unwrap();
+        let entries: [u8; 81] = "123456789456789123789123456234567891567891234891234567345678912678912345912345678"
+            .bytes()
+            .map(|digit| digit - b'0')
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap();
+
+        assert!(compiled.candidates(&entries, &[0; 81]).is_ok());
     }
 
     #[test]

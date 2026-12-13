@@ -193,7 +193,7 @@ fn estimate(deduction: &VariantDeduction, puzzle: &VariantPuzzle) -> u16 {
     let choices = binary_choices(domains);
     match deduction.technique {
         RowIndexer => return deduction.technique.cost(),
-        Parity | DigitRestriction | AntiKing | AntiKnight | NonConsecutive | Inequality => 4 + span,
+        Parity | DigitRestriction | CountingCircles | AntiKing | AntiKnight | NonConsecutive | Inequality => 4 + span,
         Clone | Palindrome | ConsecutiveRun | DistinctCells | ConditionalNeighbor => {
             8 + span + choices
         }

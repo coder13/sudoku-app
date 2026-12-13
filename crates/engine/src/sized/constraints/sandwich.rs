@@ -17,7 +17,7 @@ impl Sandwich {
         sum: u16,
         value_offset: u8,
     ) -> Option<Self> {
-        if size > 8 || cells.len() != size || cells.iter().any(|&cell| cell >= size * size) {
+        if size > 9 || cells.len() != size || cells.iter().any(|&cell| cell >= size * size) {
             return None;
         }
         let first = *cells.first()?;
@@ -252,6 +252,16 @@ mod tests {
         impossible_domains[0] = 0b000001;
         impossible_domains[size - 1] = 0b100000;
         assert!(!impossible.support(&impossible_domains, &mut [0; MAX_SIZE * MAX_SIZE]));
+    }
+
+    #[test]
+    fn nine_cell_sandwich_accepts_standard_digit_totals() {
+        let size = 9;
+        let cells: Vec<_> = (0..size).collect();
+        for sum in 0..=35 {
+            assert!(Sandwich::compile(size, &cells, ClueDirection::East, sum, 0).is_some());
+        }
+        assert!(Sandwich::compile(size, &cells, ClueDirection::East, 36, 0).is_none());
     }
 
     #[test]

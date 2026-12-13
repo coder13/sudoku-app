@@ -145,6 +145,11 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'digit-restriction':
       return { description: `${at(a)} has a ${rule.shape} shape.`, reason:
         `Only ${new Intl.ListFormat('en', { type: 'conjunction' }).format(rule.digits.map(String))} can go in this cell.` }
+    case 'counting-circles':
+      return {
+        description: 'A digit may be absent from the circles. If it appears, it appears in exactly as many circles as its digit.',
+        reason: 'For each digit, either no circle contains it or exactly that many circles contain it. The placed digits and current candidates rule out each crossed-out choice.',
+      }
     case 'conditional-neighbor': {
       const source = cells[0]
       const available = new Set(cells.slice(1))
@@ -1514,6 +1519,10 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
           }).join(' ')
           break
         }
+        case 'counting-circles':
+          description = 'A digit may be absent from the circles. If it appears, it appears in exactly as many circles as its digit.'
+          reason = 'For each digit, either no circle contains it or exactly that many circles contain it. The placed digits and current candidates rule out each crossed-out choice.'
+          break
       }
       break
     }
