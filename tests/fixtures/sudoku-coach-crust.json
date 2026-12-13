@@ -4,6 +4,7 @@
     "title": "Crust of Void [II]",
     "url": "https://sudoku.coach/en/s/F1aa",
     "code": "SCv7_32_f2e9bku1hq130406s1rpisplmhd13bhug03vf97181od4d0h62imsth5nitl73c9l6i4qrskpp3jmfsp26ad3ps3nohp8183gd5ffn80smkm587k5tr3mmiqaflsteln4fk375426eofulp2q3q472qm6svvgps1o60alhbnd61pf2rr78aknifoa9bf9jbbdll04q38cc2eml098b139c8fm344gp6988209tu5ip0920j41im3rc16m047do8b2ua4o1db23g76e95h4uddhana2lkgk22pheikjv9vcko4iedmk8rp53v0i7vsffvh16j9acs8jiqdh2qrmkuf5grnthtvdvr3darhed2qbbjgrhi5af1sodc4itg",
+    "solution": "693714852148257963285379641569138427472683519951426738837562194726941385314895276",
     "description": "Custom Rules: Puzzle contains nine 9-cell regions that contain the digits 1-9. Region edges need to be determined. Numbers outside of the grid show the sum of the values on its row/column starting from the cell adjacent to it, until the sum's last digit hits the region edge."
   },
   {

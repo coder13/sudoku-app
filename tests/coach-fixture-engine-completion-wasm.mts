@@ -41,7 +41,7 @@ function coachProgress(givens: string, solution: string) {
 }
 
 test('published Sudoku Coach completions pass the Rust engine with every imported rule combination', async () => {
-  assert.equal(sources.size, 88)
+  assert.equal(sources.size, 89)
   const standaloneSeen = new Set<string>()
   let checked = 0, transformedChecks = 0
 
@@ -114,7 +114,7 @@ test('published Sudoku Coach completions pass the Rust engine with every importe
     checked++
   }
 
-  assert.equal(checked, 85)
+  assert.equal(checked, 86)
   assert.equal(transformedChecks, 504)
   assert.deepEqual([...standaloneSeen].sort(), [...standaloneCoachSolutionSources].sort())
 })

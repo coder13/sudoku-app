@@ -3,12 +3,16 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { decodeSudokuCoachPayload } from '../src/sudoku/puzzle-import/sudoku-coach.ts'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import { prepareImportedPuzzle } from '../src/sudoku/puzzle-preview.ts'
 import { readReviewedCoachCrust } from '../src/sudoku/puzzle-import/coach-crust.ts'
 import { isSizedGrid, NINE_BOXLESS_GRID, SEVEN_BOXLESS_GRID, SIX_BOXLESS_GRID } from '../src/sudoku/grid.ts'
 import { gameVariantId, isGameVariantId, sizedGridName } from '../src/sudoku/new-puzzle.ts'
 import { isSizedRuleList } from '../src/sudoku/sized-rule-game.ts'
 import worker from '../cloudflare/pages/_worker.js'
 import { coachCode } from './helpers/coach-code.ts'
+import { useWasmWorker } from './helpers/wasm-worker.ts'
+
+useWasmWorker()
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-crust.json', import.meta.url), 'utf8')) as {
   id: 'M6gG' | 'BKR7' | 'ABjn' | 'DZEy' | '9Z8C' | 'F1aa'; title: string; code: string; description: string; solution?: string
@@ -42,7 +46,7 @@ test('reviewed Crust exports parse outside totals and the Edge-Count companion l
     assert.equal(crust.source, fixture.id)
     assert.equal(crust.size, fixture.id === 'M6gG' ? 6 : fixture.id === 'BKR7' || fixture.id === '9Z8C' || fixture.id === 'F1aa' ? 9 : 7)
     assert.equal(crust.clues.length, fixture.id === 'M6gG' ? 24 : fixture.id === 'BKR7' ? 17 : fixture.id === 'ABjn' ? 15 : fixture.id === '9Z8C' ? 27 : fixture.id === 'F1aa' ? 16 : 28)
-    if (fixture.id === 'BKR7' || fixture.id === 'M6gG') assert.equal(crust.authoredSolution, fixture.solution)
+    if (fixture.id === 'BKR7' || fixture.id === 'M6gG' || fixture.id === 'F1aa') assert.equal(crust.authoredSolution, fixture.solution)
     assert.equal(new Set(crust.clues.map(clue => `${clue.side}:${clue.index}`)).size, crust.clues.length)
     assert.ok(crust.clues.every(clue => Number.isInteger(clue.total) && clue.total > 0))
     assert.deepEqual(crust.clues.map(clue => `${clue.side[0]}${clue.index}:${clue.total}${clue.crossedEdges === undefined ? '' : `/${clue.crossedEdges}`}`).sort(),
@@ -119,6 +123,14 @@ test('reviewed Crust exports become no-region sized engine imports', async () =>
       }
     }
   }
+})
+
+test('F1aa uses Coach’s published completion when an empty-grid search reaches its limit', async () => {
+  const fixture = fixtures.find(({ id }) => id === 'F1aa')!
+  const preview = await prepareImportedPuzzle(fixture.code)
+
+  assert.equal(preview.game.sized?.solution, fixture.solution)
+  assert.equal(preview.game.uniquenessProof, undefined)
 })
 
 test('reviewed Crust imports retain additional supported rule families', async () => {

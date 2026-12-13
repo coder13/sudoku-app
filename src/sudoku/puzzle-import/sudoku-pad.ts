@@ -1,6 +1,6 @@
 import { isJigsawSize, isRectangularSize, SIX_BOXLESS_GRID } from '../grid.ts'
 import { decodeSizedSudokuPad, decodeSudokuPadEnvelope, normalizeSudokuPadText } from '../sized-sudoku-pad.ts'
-import { hasDeclaredSudokuPadJigsaw, hasSudokuPadCountingCirclesRule, hasSudokuPadSolutionAnnotation, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadAmbiguousLines, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
+import { hasDeclaredSudokuPadJigsaw, hasSudokuPadCountingCirclesRule, hasSudokuPadSolutionAnnotation, readFoggedDoubleArrowSudokuPad, readLinkedDoubleArrowSudokuPad, readSizedRuleSudokuPad, readSudokuPadAmbiguousLines, readSudokuPadXSumDots } from '../sized-rule-sudoku-pad.ts'
 import { digitRuns } from './digit-runs.ts'
 import { FP_CODE, fromFPuzzles } from './f-puzzles.ts'
 import { fetchPublishedExport } from './published-link.ts'
@@ -71,6 +71,8 @@ function fromSudokuPadData(data: unknown, code: string): ImportResult {
       hasSudokuPadCountingCirclesRule(data.metadata.rules) &&
         !/(?:COUNTING CIRCLES\s+)?A digit in a circle indicates exactly how many circles contain that digit\.?/i.test(data.metadata.rules) ||
       /(?:^|\n)Product-Sum Lines:/i.test(data.metadata.rules))) {
+    const foggedDoubleArrow = readFoggedDoubleArrowSudokuPad(data)
+    if (foggedDoubleArrow) return foggedDoubleArrow
     return { ...readSizedRuleSudokuPad(data) }
   }
   if (record(data) && Array.isArray(data.cells) && data.cells.length === 9) {
