@@ -2245,7 +2245,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
       !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !splitPea.test(clause) && !sharedSplitPeaProductSum.test(clause) && !namedSplitPea.test(clause) && !namedProductSum.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
-      !countingCircleStatement.test(clause) && !noRepeatCage.test(clause) &&
+      !countingCircleStatement.test(clause) && !countingCircleExampleStatement.test(clause) && !noRepeatCage.test(clause) &&
       !xv.test(clause) && !completeX.test(clause) && !isTenLine(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
       !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !equidistantPalindrome.test(clause) && !multiColorPalindrome.test(clause) &&
       !parityLine.test(clause) && !nonConsecutive.test(clause) && !oddCellMarker.test(clause) && !grayOddEvenMarker.test(clause) &&
