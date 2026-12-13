@@ -2591,7 +2591,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       xvAllGivenDeclared: nineSourceRules?.xvAllGivenDeclared ?? false,
     })
     const { oddRules, evenRules } = fpParityData(data, size)
-    const countingCircles = fpNineCountingCircles(data.circle, size, nineSourceRules?.countingCirclesDeclared ?? false)
+    const countingCircles = fpNineCountingCircles(kropkiCounterRules ? undefined : data.circle, size, nineSourceRules?.countingCirclesDeclared ?? false)
     const dotRules = fpDotRules(data, size, kropkiCounterRules ?? nineSourceRules?.kropki)
     countingCircleRule = countingCircles.rule
     const antiKropkiRules = kropkiCounterRules ? [] : fpAntiKropkiRules(countingCircles.remaining, size, nineSourceRules?.antiKropkiDeclared ?? false)
