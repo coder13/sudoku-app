@@ -1833,6 +1833,8 @@ The source at `modular-coach.json:$.examples[4]` needs Adjacent Total, Consecuti
 
 `sudokupad-clockwork-counting-circles.scl` preserves shamShaman's published [Clockwork](https://sudokupad.app/QbPRdNNRMH). Its 23 circles admit 23 digit sets. Tests check the current public link, the authored completion, count deductions, save/reload and shared export.
 
+`sudokupad-4x4-counting-circles.scl` preserves Michael Lefkowitz's published [Introduction to Counting Circles](https://sudokupad.app/etg05f8sm8). Its nine circles are encoded as white underlays with black borders. Tests check the single possible digit set against the authored completion, the public link, save/reload, and shared export.
+
 `sudokupad-magic-centre.scl` preserves James Kopp's published [Magic Centre](https://sudokupad.app/pp1t6f58l1). Its gray underlays mark Box 5 as a Magic Square. The import keeps all eight green Whispers paths, four positive black Kropki dots, and the authored solution. The source does not show every black dot, so unmarked pairs impose no rule.
 
 `sudokupad-magic-eggs.scl` preserves James Kopp's published [Magic Eggs](https://sudokupad.app/6gv40dsdo2). Its rules name Box 1 as a Magic Square, two green Whispers loops, and two purple Renban lines. The puzzle also has one blue Even line, one orange Odd line, and two black Kropki dots. Tests check every clue against the authored solution, import the published link through the Worker, and reject changed rules or line colors.
