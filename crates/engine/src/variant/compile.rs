@@ -459,6 +459,7 @@ impl VariantPuzzle {
                 | PuzzleRule::Between { .. }
                 | PuzzleRule::Lockout { .. }
                 | PuzzleRule::RegionSum { .. }
+                | PuzzleRule::Copycat { .. }
                 | PuzzleRule::Sandwich { .. }
                 | PuzzleRule::BorderSum { .. }
                 | PuzzleRule::TerrainSandwich { .. }

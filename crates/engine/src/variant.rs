@@ -228,7 +228,12 @@ pub struct MarkedPairs {
 #[cfg_attr(
     feature = "wasm-api",
     derive(serde::Deserialize, serde::Serialize),
-    serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase", deny_unknown_fields)
+    serde(
+        tag = "type",
+        rename_all = "kebab-case",
+        rename_all_fields = "camelCase",
+        deny_unknown_fields
+    )
 )]
 pub enum PillDigitSource {
     /// Read the digit in one grid cell.
@@ -505,6 +510,11 @@ rules! {
     Zipper => "zipper" {
         /// Ordered cells along the line.
         cells: Vec<usize>,
+    }
+    /// Require two ordered paths to contain the same digit multiset.
+    Copycat => "copycat" {
+        /// The two paths, in drawing order.
+        lines: [Vec<usize>; 2],
     }
     /// Derive distinct-digit Killer cages from a uniquely solved shading Nonogram.
     KillerNonogram => "killer-nonogram" {

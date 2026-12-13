@@ -184,6 +184,8 @@ pub(super) fn deduction_cost(deduction: &VariantDeduction, puzzle: &VariantPuzzl
         Clone | Palindrome | ConsecutiveRun | DistinctCells | ConditionalNeighbor => {
             8 + span + choices
         }
+        // Match candidate digits across both lines, including repeated digits.
+        Copycat => 28 + span + 2 * choices,
         InsideGrid => 20 + 4 * (cells.len() as u16).isqrt(),
         Kropki | Xv | AdjacentTotal | KnightPairRelations | Thermometer | SlowThermometer
         | BulblessThermometer | Between | Lockout | Whispers | SameParityLine | ParityLine

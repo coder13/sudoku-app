@@ -8447,6 +8447,49 @@
           "difficulty": "easy"
         },
         {
+          "id": "copycat",
+          "title": "Copycat",
+          "summary": "Two Copycat lines contain the same count of each digit, but the digits can appear in a different order. Compare those counts to remove candidates that cannot fit.",
+          "blocks": [
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Compare the digit counts"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "A Copycat rule links two lines. Each digit appears the same number of times on both lines, but the order can differ.",
+                "Use this rule when a placed digit or a few candidates limit the counts on either line. Look for a digit with too few or too many possible places on one line.",
+                "If the lines share cells, those cells add the same digits to both counts. Compare the cells that belong to only one line."
+              ]
+            },
+            {
+              "type": "diagram",
+              "example": "copycat",
+              "copy": {
+                "description": "R1C1 and R2C6 contain 5. R1C5 contains 7, so both lines need one 5 and one 7. Remove 6 from R2C2."
+              }
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "copycat",
+                  "title": "Match the digit counts"
+                }
+              ],
+              "guide": {
+                "start": "Find a digit with few candidate positions on either highlighted line.",
+                "check": "Compare its possible count on each line, including placed digits and candidate cells.",
+                "reason": "Both lines need the same count of each digit. Remove a candidate if the other cells cannot match those counts."
+              }
+            }
+          ],
+          "references": [],
+          "difficulty": "medium"
+        },
+        {
           "id": "matching-layout-forcing",
           "title": "Matching digit layouts",
           "summary": "List the layouts for one digit. Remove a candidate that every layout rules out.",

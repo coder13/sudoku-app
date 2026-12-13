@@ -168,6 +168,8 @@ catalog! {
     AdjacentTotal: "adjacent-total", 20, Easy;
     /// Match candidates at mirrored positions on a line.
     Palindrome: "palindrome", 21, Easy;
+    /// Keep the digit counts equal on two lines, in any order.
+    Copycat: "copycat", 40, Medium;
     /// Two consecutive candidates in one cell exclude both digits from its neighbors.
     NonConsecutiveBivalue: "non-consecutive-bivalue", 22, Easy;
     /// Bound the interior of a line using the two endpoint digits.
@@ -1494,6 +1496,7 @@ impl VariantPosition {
                     | VariantTechnique::AverageArrow
                     | VariantTechnique::ProductArrow
                     | VariantTechnique::KnightPairRelations
+                    | VariantTechnique::Copycat
             ) {
                 rating.scoring_version = rating
                     .scoring_version
@@ -2263,11 +2266,29 @@ impl CompiledVariant {
             ThermometerHouseSupport => self.thermometer_house_proofs(position, &mut proofs),
             ArrowHouseSupport => self.arrow_house_proofs(position, &mut proofs),
             KropkiHouseSupport => self.kropki_house_proofs(position, &mut proofs),
-            Arrow | AverageArrow | ProductArrow | PillArrow | NumberedRoom
-            | NumberedRoomPillArrow | Between | Lockout
-            | ConsecutiveRun | BulblessThermometer | InsideGrid | DistinctCells | Entropic
-            | Modular | AmbiguousLine | DigitOrder | LittleKiller | RegionSum | Renban
-            | Sandwich | Skyscrapers | XSum => {
+            Arrow
+            | AverageArrow
+            | ProductArrow
+            | PillArrow
+            | NumberedRoom
+            | NumberedRoomPillArrow
+            | Between
+            | Lockout
+            | ConsecutiveRun
+            | BulblessThermometer
+            | InsideGrid
+            | DistinctCells
+            | Entropic
+            | Modular
+            | AmbiguousLine
+            | DigitOrder
+            | LittleKiller
+            | RegionSum
+            | Renban
+            | Copycat
+            | Sandwich
+            | Skyscrapers
+            | XSum => {
                 self.direct_line_proofs(position, technique, &mut proofs);
             }
             AlternativeCage | BorderSum => {
