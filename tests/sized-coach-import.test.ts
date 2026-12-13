@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
+import worker from '../cloudflare/pages/_worker.js'
 import { conflictsOf, enter, makeGame } from '../src/sudoku/game.ts'
 import { readGame } from '../src/sudoku/storage.ts'
 import { isSizedRuleList } from '../src/sudoku/sized-rule-game.ts'
@@ -27,10 +28,91 @@ const coachInsideDigitGroups = JSON.parse(readFileSync(new URL('./fixtures/littl
   metadata: { sudoku: string; solution: string }
   decoded: Record<string, unknown>
 }
+const coachLittleKillerBetween = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-little-killer-between-GJBz.json', import.meta.url), 'utf8')) as {
+  source: string
+  metadata: { sudoku_id: string; sudoku: string; solution: string; name: string; description: string; custom_constraints: boolean }
+  decoded: Record<string, unknown>
+}
+const ratioFreeZone = JSON.parse(readFileSync(new URL('./fixtures/sudoku-coach-ratio-free-zone-9UHP.json', import.meta.url), 'utf8')) as {
+  sourceUrl: string; sudoku_id: string; sudoku: string; solution: string; name: string; author: string | null
+  description: string; custom_constraints: boolean
+}
 
 const six = { gridSize: 6, givenDigits: '000000000000000000000000000030000400' }
 const rectangularRegions = (rows: number, columns: number) => Array.from({ length: 36 }, (_, cell) =>
   Math.floor(cell / 6 / rows) * (6 / columns) + Math.floor(cell % 6 / columns) + 1)
+
+test('published Coach Ratio Free Zone keeps its 7 × 7 regions, negative ratios and two-cell sums', async ({ mock }) => {
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (url === '/api/v1/import/sudoku-coach/9UHP') {
+      return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), options), {}, {})
+    }
+    if (url === 'https://sudoku.coach/en/s/9UHP') return new Response('<script>let mainInitData = []</script>')
+    if (url === 'https://sudoku.coach/beapi/get-sudoku/9UHP') return Response.json(ratioFreeZone)
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const imported = await detectPuzzle(ratioFreeZone.sourceUrl)
+  const pasted = await detectPuzzle(ratioFreeZone.sudoku)
+  const expectedRules = [
+    { type: 'kropki', ratioTwo: { pairs: [], negative: true } },
+    { type: 'adjacent-total', cells: [14, 21], sum: 6 },
+    { type: 'adjacent-total', cells: [29, 22], sum: 4 },
+    { type: 'adjacent-total', cells: [27, 34], sum: 9 },
+    { type: 'adjacent-total', cells: [26, 19], sum: 11 },
+    { type: 'adjacent-total', cells: [3, 4], sum: 4 },
+    { type: 'adjacent-total', cells: [44, 45], sum: 7 },
+  ]
+  assert.ok(imported)
+  assert.equal(imported.format, 'Sudoku Coach')
+  assert.equal(imported.title, ratioFreeZone.name)
+  assert.equal(imported.givens, '0'.repeat(49))
+  assert.deepEqual(imported.grid, { size: 7, regions: [
+    [0, 1, 2, 7, 8, 14, 21], [3, 4, 5, 6, 11, 13, 20], [9, 10, 15, 16, 22, 29, 36],
+    [12, 19, 26, 32, 33, 38, 39], [17, 18, 23, 24, 25, 30, 31], [27, 34, 40, 41, 46, 47, 48],
+    [28, 35, 37, 42, 43, 44, 45],
+  ] })
+  assert.deepEqual(imported.sizedRules, expectedRules)
+  assert.deepEqual(imported.sizedRules, pasted.sizedRules)
+  assert.equal(imported.authoredSolution, ratioFreeZone.solution)
+  assert.equal(imported.authoredSolutionOnly, true)
+  assert.equal(pasted.authoredSolution, undefined)
+  assert.equal(isSizedRuleList(expectedRules, imported.grid), true)
+  assert.deepEqual(conflictsOf(ratioFreeZone.solution, undefined, imported.grid, expectedRules), new Set())
+
+  const preview = await prepareImportedPuzzle(ratioFreeZone.sourceUrl, [], { deferRating: true })
+  assert.equal(preview.sourceTitle, ratioFreeZone.name)
+  assert.equal(preview.game.sized?.solution, ratioFreeZone.solution)
+  assert.deepEqual(preview.game.sized?.rules, expectedRules)
+  assert.deepEqual(readGame(preview.game.id, JSON.stringify(preview.game))?.sized, preview.game.sized)
+  assert.deepEqual(requests, [
+    '/api/v1/import/sudoku-coach/9UHP',
+    'https://sudoku.coach/en/s/9UHP',
+    'https://sudoku.coach/beapi/get-sudoku/9UHP',
+    '/api/v1/import/sudoku-coach/9UHP',
+    'https://sudoku.coach/en/s/9UHP',
+    'https://sudoku.coach/beapi/get-sudoku/9UHP',
+  ])
+})
+
+test('Coach Ratio Free Zone does not accept changed author instructions', async ({ mock }) => {
+  const publication = { ...ratioFreeZone, description: `${ratioFreeZone.description}\nDiagonal pairs are banned too.` }
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
+    const url = String(input)
+    if (url === '/api/v1/import/sudoku-coach/9UHP') {
+      return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), options), {}, {})
+    }
+    if (url === 'https://sudoku.coach/en/s/9UHP') {
+      return new Response(`<script>let mainInitData = ${JSON.stringify({ specificSudoku: publication })}</script>`)
+    }
+    return new Response('Not found.', { status: 404 })
+  })
+
+  await assert.rejects(detectPuzzle(ratioFreeZone.sourceUrl), /author instructions/)
+})
 
 test('published Symmetrical Inside imports outside-digit rules with its Renban paths', async () => {
   const imported = await detectPuzzle(coachInsideDigitGroups.metadata.sudoku)
@@ -105,6 +187,51 @@ test('Symmetrical Inside raw-code and short-link imports keep the same authored 
   const pasted = await detectPuzzle(coachInsideDigitGroups.metadata.sudoku)
   assert.deepEqual(linked.sizedRules, pasted.sizedRules)
   assert.deepEqual(linked.authoredArtwork, pasted.authoredArtwork)
+})
+
+test('published 6 × 6 Coach GJBz imports its Little Killer and Between Lines rules', async ({ mock }) => {
+  const source = coachLittleKillerBetween
+  const pasted = await detectPuzzle(source.metadata.sudoku)
+  assert.equal(pasted.format, 'Sudoku Coach')
+  assert.deepEqual(await decodeSudokuCoachPayload(source.metadata.sudoku), source.decoded)
+  assert.deepEqual(pasted.grid, { size: 6, boxRows: 2, boxColumns: 3 })
+  assert.deepEqual(pasted.sizedRules?.map(rule => rule.type),
+    ['little-killer', 'little-killer', 'little-killer', 'between', 'between'])
+
+  const requests: string[] = []
+  let publication = source.metadata
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (url === '/api/v1/import/sudoku-coach/GJBz') {
+      return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), options), {}, {})
+    }
+    if (url === 'https://sudoku.coach/en/s/GJBz') return new Response('<script>let mainInitData = []</script>')
+    if (url === 'https://sudoku.coach/beapi/get-sudoku/GJBz') return Response.json(publication)
+    return new Response('Not found.', { status: 404 })
+  })
+
+  const linked = await detectPuzzle(source.source)
+  assert.equal(linked.title, source.metadata.name)
+  assert.deepEqual(linked.grid, pasted.grid)
+  assert.deepEqual(linked.sizedRules, pasted.sizedRules)
+  assert.equal(linked.authoredSolution, source.metadata.solution)
+  assert.equal(linked.authoredSolutionOnly, true)
+  assert.ok(linked.grid && linked.sizedRules)
+  assert.deepEqual(conflictsOf(source.metadata.solution, undefined, linked.grid, linked.sizedRules), new Set())
+  assert.deepEqual(requests, [
+    '/api/v1/import/sudoku-coach/GJBz',
+    'https://sudoku.coach/en/s/GJBz',
+    'https://sudoku.coach/beapi/get-sudoku/GJBz',
+  ])
+
+  const preview = await prepareImportedPuzzle(source.source, [], { deferRating: true })
+  assert.equal(preview.game.sized?.solution, source.metadata.solution)
+  assert.deepEqual(preview.game.sized?.rules, pasted.sizedRules)
+  assert.deepEqual(readGame(preview.game.id, JSON.stringify(preview.game))?.sized, preview.game.sized)
+
+  publication = { ...publication, description: publication.description + '\nDigits on marked lines differ by at least five.' }
+  await assert.rejects(detectPuzzle(source.source), /author instructions/)
 })
 
 test('outside digit clues do not reinterpret unrelated zero-valued Little Killer arrows', async () => {
