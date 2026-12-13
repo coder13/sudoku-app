@@ -1,5 +1,5 @@
 import { sizedSumEndCells, sizedSumEndLabel } from '../sudoku/sized-linked-double-arrow'
-import type { SizedConstraintRule, VariantPuzzle, VariantRule } from '../sudoku/engine'
+import type { SizedConstraintRule, SizedDisplayRule, VariantPuzzle, VariantRule } from '../sudoku/engine'
 import { extraRegionName, palindromePartner, quadrupleCells, sumLabel } from '../sudoku/variants'
 import { regionSumParts, sizedRegionSumParts } from '../sudoku/region-sum'
 import { fractionalRegionWeights } from '../sudoku/fractional-regions'
@@ -9,11 +9,11 @@ import { cloneLayout } from '../sudoku/clone'
 const x = (cell: number, size = 9) => cell % size
 const y = (cell: number, size = 9) => Math.floor(cell / size)
 
-export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid: SizedGrid) {
+export function sizedRuleClueLabels(rules: readonly SizedDisplayRule[], grid: SizedGrid) {
   const { size } = grid
   const labels: Set<string>[] = Array.from({ length: size * size }, () => new Set())
   const at = (cell: number) => `row ${y(cell, size) + 1}, column ${x(cell, size) + 1}`
-  let renbanNumber = 0, regionSumNumber = 0, doubleArrowNumber = 0
+  let renbanNumber = 0, nabnerNumber = 0, regionSumNumber = 0, doubleArrowNumber = 0, splitPeaNumber = 0, productSumNumber = 0, tenLineNumber = 0
   for (const rule of rules) {
     if (rule.type === 'diagonal') {
       for (const cell of gridDiagonalCells(size, rule.diagonal)) labels[cell].add(rule.diagonal === 'main' ? 'top-left diagonal' : 'top-right diagonal')
@@ -38,6 +38,8 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
           ? `Killer cage total ${sum}; this cell is ignored by the cage rule`
           : `Killer cage total ${sum}; this cell counts toward it`)
       }
+    } else if (rule.type === 'algebraic-cage') {
+      for (const cell of rule.cells) labels[cell].add('Algebraic Killer cage total ' + rule.label + '; the cage digits cannot repeat')
     } else if (rule.type === 'product-cage') {
       for (const cell of rule.cells) labels[cell].add(`product cage with product ${rule.product}`)
     } else if (rule.type === 'digit-count') {
@@ -70,10 +72,16 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
         labels[left].add(`Zipper pair with ${at(right)}, ${total}`)
         labels[right].add(`Zipper pair with ${at(left)}, ${total}`)
       }
+    } else if (rule.type === 'ten-line') {
+      tenLineNumber++
+      for (const cell of rule.cells) labels[cell].add(`Ten Line ${tenLineNumber}, every cell belongs to a segment that totals 10`)
     } else if (rule.type === 'renban') {
       renbanNumber++
       for (const cell of rule.cells) labels[cell].add(`Renban line ${renbanNumber}, ${rule.cells.length === 1
         ? `one-cell set, any digit 1–${size}` : `${rule.cells.length} different consecutive digits in any order`}`)
+    } else if (rule.type === 'nabner') {
+      nabnerNumber++
+      for (const cell of rule.cells) labels[cell].add(`Nabner line ${nabnerNumber}, any two digits must differ by at least 2`)
     } else if (rule.type === 'region-sum') {
       regionSumNumber++
       for (const [part, cells] of sizedRegionSumParts(rule, grid).entries()) for (const cell of cells) {
@@ -95,6 +103,18 @@ export function sizedRuleClueLabels(rules: readonly SizedConstraintRule[], grid:
       labels[a].add(`Double Arrow ${doubleArrowNumber} end circle paired with ${at(b)}`)
       labels[b].add(`Double Arrow ${doubleArrowNumber} end circle paired with ${at(a)}`)
       for (const cell of rule.cells) labels[cell].add(`Double Arrow ${doubleArrowNumber} line`)
+    } else if (rule.type === 'split-pea') {
+      splitPeaNumber++
+      const [a, b] = rule.ends
+      labels[a].add(`Split Pea line ${splitPeaNumber} endpoint circle, other endpoint at ${at(b)}`)
+      labels[b].add(`Split Pea line ${splitPeaNumber} endpoint circle, other endpoint at ${at(a)}`)
+      for (const cell of rule.cells) labels[cell].add(`Split Pea line ${splitPeaNumber} interior, counts toward the two-digit total`)
+    } else if (rule.type === 'product-sum') {
+      productSumNumber++
+      const [a, b] = rule.ends
+      labels[a].add(`Product-Sum line ${productSumNumber} square endpoint marker, other endpoint at ${at(b)}`)
+      labels[b].add(`Product-Sum line ${productSumNumber} square endpoint marker, other endpoint at ${at(a)}`)
+      for (const cell of rule.cells) labels[cell].add(`Product-Sum line ${productSumNumber} interior, digit contributes to the endpoint product`)
     } else if (rule.type === 'adjacent-total') {
       const [a, b] = rule.cells
       labels[a].add(`sum ${rule.sum} with ${at(b)}`)
@@ -178,6 +198,7 @@ const reference = (cell: number) => `row ${y(cell) + 1}, column ${x(cell) + 1}`
 
 export function variantCellLabels(rules: readonly VariantRule[], regions?: VariantPuzzle['regions']) {
   const labels: string[][] = Array.from({ length: 81 }, () => [])
+  const usesNudgeValues = rules.some(rule => rule.type === 'nudges')
   for (const set of cloneLayout(rules).sets) for (const cell of set.cells) labels[cell].push(
     `Clone ${set.label}, same digit as ${set.cells.filter(other => other !== cell).map(reference).join('; ')}`)
   for (const [index, rule] of rules.entries()) {
@@ -233,6 +254,13 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'digit-restriction':
         for (const cell of rule.cells) labels[cell].push(`${rule.shape} shape, only digits ${rule.digits.join(', ')}`)
         break
+      case 'counting-circles':
+        for (const cell of rule.cells) labels[cell].push('counting circle, digit count matches its digit')
+        break
+      case 'kropki-counter':
+        for (const cell of rule.squareCells) labels[cell].push('Kropki Counter white square, digit equals hidden white dots in its region')
+        for (const cell of rule.circleCells) labels[cell].push('Kropki Counter white circle, digit equals all black dots in its region')
+        break
       case 'entropy-window-group': {
         const [low, high] = rule.group === 'low' ? [1, 3] : rule.group === 'middle' ? [4, 6] : [7, 9]
         for (const cell of rule.cells) labels[cell].push(`Global Entropy 2 by 2 window, digits ${low} to ${high} appear twice`)
@@ -251,12 +279,12 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'diagonal': {
         const main = rule.diagonal === 'main'
         for (let i = 0; i < 9; i++) {
-          labels[main ? i * 10 : i * 8 + 8].push(main ? 'top-left diagonal' : 'top-right diagonal')
+          labels[main ? i * 10 : i * 8 + 8].push(`${main ? 'top-left' : 'top-right'} diagonal${usesNudgeValues ? ', Nudge values must differ' : ''}`)
         }
         break
       }
       case 'distinct-cells':
-        for (const cell of rule.cells) labels[cell].push('Shaded group, all digits differ')
+        for (const cell of rule.cells) labels[cell].push(usesNudgeValues ? 'Shaded group, all values differ' : 'Shaded group, all digits differ')
         break
       case 'kurodoko':
         for (const cell of rule.clueCells) labels[cell].push('Kurodoko clue, counts visible light cells in its row and column, including itself, stopping at dark cells')
@@ -333,7 +361,7 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
         for (const cell of new Set(rule.cells)) {
           const neighbors = new Set(rule.cells.flatMap((other, i) => i > 0
             ? other === cell ? [rule.cells[i - 1]] : rule.cells[i - 1] === cell ? [other] : [] : []))
-          labels[cell].push(`Whispers line, minimum difference ${rule.minDifference} with ${[...neighbors].map(reference).join(' and ')}`)
+          labels[cell].push(`Whispers line, minimum ${usesNudgeValues ? 'value' : 'digit'} difference ${rule.minDifference} with ${[...neighbors].map(reference).join(' and ')}`)
         }
         break
       case 'same-parity-line':
@@ -389,6 +417,13 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
           labels[cell].push(partner === undefined ? 'Palindrome middle cell, no matching partner'
             : `Palindrome line, same digit as ${reference(partner)}`)
         }
+        break
+      case 'copycat':
+        rule.lines.forEach((path, pathIndex) => {
+          const other = rule.lines[1 - pathIndex]
+          for (const cell of path) labels[cell].push(
+            `Copycat line ${pathIndex + 1}, same digit counts as the line from ${reference(other[0])} to ${reference(other.at(-1)!)}; order can differ`)
+        })
         break
       case 'region-sum': {
         const number = rules.slice(0, index + 1).filter(rule => rule.type === 'region-sum').length
@@ -488,8 +523,10 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'kropki':
         for (const [marks, color] of [[rule.consecutive, 'white'], [rule.ratioTwo, 'black']] as const) {
           for (const [a, b] of marks?.pairs ?? []) {
-            labels[a].push(`${color} dot with ${reference(b)}`)
-            labels[b].push(`${color} dot with ${reference(a)}`)
+            const relation = color === 'white' ? 'consecutive' : 'in a 1:2 ratio'
+            const label = usesNudgeValues ? `${color} dot, values ${relation} with` : `${color} dot with`
+            labels[a].push(`${label} ${reference(b)}`)
+            labels[b].push(`${label} ${reference(a)}`)
           }
         }
         break
@@ -498,3 +535,4 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
   }
   return labels
 }
+

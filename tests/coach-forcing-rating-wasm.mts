@@ -17,8 +17,8 @@ const fixtures = JSON.parse(readFileSync(new URL('./fixtures/coach-forcing-ratin
 const techniquesAddedSinceRecording = new Set([
   'entropy-quadruple', 'consecutive-run', 'distinct-cells', 'digit-restriction', 'pill-arrow', 'lockout', 'inside-grid', 'lettered-quadruples', 'conditional-neighbor',
   'alternative-cage', 'border-sum', 'row-indexer',
-  'slow-thermometer', 'bulbless-thermometer', 'same-parity-line', 'parity-line', 'ambiguous-line', 'average-arrow', 'product-arrow',
-  'knight-pair-relations', 'numbered-room', 'numbered-room-pill-arrow',
+  'slow-thermometer', 'bulbless-thermometer', 'same-parity-line', 'parity-line', 'ambiguous-line', 'average-arrow', 'product-arrow', 'copycat', 'digit-order',
+  'knight-pair-relations', 'numbered-room', 'numbered-room-pill-arrow', 'arrow-house-support',
 ])
 
 test('deferred import ratings preserve uniqueness, complete proofs, and versioned scores', async (context) => {

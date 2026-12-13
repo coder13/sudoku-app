@@ -64,7 +64,7 @@ export function getVariantPlayProfile(puzzle?: VariantPuzzle, layouts?: readonly
   const hasMiracleArrows = puzzle?.extendedLogic && puzzle.givens === EMPTY && rules.some(rule => rule.type === 'arrow')
   const hasGroupLine = rules.some(rule => rule.type === 'entropic' || rule.type === 'modular')
   const hasGroupPairs = hasGroupLine && (rules.some(rule =>
-    rule.type === 'kropki' || rule.type === 'anti-kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
+    rule.type === 'kropki' || rule.type === 'kropki-completeness' || rule.type === 'anti-kropki' || rule.type === 'xv' || rule.type === 'adjacent-total' || rule.type === 'inequality') ||
     layouts?.some(layout => layout.type === 'markers' || layout.type === 'adjacent-total' || layout.type === 'inequality'))
   if (!renbans.length && !rays.length && !hasGroupLine && !regionSumLines.length && !hasThermometer && !hasSlowThermometer && !hasMiracleArrows && !hasKropki && !hasLinkedClues && !hasMatchingCells) return playProfile
 
@@ -173,7 +173,7 @@ export function variantPosition(
     ? [...position.entries].map((digit, cell) => puzzle.givens[cell] === '0' ? digit : '0').join('')
     : position?.entries
   const hasShadeLayer = puzzle.rules?.some(rule => rule.type === 'aqre' || rule.type === 'kurodoko' || rule.type === 'colored-groups')
-  const hasValueModifierLayer = puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers')
+  const hasValueModifierLayer = puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers' || rule.type === 'nudges')
   const shades = hasShadeLayer ? (() => {
     const initial = Array(puzzle.givens.length).fill('0')
     for (const rule of puzzle.rules ?? []) {
@@ -222,3 +222,4 @@ export async function variantHintOrder(puzzle: VariantPuzzle) {
   const disabled = new Set(readDisabledHintTechniques())
   return (await getVariantPlayOrder(puzzle)).filter((id) => !disabled.has(id))
 }
+

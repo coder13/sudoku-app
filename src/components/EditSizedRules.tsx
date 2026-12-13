@@ -1,4 +1,5 @@
 import { sizedSumEndCells, sizedSumEndKey, sizedSumEndLabel, sizedXSumDirections, type SizedXSumEnd } from '../sudoku/sized-linked-double-arrow'
+import { TEN_LINE_RULE } from '../sudoku/ten-line'
 import { Fragment, useId, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { MarkedPairs, SizedConstraintRule, SizedLabeledDotsRule, SizedSumEnd } from '../sudoku/engine'
 import { gridCellsShareEdge, gridValueOffset, rowColumnSumTotal, sizedGridIdentity, type SizedGrid } from '../sudoku/grid'
@@ -19,6 +20,7 @@ const ruleNames = {
   thermometer: 'Thermometer',
   'slow-thermometer': 'Slow Thermometer',
   renban: 'Renban line',
+  nabner: 'Nabner line',
   kropki: 'Kropki dots',
   'labeled-dots': 'Labeled dots',
   difference: 'Difference marker',
@@ -30,6 +32,7 @@ const ruleNames = {
   'x-sum': 'Outside X-Sum',
   'x-sum-dot': 'X-Sum dot',
   'region-sum': 'Region Sum line',
+  'ten-line': 'Ten Line',
   quadruple: 'Quadruple circle',
   'extra-house': 'Extra region',
   'killer-cages': 'Killer cages',
@@ -121,7 +124,7 @@ function draftRule(
     }
   if (kind === 'kropki') return { type: kind, ...marks }
   if (kind === 'main' || kind === 'anti') return { type: 'diagonal', diagonal: kind }
-  if (kind === 'thermometer' || kind === 'slow-thermometer' || kind === 'renban' || kind === 'extra-house') return { type: kind, cells }
+  if (kind === 'thermometer' || kind === 'slow-thermometer' || kind === 'renban' || kind === 'nabner' || kind === 'extra-house' || kind === 'ten-line') return { type: kind, cells }
   return { type: 'parity', parity: kind, cells }
 }
 
@@ -212,7 +215,12 @@ export function EditSizedRules({ game, layout, close }: { game: Game; layout: Si
   if (kind === 'product-cage' && rule.type === 'product-cage' && previous?.type === 'product-cage' && previous.color) {
     rule = { ...rule, color: previous.color }
   }
+  if (kind === 'ten-line' && rule.type === 'ten-line' && previous?.type === 'ten-line' && previous.color) {
+    rule = { ...rule, color: previous.color }
+  }
   if (kind === 'renban' && previous?.type === 'renban' && cells === previous.cells) {
+    rule = previous
+  } else if (kind === 'nabner' && previous?.type === 'nabner' && cells === previous.cells) {
     rule = previous
   } else if (kind === 'region-sum' && previous?.type === 'region-sum' && cells === previous.cells) {
     rule = groupByRegion === (previous.groupByRegion ?? false) ? previous : { ...previous, groupByRegion }
@@ -313,7 +321,8 @@ export function EditSizedRules({ game, layout, close }: { game: Game; layout: Si
       if (current.includes(cell)) return current.filter((item) => item !== cell)
       if (kind === 'quadruple') return [cell]
       if ((kind === 'kropki' || kind === 'difference' || kind === 'labeled-dots' || kind === 'row-column-sum') && current.length === 2) return [cell]
-      if ((kind === 'thermometer' || kind === 'slow-thermometer' || kind === 'renban' || kind === 'extra-house' || kind === 'killer-cages') && current.length === size)
+      if (((kind === 'thermometer' || kind === 'slow-thermometer' || kind === 'renban' || kind === 'extra-house' || kind === 'killer-cages') && current.length === size) ||
+        (kind === 'nabner' && current.length === Math.ceil(size / 2)))
         return current
       if ((kind === 'product-cage' || kind === 'digit-count') && current.length === size ** 2) return current
       if (kind === 'arrow' && current.length === size + 1) return current
@@ -423,11 +432,18 @@ export function EditSizedRules({ game, layout, close }: { game: Game; layout: Si
         setError('Select two end circles with at least one cell along the line.')
         return
       }
+      if (kind === 'ten-line') {
+        setError('Select the Ten Line cells in path order.')
+        return
+      }
       setError(
         kind === 'thermometer' || kind === 'slow-thermometer'
           ? `Select 2 to ${size} cells for the thermometer.`
           : kind === 'renban'
             ? `Select 1 to ${size} cells for the Renban line.`
+            : kind === 'nabner'
+              ? Math.ceil(size / 2) === 2 ? 'Select two different cells for the Nabner line.'
+                : `Select 2 to ${Math.ceil(size / 2)} different cells for the Nabner line.`
             : kind === 'arrow'
               ? `Select a bulb and 1 to ${size} cells along the arrow.`
               : kind === 'region-sum'
@@ -638,13 +654,15 @@ export function EditSizedRules({ game, layout, close }: { game: Game; layout: Si
           <p id={`${id}-instructions`}>
             {kind === 'thermometer' || kind === 'slow-thermometer'
               ? 'Select the cells in order, from the bulb to the tip.'
-              : kind === 'renban' || kind === 'region-sum'
+              : kind === 'renban' || kind === 'region-sum' || kind === 'nabner'
                 ? 'Select the cells in the order you want to draw the line.'
                 : kind === 'difference'
                   ? 'Select two cells that share an edge.'
                   : kind === 'arrow'
                     ? 'Select the bulb first, then select the cells along the arrow in order.'
-                    : kind === 'extra-house'
+                    : kind === 'ten-line'
+                      ? `Select the cells in path order. ${TEN_LINE_RULE}`
+                      : kind === 'extra-house'
                       ? `Select ${size} cells that contain each digit once.`
                       : kind === 'product-cage'
                         ? 'Select the cells in this product cage.'

@@ -149,6 +149,11 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
     case 'digit-restriction':
       return { description: `${at(a)} has a ${rule.shape} shape.`, reason:
         `Only ${new Intl.ListFormat('en', { type: 'conjunction' }).format(rule.digits.map(String))} can go in this cell.` }
+    case 'counting-circles':
+      return {
+        description: 'A digit may be absent from the circles. If it appears, it appears in exactly as many circles as its digit.',
+        reason: 'For each digit, either no circle contains it or exactly that many circles contain it. The placed digits and current candidates rule out each crossed-out choice.',
+      }
     case 'conditional-neighbor': {
       const source = cells[0]
       const available = new Set(cells.slice(1))
@@ -298,6 +303,11 @@ function constraintClue(evidence: ConstraintEvidence, puzzle: VariantPuzzle, at:
         (affected.length ? affected : pairs).map(([left, right]) => `${at(left)} and ${at(right)} must match`))}.`,
         reason: 'Cells the same distance from opposite ends must match. A digit missing from one cannot go in its partner.' }
     }
+    case 'copycat':
+      return {
+        description: 'The two Copycat lines contain the same number of each digit, in any order.',
+        reason: 'Keep a candidate only if the remaining cells on both lines can still use each digit the same number of times.',
+      }
     case 'between': {
       const last = cells.length - 1
       const firstDigit = onlyCandidate(domains[0])
@@ -1525,6 +1535,10 @@ export function variantHintChoice(deduction: VariantDeduction, puzzle: VariantPu
           }).join(' ')
           break
         }
+        case 'counting-circles':
+          description = 'A digit may be absent from the circles. If it appears, it appears in exactly as many circles as its digit.'
+          reason = 'For each digit, either no circle contains it or exactly that many circles contain it. The placed digits and current candidates rule out each crossed-out choice.'
+          break
       }
       break
     }

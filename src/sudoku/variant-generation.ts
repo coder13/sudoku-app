@@ -172,7 +172,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
           return { ...rule, ...killerNonogramRuns(shadedCells), cellValues: cellValues.join(''), shadedCells }
         }
         case 'row-indexer': return { ...rule, cells: rule.cells.map(cell) }
-        case 'parity': case 'digit-restriction': case 'extra-house': case 'distinct-cells': case 'consecutive-run': return { ...rule, cells: rule.cells.map(cell) }
+        case 'parity': case 'digit-restriction': case 'counting-circles': case 'extra-house': case 'distinct-cells': case 'consecutive-run': return { ...rule, cells: rule.cells.map(cell) }
         case 'entropy-window-group': return { ...rule, cells: rule.cells.map(cell).sort((a, b) => a - b) as [number, number, number, number] }
         case 'forbidden-entropic-connection': return { ...rule, cells: rule.cells.map(cell) as [number, number, number, number] }
         case 'inside-grid': return { ...rule, rows: rule.rows.map(row => row.map(cell)) }
@@ -240,6 +240,7 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
             return { cells, direction }
           }) }
         case 'clone': return { ...rule, groups: rule.groups.map(group => group.map(cell)) }
+        case 'copycat': return { ...rule, lines: [rule.lines[0].map(cell), rule.lines[1].map(cell)] }
         case 'inequality': return { ...rule, less: cell(rule.less), greater: cell(rule.greater) }
         case 'minimum': case 'maximum': return { ...rule, cells: rule.cells.map(cell) }
         case 'kurodoko': case 'colored-groups': return { ...rule, clueCells: rule.clueCells.map(cell) }
@@ -274,9 +275,15 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }
           return { ...rule, consecutive: reflectMarks(rule.consecutive), ratioTwo: reflectMarks(rule.ratioTwo) }
         }
+        case 'kropki-completeness': return { ...rule, pairs: rule.pairs.map(([a, b]) => [cell(a), cell(b)] as const) }
+        case 'kropki-counter': return { ...rule,
+          squareCells: rule.squareCells.map(cell),
+          circleCells: rule.circleCells.map(cell),
+          shownWhitePairs: rule.shownWhitePairs.map(([a, b]) => [cell(a), cell(b)] as const) }
         case 'anti-kropki': return { ...rule, pairs: rule.pairs.map(([a, b]) => [cell(a), cell(b)] as const) }
         case 'adjacent-total': return { ...rule, cells: [cell(rule.cells[0]), cell(rule.cells[1])] as const }
-        case 'doublers': case 'halvers': return rule
+        case 'value-distinct': return { ...rule, cells: rule.cells.map(cell) }
+        case 'doublers': case 'halvers': case 'nudges': return rule
         case 'xv': {
           const reflectMarks = (marks: typeof rule.five) =>
             marks && { ...marks, pairs: marks.pairs?.map(([a, b]) => [cell(a), cell(b)] as const) }
@@ -290,3 +297,5 @@ export function reflectVariant(puzzle: VariantPuzzle, symmetry: number): Variant
     }),
   }
 }
+
+

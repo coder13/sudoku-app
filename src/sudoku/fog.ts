@@ -2,6 +2,7 @@ import type { MarkedPairs, SizedConstraintRule, VariantPuzzle, VariantRule } fro
 import type { SizedGrid } from './grid.ts'
 import { validImportedCellColors, type ImportedCellColors } from './imported-colors.ts'
 import { cellsShareEdge, quadrupleCells, type VariantGame } from './variants.ts'
+import { visibleKropkiCompletenessPairs } from './kropki-houses.ts'
 
 export const FOG_RULE = 'Correct placements reveal more of the grid.'
 
@@ -198,6 +199,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
   // A hidden marker can exempt an edge from a negative rule.
   const completeKropki = rules.every(rule => rule.type !== 'kropki' ||
     allMarksVisible(rule.consecutive) && allMarksVisible(rule.ratioTwo))
+  const visibleKropkiDots = rules.flatMap(rule => rule.type === 'kropki'
+    ? [...(rule.consecutive?.pairs ?? []), ...(rule.ratioTwo?.pairs ?? [])].filter(allVisible) : [])
   const completeXv = rules.every(rule => {
     if (rule.type === 'xv') return allMarksVisible(rule.five) && allMarksVisible(rule.ten)
     if (rule.type === 'adjacent-total' && (rule.sum === 5 || rule.sum === 10)) return allVisible(rule.cells)
@@ -229,6 +232,10 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const consecutive = visibleMarks(rule.consecutive, visible, completeKropki)
         const ratioTwo = visibleMarks(rule.ratioTwo, visible, completeKropki)
         return consecutive || ratioTwo ? [{ type: 'kropki', ...(consecutive && { consecutive }), ...(ratioTwo && { ratioTwo }) }] : []
+      }
+      case 'kropki-completeness': {
+        const pairs = visibleKropkiCompletenessPairs(rule.pairs, visible, visibleKropkiDots)
+        return pairs.length ? [{ type: 'kropki-completeness', pairs }] : []
       }
       case 'anti-kropki': {
         const pairs = rule.pairs.filter(pair => allVisible(pair))
@@ -266,6 +273,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const lines = rule.lines.filter(line => allVisible(line.cells))
         return lines.length ? [{ ...rule, lines }] : []
       }
+      case 'copycat':
+        return rule.lines.every(allVisible) ? [rule] : []
       case 'clone': {
         const groups = rule.groups.filter(allVisible)
         return groups.length ? [{ ...rule, groups }] : []
@@ -324,6 +333,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         return visible.size === 81 ? [rule] : []
       case 'doublers':
       case 'halvers':
+      case 'nudges':
         return [rule]
       case 'neighbor-match':
         return rule.clues.every(({ cell }) => {
@@ -340,6 +350,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const pairs = rule.pairs.filter(allVisible)
         return pairs.length ? [{ type: rule.type, pairs }] : []
       }
+      case 'kropki-counter':
+        return []
       default:
         return allVisible(rule.cells) ? [rule] : []
     }
@@ -350,6 +362,7 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
 
 const lineFragments = {
   between: 'Between line', lockout: 'Lockout Line', 'consecutive-run': 'Consecutive Line', entropic: 'Entropic line', modular: 'Modular line', palindrome: 'Palindrome line',
+  copycat: 'Copycat line',
   'ambiguous-lines': 'Ambiguous line',
   renban: 'Renban line', 'region-sum': 'Region Sum line', thermometer: 'thermometer', 'slow-thermometer': 'Slow Thermometer', 'bulbless-thermometer': 'Bulbless Thermometer', whispers: 'Whispers line',
   'same-parity-line': 'Same-Parity Line', 'parity-line': 'Alternating-Parity Line',
@@ -383,6 +396,9 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         break
       case 'ambiguous-lines':
         for (const line of rule.lines) addFragment(line.cells, `part of an ${lineFragments[rule.type]}`)
+        break
+      case 'copycat':
+        for (const line of rule.lines) addFragment(line, `part of a ${lineFragments[rule.type]}`)
         break
       case 'fast-thermometer':
         addFragment(rule.cells, `part of a Fast Thermometer with a minimum increase of ${rule.minStep} per step`)
@@ -424,6 +440,7 @@ export function fogFragmentLabels(rules: readonly VariantRule[], visible: Readon
         for (const pair of rule.consecutive?.pairs ?? []) addFragment(pair, 'part of a white dot')
         for (const pair of rule.ratioTwo?.pairs ?? []) addFragment(pair, 'part of a black dot')
         break
+      case 'kropki-completeness': break
       case 'anti-kropki':
         for (const pair of rule.pairs) addFragment(pair, 'part of a red dot')
         break
@@ -513,4 +530,6 @@ export function sizedFogView(
 export function playVariantPuzzle(variant: VariantGame | undefined, entries?: string): VariantPuzzle | undefined {
   return fogView(variant, entries)?.puzzle ?? variant?.puzzle
 }
+
+
 

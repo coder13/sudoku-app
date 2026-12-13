@@ -29,6 +29,7 @@ import irregularFortress from '../../tests/fixtures/aspartagcus-irregular-fortre
 import coachDistantNeighbors from '../../tests/fixtures/sudoku-coach-distant-neighbors.json'
 import coachInsideDigitGroups from '../../tests/fixtures/little-killer-symmetrical-inside.json'
 import coachWrappedJigsaw from '../../tests/fixtures/coach-mini-wrapped-jigsaw.json'
+import coachMiniTrees from '../../tests/fixtures/coach-mini-trees-ME2B.json'
 import coachWindoku from '../../tests/fixtures/sudoku-coach-windoku-v.json'
 import underpromotion from '../../tests/fixtures/coach-underpromotion.json'
 import coachEntropy from '../../tests/fixtures/entropic-coach.json'
@@ -39,6 +40,8 @@ import zipperZipperCode from '../../tests/fixtures/sudokupad-zipper-zipper.scl?r
 import xSumTwinsWhiteDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-white-dots.scl?raw'
 import xSumTwinsBlackDotsCode from '../../tests/fixtures/sized-sudokupad-xsums-black.scl?raw'
 import countingCirclesCode from '../../tests/fixtures/sudokupad-clockwork-counting-circles.scl?raw'
+import minesweeperCode from '../../tests/fixtures/sudokupad-minesweeper.scl?raw'
+import { minesweeperRuleOf, minesweeperShadeCandidates, minesweeperShades } from '../../src/sudoku/minesweeper'
 import { lessonDiagram, lessonValues } from '../../src/sudoku/lesson-diagram'
 import { inProgress, lessonExamples, starter } from '../support/fixtures'
 import { LessonFrame, Width } from '../support/frames'
@@ -132,6 +135,28 @@ export const HalverMarkingNarrow: Story = {
   render: () => <Width width={340}><HalverMarkingBoard /></Width>,
 }
 
+const nudgeExamplePuzzle: VariantPuzzle = { version: 1, givens: EMPTY, rules: [
+  { type: 'nudges' },
+] }
+
+function NudgeMarkingBoard() {
+  const [marks, setMarks] = useState(() => '0'.repeat(81))
+  const markAt = (cell: number, mark: 'not-modifier' | 'modifier' | 'unknown') => {
+    const value = mark === 'unknown' ? '0' : mark === 'not-modifier' ? '1' : '2'
+    setMarks(current => current.slice(0, cell) + value + current.slice(cell + 1))
+  }
+  return <div>
+    <p>Mark each Nudge as you find one in each row, column, and box.</p>
+    <BoardExample variantPuzzle={nudgeExamplePuzzle} givens={EMPTY} values={EMPTY} doublerMarks={marks}
+      selected={[3]} onValueModifierMark={markAt} showGuides />
+  </div>
+}
+
+export const NudgeMarking: Story = { render: () => <NudgeMarkingBoard /> }
+export const NudgeMarkingNarrow: Story = {
+  render: () => <Width width={340}><NudgeMarkingBoard /></Width>,
+}
+
 function CountingCirclesBoard() {
   const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
   useEffect(() => {
@@ -147,6 +172,29 @@ function CountingCirclesBoard() {
 export const CountingCircles: Story = { render: () => <CountingCirclesBoard /> }
 export const CountingCirclesNarrow: Story = {
   render: () => <CountingCirclesBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
+}
+
+function MinesweeperBoard() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  const [marks, setMarks] = useState(() => '0'.repeat(36))
+  useEffect(() => {
+    void detectPuzzle(minesweeperCode.trim()).then(setPuzzle)
+  }, [])
+  const rule = minesweeperRuleOf(puzzle?.sizedRules)
+  if (!puzzle?.grid || !puzzle.sizedRules || !rule) return <p>Loading the published Minesweeper puzzle…</p>
+  return <div>
+    <p>Mark cells as Mine or Cleared. Each Cleared digit counts nearby mines. Every 2 × 3 box has a different mine count.</p>
+    <BoardExample givens={puzzle.givens} values={puzzle.givens} grid={puzzle.grid} sizedRules={puzzle.sizedRules}
+      cellShades={minesweeperShades(rule, marks)} shadeCandidates={minesweeperShadeCandidates(puzzle.givens, rule, marks)}
+      selected={[19]} onCellShade={(cell, shade) => setMarks(current => rule.clearCells.includes(cell) ? current :
+        current.slice(0, cell) + (shade === 'unknown' ? '0' : shade === 'unshaded' ? '1' : '2') + current.slice(cell + 1))} />
+  </div>
+}
+
+export const MinesweeperShading: Story = { render: () => <MinesweeperBoard /> }
+export const MinesweeperShadingNarrow: Story = {
+  render: () => <MinesweeperBoard />,
   decorators: [(Story) => <Width width={320}><Story /></Width>],
 }
 
@@ -908,6 +956,19 @@ export const MiniSudoku: Story = {
     ),
   ],
 }
+function CoachMiniTreesBoard() {
+  const [puzzle, setPuzzle] = useState<Awaited<ReturnType<typeof detectPuzzle>>>()
+  useEffect(() => {
+    void detectPuzzle(coachMiniTrees.code).then(setPuzzle)
+  }, [])
+  if (!puzzle?.grid || !puzzle.sizedRules || !puzzle.authoredArtwork) return <p>Loading the published Mini Sudoku…</p>
+  return <BoardExample givens={puzzle.givens} values={puzzle.givens} grid={puzzle.grid} sizedRules={puzzle.sizedRules}
+    givenCellColors={puzzle.givenCellColors} authoredArtwork={puzzle.authoredArtwork} />
+}
+export const CoachMiniTreesArtwork: Story = {
+  render: () => <CoachMiniTreesBoard />,
+  decorators: [(Story) => <Width width={320}><Story /></Width>],
+}
 export const SixWithCombinedRules: Story = {
   args: {
     content: {
@@ -941,6 +1002,23 @@ export const SixWithCombinedRules: Story = {
       </Width>
     ),
   ],
+}
+export const NabnerJourneyman: Story = {
+  args: {
+    content: {
+      grid: { size: 6, boxRows: 2, boxColumns: 3 },
+      givens: '000004000060000500000000000000200000',
+      values: '000004000060000500000000000000200000',
+      sizedRules: [
+        { type: 'nabner', cells: [30, 24, 18], color: '#C9C883' },
+        { type: 'nabner', cells: [12, 7, 2], color: '#C9C883' },
+        { type: 'nabner', cells: [13, 8, 3], color: '#C9C883' },
+        { type: 'nabner', cells: [9, 16, 23], color: '#C9C883' },
+        { type: 'nabner', cells: [10, 17], color: '#C9C883' },
+        { type: 'nabner', cells: [15, 22, 29], color: '#C9C883' },
+      ],
+    },
+  },
 }
 export const EightWithTallBoxes: Story = {
   args: {
@@ -1088,6 +1166,54 @@ export const SixDoubleArrows: Story = {
     ),
   ],
 }
+export const SixSplitPeaLines: Story = {
+  args: {
+    content: {
+      grid: { size: 6, boxRows: 2, boxColumns: 3 },
+      givens: '0'.repeat(36),
+      values: '631452254163362541415236526314143625',
+      sizedRules: [
+        { type: 'split-pea', ends: [25, 6], cells: [26, 20, 13, 7] },
+        { type: 'split-pea', ends: [6, 30], cells: [12, 18, 24] },
+        { type: 'split-pea', ends: [30, 35], cells: [31, 32, 33, 34] },
+      ],
+    },
+    interaction: { selected: [6] },
+  },
+  decorators: [
+    (Story) => (
+      <Width width={350}>
+        <Story />
+      </Width>
+    ),
+  ],
+}
+export const ProductSumNetwork: Story = {
+  args: {
+    content: {
+      grid: { size: 9, boxRows: 3, boxColumns: 3 },
+      givens: '0'.repeat(81),
+      values: '0'.repeat(81),
+      sizedRules: [
+        { type: 'product-sum', ends: [72, 46], cells: [63, 54, 45] },
+        { type: 'product-sum', ends: [46, 75], cells: [47, 48, 57, 66] },
+        { type: 'product-sum', ends: [46, 34], cells: [37, 38, 39, 40, 41, 42, 43] },
+        { type: 'product-sum', ends: [34, 28], cells: [35, 26, 17, 8, 7, 6, 5, 4, 3, 2, 1, 0, 9, 18, 27] },
+        { type: 'product-sum', ends: [28, 12], cells: [19, 20, 21] },
+        { type: 'product-sum', ends: [12, 32], cells: [13, 22, 31] },
+        { type: 'product-sum', ends: [58, 71], cells: [68, 77, 78, 79, 70, 61] },
+        { type: 'split-pea', ends: [64, 36], cells: [63, 54, 45] },
+        { type: 'split-pea', ends: [36, 44], cells: [37, 38, 39, 40, 41, 42, 43] },
+        { type: 'split-pea', ends: [44, 36], cells: [35, 26, 17, 8, 7, 6, 5, 4, 3, 2, 1, 0, 9, 18, 27] },
+        { type: 'split-pea', ends: [10, 30], cells: [19, 20, 21] },
+        { type: 'split-pea', ends: [30, 14], cells: [31, 22, 13] },
+        { type: 'split-pea', ends: [56, 67], cells: [47, 48, 57, 66] },
+        { type: 'split-pea', ends: [67, 62], cells: [68, 77, 78, 79, 70, 61] },
+      ],
+    },
+    interaction: { selected: [46] },
+  },
+}
 export const LinkedDoubleArrowXSum: Story = {
   args: {
     content: {
@@ -1173,6 +1299,18 @@ export const SevenBoxlessKiller: Story = {
       </Width>
     ),
   ],
+}
+export const SixTenLineWithRatioDot: Story = {
+  args: {
+    content: {
+      grid: { size: 6, boxRows: 2, boxColumns: 3 }, givens: '0'.repeat(36), values: '0'.repeat(36),
+      sizedRules: [
+        { type: 'ten-line', cells: [0, 1, 2, 8, 14], color: '#808080' },
+        { type: 'kropki', ratioTwo: { pairs: [[1, 2]] } },
+      ],
+    },
+  },
+  decorators: [(Story) => <Width width={340}><Story /></Width>],
 }
 export const MiniRenbanLine: Story = {
   args: {

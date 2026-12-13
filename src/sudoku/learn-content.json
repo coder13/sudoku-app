@@ -8447,6 +8447,49 @@
           "difficulty": "easy"
         },
         {
+          "id": "copycat",
+          "title": "Copycat",
+          "summary": "Two Copycat lines contain the same count of each digit, but the digits can appear in a different order. Compare those counts to remove candidates that cannot fit.",
+          "blocks": [
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Compare the digit counts"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "A Copycat rule links two lines. Each digit appears the same number of times on both lines, but the order can differ.",
+                "Use this rule when a placed digit or a few candidates limit the counts on either line. Look for a digit with too few or too many possible places on one line.",
+                "If the lines share cells, those cells add the same digits to both counts. Compare the cells that belong to only one line."
+              ]
+            },
+            {
+              "type": "diagram",
+              "example": "copycat",
+              "copy": {
+                "description": "R1C1 and R2C6 contain 5. R1C5 contains 7, so both lines need one 5 and one 7. Remove 6 from R2C2."
+              }
+            },
+            {
+              "type": "practice",
+              "drills": [
+                {
+                  "example": "copycat",
+                  "title": "Match the digit counts"
+                }
+              ],
+              "guide": {
+                "start": "Find a digit with few candidate positions on either highlighted line.",
+                "check": "Compare its possible count on each line, including placed digits and candidate cells.",
+                "reason": "Both lines need the same count of each digit. Remove a candidate if the other cells cannot match those counts."
+              }
+            }
+          ],
+          "references": [],
+          "difficulty": "medium"
+        },
+        {
           "id": "matching-layout-forcing",
           "title": "Matching digit layouts",
           "summary": "List the layouts for one digit. Remove a candidate that every layout rules out.",
@@ -9420,6 +9463,47 @@
           ],
           "references": [],
           "difficulty": "easy"
+        }
+      ]
+    },
+    {
+      "title": "Counting Circles",
+      "overview": "Each digit either stays out of all circles or appears in exactly as many circles as its digit shows.",
+      "variant": true,
+      "lessons": [
+        {
+          "id": "counting-circles",
+          "title": "Counting Circles",
+          "summary": "A digit may be absent from every circle. If it appears, its total count must match its digit.",
+          "blocks": [
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Count each digit in the circles"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "A digit can stay out of every circle. If it appears in one or more circles, the total number of circles that contain it must match the digit.",
+                "Use this rule when you scan the circled cells. Count placed digits first, then check which empty circles can still contain each digit.",
+                "If one circle contains 4, exactly three more circles must contain 4. Once four circles contain 4, remove 4 from every other circle. Before any circle contains 4, both options remain: no circle contains 4, or exactly four circles contain 4."
+              ]
+            },
+            {
+              "type": "practice",
+              "title": "Try Counting Circles",
+              "instruction": "Find a digit in the circles. Count its circle cells and check that the total matches the digit.",
+              "drills": [
+                {
+                  "example": "counting-circles",
+                  "title": "Counting Circles"
+                }
+              ]
+            }
+          ],
+          "references": [],
+          "difficulty": "medium",
+          "kind": "technique"
         }
       ]
     },
