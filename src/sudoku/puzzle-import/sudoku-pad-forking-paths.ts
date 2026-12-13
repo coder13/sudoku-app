@@ -67,24 +67,30 @@ function readRegions(value: unknown) {
     JSON.stringify(expected.sort((a, b) => a[0]!.localeCompare(b[0]!)))) return reject()
 }
 
-function readRoomArtwork(layers: readonly unknown[]) {
-  const rectangles = layers.flatMap(layer => {
+function readRoomRectangles(layers: readonly unknown[]) {
+  return layers.flatMap(layer => {
     if (!Array.isArray(layer)) return reject()
     return layer.flatMap(mark => {
       if (!record(mark) || typeof mark.backgroundColor !== 'string' || !ROOM_COLORS.has(mark.backgroundColor.toLowerCase())) return []
-      if (!Array.isArray(mark.center) || mark.center.length !== 2 || !mark.center.every(value => typeof value === 'number') ||
-        typeof mark.width !== 'number' || typeof mark.height !== 'number' || mark.width <= 0 || mark.height <= 0) return reject()
+      if (!Array.isArray(mark.center) || mark.center.length !== 2 ||
+        !mark.center.every(value => typeof value === 'number' && Number.isFinite(value)) ||
+        typeof mark.width !== 'number' || !Number.isFinite(mark.width) || mark.width <= 0 ||
+        typeof mark.height !== 'number' || !Number.isFinite(mark.height) || mark.height <= 0) return reject()
       return [{ row: mark.center[0]!, column: mark.center[1]!, width: mark.width, height: mark.height,
-        shade: hexColor(mark.backgroundColor) }]
+        color: mark.backgroundColor.toLowerCase() }]
     })
   })
+}
+
+function readRoomArtwork(layers: readonly unknown[]) {
+  const rectangles = readRoomRectangles(layers)
   const artwork: AuthoredMark[] = []
   const counts = new Map<string, number>()
   for (let row = OFFSET; row < OFFSET + 9; row++) for (let column = OFFSET; column < OFFSET + 9; column++) {
     const matches = rectangles.filter(rectangle => Math.abs(row + .5 - rectangle.row) < rectangle.width / 2 &&
       Math.abs(column + .5 - rectangle.column) < rectangle.height / 2)
     if (!matches.length) continue
-    const { color, opacity } = matches.at(-1)!.shade
+    const { color, opacity } = hexColor(matches.at(-1)!.color)
     counts.set(color, (counts.get(color) ?? 0) + 1)
     artwork.push({ type: 'tile', center: [column - OFFSET + .5, row - OFFSET + .5], size: 1, rotation: 0, color, opacity })
   }
@@ -167,6 +173,78 @@ function readKropki(overlays: unknown): SizedConstraintRule {
   return { type: 'kropki', consecutive: { pairs: consecutive }, ratioTwo: { pairs: ratioTwo } }
 }
 
+function readKnightlyParity(underlays: unknown, overlays: unknown): SizedConstraintRule {
+  if (!Array.isArray(underlays) || !Array.isArray(overlays)) return reject()
+  const rectangles = readRoomRectangles([underlays, overlays])
+  const roomByCell = new Map<number, string>()
+  for (let row = OFFSET; row < OFFSET + 9; row++) for (let column = OFFSET; column < OFFSET + 9; column++) {
+    const matches = rectangles.filter(rectangle => Math.abs(row + .5 - rectangle.row) < rectangle.width / 2 &&
+      Math.abs(column + .5 - rectangle.column) < rectangle.height / 2)
+    if (matches.length) roomByCell.set(centralCell(row, column), matches.at(-1)!.color)
+  }
+
+  const diamonds = underlays.filter(mark => record(mark) && mark.angle === 45 && mark.width === .44 && mark.height === .44 &&
+    mark.backgroundColor === '#ffffff' && mark.borderColor === '#000000')
+  if (diamonds.length !== 8) return reject()
+  const diamondCells = diamonds.map(mark => {
+    if (!record(mark) || !Array.isArray(mark.center) || mark.center.length !== 2 ||
+      !mark.center.every(value => typeof value === 'number' && Number.isFinite(value))) return reject()
+    return centralCell(Math.floor(mark.center[0]), Math.floor(mark.center[1]))
+  })
+  if (new Set(diamondCells).size !== diamondCells.length) return reject()
+
+  const pairs = new Map<string, readonly [number, number]>()
+  for (const cell of diamondCells) {
+    const room = roomByCell.get(cell)
+    if (!room) continue
+    for (const [other, otherRoom] of roomByCell) {
+      const rowDistance = Math.abs(Math.floor(cell / 9) - Math.floor(other / 9))
+      const columnDistance = Math.abs(cell % 9 - other % 9)
+      if (room === otherRoom && (rowDistance === 1 && columnDistance === 2 || rowDistance === 2 && columnDistance === 1)) {
+        const pair = [Math.min(cell, other), Math.max(cell, other)] as const
+        pairs.set(`${pair[0]}:${pair[1]}`, pair)
+      }
+    }
+  }
+  if (!pairs.size) return reject()
+
+  const parent = new Map<number, number>()
+  const find = (cell: number): number => {
+    const root = parent.get(cell)
+    if (root === undefined) return cell
+    if (root === cell) return cell
+    const resolved = find(root)
+    parent.set(cell, resolved)
+    return resolved
+  }
+  for (const [a, b] of pairs.values()) {
+    if (!parent.has(a)) parent.set(a, a)
+    if (!parent.has(b)) parent.set(b, b)
+    parent.set(find(a), find(b))
+  }
+  const components = new Map<number, number[]>()
+  for (const cell of parent.keys()) {
+    const root = find(cell)
+    const component = components.get(root) ?? []
+    component.push(cell)
+    components.set(root, component)
+  }
+  const groups = [...components.values()].map(cells => cells.sort((a, b) => a - b)).sort((a, b) => a[0]! - b[0]!)
+  if (groups.length > 6) return reject()
+
+  const reference = (cell: number) => `R${Math.floor(cell / 9) + 1}C${cell % 9 + 1}`
+  const choices = Array.from({ length: 2 ** groups.length }, (_, choice) => groups.map((cells, index) => ({
+    type: 'parity' as const,
+    cells,
+    parity: choice & (1 << index) ? 'even' as const : 'odd' as const,
+  })))
+  const choiceLabels = choices.map(choice => choice.map(rule => {
+    if (rule.type !== 'parity') return reject()
+    return `digits in ${new Intl.ListFormat('en').format(rule.cells.map(reference))} are ${rule.parity}`
+  }).join('; '))
+  return { type: 'constraint-alternatives', family: 'knightly-parity', choices, choiceLabels }
+}
+
 function readFog(data: Record<string, unknown>): FogDefinition {
   if (!Array.isArray(data.foglight) || data.foglight.length !== 25 || !Array.isArray(data.triggereffect) ||
     data.triggereffect.length !== 10) return reject()
@@ -235,11 +313,12 @@ export function readSudokuPadForkingPaths(data: Record<string, unknown>): Import
   readRegions(data.regions)
   const givens = '0'.repeat(81)
   const kropki = readKropki(data.overlays)
+  const knightlyParity = readKnightlyParity(data.underlays, data.overlays)
   const solution = validSolution(data.metadata.solution, givens, kropki)
   const notes: SizedConstraintRule[] = [
     { type: 'source-note', title: 'Fibonacci Thermometers', description: 'Digits do not decrease from the bulb. From the third cell onward, each digit equals the sum of the previous two.' },
     { type: 'source-note', title: 'Common Differences', description: 'Marked pairs in one room have the same absolute difference. That difference may change from room to room.' },
-    { type: 'source-note', title: 'Knightly Parity', description: 'A digit in a diamond has the same parity as all same-room digits a knight’s move away.' },
+    knightlyParity,
     { type: 'source-note', title: 'Difference Thermometers', description: 'The absolute differences between consecutive digits strictly increase from the bulb.' },
     { type: 'source-note', title: 'Internal Skyscrapers', description: 'An arrow digit gives the number of taller digits visible in each marked direction, within the same room. Do not count the arrow cell.' },
     { type: 'source-note', title: 'Import notes', description: 'The source completion conflicts with its Fibonacci and Difference Thermometer marks. Custom line and arrow clues remain artwork and are not checked. Rule notes appear at once; the source’s door-based reveal flow is not preserved.' },
