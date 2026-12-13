@@ -7,6 +7,7 @@ import { DIFFICULTY_LABELS } from '../sudoku/difficulty'
 import { deviceSync } from '../sudoku/device-sync'
 import { hasUniquenessProof, uniquenessKey, valuesOf } from '../sudoku/game'
 import { sizedRuleDescriptions } from '../sudoku/sized-rule-game'
+import { minesweeperRuleOf, minesweeperShades } from '../sudoku/minesweeper'
 import { algebraicRules } from '../sudoku/algebraic-play'
 import { PHOTO_TYPES } from '../sudoku/photo-image'
 import type { VariantRule, VariantPuzzle } from '../sudoku/engine'
@@ -366,6 +367,9 @@ export function ImportPuzzle({
   const standalonePreview = preview && (preview.futoshiki || preview.calcudoku) ? preview : undefined
   const standalone = Boolean(standalonePreview)
   const puzzle = standalone ? undefined : (preview?.game ?? decoded)
+  const sourceTitle = preview?.sourceTitle ?? decoded?.title
+  const previewType = puzzle && (puzzle.deconstruction ? 'Deconstruction Sudoku · 11 × 11' : puzzle.roll ? 'Roll Sudoku'
+    : puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant))
   const sizedPuzzle = puzzle && 'sizedRules' in puzzle ? puzzle : undefined
   const progress = preview ? (preview.hasProgress ? preview.game.position : undefined) : decoded?.progress
   const fog = fogView(puzzle?.variant, progress?.entries) ?? (sizedPuzzle?.grid && sizedPuzzle.sizedRules && sizedPuzzle.sizedFog
@@ -389,8 +393,8 @@ export function ImportPuzzle({
       error={error}
       summary={
         <>
-          <strong>{puzzle.deconstruction ? `${puzzle.title ?? 'Deconstruction Sudoku'} · 11 × 11` : puzzle.roll ? puzzle.title ?? 'Roll Sudoku'
-            : puzzle.grid?.size === 4 ? 'Mini Sudoku · 4 × 4' : puzzle.grid ? sizedGridName(puzzle.grid) : variantName(puzzle.variant)}</strong>
+          <strong>{sourceTitle || previewType}</strong>
+          {sourceTitle && sourceTitle !== previewType && <span>{previewType}</span>}
           {!puzzle.grid && !puzzle.deconstruction && (
             <span className="import-preview-rating" role="status">
               {originalSolutionStatus[proofStatus]}
@@ -461,6 +465,8 @@ export function ImportPuzzle({
           fog: fog,
           algebraicCages: preview?.game.algebraic?.rules,
           sizedRules: preview?.game.sized?.rules,
+          cellShades: preview?.game.sized && minesweeperRuleOf(preview.game.sized.rules)
+            ? minesweeperShades(minesweeperRuleOf(preview.game.sized.rules)!, progress?.shades) : undefined,
         }}
         appearance={{
           label: 'Puzzle preview',

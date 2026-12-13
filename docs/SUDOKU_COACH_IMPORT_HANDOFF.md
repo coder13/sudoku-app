@@ -47,7 +47,11 @@ only when the export omits authored meaning or an identity such as its title.
 - Imports official 9×9 F-Puzzles Arrow clues from raw JSON, compressed codes,
   F-Puzzles links, and SudokuPad links. One circled sum can have multiple
   shaft paths. The importer validates each path and checks that the rules text
-  matches the Arrow clue data. Multi-cell sum heads remain unsupported.
+  matches the Arrow clue data. Two- and three-cell pill heads read left to
+  right or top to bottom. The rules text must declare each pill length, or
+  declare that each shaft sums to a two- or three-digit pill value. The shaft's
+  attachment sets the hundreds, tens, or ones digit. Tests reject head geometry
+  or pill rules that disagree with the clue data.
 - Imports Conflux's published [8×8 Arrow Sudoku](https://www.puzzlesforprogress.net/post/117-arrow-sudoku-8-8-norinori-for-enders)
   from raw JSON, compressed code, F-Puzzles links, and SudokuPad links. It
   preserves all seven ordered Arrow paths on a regular 2 × 4 grid and leaves
@@ -90,6 +94,7 @@ only when the export omits authored meaning or an identity such as its title.
   F-Puzzles decoder mapping follows the [SudokuPad F-Puzzles decoder](https://github.com/SudokuPad/sudokutools/blob/f538286431c7b9b2741dba2f6160665c167d4d88/src/fpuzzlesdecoder.js).
 - The published native 9×9 SudokuPad Kropki source imports both white and black
   dots. Its “not all dots are given” rule keeps the imported pairs positive.
+- Imports Florian Wortmann's published [Fondue](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=0008N9) from its [SudokuPad link](https://sudokupad.app/6rmlyf765l). The parser recognizes the source's repeatable-Arrow note, Killer cage totals, and Kropki wording. Tests check eight Arrows, two cages, eight dots, the authored solution, and the published route.
 - Imports Killer cages on standard 6×6 grids when the rules text declares
   non-repeating cage digits and cage sums. The published 6×6 puzzle from
   [GAS Leak 32](https://sudokutheory.com/gas/leaks/GAS_Leak_32_-_September_2023.pdf)
@@ -105,12 +110,6 @@ only when the export omits authored meaning or an identity such as its title.
   outside text clues to complete row and column rays. Missing declarations,
   malformed text, duplicate clues, and sums outside the valid range reject the
   import.
-- Imports Sudoku Coach's published 6×6 [L19](https://sudoku.coach/en/s/E9uu)
-  X-Sums puzzle from its raw code and public link. The source stores all twelve
-  outside totals as cosmetic text, so the importer maps them only for this exact
-  reviewed export. The Worker accepts the source's complete X-Sums description
-  and passes its published completion to Preview. Changed labels or unrelated
-  author instructions reject.
 - Imports the published 6×6 Sudoku Coach [Crust](https://sudoku.coach/en/s/M6gG)
   export. It maps all 24 positioned outside totals to complete boxless row and
   column rays that stop at the first inferred region boundary, and preserves
@@ -136,7 +135,11 @@ only when the export omits authored meaning or an identity such as its title.
   highlights remain visible. The 5×5 Storybook previews were approved. The
   9×9 Coach preview now loads and has been visually checked against the
   published board.
-- Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum, preserves both closed paths and the authored solution, and is covered through the published link.
+- Imports the published SudokuPad [Photocopied Series #4: Group Theory](https://sudokupad.app/dwa3x2ld09) source. It models each gray path as exactly one of Renban, German Whispers, or Equal-Sum. It validates the published completion against all eight lines; the puzzle can have multiple solutions. The published-link regression covers Preview, Play, save/reload, and export.
+- Imports James Sinclair's published SudokuPad [Gauntlet](https://sudokupad.app/HjmmTp4M6t) from its legacy compact API response and compressed code. The importer keeps two two-digit Pill Arrows, eight Killer cages, the Even cell, and the authored completion.
+- Legacy compact SudokuPad payloads use the same puzzle-kind and grid-size dispatch as encoded `scl`/`ctc` exports. Tests cover the Gauntlet public API route and compact-marker dispatch for the 6×6 Blizzard and 9×9 Group Theory sources.
+- Imports James Kopp's published SudokuPad [Magic Centre](https://sudokupad.app/pp1t6f58l1). It keeps the Magic Square in Box 5, eight green Whispers lines, four positive black Kropki dots, and the authored solution. It checks the gray cell markings against the declared box. Unmarked black pairs impose no rule.
+- Imports Philip Newman's published SudokuPad [Zipper Lines](https://sudokupad.app/yacyceao2d) from its embedded F-Puzzles export. It recognizes the Zipper rule text and preserves all eight line paths and the authored solution.
 - Imports the published SudokuPad [Maximum Effort](https://sudokupad.app/qs53ivj39n) source. It preserves six standard Arrows, three Double Arrows, four German Whispers paths, one three-cell Killer cage, and the authored completion.
 - Imports the published SudokuPad “On your marks, Get set, Whisper” puzzle with 83 dynamic fog reveal triggers and 13 German Whispers paths. Correct entries reveal linked cells, including chained triggers, and the trigger map survives public sharing and reopening.
 - Imports Rail Man's published [6x6 Quads and a Parity Line](https://logic-masters.de/Raetselportal/Raetsel/zeigen.php?id=000OO8) from its SudokuPad link. The import keeps five Quadruple clues with three or four digits, diagonal steps on the Parity Line, two Thermometers, and the authored solution.
@@ -161,7 +164,10 @@ only when the export omits authored meaning or an identity such as its title.
   and that the share Worker rejected its rule. The importer now provides the
   published completion for validation, and the Worker validates the outside
   clues.
-- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression test resolves the published link through the Worker, checks all eight ambiguous paths and the authored solution, and covers Import Preview, Play, save/reload, and export.
+- The published `dwa3x2ld09` export matches its fixture byte-for-byte. Its regression resolves the link through the Worker, checks all eight ambiguous paths, and validates the published completion against every rule. The puzzle has multiple valid solutions, so the importer keeps that completion without requiring uniqueness. It covers Import Preview, Play, save/reload, and export.
+- The `HjmmTp4M6t` regression resolves SudokuPad's compact API response through the Worker and compares its imported puzzle with the compressed code. It checks both Pill Arrows, all eight Killer cages, the Even cell, and the authored completion against every rule.
+- The `pp1t6f58l1` regression imports Magic Centre through the Worker. It checks Box 5, all eight Whispers paths, four positive black dots, and the authored solution. It rejects missing markings, a mismatched box, missing dot rules, or a changed line color.
+- The `yacyceao2d` regression imports the embedded F-Puzzles export through the Worker. It checks all eight Zipper paths and the authored solution through Import Preview, Play, save/reload, and sharing. It rejects undeclared Zipper paths and lines without a center cell.
 - The `Disjointages` regression imports its published link through the Worker, checks all nine Disjoint Groups, eleven Killer cages, and nine positive Kropki dots, and validates the authored completion against every rule.
 - The 9ZMr short-link regression resolves the published page through the Worker,
   compares the full rule definition with pasted source code, checks all 36 exact
@@ -501,6 +507,12 @@ The published [Rule Of Eight](https://logic-masters.de/Raetselportal/Raetsel/zei
 
 The source regression imports the published link through the Worker. It checks all rules and validates the completion. The existing Wasm regression checks hints, exact solving, and shared export.
 
+## 8×8 SudokuPad A Dot of Killer Heat
+
+Chip Sounder's [A Dot of Killer Heat](https://sudokupad.app/j1609txzkd) uses regular 2 × 4 boxes, ten Thermometers, one white and one black Kropki dot, and two Killer cages. One cage has a sum; the other has eight cells and no sum. The SCL export includes an authored completion.
+
+The importer checks both cage rules and all marked paths. It keeps the unsummed no-repeat cage as an all-different region. It also preserves the authored solution.
+
 ## 8×8 SudokuPad Sixty-Four
 
 The published [Sixty-Four](https://sudokupad.app/blobz/sixty-four) by Blobz is an irregular 8 × 8 Sudoku with three Killer cages, two slow thermometers, and two black Kropki dots. One slow thermometer has nine cells, so equal digits can appear on the line.
@@ -623,7 +635,10 @@ Official F-Puzzles 1.11.3 also supports typed Clone objects with parallel
 `cells` and `cloneCells` arrays. The importer handles those through raw and
 compressed exports and encoded links. These controls cover two published 9×9
 sources; they do not establish support for every Clone export. General
-short-link resolution and other native SudokuPad formats also remain open.
+Standalone links from TinyURL, Bitly, t.co, is.gd, v.gd, ShortURL.at, Tiny.cc,
+Cuttly, and Rebrandly resolve to supported puzzle sites. The Worker accepts only
+F-Puzzles, Sudoku Coach, and SudokuPad destinations. Other shortener hosts and
+additional native SudokuPad formats remain open.
 
 ## Published Disjointages
 
@@ -689,3 +704,16 @@ This update was prepared from `/home/cailyn/.codex/worktrees/sudokupad-group-the
 Some current Sudoku Coach pages serve an empty `mainInitData` shell. Other pages may expose a code without a valid matching publication record. The Worker now reads `/beapi/get-sudoku/<id>` whenever page metadata is missing or invalid, and returns a linked puzzle only when its code and publication metadata match.
 
 The regression uses the live [Romeo and Juliet puzzle](https://sudoku.coach/en/s/5NW), verifies the page-shell/API route, and rejects missing or mismatched publication data.
+
+
+The published [Little killer and between lines part 3](https://sudoku.coach/en/s/GJBz) is a 6 × 6 puzzle with three Little Killer clues and two Between Lines. Its description has one difficulty comment; the Worker allows that exact note only for the reviewed source. The regression verifies the public-link fallback and checks the authored completion against all five rules.
+
+## Published SudokuPad Magic Eggs import
+
+James Kopp's published [Magic Eggs](https://sudokupad.app/6gv40dsdo2) uses a Magic Square in Box 1. It has two green German Whispers loops and two purple Renban lines. It also has one blue Even line, one orange Odd line, and two black Kropki dots. The rules say that not all black dots are shown.
+
+The live API export matches `tests/fixtures/sudokupad-magic-eggs.scl` byte for byte. It has no gray underlays for the Magic Square, so the importer uses the named box. It maps each colored path to its declared line rule. It preserves fixed parity on the blue and orange paths.
+
+The regression checks all six ordered paths, both dots, and the authored completion. It imports the published link through the Worker. It checks Preview, save/reload, and sharing. It rejects changed Kropki text, missing line declarations, and unsupported line colors.
+
+The app supports Ten Lines in the engine, editor, and importers. The import tests cover SudokuPad's published “Some Ten Lines” puzzle and the direct F-Puzzles link for “Ten-Oh.” The Ten-Oh test checks all 30 line paths and its authored solution. More published Ten Lines examples remain untested.

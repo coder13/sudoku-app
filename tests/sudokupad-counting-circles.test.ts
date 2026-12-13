@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import lzString from 'lz-string'
 import worker from '../cloudflare/pages/_worker.js'
 import { detectPuzzle } from '../src/sudoku/puzzle-import.ts'
+import { decodeSudokuPadEnvelope } from '../src/sudoku/sized-sudoku-pad.ts'
 import { restoreSizedRuleGame } from '../src/sudoku/sized-rule-game.ts'
 import { sizedRuleCandidates, sizedRuleHintChoices } from '../src/sudoku/sized-rule-play.ts'
 import { prepareDetectedPuzzle } from '../src/sudoku/puzzle-preview.ts'
@@ -133,4 +135,37 @@ test('#622 imports the published Clockwork link and enforces Counting Circles ac
   assert.ok(hints?.choices.length)
   assert.match(JSON.stringify(hints.choices), /The digits in the circles are 1, 4, 5, 6, and 7/)
   assert.match(JSON.stringify(hints.choices), /Each digit appears in as many circles as the digit says/)
+})
+
+test('published SudokuPad links accept Counting Circles and Killer rule wording', async ({ mock }) => {
+  const payload = decodeSudokuPadEnvelope(sourceCode) as {
+    metadata: { rules: string }
+    cages: unknown[]
+  }
+  const originalRules = payload.metadata.rules
+  payload.metadata.rules = originalRules.replace(
+    'A digit in a circle indicates exactly how many circles contain that digit.',
+    'A digit in a circle indicates how many times that digit appears in circles.',
+  ) + '\nIn each cage, digits do not repeat and sum to the given total.'
+  assert.notEqual(payload.metadata.rules, originalRules)
+  payload.cages = [{ cells: [[0, 0], [0, 1]], value: 8, unique: true }]
+  const alternateCode = `scl${lzString.compressToBase64(JSON.stringify(payload))}`
+
+  const requests: string[] = []
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    requests.push(url)
+    if (url === 'https://sudokupad.app/api/puzzle/QbPRdNNRMH') return new Response(alternateCode)
+    return worker.fetch(new Request(new URL(url, 'https://sudoku.example'), init), {}, {})
+  })
+
+  const imported = await detectPuzzle(sourceUrl)
+  assert.deepEqual(requests, [
+    '/api/v1/import/sudokupad/QbPRdNNRMH',
+    'https://sudokupad.app/api/puzzle/QbPRdNNRMH',
+  ])
+  assert.equal(imported.format, 'SudokuPad')
+  assert.equal(imported.title, 'Clockwork')
+  assert.ok(imported.sizedRules?.some(rule => rule.type === 'constraint-alternatives' && rule.family === 'counting-circles'))
+  assert.ok(imported.sizedRules?.some(rule => rule.type === 'killer-cages' && rule.cages.length === 1))
 })
