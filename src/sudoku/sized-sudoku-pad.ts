@@ -80,6 +80,12 @@ export function decodeSudokuPadPayload(code: string): unknown {
   return decodeSudokuPadData(decompressSudokuPadPayload(code), false)
 }
 
+/** Normalize uncompressed compact data returned by older SudokuPad puzzle links. */
+export function normalizeSudokuPadText(text: string): unknown {
+  if (text.length > MAX_DECODED) return reject('This SudokuPad code is empty or too large.')
+  return decodeSudokuPadData(text, true)
+}
+
 /** Decode plain JSON and compact SCL envelopes before applying rule validation. */
 export function decodeSudokuPadEnvelope(code: string): unknown {
   return decodeSudokuPadData(decompressSudokuPadPayload(code), true)

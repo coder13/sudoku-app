@@ -65,14 +65,25 @@ const publicPuzzleSources = {
       : `https://sudokupad.app/api/puzzle/${id}`,
     maxBytes: 20_024,
     code(text) {
+      const compactData = text.trim()
+      const compactPrefix = 'sudokupad-data:'
+      if (compactData.length + compactPrefix.length <= maximumPuzzleCodeLength &&
+        /^\{\s*id\s*:\s*(['"])[A-Za-z0-9_-]{1,64}\1\s*,\s*cs\s*:\s*\d+\s*,\s*ce\s*:\s*\[/.test(compactData)) {
+        return compactPrefix + compactData
+      }
       let value
       try { value = decodeURIComponent(text.trim()) } catch { return }
       return /^(?:scl|ctc|fpuzzles|fpuz|scf)[A-Za-z0-9+/=_-]+$/i.test(value) ? value : undefined
     },
   },
 }
+const supportedPuzzleLinkHosts = new Set([
+  'f-puzzles.com', 'sudoku.coach', 'sudokupad.app', 'beta.sudokupad.app',
+  'sudokupad.svencodes.com', 'app.crackingthecryptic.com',
+])
 
 const coachRatingNote = /^SE \d{1,3}(?:\.\d{1,3})?$/i
+const coachGreeting = /^(?:good luck|have fun|enjoy(?: the puzzle)?|let['’]s go)[.!]?$/i
 
 // Recognize a complete authored declaration, including the optional credit and rating.
 function declaresCoachXSums(lines) {
@@ -101,6 +112,11 @@ function coachTypedDeclaration(lines) {
     const totals = cages.slice(1).map(Number)
     if (totals.every(sum => sum >= 1 && sum <= 45) && totals[0] !== totals[1]) return { cageTotals: totals }
   }
+  const ratioDeclaration = lines.filter(line => !coachGreeting.test(line) && !coachRatingNote.test(line))
+  if (ratioDeclaration.length === 1 &&
+    /^There are no 2:1 ratios of orthogonally adjacent digits in this puzzle[.!]?$/i.test(ratioDeclaration[0])) {
+    return { noAdjacentRatioTwo: true }
+  }
   const requirements = [
     /^VII\s*=\s*7[.!]?$/i, /^XIII\s*=\s*13[.!]?$/i, /^Note global entropy[.!]?$/i,
   ]
@@ -110,8 +126,6 @@ function coachTypedDeclaration(lines) {
     return { globalEntropy: true, adjacentTotals: [7, 13] }
   }
 }
-
-const coachGreeting = /^(?:good luck|have fun|enjoy(?: the puzzle)?|let['’]s go)[.!]?$/i
 
 // These descriptions cover construction, the author's solve, or where to ask
 // for hints. Bind the full note to its publication so added rules stay visible.
@@ -136,12 +150,16 @@ const reviewedCoachNotes = new Map([
   ['DD1N', 'b1fd849b96f752b4ab3fc985405a0428859a2e1f34beafab47edf44229498e59'],
   ['EoGB', '3878f1cf8dcc3a108d0f9f4232b70b519c93e726c15249dbe8f1fb8a2055a2cc'],
   ['HCHW', '466fb79c06a194a1fe0134d57c30d96bd01c302aa6b88f64b539ce245a658136'],
+  // M6PC's short recap points to the encoded Arrow and Whisper rules.
+  ['M6PC', '6b8e492104939773e2d1eafcc0ab84b87958d2c314461c3ceb9d63153fa808b0'],
   // This exact legend labels the two encoded line styles; it adds no rule.
   ['7hzU', '8c6d7c65ce35ea28fec297a68be7363fc37c08b5749febfd17a6d406c9333aaf'],
   // 9ZMr's note gives a solve-time estimate and points to a hint; its math rules are encoded.
   ['9ZMr', 'a4e5582d8a656cbd9e403f147cbe616891b06e719dc87aff0662309a56b04ca2'],
   // 9uMo's note gives an estimate and points to optional hints; its constraints are encoded.
   ['9uMo', 'cab03510363a0162666c2be85b438b8ac7a97e30f856546dbd2a07accdd0d937'],
+  // GJBz's note is a difficulty comment; its Little Killer and Between Lines rules are encoded.
+  ['GJBz', 'eb1a879944b184815f47dec5ade4951451f7cf090bfb48b414a2610b88abc7fe'],
 ])
 
 // Coach publishes the puzzle code and its author instructions separately.
@@ -244,6 +262,9 @@ async function coachPublication(puzzle, id, code) {
   const sizedEntropicRunaround = id === 'Cmki' &&
     await digest(code) === 'eaa3711145076e992c920d15677b5f02651e829cbec2b1ba95a0d37c7f93162f' &&
     await digest(normalizedDescription) === '5a81c40e9790e9877d160f43b0bf70947717ea2cea43b9cd36a804abf53ec3a1'
+  const sizedRatioFreeZone = id === '9UHP' &&
+    await digest(code) === 'ae973135eb78470ca1e0f68d22423996cda824e7c669874532c4e68aa2ba4bdf' &&
+    await digest(normalizedDescription) === 'ec69801777c9a3efa14c10260a9d9f4b9b7dbfca56ad7052fbad8834f30d0115'
   const tunnelThermometer = id === '7TN4' &&
     await digest(code) === 'e167c68aabc2b67cd4b7734b2f3554aae39696f5b21bc7fc138ce5906ef7260e'
   const killerNonogram = id === '8wWe' && title === 'Killer Nonogram' &&
@@ -255,7 +276,7 @@ async function coachPublication(puzzle, id, code) {
         : aqrePlus ? 'aqre-plus' : reviewedArtwork ? 'reviewed-artwork'
       : entropicBreaks ? 'entropic-breaks' : entropicGroupOrder ? 'entropic-group-order'
         : wrappedRegions ? 'wrapped-regions' : sizedNonogram ? 'sized-nonogram' : sizedSkyscrapers ? 'sized-skyscrapers'
-          : sizedEntropicRunaround ? 'sized-entropic-runaround' : undefined)
+          : sizedEntropicRunaround ? 'sized-entropic-runaround' : sizedRatioFreeZone ? 'sized-ratio-free-zone' : undefined)
   // The published Whispers lesson explains the encoded rules and its digit guide.
   const whispersGuide = !puzzle.custom_constraints && id === 'B5mt' &&
     await digest(lines.join('\n')) === '1096372a68245ca1a72bcc77b65c1fba8d89ca5559c3d4666e8463d2ed5b219d'
@@ -265,9 +286,12 @@ async function coachPublication(puzzle, id, code) {
     reviewedNoteDigest === '64d94be814557c8b9e2445e0e6e9118ce7888ae6f0f41a0a2a2ca7d7f4294748'
   const hasAuthorInstructions = puzzle.custom_constraints || !lines.every(line => coachGreeting.test(line) || coachRatingNote.test(line)) &&
     (!reviewedNote || reviewedNoteDigest !== reviewedNote) && !alternateFwuVNote
+  const solution = typeof puzzle.solution === 'string' && /^[1-9]{9,81}$/.test(puzzle.solution) &&
+    Number.isInteger(Math.sqrt(puzzle.solution.length)) ? puzzle.solution : undefined
   return {
     hasAuthorInstructions,
     ...(authoredRule && { authoredRule }),
+    ...(solution && { solution }),
     ...(declaredRules && { declaredRules }),
     ...(whispersGuide && { whispersGuide: true }),
     ...(title && { title }),
@@ -394,10 +418,25 @@ async function tinyUrlDeprecatedPreview(id, location, signal) {
   return tinyUrlPreviewTarget(html)
 }
 
-async function resolveFPuzzlesId(id, signal) {
+const publicShortLinkHosts = Object.freeze({
+  tinyurl: 'tinyurl.com',
+  bitly: 'bit.ly',
+  tco: 't.co',
+  isgd: 'is.gd',
+  vgd: 'v.gd',
+  shorturlat: 'shorturl.at',
+  tinycc: 'tiny.cc',
+  cuttly: 'cutt.ly',
+  rebrandly: 'rebrand.ly',
+})
+
+async function resolveShortLinkTarget(provider, id, signal) {
+  const host = publicShortLinkHosts[provider]
+  if (!host) return
+  const origin = 'https://' + host
   let response
   try {
-    response = await fetch(`https://tinyurl.com/${id}`, { redirect: 'manual', signal })
+    response = await fetch(origin + '/' + id, { redirect: 'manual', signal })
   } catch {
     throw new HttpError(502, 'Could not open the published puzzle.')
   }
@@ -411,14 +450,29 @@ async function resolveFPuzzlesId(id, signal) {
   }
 
   const location = response.headers.get('Location')
-  const isDeprecatedPreview = response.headers.get('x-tinyurl-redirect-type') === 'preview'
+  const isDeprecatedPreview = provider === 'tinyurl' && response.headers.get('x-tinyurl-redirect-type') === 'preview'
   await response.body?.cancel()
   let target
-  try { target = location ? new URL(location, 'https://tinyurl.com') : undefined } catch { /* Reject malformed redirects. */ }
-  if (isDeprecatedPreview && target?.origin === 'https://tinyurl.com' &&
-      target.pathname === `/preview/deprecated/${id}` && !target.search && !target.hash) {
+  try { target = location ? new URL(location, origin) : undefined } catch { /* Reject malformed redirects. */ }
+  if (isDeprecatedPreview && target?.origin === origin &&
+      target.pathname === '/preview/deprecated/' + id && !target.search && !target.hash) {
     target = await tinyUrlDeprecatedPreview(id, target.href, signal)
   }
+  return target
+}
+
+async function resolveTinyUrlTarget(id, signal) {
+  return resolveShortLinkTarget('tinyurl', id, signal)
+}
+
+function isSupportedPuzzleLinkTarget(target) {
+  const host = target?.hostname.toLowerCase().replace(/^www\./, '')
+  return target?.protocol === 'https:' && !target.username && !target.password && !target.port &&
+    target.href.length <= maximumPuzzleCodeLength && supportedPuzzleLinkHosts.has(host)
+}
+
+async function resolveFPuzzlesId(id, signal) {
+  const target = await resolveTinyUrlTarget(id, signal)
   if (!target || target.username || target.password ||
       !['https://f-puzzles.com', 'https://www.f-puzzles.com'].includes(target.origin) ||
       target.pathname !== '/' || target.hash || target.searchParams.size !== 1 ||
@@ -436,6 +490,17 @@ async function resolveFPuzzlesId(id, signal) {
 async function loadPublicPuzzle(request, path) {
   const [, provider, ...parts] = path.split('/')
   const id = parts.pop()
+  if (provider === 'short-link') {
+    if (parts.length !== 1 || !Object.hasOwn(publicShortLinkHosts, parts[0]) || !/^[A-Za-z0-9_-]{1,64}$/.test(id ?? '')) {
+      throw new HttpError(404, 'Unknown puzzle link.')
+    }
+    if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.')
+    const target = await resolveShortLinkTarget(parts[0], id, AbortSignal.timeout(5_000))
+    if (!isSupportedPuzzleLinkTarget(target)) {
+      throw new HttpError(502, 'The shortened link does not point to a supported puzzle site.')
+    }
+    return json({ url: target.href })
+  }
   if (provider === 'f-puzzles') {
     if (parts.length || !/^[A-Za-z0-9_-]{1,32}$/.test(id ?? '')) {
       throw new HttpError(404, 'Unknown puzzle link.')
@@ -510,6 +575,8 @@ const zeroBasedGrid = value => fields(value, { size: oneOf(10), boxRows: oneOf(2
   value.boxRows * value.boxColumns === value.size
 const sharesGridEdge = (a, b, size) =>
   Math.abs(Math.floor(a / size) - Math.floor(b / size)) + Math.abs(a % size - b % size) === 1
+const sharesGridEdgeOrCorner = (a, b, size) =>
+  Math.abs(Math.floor(a / size) - Math.floor(b / size)) <= 1 && Math.abs(a % size - b % size) <= 1
 function jigsawGrid(value) {
   const size = value?.size
   if (![3, 4, 5, 6, 7].includes(size)) return false
@@ -720,6 +787,11 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
       minimum: value => Number.isInteger(value) && value >= 1 && value <= rule.cells.length },
       { maximum: value => Number.isInteger(value) && value >= rule.minimum && value <= rule.cells.length }) &&
       new Set(rule.cells).size === rule.cells.length) ||
+    (fields(rule, { type: oneOf('ten-line'), cells: list(cell, 1, size * size) },
+      { color: value => typeof value === 'string' && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) }) &&
+      new Set(rule.cells).size === rule.cells.length && rule.cells.every((cell, index) => index === 0 ||
+        Math.max(Math.abs(Math.floor(cell / size) - Math.floor(rule.cells[index - 1] / size)),
+          Math.abs(cell % size - rule.cells[index - 1] % size)) === 1)) ||
     (fields(rule, { type: oneOf('zipper'), cells: list(cell, 3, size * size) }) && new Set(rule.cells).size === rule.cells.length) ||
     (fields(rule, { type: oneOf('entropic'), cells: list(cell, 3, size * size + 1), groups: entropyGroups }) && new Set(rule.groups.flat()).size === size) ||
     (fields(rule, { type: oneOf('parity-line'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
@@ -777,6 +849,10 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
       (!rule.ends.every(end => !cell(end)) || rule.ends[0].direction !== rule.ends[1].direction || rule.ends[0].index !== rule.ends[1].index)) ||
     (fields(rule, { type: oneOf('double-arrow'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
       new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
+    (size <= 9 && fields(rule, { type: oneOf('split-pea'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
+      new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
+    (size <= 9 && fields(rule, { type: oneOf('product-sum'), ends: list(cell, 2, 2), cells: list(cell, 1, 2 * size) }) &&
+      new Set([...rule.ends, ...rule.cells]).size === rule.cells.length + 2) ||
     (fields(rule, { type: oneOf('sandwich'), direction: oneOf('north', 'east', 'south', 'west'),
       cells: value => outsideHouse(value, rule.direction), sum: integer(0, size * (size + 1) / 2 - size - 1) })) ||
     (fields(rule, { type: oneOf('x-sum'), direction: oneOf('north', 'east', 'south', 'west'),
@@ -789,7 +865,7 @@ function sizedRules(value, { size, boxRows, boxColumns, regions, noRegions, nota
     (fields(rule, { type: oneOf('bulbless-thermometer'), cells: list(cell, 2, 9) }) &&
       new Set(rule.cells).size === rule.cells.length) ||
     (fields(rule, { type: oneOf('palindrome'), cells: list(cell, 2, size * size) }) && new Set(rule.cells).size === rule.cells.length &&
-      rule.cells.every((index, offset) => offset === 0 || sharesGridEdge(index, rule.cells[offset - 1], size))) ||
+      rule.cells.every((index, offset) => offset === 0 || sharesGridEdgeOrCorner(index, rule.cells[offset - 1], size))) ||
     (fields(rule, { type: oneOf('renban'), cells: list(cell, 1, size) }, { segments: drawing }) && coversCells(rule)) ||
     (!noRegions && fields(rule, { type: oneOf('region-sum'), cells: list(cell, 2, size * size) }, { segments: drawing, groupByRegion: boolean }) &&
       coversCells(rule) && new Set(rule.cells.map(region)).size >= 2)
@@ -849,6 +925,8 @@ const givenCellColors = (value, variant, grid) => {
   return regionLegend(value, regions.regions, 9)
 }
 const artworkSize = value => typeof value === 'number' && value > 0 && value <= .5
+const artworkLineThickness = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1
+const artworkOpacity = value => Number.isInteger(value) && value >= 0 && value <= 255
 const artworkCorner = list(integer(0, 9), 2, 2)
 const artworkCenter = list(value => typeof value === 'number' && value >= .5 && value <= 8.5 && Number.isInteger(value - .5), 2, 2)
 const closedArtworkOutline = points => list(artworkCorner, 4, 128)(points) &&
@@ -883,10 +961,13 @@ const artworkCageCaptionOffset = mark => fields(mark, {
 })
 const authoredArtwork = list(mark => fields(mark, { type: oneOf('outline'), points: closedArtworkOutline, thickness: artworkSize }) ||
   fields(mark, { type: oneOf('divider'), points: artworkDivider, thickness: artworkSize }) ||
-  fields(mark, { type: oneOf('line'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
+  (fields(mark, { type: oneOf('line'), points: list(artworkPoint, 2, 128), thickness: artworkLineThickness, color: artworkColor }, {
+    opacity: artworkOpacity, borderColor: artworkColor, borderThickness: artworkLineThickness,
+  }) && (mark.borderColor === undefined) === (mark.borderThickness === undefined) &&
+    (mark.borderColor === undefined || mark.borderThickness > mark.thickness)) ||
   fields(mark, { type: oneOf('arrow'), points: list(artworkPoint, 2, 128), thickness: artworkSize, color: artworkColor }) ||
   fields(mark, { type: oneOf('disc'), center: artworkCenter, radius: artworkSize,
-    color: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) }) ||
+    color: value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) }, { opacity: artworkOpacity }) ||
   artworkTile(mark) || artworkText(mark) || artworkCageCaptionOffset(mark), 1, 512)
 const pairs = list(list(cell, 2, 2), 0)
 const house = list(cell, 9, 9)
@@ -1318,7 +1399,7 @@ async function sharePuzzle(request, db, path) {
       givenCellColors: value => data.variant?.fog === undefined && givenCellColors(value, data.variant, data.grid),
       authoredArtwork: value => (data.grid === undefined
         ? data.variant?.fog === undefined
-        : data.grid.size === 9) && authoredArtwork(value),
+        : true) && authoredArtwork(value),
       twoWrongGivens: value => validTwoWrongGivens(value, data),
       progress: value => validChaosProgress(value, data) || validKurodokoProgress(value, data) || validSizedFogProgress(value, data),
       whispersGuide: value => data.variant?.id === 'whispers' && value === true }) &&

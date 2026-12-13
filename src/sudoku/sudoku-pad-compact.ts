@@ -136,6 +136,19 @@ export function normalizeCompactSudokuPad(value: unknown): unknown {
   if (Array.isArray(data.arrows)) data.arrows = data.arrows.map(arrow => expand(arrow, {
     wp: 'wayPoints', hl: 'headLength', c: 'color', th: 'thickness',
   }))
+  if (data.vd !== undefined) {
+    if (!Array.isArray(data.vd) || data.vd.length > 32 || data.vd.some(video =>
+      !record(video) || Object.keys(video).some(key => !['id', 'publishedAt', 't', 'd', 'dur'].includes(key)) ||
+      typeof video.id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(video.id) ||
+      video.publishedAt !== undefined && (typeof video.publishedAt !== 'string' || video.publishedAt.length > 40 || !Number.isFinite(Date.parse(video.publishedAt))) ||
+      video.t !== undefined && (typeof video.t !== 'string' || video.t.length > 256) ||
+      video.d !== undefined && (!Number.isInteger(video.d) || Number(video.d) < 1 || Number(video.d) > 86_400) ||
+      video.dur !== undefined && (!Number.isInteger(video.dur) || Number(video.dur) < 1 || Number(video.dur) > 86_400) ||
+      video.d !== undefined && video.dur !== undefined)) {
+      throw new Error('Unsupported SudokuPad video metadata.')
+    }
+    delete data.vd
+  }
   for (const layer of ['underlays', 'overlays']) {
     const entries = data[layer]
     if (Array.isArray(entries)) data[layer] = entries.map(entry => expand(entry, {
