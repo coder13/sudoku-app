@@ -412,7 +412,17 @@ async function tinyUrlDeprecatedPreview(id, location, signal) {
   return tinyUrlPreviewTarget(html)
 }
 
-const publicShortLinkHosts = Object.freeze({ tinyurl: 'tinyurl.com', bitly: 'bit.ly' })
+const publicShortLinkHosts = Object.freeze({
+  tinyurl: 'tinyurl.com',
+  bitly: 'bit.ly',
+  tco: 't.co',
+  isgd: 'is.gd',
+  vgd: 'v.gd',
+  shorturlat: 'shorturl.at',
+  tinycc: 'tiny.cc',
+  cuttly: 'cutt.ly',
+  rebrandly: 'rebrand.ly',
+})
 
 async function resolveShortLinkTarget(provider, id, signal) {
   const host = publicShortLinkHosts[provider]

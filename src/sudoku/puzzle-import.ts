@@ -36,7 +36,17 @@ for (const importer of importers) {
   }
 }
 
-const shortLinkProviders = new Map([['tinyurl.com', 'tinyurl'], ['bit.ly', 'bitly']])
+const shortLinkProviders = new Map([
+  ['tinyurl.com', 'tinyurl'],
+  ['bit.ly', 'bitly'],
+  ['t.co', 'tco'],
+  ['is.gd', 'isgd'],
+  ['v.gd', 'vgd'],
+  ['shorturl.at', 'shorturlat'],
+  ['tiny.cc', 'tinycc'],
+  ['cutt.ly', 'cuttly'],
+  ['rebrand.ly', 'rebrandly'],
+])
 
 function parseImportUrl(text: string, origin: string) {
   const bareDomain = /^([a-z0-9.-]+)\//i.exec(text)?.[1]?.toLowerCase().replace(/^www\./, '')
