@@ -55,6 +55,7 @@ const FP_KROPKI_WHITE = [
   /The two digits separated by a white dot differ by exactly 1\.?/ig,
   /consecutive cells \(difference of 1\) are marked with a white dot\.?/ig,
   /(?:digits|cells) on (?:a )?white dots? (?:are|must be) consecutive\.?/ig,
+  /(?:digits|cells) connected by a white dot are consecutive\.?/ig,
 ]
 const FP_KROPKI_BLACK = [
   /A black dot between cells indicates cell values with a 2:1 ratio\.?/ig,
@@ -733,7 +734,7 @@ function fpSixLineOverlays(value: unknown, size: number, palindromes: readonly n
   }
 }
 
-function fpMergeSixRegionSumPaths(paths: readonly number[][]) {
+function fpMergeRegionSumPaths(paths: readonly number[][]) {
   const joined = paths.map(path => [...path])
   let changed = true
   while (changed) {
@@ -831,7 +832,7 @@ function fpSixColoredLines(
       throw new Error('This f-puzzles export has colored line metadata that does not match its ruleset.')
     }
   }
-  for (const path of fpMergeSixRegionSumPaths(regionSumPaths)) {
+  for (const path of fpMergeRegionSumPaths(regionSumPaths)) {
     const closed = path.length > 2 && path[0] === path.at(-1)
     const cells = closed ? path.slice(0, -1) : path
     if (new Set(cells.map(cell => gridRegionIndex(grid, cell))).size < 2) {
@@ -1768,6 +1769,8 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_BETWEEN_LINE_RULE, '')
   const zipperDeclarations = remainder.match(FP_NINE_ZIPPER_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ZIPPER_RULE, '')
+  const regionSumDeclarations = remainder.match(FP_NINE_REGION_SUM_RULE) ?? []
+  remainder = remainder.replace(FP_NINE_REGION_SUM_RULE, '')
   const parityHeaders = remainder.match(FP_NINE_PARITY_HEADER) ?? []
   const parityHeaderRequiresBoth = /\bOdd,\s*Even:/i.test(remainder)
   remainder = remainder.replace(FP_NINE_PARITY_HEADER, ' ')
@@ -1855,7 +1858,7 @@ function nineRuleset(value: unknown): {
     zipperDeclarations.length > 1 || tenLineDeclarations.length > 1 ||
     quadrupleRules.length > 1 || killerRules.length > 1 || countingCircleRules.length > 1 || xSumRules.length > 1 ||
     xvTenRules.length > 1 || xvFiveRules.length > 1 || xvAllGivenRules.length > 1 || xvNotAllGivenRules.length > 1 ||
-    xvAllGivenRules.length > 0 && xvNotAllGivenRules.length > 0 ||
+    xvNotAllGivenRules.length > 0 && (xvAllGivenRules.length > 0 || !xvTenRules.length && !xvFiveRules.length) ||
     antiKnightRules.length > 1 || disjointGroupsRules.length > 1 || littleKillerRules.length > 1 ||
     remainder.replace(/[\s.,;:()\-–—]/g, '')) return
   return { thermometersDeclared, ...(minStep !== undefined && { minStep: minStep as 2 | 3 }),
@@ -1903,7 +1906,7 @@ function fpNineTenLines(value: unknown, declared: boolean) {
   return { rules, remaining: remaining.length ? remaining : undefined }
 }
 
-function fpNineStyledLines(value: unknown, minDifferences: { german?: number; dutch?: number; zipper?: boolean }) {
+function fpNineStyledLines(value: unknown, minDifferences: { german?: number; dutch?: number; zipper?: boolean; regionSum?: boolean }) {
   const empty = { rules: [] as VariantRule[], germanWhispers: false, dutchWhispers: false, sameParityLine: false, zipper: false, regionSum: false }
   if (!hasData(value)) return empty
   if (!Array.isArray(value) || value.length > 128) throw new Error('This f-puzzles export has invalid colored lines.')
@@ -1918,12 +1921,13 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
     '#008ff2': { width: 0.25, type: 'region-sum' },
   }
   const result = { ...empty }
+  const regionSumPaths: number[][] = []
   for (const overlay of value) {
     const color = record(overlay) && typeof overlay.outlineC === 'string' ? overlay.outlineC.toLowerCase() : ''
     const style = styles[color]
     if (!record(overlay) || Object.keys(overlay).some(key => !['lines', 'outlineC', 'width'].includes(key)) ||
       !style || overlay.width !== style.width || !Array.isArray(overlay.lines) || !overlay.lines.length ||
-      result.rules.length + overlay.lines.length > 128) {
+      result.rules.length + regionSumPaths.length + overlay.lines.length > 128) {
       throw new Error(germanWhispersOnly
         ? 'This f-puzzles export has unsupported German Whispers line styling.'
         : 'This f-puzzles export has unsupported colored line styling.')
@@ -1962,20 +1966,25 @@ function fpNineStyledLines(value: unknown, minDifferences: { german?: number; du
         if (minDifferences.zipper !== true) throw new Error('This f-puzzles export has Zipper lines that do not match its ruleset.')
         result.zipper = true
         result.rules.push({ type: 'zipper', cells })
-      } else if (style.type === 'same-parity') {
+      } else if (style.type === 'region-sum') {
+        if (minDifferences.regionSum !== true) throw new Error('This f-puzzles export has Region Sum lines that do not match its ruleset.')
+        result.regionSum = true
+        regionSumPaths.push(cells)
+      } else {
         result.sameParityLine = true
         result.rules.push({ type: 'same-parity-line', cells })
-      } else {
-        const regionOf = (cell: number) => gridRegionIndex(CLASSIC_GRID, cell)
-        if (new Set(uniqueCells.map(regionOf)).size < 2) {
-          throw new Error('This f-puzzles Region Sum path does not cross a box border.')
-        }
-        const normalized = closedRegionSumCells(uniqueCells, [cells], regionOf)
-        result.regionSum = true
-        result.rules.push({ type: 'region-sum', cells: normalized,
-          ...(closedRegionSum || normalized !== uniqueCells ? { segments: [cells] } : {}) })
       }
     }
+  }
+  for (const path of fpMergeRegionSumPaths(regionSumPaths)) {
+    const closed = path.length > 2 && path[0] === path.at(-1)
+    const cells = closed ? path.slice(0, -1) : path
+    const regionOf = (cell: number) => gridRegionIndex(CLASSIC_GRID, cell)
+    if (new Set(cells.map(regionOf)).size < 2) {
+      throw new Error('This f-puzzles Region Sum path does not cross a box border.')
+    }
+    const normalized = closedRegionSumCells(cells, [path], regionOf)
+    result.rules.push({ type: 'region-sum', cells: normalized, ...(closed || normalized !== cells ? { segments: [path] } : {}) })
   }
   return result
 }
@@ -2432,6 +2441,7 @@ function fromFPuzzlesData(data: unknown): ImportResult {
       german: nineSourceRules?.whispersMinDifference,
       dutch: nineSourceRules?.dutchWhispersMinDifference,
       zipper: nineSourceRules?.zipperDeclared,
+      regionSum: nineSourceRules?.regionSumDeclared,
     })
     const germanWhispersMismatch = (nineSourceRules?.whispersMinDifference !== undefined) !== styledLines.germanWhispers
     const dutchWhispersMismatch = (nineSourceRules?.dutchWhispersMinDifference !== undefined) !== styledLines.dutchWhispers
