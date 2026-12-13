@@ -2490,8 +2490,6 @@ test('published 6×6 SudokuPad irregular Palindrome Kropki preserves every rule'
     { type: 'extra-house', cells: [10, 17, 3, 9, 15, 16] },
     { type: 'extra-house', cells: [25, 18, 32, 26, 20, 19] },
     { type: 'extra-house', cells: [28, 33, 23, 22, 21, 27] },
-    { type: 'palindrome', cells: [28, 21, 14, 7] },
-    { type: 'palindrome', cells: [25, 20, 15, 10] },
     { type: 'kropki',
       consecutive: { pairs: [[8, 14], [20, 26], [25, 26], [28, 29], [23, 29], [29, 35]] },
       ratioTwo: { pairs: [[7, 8]] },
@@ -2503,7 +2501,20 @@ test('published 6×6 SudokuPad irregular Palindrome Kropki preserves every rule'
   assert.equal(direct.sizedAuthor, source.author)
   assert.equal(direct.givens, '0'.repeat(36))
   assert.deepEqual(direct.grid, { size: 6, noRegions: true })
-  assert.deepEqual(direct.sizedRules, expectedRules)
+  assert.deepEqual(direct.sizedRules.filter(rule => rule.type !== 'palindrome' &&
+    !(rule.type === 'constraint-alternatives' && rule.family === 'diagonal-palindrome')), expectedRules)
+  const palindromes = direct.sizedRules.flatMap(rule => rule.type === 'constraint-alternatives' && rule.family === 'diagonal-palindrome'
+    ? (rule.displayRules ?? []).flatMap(display => display.type === 'palindrome' ? [display.cells] : [])
+    : rule.type === 'palindrome' ? [rule.cells] : [])
+  assert.deepEqual(palindromes, [[28, 21, 14, 7], [25, 20, 15, 10]])
+  for (const rule of direct.sizedRules) {
+    if (rule.type !== 'constraint-alternatives' || rule.family !== 'diagonal-palindrome') continue
+    const path = rule.displayRules?.find(display => display.type === 'palindrome')
+    assert.ok(path && path.type === 'palindrome')
+    assert.deepEqual(rule.choices, [[{ type: 'clone', groups: Array.from(
+      { length: Math.floor(path.cells.length / 2) }, (_, index) =>
+        [path.cells[index]!, path.cells[path.cells.length - index - 1]!]) }]])
+  }
   assert.equal(direct.authoredSolution, '362415236154415326623541154632541263')
   assert.equal(direct.authoredSolutionOnly, true)
 

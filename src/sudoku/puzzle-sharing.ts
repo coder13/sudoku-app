@@ -13,6 +13,7 @@ import { isRollPositionText, readRollCode } from './roll-import.ts'
 import { validChaosRegionEdgeMarks, type ChaosRegionEdgeMarks } from './chaos-construction.ts'
 import { isDeconstructionText, readDeconstructionCode, validDeconstructionPosition } from './deconstruction.ts'
 import { validTwoWrongGivens, type TwoWrongGivens } from './two-wrong-givens.ts'
+import { minesweeperRuleOf } from './minesweeper.ts'
 
 export type SharedPuzzleDefinition = {
   version: 1
@@ -69,15 +70,20 @@ export function puzzleDefinitionForSharing(game: Game): SharedPuzzlePayload {
     game.sized?.rules.some(rule => rule.type === 'chaos-construction')
   const hasKillerNonogram = game.variant?.puzzle.rules?.some(rule => rule.type === 'killer-nonogram') ?? false
   const hasValueModifier = game.variant?.puzzle.rules?.some(rule => rule.type === 'doublers' || rule.type === 'halvers') ?? false
-  const hasShadeRule = game.variant?.puzzle.rules?.some(rule =>
-    rule.type === 'kurodoko' || rule.type === 'colored-groups' || rule.type === 'killer-nonogram') ?? false
+  const minesweeper = minesweeperRuleOf(game.sized?.rules)
+  const hasShadeRule = Boolean(minesweeper) || (game.variant?.puzzle.rules?.some(rule =>
+    rule.type === 'kurodoko' || rule.type === 'colored-groups' || rule.type === 'killer-nonogram') ?? false)
   const shades = game.position.shades ?? '0'.repeat(game.givens.length)
   const hasShadeProgress = hasShadeRule && /[12]/.test(shades)
+  const hasMinesweeperProgress = Boolean(minesweeper && (/[1-9]/.test(game.position.entries) || hasShadeProgress))
   const hasProgress = isChaosConstruction && (/[1-9]/.test(game.position.entries) || Object.keys(game.position.regionEdges ?? {}).length > 0)
   const hasSizedFogProgress = Boolean(game.grid && game.sized?.fog && /[1-9]/.test(game.position.entries))
   const hasKillerNonogramProgress = hasKillerNonogram && (/[1-9]/.test(game.position.entries) || hasShadeProgress)
   const hasValueModifierProgress = hasValueModifier && /[12]/.test(game.position.doublerMarks ?? '')
-  const baseProgress = hasKillerNonogramProgress ? {
+  const baseProgress = hasMinesweeperProgress ? {
+    entries: game.position.entries,
+    ...(hasShadeProgress && { shades }),
+  } : hasKillerNonogramProgress ? {
     entries: game.position.entries,
     ...(hasShadeProgress && { shades }),
   } : hasShadeProgress ? {
@@ -218,7 +224,7 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
       (grid.size === 4 && !('regions' in grid) && !sizedRules.length))) ||
     (sizedAuthor !== undefined && (!sizedRules || !isSizedRuleAuthor(sizedAuthor))) ||
     (sizedFog !== undefined && (!grid || !sizedRules || !isFogDefinition(sizedFog, grid.size))) ||
-    (progress !== undefined && !validSharedProgress(progress, givens, grid,
+    (progress !== undefined && !validSharedProgress(progress, givens, grid, sizedRules,
       Boolean(grid?.size === 6 && 'noRegions' in grid && sizedRules?.some(rule => rule.type === 'chaos-construction')), variant,
       Boolean(sizedFog))) ||
     (variant !== undefined && (!hasOnlyKeys(variant, ['id', 'puzzle', 'fog', 'author']) || !isPuzzleVariantId(variant.id) ||
@@ -240,7 +246,7 @@ function validatePuzzleDefinition(value: unknown, source: 'link' | 'export' = 'e
     ...(authoredArtwork && { authoredArtwork }), ...(twoWrongGivens && { twoWrongGivens }), ...(progress && { progress }) }
 }
 
-function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, chaos: boolean,
+function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | undefined, sizedRules: unknown, chaos: boolean,
   variant: SharedPuzzleDefinition['variant'], sizedFog: boolean): value is NonNullable<SharedPuzzleDefinition['progress']> {
   const rules = variant?.puzzle?.rules
   const kurodokoRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'kurodoko' }> =>
@@ -249,6 +255,21 @@ function validSharedProgress(value: unknown, givens: string, grid: SizedGrid | u
     Boolean(rule && typeof rule === 'object' && rule.type === 'colored-groups' && Array.isArray(rule.clueCells))) : []
   const killerNonogramRules = Array.isArray(rules) ? rules.filter((rule): rule is Extract<NonNullable<VariantGame['puzzle']['rules']>[number], { type: 'killer-nonogram' }> =>
     Boolean(rule && typeof rule === 'object' && rule.type === 'killer-nonogram')) : []
+  const minesweeperRules = Array.isArray(sizedRules) ? sizedRules.filter(rule =>
+    Boolean(rule && typeof rule === 'object' && !Array.isArray(rule) && (rule as { type?: unknown }).type === 'minesweeper')) : []
+  if (minesweeperRules.length === 1 && grid?.size === 6 && 'boxRows' in grid && grid.boxRows === 2 && grid.boxColumns === 3 &&
+    value && typeof value === 'object' && !Array.isArray(value)) {
+    const progress = value as Record<string, unknown>
+    const entries = progress.entries
+    const shades = progress.shades
+    const clearCells = (minesweeperRules[0] as { clearCells?: unknown }).clearCells
+    if (!hasOnlyKeys(progress, ['entries', 'shades']) || !isGridText(entries, grid) ||
+      [...entries].some((digit, cell) => givens[cell] !== '0' && digit !== '0') ||
+      shades !== undefined && (typeof shades !== 'string' || !/^[012]{36}$/.test(shades) ||
+        Array.isArray(clearCells) && clearCells.some(cell => shades[Number(cell)] === '2')) ||
+      !/[1-9]/.test(entries) && !(typeof shades === 'string' && /[12]/.test(shades))) return false
+    return true
+  }
   const valueModifierRule = Array.isArray(rules) && rules.some(rule => rule && typeof rule === 'object' &&
     (rule.type === 'doublers' || rule.type === 'halvers'))
   if (valueModifierRule && givens.length === 81 && value && typeof value === 'object' && !Array.isArray(value)) {
