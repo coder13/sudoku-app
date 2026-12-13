@@ -340,6 +340,8 @@ export function projectFogPuzzle(puzzle: VariantPuzzle, visible: ReadonlySet<num
         const pairs = rule.pairs.filter(allVisible)
         return pairs.length ? [{ type: rule.type, pairs }] : []
       }
+      case 'kropki-counter':
+        return []
       default:
         return allVisible(rule.cells) ? [rule] : []
     }
@@ -513,4 +515,5 @@ export function sizedFogView(
 export function playVariantPuzzle(variant: VariantGame | undefined, entries?: string): VariantPuzzle | undefined {
   return fogView(variant, entries)?.puzzle ?? variant?.puzzle
 }
+
 
