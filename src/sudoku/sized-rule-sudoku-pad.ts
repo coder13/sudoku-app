@@ -1,6 +1,7 @@
 import { closedRegionSumCells } from './region-sum.ts'
 import { positionSymbol } from './digit-symbols.ts'
 import { readCornerKropki } from './corner-kropki.ts'
+import { algebraicLabel, parseAlgebraicTotal } from './algebraic-cages.ts'
 import { countingCirclesRule } from './counting-circles.ts'
 import type { AmbiguousLineInterpretation, SizedConstraintAlternativesRule, SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd, VariantPuzzle, VariantRule } from './engine.ts'
 import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, SIX_BOXLESS_GRID, type SizedGrid } from './grid.ts'
@@ -101,6 +102,50 @@ function readProductCage(cages: unknown, size: number, expectedProduct: number):
   if (new Set(cells).size !== cells.length) throw new Error('This SudokuPad product cage repeats a cell.')
   return { type: 'product-cage', cells, product: expectedProduct }
 }
+
+function readAlgebraicKillerCages(cages: unknown, size: number, variableName: string) {
+  if (!Array.isArray(cages) || !cages.length || cages.length > size ** 2) {
+    throw new Error('The SudokuPad algebraic Killer cages are missing.')
+  }
+  const occupied = new Set<number>()
+  const parsed = cages.map(cage => {
+    if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique', 'outlineC', 'fontC'].includes(key)) ||
+      !Array.isArray(cage.cells) || cage.cells.length < 1 || cage.cells.length > size || typeof cage.value !== 'string' ||
+      cage.unique !== undefined && cage.unique !== true ||
+      cage.outlineC !== undefined && (typeof cage.outlineC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.outlineC)) ||
+      cage.fontC !== undefined && (typeof cage.fontC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.fontC))) {
+      throw new Error('This SudokuPad export has an unsupported algebraic Killer cage.')
+    }
+    const cells = cage.cells.map(cell => boardCell(cell, size))
+    if (new Set(cells).size !== cells.length || cells.some(cell => occupied.has(cell))) {
+      throw new Error('The SudokuPad algebraic Killer cages overlap or repeat a cell.')
+    }
+    cells.forEach(cell => occupied.add(cell))
+    const total = parseAlgebraicTotal(cage.value)
+    if (!total || total.type !== 'variable' || total.name !== variableName) {
+      throw new Error('The SudokuPad algebraic Killer cages do not use one shared variable.')
+    }
+    return { type: 'algebraic-cage' as const, cells, total, label: algebraicLabel(total) }
+  })
+  const minimumVariable = Math.max(1, ...parsed.map(({ cells, total }) =>
+    cells.length * (cells.length + 1) / 2 - total.offset))
+  const maximumVariable = Math.min(...parsed.map(({ cells, total }) =>
+    cells.length * (2 * size - cells.length + 1) / 2 - total.offset))
+  if (maximumVariable < minimumVariable || maximumVariable - minimumVariable + 1 > 64) {
+    throw new Error('The SudokuPad algebraic Killer cages have no supported shared total.')
+  }
+  const values = Array.from({ length: maximumVariable - minimumVariable + 1 }, (_, index) => minimumVariable + index)
+  return {
+    type: 'constraint-alternatives' as const,
+    family: 'shared-algebraic-killer-total',
+    choices: values.map(value => [{ type: 'killer-cages' as const, cages: parsed.map(({ cells, total }) => ({
+      cells, sum: value + total.offset,
+    })) }]),
+    choiceLabels: values.map(value => `${variableName} = ${value}`),
+    displayRules: parsed,
+  }
+}
+
 
 function fullCellUnderlay(value: unknown, size: number): value is Record<string, unknown> {
   if (!record(value) || Object.keys(value).some(key =>
@@ -1904,6 +1949,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const base = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once each)? in every row, column,? and (\d+)[x×](\d+) box\.?$/i.exec(rulesText[0])
   const digitsEveryUnitBase = /^Place each of the digits 1\s*[–-]\s*(\d+) in every row, column and (\d+)[x×](\d+) box without repetition\.$/i.exec(rulesText[0])
   const eachBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
+  const eachBoxWithoutDimensionsBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row,? column and box\.$/i.exec(rulesText[0])
   const normalBoxBase = /^Normal (\d+)[x×](\d+) sudoku: Place the digits 1\s*[–-]\s*(\d+) in every row, column, and box\.$/i.exec(rulesText[0])
   const explicitBoxBase = /^Normal sudoku rules apply\. Put the digits 1\s*[–-]\s*(\d+) in every row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const standardBase = /^Normal sudoku rules apply\.$/i.test(rulesText[0]) && (
@@ -1944,6 +1990,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const separateBlackKropki = /^Digits separated by a black dot (?:(?:are in|have) a 1:2 ratio|have a ratio of 1:2)\.?$/i
   const separateWhiteCircleKropki = /^Cells separated by a white dot are consecutive\.?$/i
   const sourceBlackKropki = /^(?:(?:Kropki dots|Kropki Pairs): A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.|Black Kropki dots: a black dot indicates one digit is exactly double the other\.)$/i
+  const sourceWhiteKropki = /^Kropki: Digits separated by a white dot are consecutive(?:\. Not all dots are given)?\.?$/i
   const zipperZipperRule = /^Digits an equal distance from the center of a lavender 'Zipper Line' sum to the digits in the middle of that line\.$/i
   const zipperZipperDoublerRules = [
     /^Nine cells in the grid \(one per row, column, and box\) are Doublers, which count as double their value on Zipper lines\.$/i,
@@ -1962,12 +2009,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const grayOddEvenMarkerCount = clauses.filter(clause => grayOddEvenMarker.test(clause)).length
   const separateWhiteKropkiCount = clauses.filter(clause => separateWhiteKropki.test(clause)).length
   const separateBlackKropkiCount = clauses.filter(clause => separateBlackKropki.test(clause)).length
-  const hasKropkiRule = (clause: string) => sourceBlackKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
+  const hasKropkiRule = (clause: string) => sourceBlackKropki.test(clause) || sourceWhiteKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
     separateWhiteKropki.test(clause) || zipperZipperWhiteKropki.test(clause) || separateBlackKropki.test(clause) || separateWhiteCircleKropki.test(clause)
   const isKropki = (clause: string) => hasKropkiRule(clause) || notAllDotsGiven.test(clause) &&
     (zipperZipper || clauses.some(hasKropkiRule))
   const isCombinedKropki = (clause: string) => kropki.test(clause) || compactKropki.test(clause)
-  const hasWhiteKropkiRule = clauses.some(clause => isCombinedKropki(clause) || whiteKropki.test(clause) ||
+  const hasWhiteKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceWhiteKropki.test(clause) || whiteKropki.test(clause) ||
     separateWhiteKropki.test(clause) || zipperZipperWhiteKropki.test(clause) || separateWhiteCircleKropki.test(clause))
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
@@ -1987,6 +2034,11 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
   const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|The digits in each killer cage do not repeat and sum to (?:the )?given total in the top left corner(?: of the cage)?\.|In each cage, digits do not repeat and sum to the given total\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
+  const algebraicKillerClause = /^Killer Cages: Digits in a cage are non-repeating and sum to the value given in the top left of the cage\. The value ([A-Za-z][A-Za-z0-9_]*) must be determined by the solver\.$/i
+  const algebraicKillerDeclarations = clauses.flatMap(clause => {
+    const match = algebraicKillerClause.exec(clause)
+    return match ? [match[1]] : []
+  })
   const singleKillerCage = /^The (one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage sum to (\d+)\.$/i
   const numberWords: Record<string, number> = {
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
@@ -2002,8 +2054,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const killerSums = /^(?:The digits in each cage add up to the number marked in the top left of each cage|If a number is shown, that is the sum of the cage)\.$/i
   const killerNoRepeatCount = clauses.filter(clause => killerNoRepeat.test(clause)).length
   const killerSumsCount = clauses.filter(clause => killerSums.test(clause)).length
-  const isKiller = (clause: string) => killer.test(clause) || singleKillerCage.test(clause) || killerNoRepeat.test(clause) || killerSums.test(clause)
-  const authoredKiller = clauses.some(clause => killer.test(clause)) || singleKillerDeclarations.length === 1 ||
+  const authoredAlgebraicKiller = algebraicKillerDeclarations.length === 1
+  const isKiller = (clause: string) => killer.test(clause) || algebraicKillerClause.test(clause) || singleKillerCage.test(clause) || killerNoRepeat.test(clause) || killerSums.test(clause)
+  const authoredKiller = clauses.some(isKiller) || singleKillerDeclarations.length === 1 ||
     killerNoRepeatCount === 1 && killerSumsCount === 1
   const authoredOddCell = oddCellMarkerCount === 1
   const authoredGrayOddEven = grayOddEvenMarkerCount === 1
@@ -2037,6 +2090,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     throw new Error('This SudokuPad export has unsupported Counting Circles rules.')
   }
   if (productStatements.length > 1 || cornerDigits.length > 1 || countingCircleCount > 1 || singleKillerDeclarations.length > 1 ||
+    algebraicKillerDeclarations.length > 1 ||
     zeroBase && cornerDigits.length > 0 ||
     productStatements.some(product => !Number.isSafeInteger(product) || product < (zeroBase ? 0 : 1)) ||
     singleKillerDeclarations.some(({ cells, sum }) => !Number.isInteger(cells) || cells < 1 || cells > size ||
@@ -2093,10 +2147,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const authoredSun = clauses.some(clause => sun.test(clause))
   const authoredFallingRocks = clauses.some(clause => fallingRocks.test(clause))
   const authoredDoubleArrows = clauses.some(clause => doubleArrow.test(clause))
-  const antiKing = /^Anti[- ]King:?\s+(?:No two identical digits can be orthogonally or diagonally adjacent to each other|Cells separated by a chess king['’]s move cannot contain the same digit)\.?$/i
+  const antiKing = /^Anti[- ]?King:?\s+(?:No two identical digits can be orthogonally or diagonally adjacent to each other|Cells separated by a chess king['’]s move cannot contain the same digit|Digits separated by a chess kings move cannot be the same)\.?$/i
   const printedAntiKing = clauses.some(clause => antiKing.test(clause))
   const authoredAntiKing = metadata.antiking === true || printedAntiKing
-  const antiKnight = /^Anti[- ]Knight:?\s+(?:No two identical digits can be a knight['’]s move apart|Cells separated by a chess knight['’]s move cannot contain the same digit|Cells that are a knight['’]s move apart \(in chess\) cannot contain the same digit)\.?$/i
+  const antiKnight = /^Anti[- ]?Knight:?\s+(?:No two identical digits can be a knight['’]s move apart|Cells separated by a chess knight['’]s move cannot contain the same digit|Cells that are a knight['’]s move apart \(in chess\) cannot contain the same digit|Digits separated by a chess knights move cannot be the same)\.?$/i
   const printedAntiKnight = clauses.some(clause => antiKnight.test(clause))
   const authoredAntiKnight = metadata.antiknight === true || printedAntiKnight
   const entropicLineRule = /^Entropic lines: every 3 consecutive digits along a peach line must contain a low digit \(([\d, ]+)\), a middle digit \(([\d, ]+)\) and a high digit \(([\d, ]+)\)\.$/i
@@ -2217,6 +2271,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     : boxFirstBase
     ? [boxFirstBase[1], boxFirstBase[2], boxFirstBase[5]].every(value => Number(value) === size) &&
       matchesBoxDimensions(boxFirstBase[3], boxFirstBase[4])
+    : eachBoxWithoutDimensionsBase
+    ? eachBoxWithoutDimensionsBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
     : eachBoxBase
     ? [eachBoxBase[1], eachBoxBase[2], eachBoxBase[3]].every(value => Number(value) === size) &&
       matchesBoxDimensions(eachBoxBase[4], eachBoxBase[5])
@@ -2299,12 +2355,16 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     remainingOverlays = parsedCountingCircles.unusedOverlays.length ? parsedCountingCircles.unusedOverlays : undefined
     ruleUnderlays = parsedCountingCircles.unusedUnderlays.length ? parsedCountingCircles.unusedUnderlays : undefined
   }
+  const algebraicKillerRule = authoredAlgebraicKiller
+    ? readAlgebraicKillerCages(killerCages, size, algebraicKillerDeclarations[0])
+    : undefined
   const oddCell = authoredOddCell ? readOddCellUnderlay(ruleUnderlays, size) : undefined
   if (authoredOddCell) ruleUnderlays = undefined
   const grayOddEvenMarkers = authoredGrayOddEven ? readGrayOddEvenMarkers(ruleUnderlays, size) : undefined
   const thermometerCells = new Set<number>()
   const seenPalindromes = new Set<string>()
   const rules: SizedConstraintRule[] = []
+  if (algebraicKillerRule) rules.push(algebraicKillerRule)
   if (authoredMarkedDiagonal) rules.push({ type: 'diagonal', diagonal: 'main' })
   if (oddCell !== undefined) rules.push({ type: 'parity', parity: 'odd', cells: [oddCell] })
   if (productRule) rules.push(productRule)
@@ -2331,7 +2391,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     rules.push({ type: 'digit-restriction', cells: [0], digits: [1, 4], shape: 'square' })
   }
   if (zipperZipper) rules.push(...readZipperZipperLines(lines, ruleUnderlays, size))
-  if (authoredKiller) {
+  if (authoredKiller && !authoredAlgebraicKiller) {
     if (!Array.isArray(killerCages) || !killerCages.length || killerCages.length > size ** 2) throw new Error('The SudokuPad Killer cages are missing.')
     if (singleKillerDeclarations.length === 1 && (killerCages.length !== 1 || !record(killerCages[0]) ||
       !Array.isArray(killerCages[0].cells) || killerCages[0].cells.length !== singleKillerDeclarations[0].cells ||
@@ -2362,7 +2422,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     rules.push(...noSumCages)
   } else if (authoredNoRepeatCages) {
     rules.push(...readNoRepeatCages(sourceCages, grid))
-  } else if (sourceCages !== undefined && !productRule && !authoredShadedRegions && (!Array.isArray(sourceCages) || sourceCages.length > 0)) {
+  } else if (!authoredAlgebraicKiller && sourceCages !== undefined && !productRule && !authoredShadedRegions &&
+    (!Array.isArray(sourceCages) || sourceCages.length > 0)) {
     throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (lines !== undefined && (!Array.isArray(lines) || lines.length > 128)) {
@@ -2724,6 +2785,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     authoredBetween !== rules.some(rule => rule.type === 'between') ||
     authoredAntiKing !== rules.some(rule => rule.type === 'anti-king') ||
     authoredAntiKnight !== rules.some(rule => rule.type === 'anti-knight') ||
+    authoredKiller !== rules.some(rule => rule.type === 'killer-cages' ||
+      rule.type === 'constraint-alternatives' && rule.family === 'shared-algebraic-killer-total') ||
     authoredNonConsecutive !== rules.some(rule => rule.type === 'non-consecutive') ||
     authoredEntropic !== rules.some(rule => rule.type === 'entropic') ||
     !!productRule !== rules.some(rule => rule.type === 'product-cage') ||
