@@ -248,6 +248,9 @@ export function variantCellLabels(rules: readonly VariantRule[], regions?: Varia
       case 'digit-restriction':
         for (const cell of rule.cells) labels[cell].push(`${rule.shape} shape, only digits ${rule.digits.join(', ')}`)
         break
+      case 'counting-circles':
+        for (const cell of rule.cells) labels[cell].push('counting circle, digit count matches its digit')
+        break
       case 'kropki-counter':
         for (const cell of rule.squareCells) labels[cell].push('Kropki Counter white square, digit equals hidden white dots in its region')
         for (const cell of rule.circleCells) labels[cell].push('Kropki Counter white circle, digit equals all black dots in its region')

@@ -207,6 +207,11 @@ function readCountingCircleMarks(overlays: unknown, underlays: unknown, size: nu
   if (!cells.length || new Set(cells).size !== cells.length) return fail()
   return { cells, unusedOverlays, unusedUnderlays }
 }
+export function readCountingCircleOverlays(overlays: unknown, size: number) {
+  const parsed = readCountingCircleMarks(overlays, undefined, size)
+  return { cells: parsed.cells, unused: parsed.unusedOverlays }
+}
+
 type FixedCountingCircleArtwork = {
   cells: number[]
   circleDigits: number[]
