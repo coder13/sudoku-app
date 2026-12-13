@@ -1769,8 +1769,6 @@ function nineRuleset(value: unknown): {
   remainder = remainder.replace(FP_NINE_BETWEEN_LINE_RULE, '')
   const zipperDeclarations = remainder.match(FP_NINE_ZIPPER_RULE) ?? []
   remainder = remainder.replace(FP_NINE_ZIPPER_RULE, '')
-  const regionSumDeclarations = remainder.match(FP_NINE_REGION_SUM_RULE) ?? []
-  remainder = remainder.replace(FP_NINE_REGION_SUM_RULE, '')
   const parityHeaders = remainder.match(FP_NINE_PARITY_HEADER) ?? []
   const parityHeaderRequiresBoth = /\bOdd,\s*Even:/i.test(remainder)
   remainder = remainder.replace(FP_NINE_PARITY_HEADER, ' ')
