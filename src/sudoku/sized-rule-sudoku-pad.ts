@@ -2028,7 +2028,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     !match || match[1] === undefined || numberWords[match[2].toLowerCase()] === Number(match[1]))
   const authoredCountingCircles = countingCircleCount === 1
   const authoredFixedCountingCircles = fixedCountingCircleCount === 1
-  if (!validCountingCircleExamples || productStatements.length > 1 || cornerDigits.length > 1 || countingCircleCount > 1 || singleKillerDeclarations.length > 1 ||
+  if (!validCountingCircleExamples) {
+    throw new Error('This SudokuPad export has unsupported Counting Circles rules.')
+  }
+  if (productStatements.length > 1 || cornerDigits.length > 1 || countingCircleCount > 1 || singleKillerDeclarations.length > 1 ||
     zeroBase && cornerDigits.length > 0 ||
     productStatements.some(product => !Number.isSafeInteger(product) || product < (zeroBase ? 0 : 1)) ||
     singleKillerDeclarations.some(({ cells, sum }) => !Number.isInteger(cells) || cells < 1 || cells > size ||
