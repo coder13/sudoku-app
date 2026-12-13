@@ -377,7 +377,7 @@ test('K95q keeps its authored complete-black-dot rule with an appended Ratio com
 })
 
 test('all preserved published Coach links import the same rules as their raw exports', async ({ mock }) => {
-  assert.equal(publicCoachLinks.size, 86)
+  assert.equal(publicCoachLinks.size, 87)
   const authoredRules: Record<string, string> = {
     K95q: 'all-black-dots',
     '7rs9': 'line-colours',

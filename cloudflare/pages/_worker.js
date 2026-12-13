@@ -83,6 +83,7 @@ const supportedPuzzleLinkHosts = new Set([
 ])
 
 const coachRatingNote = /^SE \d{1,3}(?:\.\d{1,3})?$/i
+const coachGreeting = /^(?:good luck|have fun|enjoy(?: the puzzle)?|let['’]s go)[.!]?$/i
 
 // Recognize a complete authored declaration, including the optional credit and rating.
 function declaresCoachXSums(lines) {
@@ -111,6 +112,11 @@ function coachTypedDeclaration(lines) {
     const totals = cages.slice(1).map(Number)
     if (totals.every(sum => sum >= 1 && sum <= 45) && totals[0] !== totals[1]) return { cageTotals: totals }
   }
+  const ratioDeclaration = lines.filter(line => !coachGreeting.test(line) && !coachRatingNote.test(line))
+  if (ratioDeclaration.length === 1 &&
+    /^There are no 2:1 ratios of orthogonally adjacent digits in this puzzle[.!]?$/i.test(ratioDeclaration[0])) {
+    return { noAdjacentRatioTwo: true }
+  }
   const requirements = [
     /^VII\s*=\s*7[.!]?$/i, /^XIII\s*=\s*13[.!]?$/i, /^Note global entropy[.!]?$/i,
   ]
@@ -120,8 +126,6 @@ function coachTypedDeclaration(lines) {
     return { globalEntropy: true, adjacentTotals: [7, 13] }
   }
 }
-
-const coachGreeting = /^(?:good luck|have fun|enjoy(?: the puzzle)?|let['’]s go)[.!]?$/i
 
 // These descriptions cover construction, the author's solve, or where to ask
 // for hints. Bind the full note to its publication so added rules stay visible.

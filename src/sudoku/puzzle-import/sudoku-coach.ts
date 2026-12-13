@@ -235,6 +235,7 @@ async function decodeCoach(code: string): Promise<Record<string, unknown>> {
 
 type CoachTypedDeclaration = { globalEntropy: true; adjacentTotals: readonly [7, 13] }
   | { cageTotals: readonly [number, number] }
+  | { noAdjacentRatioTwo: true }
 type CoachPublication = {
   hasAuthorInstructions: boolean
   title?: string
@@ -250,6 +251,7 @@ function isCoachTypedDeclaration(value: unknown): value is CoachTypedDeclaration
     const [first, second] = value.cageTotals
     return [first, second].every(sum => Number.isInteger(sum) && sum >= 1 && sum <= 45) && first !== second
   }
+  if (Object.keys(value).length === 1 && value.noAdjacentRatioTwo === true) return true
   return Object.keys(value).length === 2 && value.globalEntropy === true &&
     Array.isArray(value.adjacentTotals) && value.adjacentTotals.length === 2 &&
     value.adjacentTotals[0] === 7 && value.adjacentTotals[1] === 13
@@ -1152,12 +1154,18 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
     if (fromCollection && (!publication || publication.hasAuthorInstructions) ||
       publication?.hasAuthorInstructions && publication.authoredRule !== 'wrapped-regions' && publication.authoredRule !== 'sized-nonogram' &&
       publication.authoredRule !== 'sized-skyscrapers' && publication.authoredRule !== 'x-sum' &&
-      !reviewedEntropicRunaround && !reviewedRatioFreeZone) {
+      !reviewedEntropicRunaround && !reviewedRatioFreeZone &&
+      !(publication?.declaredRules && 'noAdjacentRatioTwo' in publication.declaredRules)) {
       throw new Error('This puzzle has author instructions. Open it in Sudoku Coach to play with all its rules.')
     }
     const { givens, grid, rules, progress, givenCellColors, reviewedTitle } = await readCoachSized(data, code,
       reviewedNonogram, reviewedSkyscrapers,
       publication?.authoredRule === 'x-sum')
+    if (publication?.declaredRules && 'noAdjacentRatioTwo' in publication.declaredRules &&
+      !rules.some(rule => rule.type === 'kropki' && rule.ratioTwo?.negative === true ||
+        rule.type === 'labeled-dots' && rule.relation === 'ratio' && rule.negative === true)) {
+      throw new Error('The Sudoku Coach export is missing the negative 2:1 Ratio rule from the published description.')
+    }
     const publishedSolution = publication?.solution
     const authoredSolution = publishedSolution && isGridText(publishedSolution, grid) && !publishedSolution.includes('0') &&
       Array.from(givens).every((digit, cell) => digit === '0' || digit === publishedSolution[cell])
@@ -1475,9 +1483,13 @@ async function fromCoach(code: string, publication?: CoachPublication | null, fr
     if (!cages.length || cages.some(cage => !declaration.cageTotals.includes(cage.sum))) {
       throw new Error('The Sudoku Coach cage totals do not match the published description.')
     }
-  } else if (declaration && (!rules.some(rule => rule.type === 'global-entropy') ||
+  } else if (declaration && 'globalEntropy' in declaration && (!rules.some(rule => rule.type === 'global-entropy') ||
     !declaration.adjacentTotals.every(sum => rules.some(rule => rule.type === 'adjacent-total' && rule.sum === sum)))) {
     throw new Error('The Sudoku Coach export is missing rules from the published description.')
+  } else if (declaration && 'noAdjacentRatioTwo' in declaration &&
+    !rules.some(rule => rule.type === 'kropki' && rule.ratioTwo?.negative === true ||
+      rule.type === 'labeled-dots' && rule.relation === 'ratio' && rule.negative === true)) {
+    throw new Error('The Sudoku Coach export is missing the negative 2:1 Ratio rule from the published description.')
   }
   const imported = makeImportedPuzzle(givens, rules, regions, fog)
   const progress = readCoachProgress(data, givens)
