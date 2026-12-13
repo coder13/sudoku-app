@@ -180,7 +180,7 @@ pub(super) fn deduction_cost(deduction: &VariantDeduction, puzzle: &VariantPuzzl
     let span = 2 * cells.len() as u16;
     let choices = binary_choices(domains);
     match deduction.technique {
-        Parity | DigitRestriction | AntiKing | AntiKnight | NonConsecutive | Inequality => 4 + span,
+        Parity | DigitRestriction | CountingCircles | AntiKing | AntiKnight | NonConsecutive | Inequality => 4 + span,
         Clone | Palindrome | ConsecutiveRun | DistinctCells | ConditionalNeighbor => {
             8 + span + choices
         }

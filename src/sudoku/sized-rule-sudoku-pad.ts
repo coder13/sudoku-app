@@ -1,8 +1,10 @@
 import { closedRegionSumCells } from './region-sum.ts'
 import { positionSymbol } from './digit-symbols.ts'
 import { readCornerKropki } from './corner-kropki.ts'
-import type { AmbiguousLineInterpretation, SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd, VariantPuzzle, VariantRule } from './engine.ts'
-import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, SIX_BOXLESS_GRID } from './grid.ts'
+import { algebraicLabel, parseAlgebraicTotal } from './algebraic-cages.ts'
+import { countingCirclesRule } from './counting-circles.ts'
+import type { AmbiguousLineInterpretation, SizedConstraintAlternativesRule, SizedConstraintRule, SizedDigitCountRule, SizedLinkedDoubleArrow, SizedLineType, SizedProductCageRule, SizedSumEnd, VariantPuzzle, VariantRule } from './engine.ts'
+import { CLASSIC_GRID, FIVE_BOXLESS_GRID, gridCellsShareEdge, gridRegionIndex, isGridText, isJigsawGrid, isJigsawSize, isMiniGrid, isRectangularSize, matchesRectangularRegions, MINI_GRID, rectangularGridFromRegions, regionsFromMembership, SIX_BOXLESS_GRID, type SizedGrid } from './grid.ts'
 import { isSizedRuleList } from './sized-rule-game.ts'
 import { readDoubleTheCluesSudokuPad } from './sized-doubled-clues.ts'
 import { readSharedLittleKillerSudokuPad } from './sized-shared-little-killer.ts'
@@ -20,7 +22,7 @@ function isSudokuPadSolutionAnnotation(cage: unknown, solution: unknown) {
     typeof solution === 'string' && cage.value === `solution: ${solution}`
 }
 
-function withoutSudokuPadSolutionAnnotation(cages: unknown, solution: unknown) {
+export function withoutSudokuPadSolutionAnnotation(cages: unknown, solution: unknown) {
   if (!Array.isArray(cages)) return cages
   const annotations = cages.flatMap((cage, index) => isSudokuPadSolutionAnnotation(cage, solution) ? [index] : [])
   if (!annotations.length) return cages
@@ -35,6 +37,13 @@ export function hasSudokuPadSolutionAnnotation(cages: unknown, solution: unknown
 }
 
 const JIGSAW_BASE = /^Place the digits (1)[-–](\d+) once each into every row, column,? and region\.$/i
+const countingCircleText = String.raw`(?:(?:COUNTING CIRCLES\s+)?(?:A|Any) digit in a circle indicates (?:exactly how many circles contain that digit|how many times that digit appears in circles)\.|Each digit in a circle indicates how many times that digit appears in a circle in the puzzle\.)`
+const countingCircleStatement = new RegExp(`^${countingCircleText}$`, 'i')
+const countingCircleDeclaration = new RegExp(countingCircleText, 'i')
+
+export function hasSudokuPadCountingCirclesRule(rules: unknown) {
+  return typeof rules === 'string' && countingCircleDeclaration.test(rules)
+}
 
 export function hasDeclaredSudokuPadJigsaw(rules: unknown) {
   return typeof rules === 'string' && JIGSAW_BASE.test(rules.trim().split(/\r?\n/)[0])
@@ -94,6 +103,50 @@ function readProductCage(cages: unknown, size: number, expectedProduct: number):
   return { type: 'product-cage', cells, product: expectedProduct }
 }
 
+function readAlgebraicKillerCages(cages: unknown, size: number, variableName: string) {
+  if (!Array.isArray(cages) || !cages.length || cages.length > size ** 2) {
+    throw new Error('The SudokuPad algebraic Killer cages are missing.')
+  }
+  const occupied = new Set<number>()
+  const parsed = cages.map(cage => {
+    if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique', 'outlineC', 'fontC'].includes(key)) ||
+      !Array.isArray(cage.cells) || cage.cells.length < 1 || cage.cells.length > size || typeof cage.value !== 'string' ||
+      cage.unique !== undefined && cage.unique !== true ||
+      cage.outlineC !== undefined && (typeof cage.outlineC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.outlineC)) ||
+      cage.fontC !== undefined && (typeof cage.fontC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.fontC))) {
+      throw new Error('This SudokuPad export has an unsupported algebraic Killer cage.')
+    }
+    const cells = cage.cells.map(cell => boardCell(cell, size))
+    if (new Set(cells).size !== cells.length || cells.some(cell => occupied.has(cell))) {
+      throw new Error('The SudokuPad algebraic Killer cages overlap or repeat a cell.')
+    }
+    cells.forEach(cell => occupied.add(cell))
+    const total = parseAlgebraicTotal(cage.value)
+    if (!total || total.type !== 'variable' || total.name !== variableName) {
+      throw new Error('The SudokuPad algebraic Killer cages do not use one shared variable.')
+    }
+    return { type: 'algebraic-cage' as const, cells, total, label: algebraicLabel(total) }
+  })
+  const minimumVariable = Math.max(1, ...parsed.map(({ cells, total }) =>
+    cells.length * (cells.length + 1) / 2 - total.offset))
+  const maximumVariable = Math.min(...parsed.map(({ cells, total }) =>
+    cells.length * (2 * size - cells.length + 1) / 2 - total.offset))
+  if (maximumVariable < minimumVariable || maximumVariable - minimumVariable + 1 > 64) {
+    throw new Error('The SudokuPad algebraic Killer cages have no supported shared total.')
+  }
+  const values = Array.from({ length: maximumVariable - minimumVariable + 1 }, (_, index) => minimumVariable + index)
+  return {
+    type: 'constraint-alternatives' as const,
+    family: 'shared-algebraic-killer-total',
+    choices: values.map(value => [{ type: 'killer-cages' as const, cages: parsed.map(({ cells, total }) => ({
+      cells, sum: value + total.offset,
+    })) }]),
+    choiceLabels: values.map(value => `${variableName} = ${value}`),
+    displayRules: parsed,
+  }
+}
+
+
 function fullCellUnderlay(value: unknown, size: number): value is Record<string, unknown> {
   if (!record(value) || Object.keys(value).some(key =>
     !['center', 'width', 'height', 'backgroundColor', 'stroke'].includes(key)) ||
@@ -135,17 +188,18 @@ function isGrayUnderlayColor(color: string) {
   return alpha > 0 && visible[0] === visible[1] && visible[1] === visible[2] && visible[0] > 0 && visible[0] < 255
 }
 
-function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOddEvenMarker[] {
+export function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOddEvenMarker[] {
   const fail = (): never => { throw new Error('The SudokuPad gray odd/even markers are missing or unsupported.') }
   if (!Array.isArray(underlays) || !underlays.length || underlays.length > size ** 2) return fail()
   const markers = underlays.map((underlay): GrayOddEvenMarker => {
     if (!record(underlay) || Object.keys(underlay).some(key =>
-      !['center', 'width', 'height', 'rounded', 'backgroundColor', 'stroke'].includes(key)) ||
+      !['center', 'width', 'height', 'rounded', 'backgroundColor', 'borderColor', 'stroke'].includes(key)) ||
       !Array.isArray(underlay.center) || underlay.center.length !== 2 ||
       underlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value)) ||
       typeof underlay.width !== 'number' || underlay.width <= 0 || underlay.width > 1 || underlay.width !== underlay.height ||
       underlay.rounded !== undefined && typeof underlay.rounded !== 'boolean' ||
       typeof underlay.backgroundColor !== 'string' || !isGrayUnderlayColor(underlay.backgroundColor) ||
+      underlay.borderColor !== undefined && (typeof underlay.borderColor !== 'string' || !/^#[\da-f]{3,8}$/i.test(underlay.borderColor)) ||
       underlay.stroke !== undefined && typeof underlay.stroke !== 'string') return fail()
     let cell: number
     try { cell = boardCell(underlay.center, size, .5) } catch { return fail() }
@@ -160,14 +214,18 @@ function readGrayOddEvenMarkers(underlays: unknown, size: number): GrayOddEvenMa
   return markers
 }
 
-function readCountingCircleOverlays(overlays: unknown, size: number) {
+function readCountingCircleMarks(overlays: unknown, underlays: unknown, size: number) {
   const fail = (): never => { throw new Error('The SudokuPad Counting Circles are missing or unsupported.') }
-  if (!Array.isArray(overlays) || !overlays.length || overlays.length > 256) return fail()
+  const overlayMarks = overlays === undefined ? [] : overlays
+  const underlayMarks = underlays === undefined ? [] : underlays
+  if (!Array.isArray(overlayMarks) || !Array.isArray(underlayMarks) ||
+    overlayMarks.length + underlayMarks.length > 256) return fail()
   const cells: number[] = []
-  const unused: unknown[] = []
-  for (const overlay of overlays) {
+  const unusedOverlays: unknown[] = []
+  const unusedUnderlays: unknown[] = []
+  for (const overlay of overlayMarks) {
     if (!record(overlay) || overlay.width !== .85 && overlay.height !== .85) {
-      unused.push(overlay)
+      unusedOverlays.push(overlay)
       continue
     }
     if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'borderColor', 'rounded', 'fs', 'text'].includes(key)) ||
@@ -177,33 +235,168 @@ function readCountingCircleOverlays(overlays: unknown, size: number) {
       overlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value))) return fail()
     cells.push(boardCell(overlay.center, size, .5))
   }
+  for (const underlay of underlayMarks) {
+    if (!record(underlay) || underlay.width !== .82 && underlay.height !== .82) {
+      unusedUnderlays.push(underlay)
+      continue
+    }
+    if (Object.keys(underlay).some(key => ![
+      'center', 'width', 'height', 'thickness', 'stroke', 'angle', 'rounded', 'backgroundColor', 'borderColor',
+    ].includes(key)) || Object.keys(underlay).length !== 9 ||
+      underlay.width !== .82 || underlay.height !== .82 || underlay.thickness !== 1 || underlay.stroke !== 'none' ||
+      underlay.angle !== 0 || underlay.rounded !== true || underlay.backgroundColor !== '#ffffff' ||
+      underlay.borderColor !== '#000000' || !Array.isArray(underlay.center) || underlay.center.length !== 2 ||
+      underlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value))) return fail()
+    cells.push(boardCell(underlay.center, size, .5))
+  }
   if (!cells.length || new Set(cells).size !== cells.length) return fail()
-  return { cells, unused }
+  return { cells, unusedOverlays, unusedUnderlays }
+}
+export function readCountingCircleOverlays(overlays: unknown, size: number) {
+  const parsed = readCountingCircleMarks(overlays, undefined, size)
+  return { cells: parsed.cells, unused: parsed.unusedOverlays }
 }
 
-function countingCircleChoices(cells: readonly number[], size: number) {
-  const choices: SizedConstraintRule[][] = []
-  const digits: number[] = []
-  const visit = (digit: number, remaining: number) => {
-    if (remaining === 0) {
-      const selected = [...digits]
-      choices.push([
-        { type: 'digit-restriction', cells, digits: selected, shape: 'circle' },
-        ...selected.map(value => ({ type: 'digit-count' as const, cells, digit: value, minimum: value, maximum: value })),
-      ])
-      return
+type FixedCountingCircleArtwork = {
+  cells: number[]
+  circleDigits: number[]
+  tenPairs: [number, number][]
+}
+
+function readFixedCountingCircleArtwork(overlays: unknown, underlays: unknown, size: number): FixedCountingCircleArtwork {
+  const fail = (): never => { throw new Error('The SudokuPad fixed Counting Circles are missing or unsupported.') }
+  if (size !== 6 || !Array.isArray(overlays) || overlays.length !== 10 || !Array.isArray(underlays) || underlays.length !== 4) return fail()
+
+  const cells: number[] = []
+  const circleDigits: number[] = []
+  const smallCircles: Record<string, unknown>[] = []
+  const largeCircles: Record<string, unknown>[] = []
+  const printedDigits: { center: number[]; digit: number }[] = []
+  for (const overlay of overlays) {
+    if (!record(overlay) || !Array.isArray(overlay.center) || overlay.center.length !== 2 ||
+      overlay.center.some(value => typeof value !== 'number' || !Number.isFinite(value))) return fail()
+    if (overlay.width === .82 && overlay.height === .82) {
+      if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'backgroundColor', 'borderColor', 'rounded', 'stroke', 'thickness', 'angle'].includes(key)) ||
+        overlay.backgroundColor !== '#FFFFFF' || !['#aaaf', '#000000'].includes(String(overlay.borderColor)) ||
+        overlay.rounded !== true || overlay.stroke !== 'none' || overlay.thickness !== 1 || overlay.angle !== 0) return fail()
+      cells.push(boardCell(overlay.center, size, .5))
+      continue
     }
-    if (digit > size || remaining < 0) return
-    visit(digit + 1, remaining)
-    digits.push(digit)
-    visit(digit + 1, remaining - digit)
-    digits.pop()
+    if (overlay.width === .34 && overlay.height === .34) {
+      if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'stroke', 'text', 'color', 'rounded', 'backgroundColor'].includes(key)) ||
+        overlay.stroke !== 'none' || !Number.isInteger(overlay.text) || Number(overlay.text) < 1 || Number(overlay.text) > size ||
+        overlay.color !== '#FFFFFF' || overlay.rounded !== true || overlay.backgroundColor !== '#000000') return fail()
+      smallCircles.push(overlay)
+      circleDigits.push(Number(overlay.text))
+      continue
+    }
+    if (overlay.width === .62 && overlay.height === .62) {
+      if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'stroke', 'thickness', 'text', 'rounded', 'backgroundColor', 'borderColor'].includes(key)) ||
+        overlay.stroke !== 'none' || overlay.thickness !== 1 || overlay.text !== '' || overlay.rounded !== true ||
+        overlay.backgroundColor !== '#FFFFFF' || overlay.borderColor !== '#000000') return fail()
+      largeCircles.push(overlay)
+      continue
+    }
+    if (overlay.width === .1 && overlay.height === .1) {
+      if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'stroke', 'text'].includes(key)) ||
+        overlay.stroke !== 'none' || !Number.isInteger(overlay.text) || Number(overlay.text) < 1 || Number(overlay.text) > size) return fail()
+      printedDigits.push({ center: overlay.center, digit: Number(overlay.text) })
+      continue
+    }
+    return fail()
   }
-  visit(1, cells.length)
-  if (!choices.length || choices.length > 64) {
-    throw new Error('This SudokuPad Counting Circles puzzle has too many possible digit sets.')
+  if (cells.length !== 4 || new Set(cells).size !== cells.length || smallCircles.length !== 1 || largeCircles.length !== 1 || printedDigits.length !== 4) return fail()
+  const [largeCircle] = largeCircles
+  const largeCenter = largeCircle!.center as number[]
+  if (printedDigits.some(({ center }) => Math.abs(center[0]! - largeCenter[0]!) > .12001 || Math.abs(center[1]! - largeCenter[1]!) > .08501) ||
+    new Set(printedDigits.map(({ center }) => center.join(','))).size !== printedDigits.length) return fail()
+  circleDigits.push(...printedDigits.map(({ digit }) => digit))
+
+  const underlayCircles: number[] = []
+  const xBars = new Map<string, { center: number[]; angles: number[] }>()
+  let uninterpretedTextCount = 0
+  for (const underlay of underlays) {
+    if (!record(underlay)) return fail()
+    if (underlay.width === .8 && underlay.height === .8) {
+      if (Object.keys(underlay).some(key => !['center', 'width', 'height', 'stroke', 'rounded', 'backgroundColor'].includes(key)) ||
+        !Array.isArray(underlay.center) || underlay.center.length !== 2 || underlay.stroke !== 'none' ||
+        underlay.rounded !== true || underlay.backgroundColor !== '#cccf') return fail()
+      underlayCircles.push(boardCell(underlay.center, size, .5))
+      continue
+    }
+    if (underlay.width === .8 && underlay.height === .05) {
+      if (Object.keys(underlay).some(key => !['center', 'width', 'height', 'stroke', 'angle', 'backgroundColor'].includes(key)) ||
+        !Array.isArray(underlay.center) || underlay.center.length !== 2 || underlay.stroke !== 'none' ||
+        ![45, 315].includes(Number(underlay.angle)) || underlay.backgroundColor !== '#aaaf') return fail()
+      const key = underlay.center.join(',')
+      const bars = xBars.get(key) ?? { center: underlay.center as number[], angles: [] }
+      bars.angles.push(Number(underlay.angle))
+      xBars.set(key, bars)
+      continue
+    }
+    if (underlay.text === '16') {
+      if (Object.keys(underlay).some(key => !['center', 'width', 'height', 'stroke', 'text', 'fontSize', 'color', 'angle', 'rounded'].includes(key)) ||
+        JSON.stringify(underlay.center) !== JSON.stringify([4.25, .25]) || underlay.width !== 0 || underlay.height !== .504 ||
+        underlay.stroke !== 'none' || underlay.fontSize !== 15 || underlay.color !== '#000000' || underlay.angle !== 0 ||
+        underlay.rounded !== true) return fail()
+      uninterpretedTextCount++
+      continue
+    }
+    return fail()
   }
-  return choices
+  if (underlayCircles.length !== 1 || xBars.size !== 1 || uninterpretedTextCount !== 1 ||
+    [...xBars.values()].some(({ angles }) => angles.length !== 2 || new Set(angles).size !== 2)) return fail()
+  cells.push(...underlayCircles)
+  if (new Set(cells).size !== cells.length) return fail()
+
+  const [{ center }] = [...xBars.values()]
+  const [row, column] = center!
+  let tenPairs: [number, number][]
+  try {
+    tenPairs = Number.isInteger(row - .5) && Number.isInteger(column)
+      ? [[boardCell([row, column - .5], size, .5), boardCell([row, column + .5], size, .5)]]
+      : Number.isInteger(row) && Number.isInteger(column - .5)
+        ? [[boardCell([row - .5, column], size, .5), boardCell([row + .5, column], size, .5)]]
+        : fail()
+  } catch { return fail() }
+  return { cells, circleDigits, tenPairs }
+}
+
+function readNoRepeatCages(cages: unknown, grid: SizedGrid): SizedConstraintAlternativesRule[] {
+  const { size } = grid
+  if (!Array.isArray(cages) || !cages.length || cages.length > size ** 2) {
+    throw new Error('The SudokuPad no-repeat cages are missing or unsupported.')
+  }
+  return cages.map(cage => {
+    if (!record(cage) || Object.keys(cage).length !== 1 || !Object.hasOwn(cage, 'cells') ||
+      !Array.isArray(cage.cells) || cage.cells.length < 2 || cage.cells.length > size) {
+      throw new Error('The SudokuPad no-repeat cage is missing or unsupported.')
+    }
+    const cells = cage.cells.map(cell => boardCell(cell, size))
+    if (new Set(cells).size !== cells.length) throw new Error('The SudokuPad no-repeat cage repeats a cell.')
+    const connected = new Set([cells[0]!])
+    for (let changed = true; changed;) {
+      changed = false
+      for (const cell of cells) if (!connected.has(cell) && [...connected].some(other => gridCellsShareEdge(cell, other, size))) {
+        connected.add(cell)
+        changed = true
+      }
+    }
+    if (connected.size !== cells.length) throw new Error('The SudokuPad no-repeat cage is disconnected.')
+    const first = cells[0]!
+    const sameRow = cells.every(cell => Math.floor(cell / size) === Math.floor(first / size))
+    const sameColumn = cells.every(cell => cell % size === first % size)
+    const sameRegion = !('noRegions' in grid) && cells.every(cell => gridRegionIndex(grid, cell) === gridRegionIndex(grid, first))
+    if (!sameRow && !sameColumn && !sameRegion) {
+      throw new Error('The SudokuPad no-repeat cage needs a rule beyond row, column, and region uniqueness.')
+    }
+    return {
+      type: 'constraint-alternatives',
+      family: 'no-repeat-cages',
+      choices: [[{ type: 'digit-restriction', cells, digits: Array.from({ length: size }, (_, index) => index + 1), shape: 'square' }]],
+      displayRules: [{ type: 'distinct-cells', cells }],
+    }
+  })
 }
 
 function readShadedNoRepeatRegions(cages: unknown, underlays: unknown, size: number): SizedConstraintRule[] {
@@ -628,10 +821,10 @@ function readSudokuPadReconstructedLines(data: Record<string, unknown>, metadata
   const puzzle: VariantPuzzle = { version: 1, givens, rules: [{ type: 'ambiguous-lines', lines }] }
   return {
     givens,
-    variant: { id: 'mixed', puzzle },
+    variant: { id: 'mixed', puzzle, author: metadata.author.trim().slice(0, 72) || undefined },
     title: metadata.title.trim().slice(0, 72) || undefined,
     authoredSolution: solution,
-    authoredSolutionOnly: true,
+    ...(solution !== undefined && { authoredSolutionOnly: true as const }),
   }
 }
 
@@ -834,6 +1027,12 @@ function readZipperZipperLines(lines: unknown, underlays: unknown, size: number)
 }
 
 function sudokuPadRuleClauses(text: string) {
+  const sourceLines = text.trim().split(/\r?\n/).map(line => line.trim().replace(/\s+/g, ' '))
+  if (sourceLines.length === 4 &&
+    /^Rules: Normal Sudoku rules apply\./i.test(sourceLines[0]) &&
+    /^Lines: All lines are both Split-Pea and Product-Sum lines\b/i.test(sourceLines[1]) &&
+    /^Split-Pea Lines:/i.test(sourceLines[2]) &&
+    /^Product-Sum Lines:/i.test(sourceLines[3])) return sourceLines
   const lines = text.trim().split(/\r?\n/)
   if (lines.length > 1 && lines.every(line => /^\s*-\s*\S/.test(line))) {
     return lines.map(line => line.replace(/^\s*-\s*/, '').trim().replace(/\s+/g, ' '))
@@ -842,7 +1041,7 @@ function sudokuPadRuleClauses(text: string) {
     return lines.filter(line => line.trim()).map(line => line.replace(/^\s*•\s+/, '').trim().replace(/\s+/g, ' '))
   }
   if (!lines.some(line => /^-{3,}/.test(line))) {
-    return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a (?:gray )?(?:circle|square)|Digits (?:strictly increase along a thermometer|along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot)|The digits in each killer cage|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
+  return text.trim().split(/\n\s*\n|(?<=\.)\s+(?=(?:(?:Double Arrows|Standard Arrows|Arrows|The Sun|Falling Rocks|Thermometers?|Quads?|Killer cages|Kropki(?: pairs)?|Anti-King|Entropic lines|Both lines are Entropic lines|Between Lines|Dutch whispers|German whispers|Renban|Parity lines?|Palindromes?|Region sum lines|Colored lines):|Cells separated by|Digits separated by|A digit in a (?:gray )?(?:circle|square)|Digits (?:strictly increase along a thermometer|along an arrow sum to the digit in that arrow's circle|an equal distance from the center|on a white dot|along a thermometer increase)|In each cage|The digits in each killer cage|Digits on a PINK line|Digits along the lavender|Nine cells in the grid|Each digit appears in exactly one Doubler|Doublers aren't necessarily on Zipper lines|Not all dots are given|The product of the digits inside the cage|At least one of the four corner cells must contain|(?:Additionally, )?Digits (?:may not|cannot) repeat within a dotted cage|Digits cannot repeat in a cage|If a number is shown, that is the sum of the cage|The digits in each cage add up to the number marked in the top left of each cage|Adjacent digits along (?:green|orange) lines|Along a thermometer|A white dot indicates|The (?:one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage))/i)
       .flatMap(part => part.startsWith('Normal ') ? part.split(/(?<=\.)\s+(?=There are black and white dots in the grid\.)/i) : [part])
       .map(part => part.trim().replace(/\s+/g, ' '))
       .map(part => {
@@ -877,7 +1076,8 @@ function sudokuPadRuleClauses(text: string) {
   return clauses
 }
 
-function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean, negativeXv: boolean) {
+export function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: boolean, authoredSandwich: boolean,
+  negativeXv: boolean, negativeX: boolean, hasPositiveXv: boolean) {
   if (overlays !== undefined && (!Array.isArray(overlays) || overlays.length > 4 * size * (size - 1) + 4 * size)) {
     throw new Error('This SudokuPad export has invalid outside or XV clues.')
   }
@@ -900,6 +1100,8 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
       throw new Error('This SudokuPad export has an unsupported clue marking.')
     }
     if (overlay.text === 'X' || overlay.text === 'x' || overlay.text === 'V' || overlay.text === 'v') {
+      const isV = overlay.text.toUpperCase() === 'V'
+      if (isV && !hasPositiveXv) throw new Error('This SudokuPad export has a V without a matching rule.')
       if (!authoredXv || overlay.width > .5 || overlay.stroke !== undefined && !/^#(?:000|000000|000000ff)$/i.test(String(overlay.stroke)) ||
         overlay.backgroundColor !== undefined && !/^#(?:fff|ffffff|ffffffff)$/i.test(String(overlay.backgroundColor))) {
         throw new Error('This SudokuPad export has an unsupported XV marker.')
@@ -911,7 +1113,7 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
       } else if (Number.isInteger(row) && Number.isInteger(column - .5)) {
         cells = [boardCell([row - .5, column], size, .5), boardCell([row + .5, column], size, .5)]
       } else throw new Error('An XV marker must lie between two neighboring cells.')
-      const marks = (overlay.text.toUpperCase() === 'V' ? five : ten)
+      const marks = (isV ? five : ten)
       if (marks.some(([a, b]) => a === cells[0] && b === cells[1] || a === cells[1] && b === cells[0])) {
         throw new Error('This SudokuPad export repeats an XV marker.')
       }
@@ -947,13 +1149,13 @@ function readXvAndSandwichOverlays(overlays: unknown, size: number, authoredXv: 
     }
     throw new Error('This SudokuPad export has an unsupported clue marking.')
   }
-  if (authoredXv && !five.length && !ten.length) throw new Error('The SudokuPad XV markers are missing.')
+  if (authoredXv && !five.length && !ten.length && !negativeXv && !negativeX) throw new Error('The SudokuPad XV markers are missing.')
   if (authoredSandwich && !sandwiches.length) throw new Error('The SudokuPad sandwich clue is missing.')
   return {
     rules: [
-      ...(five.length || ten.length || negativeXv ? [{ type: 'xv',
+      ...(five.length || ten.length || negativeXv || negativeX ? [{ type: 'xv',
         ...((five.length || negativeXv) && { five: { pairs: five, ...(negativeXv && { negative: true }) } }),
-        ...((ten.length || negativeXv) && { ten: { pairs: ten, ...(negativeXv && { negative: true }) } }) } as SizedConstraintRule] : []),
+        ...((ten.length || negativeXv || negativeX) && { ten: { pairs: ten, ...((negativeXv || negativeX) && { negative: true }) } }) } as SizedConstraintRule] : []),
       ...sandwiches,
     ],
     unused: unused.length ? unused : undefined,
@@ -1053,6 +1255,28 @@ function readArrowCircles(overlays: unknown[]) {
   })
 }
 
+function readProductSumSquares(overlays: unknown[], size: number, lineColors: ReadonlySet<string>) {
+  const fail = (): never => { throw new Error('The SudokuPad Product-Sum squares are missing or unsupported.') }
+  const squares: { center: [number, number]; color: string; index: number }[] = []
+  for (const [index, overlay] of overlays.entries()) {
+    if (!record(overlay) || overlay.rounded === true || typeof overlay.borderColor !== 'string' ||
+      !lineColors.has(overlay.borderColor.toLowerCase())) continue
+    if (Object.keys(overlay).some(key => !['center', 'width', 'height', 'thickness', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'stroke'].includes(key)) ||
+      !Array.isArray(overlay.center) || overlay.center.length !== 2 ||
+      !overlay.center.every(value => typeof value === 'number' && Number.isFinite(value)) ||
+      overlay.width !== .85 || overlay.height !== .85 || overlay.thickness !== 3.2 || overlay.angle !== 0 ||
+      overlay.rounded !== undefined && overlay.rounded !== false ||
+      !['#fff', '#ffffff', '#ffffffff'].includes(String(overlay.backgroundColor).toLowerCase()) ||
+      overlay.stroke !== undefined && overlay.stroke !== 'none') return fail()
+    try {
+      boardCell(overlay.center, size, .5)
+    } catch { return fail() }
+    squares.push({ center: overlay.center as [number, number], color: overlay.borderColor.toLowerCase(), index })
+  }
+  if (!squares.length || new Set(squares.map(square => `${square.color}:${boardCell(square.center, size, .5)}`)).size !== squares.length) return fail()
+  return squares
+}
+
 export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[], size: number, maxShaftLength = size) {
   if (!Array.isArray(arrows) || arrows.length === 0 || arrows.length > 128) {
     throw new Error('This SudokuPad export has invalid arrows.')
@@ -1091,14 +1315,18 @@ export function readSudokuPadArrowGeometry(arrows: unknown, overlays: unknown[],
 
 /** Import SudokuPad arrows whose rounded pill spans two or three ordered cells. */
 function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number, expectedShortSide = .9, expectedLongInset = .1) {
+  const expectedDimensions: [number, number][] = [[expectedShortSide, expectedLongInset]]
+  if (expectedShortSide === .9 && expectedLongInset === .1) expectedDimensions.push([.83, .17])
   return overlays.flatMap((overlay, index) => {
     if (!record(overlay) || overlay.rounded !== true || typeof overlay.width !== 'number' ||
       typeof overlay.height !== 'number' || overlay.width === overlay.height) return []
-    const allowed = ['center', 'width', 'height', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'borderSize', 'thickness', 'color', 'stroke']
+    const allowed = ['center', 'width', 'height', 'angle', 'rounded', 'backgroundColor', 'borderColor', 'borderSize', 'thickness', 'color', 'stroke', 'fs', 'text']
     if (Object.keys(overlay).some(key => !allowed.includes(key)) || !isPoint(overlay.center) ||
       !overlay.center.every(coordinate => coordinate >= .5 && coordinate <= size - .5) ||
       typeof overlay.borderColor !== 'string' || overlay.angle !== undefined &&
-        (typeof overlay.angle !== 'number' || !Number.isFinite(overlay.angle))) {
+        (typeof overlay.angle !== 'number' || !Number.isFinite(overlay.angle)) ||
+      overlay.text !== undefined && overlay.text !== '' ||
+      overlay.fs !== undefined && (typeof overlay.fs !== 'number' || !Number.isFinite(overlay.fs) || overlay.fs <= 0 || overlay.fs > 256)) {
       throw new Error('This SudokuPad export has an unsupported Pill Arrow capsule.')
     }
     const angle = ((Number(overlay.angle ?? 0) % 180) + 180) % 180
@@ -1107,11 +1335,15 @@ function readSudokuPadPillArrowCapsules(overlays: unknown[], size: number, expec
     const horizontal = (overlay.width > overlay.height) !== rotated
     const longSide = horizontal ? (rotated ? overlay.height : overlay.width) : (rotated ? overlay.width : overlay.height)
     const shortSide = horizontal ? (rotated ? overlay.width : overlay.height) : (rotated ? overlay.height : overlay.width)
-    const length = Math.round(longSide + .1)
-    if ((length !== 2 && length !== 3) || Math.abs(longSide - (length - expectedLongInset)) > .06 ||
-      Math.abs(shortSide - expectedShortSide) > .06) {
+    const matchedDimensions = expectedDimensions.find(([expectedShort, expectedInset]) => {
+      const length = Math.round(longSide + expectedInset)
+      return (length === 2 || length === 3) && Math.abs(longSide - (length - expectedInset)) <= .06 &&
+        Math.abs(shortSide - expectedShort) <= .06
+    })
+    if (!matchedDimensions) {
       throw new Error('This SudokuPad export has an unsupported Pill Arrow capsule size.')
     }
+    const length = Math.round(longSide + matchedDimensions[1])
     const [row, column] = overlay.center
     const alignedAxis = (coordinate: number) => Number.isInteger(coordinate - (length % 2 ? .5 : 0))
     if (horizontal && (!Number.isInteger(row - .5) || !alignedAxis(column)) ||
@@ -1715,12 +1947,17 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   // SudokuPad's generic lines and circles are drawing primitives. The rules
   // text identifies what they mean, and the bulb determines direction.
   const base = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once each)? in every row, column,? and (\d+)[x×](\d+) box\.?$/i.exec(rulesText[0])
+  const digitsEveryUnitBase = /^Place each of the digits 1\s*[–-]\s*(\d+) in every row, column and (\d+)[x×](\d+) box without repetition\.$/i.exec(rulesText[0])
   const eachBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
+  const eachBoxWithoutDimensionsBase = /^Normal (\d+)[x×](\d+) sudoku rules apply\. Place the digits 1\s*[–-]\s*(\d+) in each row,? column and box\.$/i.exec(rulesText[0])
   const normalBoxBase = /^Normal (\d+)[x×](\d+) sudoku: Place the digits 1\s*[–-]\s*(\d+) in every row, column, and box\.$/i.exec(rulesText[0])
   const explicitBoxBase = /^Normal sudoku rules apply\. Put the digits 1\s*[–-]\s*(\d+) in every row, column and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const standardBase = /^Normal sudoku rules apply\.$/i.test(rulesText[0]) && (
     grid === CLASSIC_GRID || grid === MINI_GRID ||
     isRectangularSize(size) && grid !== undefined && 'boxRows' in grid && 'boxColumns' in grid)
+  const sourceClassicBase = /^Rules: Normal Sudoku rules apply\. Put the digits 1 to 9 once each into every row, column and box\.$/i.test(rulesText[0]) &&
+    size === 9 && grid === CLASSIC_GRID
+  const bareBoxBase = /^Place the digits 1[-–](\d+) once each in every row, column,? and (\d+)[x×](\d+) box\.$/i.exec(rulesText[0])
   const plainBoxBase = /^Place the digits 1\s*[–-]\s*(\d+) in the grid so they each appear exactly once in every row, column and box\.$/i.exec(rulesText[0])
   const genericBoxBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1(?:\s+to\s+|\s*[–-]\s*)(\d+)(?: once(?: each)?)? in every row, column,? and box\.?$/i.exec(rulesText[0])
   const rowColumnBase = /^Normal (\d+)[x×](\d+) sudoku rules apply[.:] Place the digits 1\s*[–-]\s*(\d+)(?: once each)? in every row and column\.?$/i.exec(rulesText[0])
@@ -1734,8 +1971,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const authoredSizedBase = /^Normal (\d+)[x×](\d+) sudoku rules apply: In every row, column and (?:in )?(?:(\d+)[x×](\d+) )?every box the digits from 1 to (\d+) have to appear at ?least once\.$/i.exec(rulesText[0])
   const clauses = (zeroBase ? rulesText.filter(Boolean) : rulesText.slice(1))
     .filter(clause => !/^Find more puzzles like this at artisanalsudoku\.com\.?$/i.test(clause) &&
-      !/^Those are the rules! Good luck!$/i.test(clause))
-  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Digits strictly increase along a thermometer, starting from the bulb to the tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Thermometers: Digits strictly increase in value along a thermometer, starting from the bulb end|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
+      !/^Those are the rules! Good luck!$/i.test(clause) &&
+      !/^Those are all the rules\. Do not forget any of them\.$/i.test(clause))
+  const thermometer = /^(?:Digits along a thermometer strictly increase from bulb to tip|Digits along a thermometer increase from the bulb end|Digits strictly increase along a thermometer, starting from the bulb to the tip|Thermometer: digits on a thermometer must strictly increase from the bulb to the tip|Thermometers: digits along a thermometer increase from bulb to tip|Thermometers: Digits on a thermometer strictly increase from the bulb to the tip|Thermometers: Digits must increase along the thermometer starting from the bulb|Thermometers: Digits strictly increase in value along a thermometer, starting from the bulb end|Along a thermometer, digits strictly increase starting from the bulb end)\.$/i
   const compactThermometer = /^THERMOMETER - Digits increase in value along a thermometer, starting from the bulb end\.(?: They don't have to be adjacent, for example 1-3-4 or 2-4 would be just fine\.)?$/i
   const slowThermometer = /^(?:Slow thermometers?: Digits on a slow thermo increase or stay the same but never decrease|Along SLOW thermometers, digits stay the same or increase as they move away from the bulb)\.$/i
   const renban = /^(?:Digits along a pink line form a set of non-repeating consecutive digits in any order|Renban: purple lines must contain a set of consecutive digits in any order|Digits on a PINK line must form a consecutive series but can appear in any order)\.$/i
@@ -1749,9 +1987,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const nonConsecutive = /^Non[- ]?Consecutive\s*:\s*Cells that are orthogonally adjacent cannot contain consecutive digits\.?$/i
   const separateWhiteKropki = /^Digits separated by a (?:small )?white dot are consecutive\.?$/i
   const zipperZipperWhiteKropki = /^Digits on a white dot are consecutive\.$/i
-  const separateBlackKropki = /^Digits separated by a black dot (?:are in|have) a 1:2 ratio\.?$/i
+  const separateBlackKropki = /^Digits separated by a black dot (?:(?:are in|have) a 1:2 ratio|have a ratio of 1:2)\.?$/i
   const separateWhiteCircleKropki = /^Cells separated by a white dot are consecutive\.?$/i
-  const sourceBlackKropki = /^(?:Kropki dots|Kropki Pairs): A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.$/i
+  const sourceBlackKropki = /^(?:(?:Kropki dots|Kropki Pairs): A black dot between cells indicates cell values with a 2:1 ratio\. Not all dots are shown\.|Black Kropki dots: a black dot indicates one digit is exactly double the other\.)$/i
+  const sourceWhiteKropki = /^Kropki: Digits separated by a white dot are consecutive(?:\. Not all dots are given)?\.?$/i
   const zipperZipperRule = /^Digits an equal distance from the center of a lavender 'Zipper Line' sum to the digits in the middle of that line\.$/i
   const zipperZipperDoublerRules = [
     /^Nine cells in the grid \(one per row, column, and box\) are Doublers, which count as double their value on Zipper lines\.$/i,
@@ -1770,12 +2009,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const grayOddEvenMarkerCount = clauses.filter(clause => grayOddEvenMarker.test(clause)).length
   const separateWhiteKropkiCount = clauses.filter(clause => separateWhiteKropki.test(clause)).length
   const separateBlackKropkiCount = clauses.filter(clause => separateBlackKropki.test(clause)).length
-  const hasKropkiRule = (clause: string) => sourceBlackKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
+  const hasKropkiRule = (clause: string) => sourceBlackKropki.test(clause) || sourceWhiteKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
     separateWhiteKropki.test(clause) || zipperZipperWhiteKropki.test(clause) || separateBlackKropki.test(clause) || separateWhiteCircleKropki.test(clause)
   const isKropki = (clause: string) => hasKropkiRule(clause) || notAllDotsGiven.test(clause) &&
     (zipperZipper || clauses.some(hasKropkiRule))
   const isCombinedKropki = (clause: string) => kropki.test(clause) || compactKropki.test(clause)
-  const hasWhiteKropkiRule = clauses.some(clause => isCombinedKropki(clause) || whiteKropki.test(clause) ||
+  const hasWhiteKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceWhiteKropki.test(clause) || whiteKropki.test(clause) ||
     separateWhiteKropki.test(clause) || zipperZipperWhiteKropki.test(clause) || separateWhiteCircleKropki.test(clause))
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
@@ -1794,7 +2033,12 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const quadruple = /^(?:The four digits in the large white circle must appear in the four cells touching the circle|Quads: Digits in circles must appear in a cell touching the circle|Quads: Digits in a white circle must appear in a square touching that circle|A digit in a circle must appear in one of the four cells the circle touches|Quadruples: Digits appearing in circles placed on grid intersections must appear in the surrounding cells\. If a digit appears in a circle more than once, it appears in the surrounding cells more than once)\.$/i
   const quadrupleCount = clauses.filter(clause => quadruple.test(clause)).length
   const authoredQuadruple = quadrupleCount === 1
-  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|The digits in each killer cage do not repeat and sum to (?:the )?given total in the top left corner(?: of the cage)?\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
+  const killer = /^(?:Killer cages: digits in (?:a )?(?:killer )?cage (?:must )?sum to the (?:number|total) (?:in|given in) the top left corner(?: and cannot repeat)?\.|The digits in each killer cage do not repeat and sum to (?:the )?given total in the top left corner(?: of the cage)?\.|In each cage, digits do not repeat and sum to the given total\.|Digits in cages cannot repeat and must sum to the value shown in the upper left corner of the cage\.|Digits in a cage do not repeat and sum to the number in the top left\.|Digits in cages do not repeat, and sum to the given total\.)$/i
+  const algebraicKillerClause = /^Killer Cages: Digits in a cage are non-repeating and sum to the value given in the top left of the cage\. The value ([A-Za-z][A-Za-z0-9_]*) must be determined by the solver\.$/i
+  const algebraicKillerDeclarations = clauses.flatMap(clause => {
+    const match = algebraicKillerClause.exec(clause)
+    return match ? [match[1]] : []
+  })
   const singleKillerCage = /^The (one|two|three|four|five|six|seven|eight|nine|\d+) digits in (?:a|the) killer cage sum to (\d+)\.$/i
   const numberWords: Record<string, number> = {
     one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
@@ -1803,12 +2047,16 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     const match = singleKillerCage.exec(clause)
     return match ? [{ cells: numberWords[match[1].toLowerCase()] ?? Number(match[1]), sum: Number(match[2]) }] : []
   })
-  const killerNoRepeat = /^(?:Additionally, )?Digits may not repeat within a dotted cage\.$/i
-  const killerSums = /^The digits in each cage add up to the number marked in the top left of each cage\.$/i
+  const killerNoRepeat = /^(?:(?:Additionally, )?Digits may not repeat within a dotted cage|Digits cannot repeat in a cage)\.$/i
+  const noRepeatCage = /^Digits strictly never appear more than once in a cage\.$/i
+  const noRepeatCageCount = clauses.filter(clause => noRepeatCage.test(clause)).length
+  const authoredNoRepeatCages = noRepeatCageCount === 1
+  const killerSums = /^(?:The digits in each cage add up to the number marked in the top left of each cage|If a number is shown, that is the sum of the cage)\.$/i
   const killerNoRepeatCount = clauses.filter(clause => killerNoRepeat.test(clause)).length
   const killerSumsCount = clauses.filter(clause => killerSums.test(clause)).length
-  const isKiller = (clause: string) => killer.test(clause) || singleKillerCage.test(clause) || killerNoRepeat.test(clause) || killerSums.test(clause)
-  const authoredKiller = clauses.some(clause => killer.test(clause)) || singleKillerDeclarations.length === 1 ||
+  const authoredAlgebraicKiller = algebraicKillerDeclarations.length === 1
+  const isKiller = (clause: string) => killer.test(clause) || algebraicKillerClause.test(clause) || singleKillerCage.test(clause) || killerNoRepeat.test(clause) || killerSums.test(clause)
+  const authoredKiller = clauses.some(isKiller) || singleKillerDeclarations.length === 1 ||
     killerNoRepeatCount === 1 && killerSumsCount === 1
   const authoredOddCell = oddCellMarkerCount === 1
   const authoredGrayOddEven = grayOddEvenMarkerCount === 1
@@ -1824,10 +2072,25 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     const match = cornerDigitStatement.exec(clause)
     return match ? [Number(match[1])] : []
   })
-  const countingCircleStatement = /^A digit in a circle indicates exactly how many circles contain that digit\.$/i
-  const countingCircleCount = clauses.filter(clause => countingCircleStatement.test(clause)).length
+  const fixedCountingCircleStatement = /^Each digit in a circle indicates how many times that digit appears in a circle in the puzzle\.$/i
+  const fixedCountingCircleCount = clauses.filter(clause => fixedCountingCircleStatement.test(clause)).length
+  const countingCircleExampleStatement = /^(?:COUNTING CIRCLES\s+)?(?:A|Any) digit in a circle indicates exactly how many circles contain that digit\.(?: As an example, if there is a ([1-9]) in any circle, there are exactly (one|two|three|four|five|six|seven|eight|nine) \1s in circles in the puzzle\.)?$/i
+  const countingCircleStatements = clauses.flatMap(clause => {
+    if (fixedCountingCircleStatement.test(clause)) return []
+    const match = countingCircleExampleStatement.exec(clause)
+    if (match) return [match]
+    return countingCircleStatement.test(clause) ? [undefined] : []
+  })
+  const countingCircleCount = countingCircleStatements.length + fixedCountingCircleCount
+  const validCountingCircleExamples = countingCircleStatements.every(match =>
+    !match || match[1] === undefined || numberWords[match[2].toLowerCase()] === Number(match[1]))
   const authoredCountingCircles = countingCircleCount === 1
+  const authoredFixedCountingCircles = fixedCountingCircleCount === 1
+  if (!validCountingCircleExamples) {
+    throw new Error('This SudokuPad export has unsupported Counting Circles rules.')
+  }
   if (productStatements.length > 1 || cornerDigits.length > 1 || countingCircleCount > 1 || singleKillerDeclarations.length > 1 ||
+    algebraicKillerDeclarations.length > 1 ||
     zeroBase && cornerDigits.length > 0 ||
     productStatements.some(product => !Number.isSafeInteger(product) || product < (zeroBase ? 0 : 1)) ||
     singleKillerDeclarations.some(({ cells, sum }) => !Number.isInteger(cells) || cells < 1 || cells > size ||
@@ -1837,6 +2100,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   }
   let productRule = authoredProductCage ? readProductCage(sourceCages, size, productStatements[0]) : undefined
   let ruleUnderlays: unknown[] | undefined = Array.isArray(underlays) ? underlays : undefined
+  const fixedCircleArtwork = authoredFixedCountingCircles
+    ? readFixedCountingCircleArtwork(overlays, underlays, size) : undefined
+  if (fixedCircleArtwork) ruleUnderlays = []
   if (authoredShadedRegions && (authoredProductCage || authoredKiller)) {
     throw new Error('This SudokuPad export combines shaded regions with an unsupported cage rule.')
   }
@@ -1858,6 +2124,22 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     ruleUnderlays = underlays.filter(mark => !fullCellUnderlay(mark, size))
   }
   const doubleArrow = /^Double Arrows: (?:Digits along a grey line have the same sum as the sum of the two connected circles|the sum of the digits along a line (?:is|are) equal to the sum of the digits in the circles at either end of that line|digits along a line sum to the same total as the sum of the digits in its attached circles)\.?$/i
+  const splitPea = /^SPLIT PEAS - Digits on a line between two circles sum to a two digit number written using the digits in the circles\. Example: 3-346-1 is a valid split pea line, as 3\+4\+6=13\.$/i
+  const splitPeaRuleCount = clauses.filter(clause => splitPea.test(clause)).length
+  const sharedSplitPeaProductSum = /^Lines: All lines are both Split-Pea and Product-Sum lines that share their sum, but have different end-points\.$/i
+  const namedSplitPea = /^Split-Pea Lines: The sum of the digits on a line between two circles is equal to a concatenation of the two digits in the circles, in some order\.$/i
+  const namedProductSum = /^Product-Sum Lines: The sum of the digits on a line between two squares is equal to the product of the two digits in the squares\.$/i
+  const sharedSplitPeaProductSumCount = clauses.filter(clause => sharedSplitPeaProductSum.test(clause)).length
+  const namedSplitPeaCount = clauses.filter(clause => namedSplitPea.test(clause)).length
+  const namedProductSumCount = clauses.filter(clause => namedProductSum.test(clause)).length
+  const hasAnyNamedProductSumRule = sharedSplitPeaProductSumCount + namedSplitPeaCount + namedProductSumCount > 0
+  const authoredProductSumNetwork = sharedSplitPeaProductSumCount === 1 && namedSplitPeaCount === 1 && namedProductSumCount === 1
+  const authoredSplitPeas = splitPeaRuleCount === 1 || authoredProductSumNetwork
+  const authoredProductSums = authoredProductSumNetwork
+  if (splitPeaRuleCount > 1 || splitPeaRuleCount > 0 && hasAnyNamedProductSumRule ||
+    hasAnyNamedProductSumRule && !authoredProductSumNetwork) {
+    throw new Error('This SudokuPad export has incomplete or duplicate Split Pea and Product-Sum rules.')
+  }
   const authoredArrows = clauses.some(clause => arrow.test(clause))
   const quadArrowClauseCount = clauses.filter(clause => quadArrow.test(clause)).length
   const differentQuadArrowTotalCount = clauses.filter(clause => differentQuadArrowTotals.test(clause)).length
@@ -1865,10 +2147,10 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const authoredSun = clauses.some(clause => sun.test(clause))
   const authoredFallingRocks = clauses.some(clause => fallingRocks.test(clause))
   const authoredDoubleArrows = clauses.some(clause => doubleArrow.test(clause))
-  const antiKing = /^Anti[- ]King:?\s+(?:No two identical digits can be orthogonally or diagonally adjacent to each other|Cells separated by a chess king['’]s move cannot contain the same digit)\.?$/i
+  const antiKing = /^Anti[- ]?King:?\s+(?:No two identical digits can be orthogonally or diagonally adjacent to each other|Cells separated by a chess king['’]s move cannot contain the same digit|Digits separated by a chess kings move cannot be the same)\.?$/i
   const printedAntiKing = clauses.some(clause => antiKing.test(clause))
   const authoredAntiKing = metadata.antiking === true || printedAntiKing
-  const antiKnight = /^Anti[- ]Knight:?\s+(?:No two identical digits can be a knight['’]s move apart|Cells separated by a chess knight['’]s move cannot contain the same digit|Cells that are a knight['’]s move apart \(in chess\) cannot contain the same digit)\.?$/i
+  const antiKnight = /^Anti[- ]?Knight:?\s+(?:No two identical digits can be a knight['’]s move apart|Cells separated by a chess knight['’]s move cannot contain the same digit|Cells that are a knight['’]s move apart \(in chess\) cannot contain the same digit|Digits separated by a chess knights move cannot be the same)\.?$/i
   const printedAntiKnight = clauses.some(clause => antiKnight.test(clause))
   const authoredAntiKnight = metadata.antiknight === true || printedAntiKnight
   const entropicLineRule = /^Entropic lines: every 3 consecutive digits along a peach line must contain a low digit \(([\d, ]+)\), a middle digit \(([\d, ]+)\) and a high digit \(([\d, ]+)\)\.$/i
@@ -1894,6 +2176,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const halversRuleCount = clauses.filter(clause => halversRule.test(clause)).length
   const authoredHalvers = halversRuleCount === 1
   const palindrome = /^(?:Palindromes: digits on a grey line read the same forwards and backwards\.|Digits along a gr[ae]y palindrome line read the same forwards as backwards along the line\.)$/i
+  const equidistantPalindrome = /^Grey lines are palindromes, i\.e\. digits equidistant from a grey line's center are always the same\.$/i
   const multiColorPalindrome = /^Lines are palindromes\. Digits must read the same from both ends of a palindrome\. Different color lines are different palindromes\.$/i
   const multiColorPalindromeCount = clauses.filter(clause => multiColorPalindrome.test(clause)).length
   const authoredMultiColorPalindrome = multiColorPalindromeCount === 1
@@ -1942,16 +2225,26 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const conflictingWhisperMinimums = [...whisperMinimums.values()].some(minimums => minimums.size > 1)
   const whisperDifference = (clause: string) => whisperStatement(clause)?.minimum
   const authoredWhispers = whispersClauses.length > 0
-  const authoredPalindrome = authoredMultiColorPalindrome || clauses.some(clause => palindrome.test(clause))
+  const authoredPalindrome = authoredMultiColorPalindrome || clauses.some(clause => palindrome.test(clause) || equidistantPalindrome.test(clause))
   const authoredParityLine = clauses.some(clause => parityLine.test(clause))
-  const xv = /^XV-Pairs: Cells joined by an X or V must sum to 10\(X\) or 5\(V\)\.(?: All possible XV markings are given\.)?$/i
+  const xv = /^(?:XV-Pairs: Cells joined by an X or V must sum to 10\(X\) or 5\(V\)\.(?: All possible XV markings are given\.)?|Cells separated by an X sum to 10\. Not all possible Xs are given\.)$/i
+  const completeX = /^X sums: an X connects two digits that sum to 10\. All Xs are given\.$/i
+  const positiveXv = /^XV-Pairs: Cells joined by an X or V must sum to 10\(X\) or 5\(V\)\.(?: All possible XV markings are given\.)?$/i
+  const hasPositiveXv = clauses.some(clause => positiveXv.test(clause))
   const negativeXv = clauses.some(clause => xv.test(clause) && /All possible XV markings are given\.$/i.test(clause))
-  const authoredXv = clauses.some(clause => xv.test(clause))
+  const negativeX = clauses.some(clause => completeX.test(clause))
+  const authoredXv = clauses.some(clause => xv.test(clause)) || negativeX
+  if (fixedCircleArtwork && !authoredXv) throw new Error('The SudokuPad fixed Counting Circles have an undeclared X marker.')
   const sandwich = /^Sandwich sum: (?:Digits between 1 and (\d+) in the indicated row or column must sum to the indicated value|Clues on the edge of the grid show the sum of the digits sandwiched between the 1 and the (\d+) in that row or column)\.$/i
   const authoredSandwich = clauses.some(clause => {
     const match = sandwich.exec(clause)
     return !!match && Number(match[1] ?? match[2]) === size
   })
+  const allTenLines = /^Completely divide each line into (?:one or more )?non-overlapping strings of adjacent digits that sum to 10\.$/i
+  const grayTenLines = /^Ten Lines?: (?:Each gr[ae]y line|A gr[ae]y line) (?:must|can) be (?:completely )?divided into (?:one or more )?non-overlapping (?:contiguous )?segments that each sum to 10\.$/i
+  const isTenLine = (clause: string) => allTenLines.test(clause) || grayTenLines.test(clause)
+  const tenLineClauseCount = clauses.filter(isTenLine).length
+  const authoredTen = tenLineClauseCount === 1
   const betweenLine = /^Between Lines: Digits along a grey line must be strictly between the digits in two connected circles\.?$/i
   const authoredBetween = clauses.some(clause => betweenLine.test(clause))
   const isSandwich = (clause: string) => {
@@ -1968,7 +2261,9 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     zeroRows === size && zeroColumns === size && zeroMaximum === size - 1 &&
     'boxRows' in grid && (zeroBoxRows === grid.boxColumns && zeroBoxColumns === grid.boxRows ||
       zeroBoxRows === grid.boxRows && zeroBoxColumns === grid.boxColumns)
-  const validBase = standardBase ? true : zeroBase ? validZeroBase : noRegionBase ? true : jigsawBase ? Number(jigsawBase[2]) === size : irregularJigsawBase
+  const validBase = standardBase || sourceClassicBase ? true : zeroBase ? validZeroBase : noRegionBase ? true : digitsEveryUnitBase
+    ? Number(digitsEveryUnitBase[1]) === size && matchesBoxDimensions(digitsEveryUnitBase[2], digitsEveryUnitBase[3])
+    : jigsawBase ? Number(jigsawBase[2]) === size : irregularJigsawBase
     ? !!jigsaw && isJigsawGrid(jigsaw) : rowColumnBase
     ? rowColumnBase.slice(1, 4).every(part => Number(part) === size)
     : rowColumnAtLeastOnceBase
@@ -1976,6 +2271,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     : boxFirstBase
     ? [boxFirstBase[1], boxFirstBase[2], boxFirstBase[5]].every(value => Number(value) === size) &&
       matchesBoxDimensions(boxFirstBase[3], boxFirstBase[4])
+    : eachBoxWithoutDimensionsBase
+    ? eachBoxWithoutDimensionsBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
     : eachBoxBase
     ? [eachBoxBase[1], eachBoxBase[2], eachBoxBase[3]].every(value => Number(value) === size) &&
       matchesBoxDimensions(eachBoxBase[4], eachBoxBase[5])
@@ -1993,25 +2290,28 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     ? normalBoxBase.slice(1, 4).every(part => Number(part) === size) && 'boxRows' in grid && 'boxColumns' in grid
     : explicitBoxBase
     ? Number(explicitBoxBase[1]) === size && matchesBoxDimensions(explicitBoxBase[2], explicitBoxBase[3])
+    : bareBoxBase
+    ? Number(bareBoxBase[1]) === size && matchesBoxDimensions(bareBoxBase[2], bareBoxBase[3])
     : Number(markedDiagonalBase?.[1]) === size || Number(compactBase?.[1]) === size || Number(shortBase?.[1]) === size && Number(shortBase?.[2]) === size ||
       Number(semicolonBase?.[1]) === size && Number(semicolonBase?.[2]) === size ||
       Number(authoredSizedBase?.[1]) === size && Number(authoredSizedBase?.[2]) === size && Number(authoredSizedBase?.[5]) === size &&
       (!authoredSizedBase?.[3] || matchesBoxDimensions(authoredSizedBase[3], authoredSizedBase[4]))
-  if (!validBase || authoredThermometers && authoredSlowThermometers ||
+  if (!validBase || tenLineClauseCount > 1 || authoredThermometers && authoredSlowThermometers ||
     (quadArrowClauseCount > 0 || differentQuadArrowTotalCount > 0) &&
       (!authoredQuadArrows || !authoredQuadruple || authoredArrows) ||
     conflictingWhisperMinimums || whispersClauses.some(difference => difference < 1 || difference >= size) ||
     separateWhiteKropkiCount > 1 || separateBlackKropkiCount > 1 ||
     (separateWhiteKropkiCount > 0) !== (separateBlackKropkiCount > 0) ||
-    killerNoRepeatCount > 1 || killerSumsCount > 1 || (killerNoRepeatCount > 0) !== (killerSumsCount > 0) ||
+    killerNoRepeatCount > 1 || killerSumsCount > 1 || noRepeatCageCount > 1 ||
+    (killerNoRepeatCount > 0) !== (killerSumsCount > 0) ||
     oddCellMarkerCount > 1 || grayOddEvenMarkerCount > 1 || oddCellMarkerCount > 0 && grayOddEvenMarkerCount > 0 ||
     halversRuleCount > 1 ||
     clauses.some(clause => !dynamicFogRule.test(clause) && !isThermometer(clause) && !slowThermometer.test(clause) && !isRenban(clause) && !isKropki(clause) &&
-      !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
+      !arrow.test(clause) && !allArrowsGiven.test(clause) && !quadArrow.test(clause) && !differentQuadArrowTotals.test(clause) && !sun.test(clause) && !fallingRocks.test(clause) && !doubleArrow.test(clause) && !splitPea.test(clause) && !sharedSplitPeaProductSum.test(clause) && !namedSplitPea.test(clause) && !namedProductSum.test(clause) && !regionSum.test(clause) && !regionSumCompanion.test(clause) && !halversRule.test(clause) && !isKiller(clause) &&
       !productCageStatement.test(clause) && !cornerDigitStatement.test(clause) && !shadedNoRepeat.test(clause) && !quadruple.test(clause) &&
-      !countingCircleStatement.test(clause) &&
-      !xv.test(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
-      !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !multiColorPalindrome.test(clause) &&
+      !countingCircleStatement.test(clause) && !countingCircleExampleStatement.test(clause) && !noRepeatCage.test(clause) &&
+      !xv.test(clause) && !completeX.test(clause) && !isTenLine(clause) && !isSandwich(clause) && !betweenLine.test(clause) && !cornerKropki.test(clause) && !antiKing.test(clause) && !antiKnight.test(clause) &&
+      !parseEntropicGroups(clause) && whisperDifference(clause) === undefined && !palindrome.test(clause) && !equidistantPalindrome.test(clause) && !multiColorPalindrome.test(clause) &&
       !parityLine.test(clause) && !nonConsecutive.test(clause) && !oddCellMarker.test(clause) && !grayOddEvenMarker.test(clause) &&
       !(zipperZipper && (sourceZipperRule.test(clause) || zipperZipperDoublerRules.some(pattern => pattern.test(clause)) || notAllDotsGiven.test(clause))) &&
       !(dualZipper && (evenZipper.test(clause) || squareDigitRule.test(clause) || regionSumCompanion.test(clause))) &&
@@ -2048,11 +2348,23 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     }
     killerCages = Array.isArray(sourceCages) ? sourceCages.filter((cage: unknown) => cage !== hiddenMainDiagonalCages[0]) : sourceCages
   }
+  const parsedCountingCircles = authoredCountingCircles && !authoredFixedCountingCircles
+    ? readCountingCircleMarks(overlays, ruleUnderlays, size) : undefined
+  let remainingOverlays = dualZipper || ambiguityZipper ? undefined : overlays
+  if (parsedCountingCircles) {
+    remainingOverlays = parsedCountingCircles.unusedOverlays.length ? parsedCountingCircles.unusedOverlays : undefined
+    ruleUnderlays = parsedCountingCircles.unusedUnderlays.length ? parsedCountingCircles.unusedUnderlays : undefined
+  }
+  const algebraicKillerRule = authoredAlgebraicKiller
+    ? readAlgebraicKillerCages(killerCages, size, algebraicKillerDeclarations[0])
+    : undefined
   const oddCell = authoredOddCell ? readOddCellUnderlay(ruleUnderlays, size) : undefined
   if (authoredOddCell) ruleUnderlays = undefined
   const grayOddEvenMarkers = authoredGrayOddEven ? readGrayOddEvenMarkers(ruleUnderlays, size) : undefined
   const thermometerCells = new Set<number>()
+  const seenPalindromes = new Set<string>()
   const rules: SizedConstraintRule[] = []
+  if (algebraicKillerRule) rules.push(algebraicKillerRule)
   if (authoredMarkedDiagonal) rules.push({ type: 'diagonal', diagonal: 'main' })
   if (oddCell !== undefined) rules.push({ type: 'parity', parity: 'odd', cells: [oddCell] })
   if (productRule) rules.push(productRule)
@@ -2079,23 +2391,39 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     rules.push({ type: 'digit-restriction', cells: [0], digits: [1, 4], shape: 'square' })
   }
   if (zipperZipper) rules.push(...readZipperZipperLines(lines, ruleUnderlays, size))
-  if (authoredKiller) {
+  if (authoredKiller && !authoredAlgebraicKiller) {
     if (!Array.isArray(killerCages) || !killerCages.length || killerCages.length > size ** 2) throw new Error('The SudokuPad Killer cages are missing.')
     if (singleKillerDeclarations.length === 1 && (killerCages.length !== 1 || !record(killerCages[0]) ||
       !Array.isArray(killerCages[0].cells) || killerCages[0].cells.length !== singleKillerDeclarations[0].cells ||
       killerCages[0].value !== singleKillerDeclarations[0].sum)) {
       throw new Error('The SudokuPad Killer cage does not match its declared size and sum.')
     }
-    rules.push({ type: 'killer-cages', cages: killerCages.map(cage => {
+    const noSumCages: SizedConstraintRule[] = []
+    const summedCages = killerCages.flatMap(cage => {
       if (!record(cage) || Object.keys(cage).some(key => !['cells', 'value', 'unique', 'outlineC', 'fontC'].includes(key)) ||
-        !Array.isArray(cage.cells) || typeof cage.value !== 'number' || cage.unique !== true ||
+        !Array.isArray(cage.cells) || cage.unique !== true ||
         cage.outlineC !== undefined && (typeof cage.outlineC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.outlineC)) ||
         cage.fontC !== undefined && (typeof cage.fontC !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}(?:[\da-f]{2})?)$/i.test(cage.fontC))) {
         throw new Error('This SudokuPad export has an unsupported Killer cage.')
       }
-      return { cells: cage.cells.map(cell => boardCell(cell, size)), sum: cage.value }
-    }) })
-  } else if (sourceCages !== undefined && !productRule && !authoredShadedRegions && (!Array.isArray(sourceCages) || sourceCages.length > 0)) {
+      const cells = cage.cells.map(cell => boardCell(cell, size))
+      if (cage.value === undefined) {
+        const optionalSumRule = clauses.some(clause => /^If a number is shown, that is the sum of the cage\.$/i.test(clause))
+        if (!optionalSumRule || cells.length !== size || new Set(cells).size !== cells.length) {
+          throw new Error('This SudokuPad export has an unsupported unsummed Killer cage.')
+        }
+        noSumCages.push({ type: 'extra-house', cells })
+        return []
+      }
+      if (typeof cage.value !== 'number') throw new Error('This SudokuPad export has an unsupported Killer cage.')
+      return [{ cells, sum: cage.value }]
+    })
+    if (summedCages.length) rules.push({ type: 'killer-cages', cages: summedCages })
+    rules.push(...noSumCages)
+  } else if (authoredNoRepeatCages) {
+    rules.push(...readNoRepeatCages(sourceCages, grid))
+  } else if (!authoredAlgebraicKiller && sourceCages !== undefined && !productRule && !authoredShadedRegions &&
+    (!Array.isArray(sourceCages) || sourceCages.length > 0)) {
     throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (lines !== undefined && (!Array.isArray(lines) || lines.length > 128)) {
@@ -2131,15 +2459,15 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     return { cell: boardCell(bulb.center, size, 0.5), color: bulb.backgroundColor }
   })
   const usedBulbs = new Set<number>()
-  let remainingOverlays = dualZipper || ambiguityZipper ? undefined : overlays
   if (authoredCountingCircles) {
-    const parsed = readCountingCircleOverlays(remainingOverlays, size)
-    rules.push({ type: 'constraint-alternatives', family: 'counting-circles',
-      choices: countingCircleChoices(parsed.cells, size),
-      displayRules: [{ type: 'digit-restriction', cells: parsed.cells,
-        digits: Array.from({ length: size }, (_, index) => index + 1), shape: 'circle' }],
-    })
-    remainingOverlays = parsed.unused.length ? parsed.unused : undefined
+    if (fixedCircleArtwork) {
+      rules.push(countingCirclesRule(fixedCircleArtwork.cells, size, fixedCircleArtwork.circleDigits))
+      remainingOverlays = undefined
+    } else if (parsedCountingCircles) {
+      rules.push(countingCirclesRule(parsedCountingCircles.cells, size))
+    } else {
+      throw new Error('This SudokuPad puzzle has unsupported Counting Circles markings.')
+    }
   }
   let singleArrows: SizedConstraintRule[] = []
   if (authoredArrows) {
@@ -2162,30 +2490,112 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   }
   const doubleCircles = new Map<string, number>()
   const usedDoubleCircles = new Set<number>()
+  const splitPeaLineColors = new Set((Array.isArray(lines) ? lines : []).flatMap(line =>
+    record(line) && typeof line.color === 'string' ? [line.color.toLowerCase()] : []))
+  const splitPeaCircles = authoredSplitPeas && Array.isArray(remainingOverlays)
+    ? readArrowCircles(remainingOverlays).filter(circle => circle.radius > .25 && splitPeaLineColors.has(circle.color)) : []
+  const splitPeaCircleIndexes = new Set(splitPeaCircles.map(circle => circle.index))
+  const usedSplitPeaCircles = new Set<number>()
+  const productSumSquares = authoredProductSums
+    ? readProductSumSquares(Array.isArray(remainingOverlays) ? remainingOverlays : [], size, splitPeaLineColors)
+    : []
+  const productSumLineColors = new Set(productSumSquares.map(square => square.color))
+  const usedProductSumSquares = new Set<number>()
   if (authoredDoubleArrows && Array.isArray(remainingOverlays) && remainingOverlays.length <= 256) {
     for (const { center, color, index, radius } of readArrowCircles(remainingOverlays)) {
-      if (radius <= .25) continue
+      if (radius <= .25 || splitPeaCircleIndexes.has(index)) continue
       const key = `${color}:${boardCell(center, size, .5)}`
       if (doubleCircles.has(key)) throw new Error('Two Double Arrow circles share a cell and color.')
       doubleCircles.set(key, index)
     }
   }
-  const betweenCircles = authoredBetween && Array.isArray(remainingOverlays) ? readArrowCircles(remainingOverlays) : []
+  const betweenCircles = authoredBetween && Array.isArray(remainingOverlays)
+    ? readArrowCircles(remainingOverlays).filter(circle => !splitPeaCircleIndexes.has(circle.index)) : []
   const usedBetweenCircles = new Set<number>()
+  const everyStrokeIsTen = clauses.some(clause => allTenLines.test(clause)) &&
+    !authoredPalindrome && !authoredParityLine && !authoredZipper && !authoredRegionSum && !authoredRenban &&
+    !authoredEntropic && !authoredAnyThermometers && !authoredWhispers && !authoredBetween &&
+    !authoredDoubleArrows && !authoredSplitPeas && !authoredProductSums
+  const grayStroke = /^#(?:([0-9a-f])\1\1f?|([0-9a-f]{2})\2\2(?:ff)?)$/i
+  const explicitGrayTen = clauses.some(clause => grayTenLines.test(clause))
   for (const line of authoredQuadArrows || dualZipper || ambiguityZipper || zipperZipper || authoredMarkedDiagonal ? [] : lines ?? []) {
     if (!record(line) || Object.keys(line).some(key => !['wayPoints', 'color', 'thickness'].includes(key)) ||
       typeof line.color !== 'string' || typeof line.thickness !== 'number' || line.thickness <= 0) {
       throw new Error('This SudokuPad export has an unsupported line.')
     }
     const mayBeRegionSum = authoredRegionSum &&
-      ((!authoredAnyThermometers && !authoredRenban && !authoredDoubleArrows && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#2ecbff(?:ff)?$/i.test(line.color))
+      ((!authoredAnyThermometers && !authoredRenban && !authoredDoubleArrows && !authoredSplitPeas && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#2ecbff(?:ff)?$/i.test(line.color))
     const mayBeRenban = authoredRenban &&
-      ((!authoredAnyThermometers && !authoredRegionSum && !authoredDoubleArrows && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#f067f0(?:ff)?$/i.test(line.color))
+      ((!authoredAnyThermometers && !authoredRegionSum && !authoredDoubleArrows && !authoredSplitPeas && !authoredWhispers && !authoredPalindrome && !authoredParityLine) || /^#f067f0(?:ff)?$/i.test(line.color))
     const whisperMin = sudokuPadWhispersMinimum(line.color, whisperStatements)
     const mayBeWhispers = authoredWhispers && whisperMin !== undefined && whispersClauses.includes(whisperMin)
-    const unrestrictedPalindromeColors = authoredMultiColorPalindrome && !authoredAnyThermometers && !authoredRenban && !authoredRegionSum && !authoredDoubleArrows && !authoredWhispers && !authoredParityLine && !authoredBetween && !authoredEntropic && !authoredZipper
+    const unrestrictedPalindromeColors = authoredMultiColorPalindrome && !authoredAnyThermometers && !authoredRenban && !authoredRegionSum && !authoredDoubleArrows && !authoredSplitPeas && !authoredWhispers && !authoredParityLine && !authoredBetween && !authoredEntropic && !authoredZipper
     const mayBePalindrome = authoredPalindrome && (unrestrictedPalindromeColors || /^(?:#([a-f\d])\1\1f?|#([a-f\d]{2})\2\2(?:ff)?)$/i.test(line.color))
-    const path = readPath(line.wayPoints, size, mayBeRegionSum || mayBePalindrome || authoredDoubleArrows || authoredEntropic || authoredBetween ? size ** 2 + 1 : size)
+    const path = readPath(line.wayPoints, size, mayBeRegionSum || mayBePalindrome || authoredDoubleArrows || authoredSplitPeas || authoredProductSums || authoredEntropic || authoredBetween || authoredTen ? size ** 2 + 1 : size)
+    if (authoredSplitPeas) {
+      const color = line.color.toLowerCase()
+      const circleByCell = new Map<number, number>()
+      for (const circle of splitPeaCircles) {
+        if (circle.color !== color) continue
+        const cell = boardCell(circle.center, size, .5)
+        if (circleByCell.has(cell)) throw new Error('Two Split Pea circles share a cell and color.')
+        circleByCell.set(cell, circle.index)
+      }
+      const closed = path.length > 2 && path[0] === path.at(-1)
+      const cells = closed ? path.slice(0, -1) : path
+      const markers = cells.flatMap((cell, index) => {
+        const circle = circleByCell.get(cell)
+        return circle === undefined ? [] : [{ index, circle }]
+      })
+      if (markers.length) {
+        if (closed || markers.length < 2 || markers[0].index !== 0 || markers.at(-1)!.index !== cells.length - 1) {
+          throw new Error('Every Split Pea line must connect its endpoint circles.')
+        }
+        for (let index = 0; index < markers.length - 1; index++) {
+          const start = markers[index].index
+          const end = markers[index + 1].index
+          const segment = cells.slice(start, end + 1)
+          if (segment.length < 3 || new Set(segment).size !== segment.length) {
+            throw new Error('Each Split Pea segment needs an interior path with no repeated cells.')
+          }
+          rules.push({ type: 'split-pea', ends: [segment[0], segment.at(-1)!], cells: segment.slice(1, -1) })
+          usedSplitPeaCircles.add(markers[index].circle)
+          usedSplitPeaCircles.add(markers[index + 1].circle)
+        }
+        continue
+      }
+    }
+    if (authoredProductSums && productSumLineColors.has(line.color.toLowerCase())) {
+      const color = line.color.toLowerCase()
+      const squareByCell = new Map<number, number>()
+      for (const square of productSumSquares) {
+        if (square.color !== color) continue
+        const cell = boardCell(square.center, size, .5)
+        if (squareByCell.has(cell)) throw new Error('Two Product-Sum squares share a cell and color.')
+        squareByCell.set(cell, square.index)
+      }
+      const closed = path.length > 2 && path[0] === path.at(-1)
+      const cells = closed ? path.slice(0, -1) : path
+      const markers = cells.flatMap((cell, index) => {
+        const square = squareByCell.get(cell)
+        return square === undefined ? [] : [{ index, square }]
+      })
+      if (markers.length < 2 || closed || markers[0].index !== 0 || markers.at(-1)!.index !== cells.length - 1) {
+        throw new Error('Every Product-Sum line must connect its endpoint squares.')
+      }
+      for (let index = 0; index < markers.length - 1; index++) {
+        const start = markers[index].index
+        const end = markers[index + 1].index
+        const segment = cells.slice(start, end + 1)
+        if (segment.length < 3 || new Set(segment).size !== segment.length) {
+          throw new Error('Each Product-Sum segment needs an interior path with no repeated cells.')
+        }
+        rules.push({ type: 'product-sum', ends: [segment[0], segment.at(-1)!], cells: segment.slice(1, -1) })
+        usedProductSumSquares.add(markers[index].square)
+        usedProductSumSquares.add(markers[index + 1].square)
+      }
+      continue
+    }
     if (authoredBetween) {
       const color = line.color.toLowerCase()
       const circleByCell = new Map<number, number>()
@@ -2264,6 +2674,8 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
       const bulb = bulbs[bulbIndex]!
       usedBulbs.add(bulbIndex)
       rules.push({ type: authoredSlowThermometers ? 'slow-thermometer' : 'thermometer', cells: bulb.cell === path[0] ? path : path.reverse() })
+    } else if (matching.length === 0 && (everyStrokeIsTen || explicitGrayTen && grayStroke.test(line.color)) && !authoredPalindrome) {
+      rules.push({ type: 'ten-line', cells: path, color: line.color })
     } else if (matching.length === 0 && mayBeRegionSum) {
       const unique = [...new Set(path)]
       const cells = closedRegionSumCells(unique, [path], cell => gridRegionIndex(grid, cell))
@@ -2271,7 +2683,22 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     } else if (matching.length === 0 && mayBeRenban) {
       rules.push({ type: 'renban', cells: path })
     } else if (matching.length === 0 && mayBePalindrome) {
-      rules.push({ type: 'palindrome', cells: path })
+      const reverse = [...path].reverse()
+      const key = JSON.stringify(path.join(',') < reverse.join(',') ? path : reverse)
+      if (!seenPalindromes.has(key)) {
+        seenPalindromes.add(key)
+        if (path.some((cell, index) => index > 0 && !gridCellsShareEdge(path[index - 1]!, cell, size))) {
+          rules.push({
+            type: 'constraint-alternatives',
+            family: 'diagonal-palindrome',
+            choices: [[{ type: 'clone', groups: Array.from({ length: Math.floor(path.length / 2) }, (_, index) =>
+              [path[index]!, path[path.length - index - 1]!]) }]],
+            displayRules: [{ type: 'palindrome', cells: path }],
+          })
+        } else {
+          rules.push({ type: 'palindrome', cells: path })
+        }
+      }
     } else if (matching.length === 0 && mayBeWhispers) {
       rules.push({ type: 'whispers', cells: path, minDifference: whisperMin! })
     } else {
@@ -2294,17 +2721,30 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   if (authoredBetween) {
     const unused = betweenCircles.filter(circle => !usedBetweenCircles.has(circle.index))
     if (unused.length) throw new Error('A Between line circle is not connected to a line.')
-    const unusedOverlays = Array.isArray(remainingOverlays)
-      ? remainingOverlays.filter((_: unknown, index: number) => !usedBetweenCircles.has(index)) : []
-    remainingOverlays = unusedOverlays.length ? unusedOverlays : undefined
     if (!rules.some(rule => rule.type === 'between')) throw new Error('The SudokuPad Between lines are missing.')
   }
-  if (usedDoubleCircles.size && Array.isArray(remainingOverlays)) {
-    const unused = remainingOverlays.filter((_, index) => !usedDoubleCircles.has(index))
+  if (authoredSplitPeas) {
+    const unused = splitPeaCircles.filter(circle => !usedSplitPeaCircles.has(circle.index))
+    if (unused.length || !rules.some(rule => rule.type === 'split-pea')) {
+      throw new Error('The SudokuPad Split Pea circles are missing or disconnected from a line.')
+    }
+  }
+  if (authoredProductSums) {
+    const unused = productSumSquares.filter(square => !usedProductSumSquares.has(square.index))
+    if (unused.length || !rules.some(rule => rule.type === 'product-sum')) {
+      throw new Error('The SudokuPad Product-Sum squares are missing or disconnected from a line.')
+    }
+  }
+  const usedLineMarkerOverlays = new Set([...usedBetweenCircles, ...usedDoubleCircles, ...usedSplitPeaCircles, ...usedProductSumSquares])
+  if (usedLineMarkerOverlays.size && Array.isArray(remainingOverlays)) {
+    const unused = remainingOverlays.filter((_, index) => !usedLineMarkerOverlays.has(index))
     remainingOverlays = unused.length ? unused : undefined
   }
-  if (authoredXv || authoredSandwich) {
-    const parsed = readXvAndSandwichOverlays(remainingOverlays, size, authoredXv, authoredSandwich, negativeXv)
+  if (fixedCircleArtwork && authoredXv) {
+    rules.push({ type: 'xv', ten: { pairs: fixedCircleArtwork.tenPairs } })
+  } else if (authoredXv || authoredSandwich) {
+    const parsed = readXvAndSandwichOverlays(remainingOverlays, size, authoredXv, authoredSandwich,
+      negativeXv, negativeX, hasPositiveXv)
     rules.push(...parsed.rules)
     remainingOverlays = parsed.unused
   }
@@ -2335,24 +2775,30 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
     authoredQuadruple !== rules.some(rule => rule.type === 'quadruple') ||
     authoredQuadArrows !== rules.some(rule => rule.type === 'constraint-alternatives' && rule.family === 'quad-arrows') ||
     authoredCountingCircles !== rules.some(rule => rule.type === 'constraint-alternatives' && rule.family === 'counting-circles') ||
-    authoredShadedRegions !== rules.some(rule => rule.type === 'extra-house') ||
+    authoredNoRepeatCages !== rules.some(rule => rule.type === 'constraint-alternatives' && rule.family === 'no-repeat-cages') ||
+    authoredShadedRegions !== (shadedRegionRules.length > 0) ||
     shadedNoRepeatCount > 1 || multiColorPalindromeCount > 1 || quadrupleCount > 1 ||
     authoredRenban !== rules.some(rule => rule.type === 'renban') ||
     authoredDoubleArrows !== rules.some(rule => rule.type === 'double-arrow') ||
+    authoredSplitPeas !== rules.some(rule => rule.type === 'split-pea') ||
+    authoredProductSums !== rules.some(rule => rule.type === 'product-sum') ||
     authoredBetween !== rules.some(rule => rule.type === 'between') ||
     authoredAntiKing !== rules.some(rule => rule.type === 'anti-king') ||
     authoredAntiKnight !== rules.some(rule => rule.type === 'anti-knight') ||
+    authoredKiller !== rules.some(rule => rule.type === 'killer-cages' ||
+      rule.type === 'constraint-alternatives' && rule.family === 'shared-algebraic-killer-total') ||
     authoredNonConsecutive !== rules.some(rule => rule.type === 'non-consecutive') ||
     authoredEntropic !== rules.some(rule => rule.type === 'entropic') ||
     !!productRule !== rules.some(rule => rule.type === 'product-cage') ||
     !!cornerDigits.length !== rules.some(rule => rule.type === 'digit-count') ||
-    authoredPalindrome !== rules.some(rule => rule.type === 'palindrome') ||
+    authoredPalindrome !== rules.some(rule => rule.type === 'palindrome' ||
+      rule.type === 'constraint-alternatives' && rule.family === 'diagonal-palindrome') ||
     authoredAllArrowsGiven !== rules.some(rule => rule.type === 'all-arrows-given') ||
     allArrowsGivenCount > 1 || authoredAllArrowsGiven && (!authoredArrows || size !== 6 || zeroBase) ||
     authoredParityLine !== rules.some(rule => rule.type === 'parity-line') ||
     clauses.some(clause => namedEntropicRule.test(clause)) && rules.filter(rule => rule.type === 'entropic').length !== 2 ||
     authoredRegionSum !== rules.some(rule => rule.type === 'region-sum') ||
-    authoredZipper !== rules.some(rule => rule.type === 'zipper') || !isSizedRuleList(rules, grid) ||
+    authoredZipper !== rules.some(rule => rule.type === 'zipper') || authoredTen !== rules.some(rule => rule.type === 'ten-line') || !isSizedRuleList(rules, grid) ||
     (isMiniGrid(grid) && !rules.length)) {
     throw new Error('This SudokuPad export has incomplete or invalid lines.')
   }
@@ -2548,3 +2994,4 @@ export function readLinkedDoubleArrowSudokuPad(data: Record<string, unknown>) {
   const sizedAuthor = typeof metadata.author === 'string' ? metadata.author.trim().slice(0, 72) || undefined : undefined
   return { grid, givens, sizedRules: rules, title, sizedAuthor, authoredSolution }
 }
+

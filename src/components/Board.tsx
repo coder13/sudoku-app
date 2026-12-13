@@ -128,7 +128,7 @@ export type BoardInteraction = {
   onCellPointerMove?: (index: number | null, event: PointerEvent) => void
   onGridPointerLeave?: () => void
   onCellShade?: (cell: number, shade: 'unshaded' | 'shaded' | 'unknown') => void
-  /** @deprecated Use onValueModifierMark for Doubler and Halver puzzles. */
+  /** @deprecated Use onValueModifierMark for value-modifier puzzles. */
   onDoublerMark?: (cell: number, mark: 'not-doubler' | 'doubler' | 'unknown') => void
   onValueModifierMark?: (cell: number, mark: 'not-modifier' | 'modifier' | 'unknown') => void
   /** @deprecated Use onCellShade for all two-color Sudoku variants. */
@@ -315,11 +315,13 @@ export function Board(props: BoardProps) {
   const hasKurodoko = variantRules?.some(rule => rule.type === 'kurodoko') ?? false
   const hasColoredGroups = variantRules?.some(rule => rule.type === 'colored-groups') ?? false
   const hasKillerNonogram = variantRules?.some(rule => rule.type === 'killer-nonogram') ?? false
+  const hasMinesweeper = sizedRules?.some(rule => rule.type === 'minesweeper') ?? false
   const hasDoublers = variantRules?.some(rule => rule.type === 'doublers') ?? false
   const hasHalvers = variantRules?.some(rule => rule.type === 'halvers') ?? false
-  const hasValueModifier = hasDoublers || hasHalvers
-  const valueModifierName = hasHalvers ? 'Halver' : 'Doubler'
-  const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups || hasKillerNonogram
+  const hasNudges = variantRules?.some(rule => rule.type === 'nudges') ?? false
+  const hasValueModifier = hasDoublers || hasHalvers || hasNudges
+  const valueModifierName = hasNudges ? 'Nudge' : hasHalvers ? 'Halver' : 'Doubler'
+  const hasShadeControls = hasAqre || hasKurodoko || hasColoredGroups || hasKillerNonogram || hasMinesweeper
   const onShade = onCellShade ?? onAqreShade
   const cellShades = savedCellShades ?? aqreShades
   const clipCells = fog && fog.cells.size < gridSize ** 2 ? fog.cells : undefined
@@ -453,6 +455,10 @@ export function Board(props: BoardProps) {
       if (rule.type === 'killer-cages') for (const { cells, sum } of rule.cages) {
         const corner = Math.min(...cells)
         if (!clipCells || clipCells.has(corner)) totals.set(corner, sum)
+      }
+      if (rule.type === 'algebraic-cage') {
+        const corner = Math.min(...rule.cells)
+        if (!clipCells || clipCells.has(corner)) totals.set(corner, rule.label)
       }
       if (rule.type === 'alternative-cages') for (const { cells, sums } of rule.cages) {
         const corner = Math.min(...cells)
@@ -745,7 +751,7 @@ export function Board(props: BoardProps) {
                   cellAnnotation: annotations?.cells?.get(index),
                   cellShade: cellShades?.[index] === '1' ? 'unshaded' : cellShades?.[index] === '2' ? 'shaded' : undefined,
                   shadeCandidateMask: shadeCandidates?.[index],
-                  shadeLabels: hasKurodoko ? 'light-dark' : hasColoredGroups ? 'color-one-color-two' : 'shaded-unshaded',
+                  shadeLabels: hasMinesweeper ? 'mine-cleared' : hasKurodoko ? 'light-dark' : hasColoredGroups ? 'color-one-color-two' : 'shaded-unshaded',
                   candidateAnnotations: annotations?.candidates?.get(index),
                   annotationsOnTop,
                   selected: selectedCells.has(index),
@@ -934,7 +940,7 @@ export function Board(props: BoardProps) {
         >
           {gridRows}
         </div>
-        {authoredArtwork && !overlay?.visible && <BoardArtwork artwork={authoredArtwork} region={visibleRegion} />}
+        {authoredArtwork && !overlay?.visible && <BoardArtwork artwork={authoredArtwork} gridSize={gridSize} region={visibleRegion} />}
         <BoardMarks items={variantClues} />
         {sizedGrid && sizedRules && sizedRules.length > 0 && (
           <div className="board-variant-clues">
@@ -959,13 +965,15 @@ export function Board(props: BoardProps) {
         {!badgeOnFrame && modeBadge}
       </div>
       {badgeOnFrame && modeBadge}
-      {hasShadeControls && (onShade || overlay?.visible) && <div className="cell-shade-controls" role="group" aria-label={`${hasKillerNonogram ? 'Killer Nonogram' : hasColoredGroups ? 'Colored Groups' : hasKurodoko ? 'Kurodoko' : 'Aqre'} cell shading`}
+      {hasShadeControls && (onShade || overlay?.visible) && <div className="cell-shade-controls" role="group" aria-label={`${hasMinesweeper ? 'Minesweeper' : hasKillerNonogram ? 'Killer Nonogram' : hasColoredGroups ? 'Colored Groups' : hasKurodoko ? 'Kurodoko' : 'Aqre'} cell shading`}
         inert={overlay?.visible}>
         <span>Mark cells:</span>
         {(['shaded', 'unshaded', 'unknown'] as const).map(shade => <button key={shade} type="button"
           className="cell-shade-option" aria-pressed={shadeMode === shade}
           onClick={() => { setValueModifierMode(null); setShadeMode(current => current === shade ? null : shade) }}>
-          {shade === 'unknown' ? 'Clear mark' : hasKurodoko
+          {shade === 'unknown' ? 'Clear mark' : hasMinesweeper
+            ? shade === 'shaded' ? 'Mine' : 'Cleared'
+            : hasKurodoko
             ? shade === 'shaded' ? 'Dark' : 'Light'
             : hasColoredGroups ? shade === 'shaded' ? 'Color 2' : 'Color 1'
             : shade === 'shaded' ? 'Shaded' : 'Unshaded'}

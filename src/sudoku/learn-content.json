@@ -9467,6 +9467,47 @@
       ]
     },
     {
+      "title": "Counting Circles",
+      "overview": "Each digit either stays out of all circles or appears in exactly as many circles as its digit shows.",
+      "variant": true,
+      "lessons": [
+        {
+          "id": "counting-circles",
+          "title": "Counting Circles",
+          "summary": "A digit may be absent from every circle. If it appears, its total count must match its digit.",
+          "blocks": [
+            {
+              "type": "heading",
+              "id": "where-to-start",
+              "title": "Count each digit in the circles"
+            },
+            {
+              "type": "text",
+              "paragraphs": [
+                "A digit can stay out of every circle. If it appears in one or more circles, the total number of circles that contain it must match the digit.",
+                "Use this rule when you scan the circled cells. Count placed digits first, then check which empty circles can still contain each digit.",
+                "If one circle contains 4, exactly three more circles must contain 4. Once four circles contain 4, remove 4 from every other circle. Before any circle contains 4, both options remain: no circle contains 4, or exactly four circles contain 4."
+              ]
+            },
+            {
+              "type": "practice",
+              "title": "Try Counting Circles",
+              "instruction": "Find a digit in the circles. Count its circle cells and check that the total matches the digit.",
+              "drills": [
+                {
+                  "example": "counting-circles",
+                  "title": "Counting Circles"
+                }
+              ]
+            }
+          ],
+          "references": [],
+          "difficulty": "medium",
+          "kind": "technique"
+        }
+      ]
+    },
+    {
       "title": "Outside clues",
       "overview": "Follow the cells named by the clue at the edge of the grid.",
       "variant": true,

@@ -174,6 +174,12 @@ pub enum DigitRestrictionShape {
     Square,
 }
 
+#[derive(Clone, Debug)]
+pub(super) struct CountingCirclesConstraint {
+    pub rule: usize,
+    pub cells: Vec<usize>,
+}
+
 /// A shade contradiction found in a player position.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VariantShadeError {
@@ -452,6 +458,13 @@ rules! {
         #[cfg_attr(feature = "wasm-api", serde(default, skip_serializing_if = "Option::is_none"))]
         color: Option<String>,
     }
+    /// Require transformed values in a clue family to be distinct.
+    ValueDistinct => "value-distinct" {
+        /// The clue family whose transformed values must be distinct.
+        clue_type: String,
+        /// The cells that use one value for each transformed value.
+        cells: Vec<usize>,
+    }
     /// Add Aqre shading rules to a Sudoku or Latin square.
     Aqre => "aqre" {
         /// Aqre Snake rules or the digit-consecutive Aqre+ rules.
@@ -491,6 +504,8 @@ rules! {
     Doublers => "doublers" {}
     /// Require one Halver in every row, column, and region, with digits 1–9 used once.
     Halvers => "halvers" {}
+    /// Require one Nudge in every row, column, and region, with digits 1–9 used once.
+    Nudges => "nudges" {}
     /// Require mirrored cells on each path to have equal weighted sums.
     Zipper => "zipper" {
         /// Ordered cells along the line.
@@ -591,6 +606,11 @@ rules! {
         /// Shape used to draw this clue.
         shape: DigitRestrictionShape,
     }
+    /// In the marked cells, a digit appears either zero times or as many times as its digit.
+    CountingCircles => "counting-circles" {
+        /// Cells marked by Counting Circles.
+        cells: Vec<usize>,
+    }
     /// Require corresponding cells in cloned shapes to contain matching digits.
     Clone => "clone" {
         /// Each set contains the corresponding cell indices for one shared digit.
@@ -638,6 +658,20 @@ rules! {
         /// Black dots for a ratio of two.
         #[cfg_attr(feature = "wasm-api", serde(default))]
         ratio_two: MarkedPairs,
+    }
+    /// Forbid both Kropki relationships on adjacent pairs known to have no dot.
+    KropkiCompleteness => "kropki-completeness" {
+        /// Pairs without a Kropki dot in a house where all dots are given.
+        pairs: Vec<[usize; 2]>,
+    }
+    /// Match each marked cell to the hidden Kropki-dot count in its region.
+    KropkiCounter => "kropki-counter" {
+        /// Cells whose digits count hidden white dots in their region.
+        square_cells: Vec<usize>,
+        /// Cells whose digits count all black dots in their region.
+        circle_cells: Vec<usize>,
+        /// Printed white dots, which do not count as hidden dots.
+        shown_white_pairs: Vec<[usize; 2]>,
     }
     /// Forbid consecutive digits on each red Kropki edge.
     AntiKropki => "anti-kropki" {
@@ -1214,11 +1248,15 @@ pub struct CompiledVariant {
     cages: Vec<CompiledCage>,
     doubler_houses: Vec<usize>,
     halvers: bool,
+    nudges: bool,
+    value_distincts: Vec<Vec<usize>>,
+    nudge_pairs: Vec<pairs::NudgePairConstraint>,
     zippers: Vec<Vec<usize>>,
     cage_house_sums: OnceLock<Vec<CageHouseSum>>,
     rule_proofs: OnceLock<logical::RuleProofIndex>,
     allowed_digits: [u16; CELLS],
     pairs: Vec<PairConstraint>,
+    kropki_counters: Vec<CompiledKropkiCounter>,
     lines: Vec<LineConstraint>,
     sandwich_regions: Vec<CompiledSandwichRegion>,
     modular_sums: Vec<ModularSum>,
@@ -1244,8 +1282,15 @@ pub struct CompiledVariant {
     pair_clue_memberships: [Vec<usize>; CELLS],
     parity_clues: Vec<ParityClue>,
     digit_restriction_clues: Vec<DigitRestrictionClue>,
+    counting_circles: Vec<CountingCirclesConstraint>,
     extra_rule_cells: u128,
     kropki_marks: std::ops::Range<usize>,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct CompiledKropkiCounter {
+    pub(super) cells: [usize; 9],
+    pub(super) patterns: Vec<[u8; 9]>,
 }
 
 impl CompiledVariant {
@@ -1349,3 +1394,5 @@ fn cells_in(mut mask: u128) -> impl Iterator<Item = usize> {
 fn digit_sum(mask: u16) -> u16 {
     crate::hints::digits(mask).map(u16::from).sum()
 }
+
+
