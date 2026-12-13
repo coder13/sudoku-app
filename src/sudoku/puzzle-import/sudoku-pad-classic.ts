@@ -238,7 +238,7 @@ const NONCONSECUTIVE_RULE = /^Nonconsecutive: Any two orthogonally adjacent cell
 const ANTI_KNIGHT_RULE = /^(?:Anti-Knight: ?)?Cells one chess knight['’]s move apart may not have the same digit\.?$/i
 const DUTCH_FLATMATES_RULE = /^Dutch Flatmates: Every 5 in the grid must have a ['’]?1['’]? directly above it or a ['’]?9['’]? directly below it\. It may have both, but it doesn['’]?t need both\.?$/i
 const QUADRUPLE_RULE = /^Quadruples: Digits in white circles must be present at least once in the cells the clue touches\. If a digit appears more than once in a circle, it must be present at least that many times in the cells the clue touches\.?$/i
-const COUNTING_CIRCLES_RULE = /^A digit in a circle indicates exactly how many circles contain that digit\.?$/i
+const COUNTING_CIRCLES_RULE = /^(?:COUNTING CIRCLES\s+)?A digit in a circle indicates exactly how many circles contain that digit\.?$/i
 const KILLER_RULES = [
   /^Killer Cages: Digits in a cage may not repeat and must sum to the number in the top left corner of that cage\.?$/i,
   /^Killer cages: digits in a killer cage must sum to the number in the top left corner and cannot repeat\.?$/i,
