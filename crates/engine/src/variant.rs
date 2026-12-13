@@ -1355,3 +1355,4 @@ fn cells_in(mut mask: u128) -> impl Iterator<Item = usize> {
 fn digit_sum(mask: u16) -> u16 {
     crate::hints::digits(mask).map(u16::from).sum()
 }
+

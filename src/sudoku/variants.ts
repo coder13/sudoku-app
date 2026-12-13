@@ -1591,3 +1591,4 @@ export function validVariantSave(variant: unknown, givens: string): variant is V
     /^[1-9]{81}$/.test(solution) && [...givens].every((digit, cell) => digit === '0' || digit === solution[cell]) &&
     (author === undefined || typeof author === 'string' && author.length > 0 && author.length <= 72)
 }
+

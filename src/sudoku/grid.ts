@@ -329,6 +329,10 @@ export function kropkiDigitExclusions(rules: readonly (SizedConstraintRule | Var
 export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | undefined, cell: number, other: number, digit: number, size: number, valueOffset = 0) {
   if (!rules) return 0
   let excluded = kropkiDigitExclusions(rules, cell, other, digit, size, valueOffset)
+  const digitIsOdd = (value: number) => (value - valueOffset) % 2 === 1
+  const parityMask = (odd: boolean) => Array.from({ length: size }, (_, index) => index + 1)
+    .reduce((mask, value) => mask | (digitIsOdd(value) === odd ? 1 << (value - 1) : 0), 0)
+  const fullMask = (1 << size) - 1
   const rowDistance = Math.abs(Math.floor(cell / size) - Math.floor(other / size))
   const columnDistance = Math.abs(cell % size - other % size)
   for (const rule of rules) {
@@ -356,6 +360,14 @@ export function sizedDigitExclusions(rules: readonly SizedConstraintRule[] | und
       !rule.except?.some(([a, b]) => a === cell && b === other || a === other && b === cell)) {
       const forbidden = rule.sum + 2 * valueOffset - digit
       if (forbidden >= 1 && forbidden <= size) excluded |= 1 << (forbidden - 1)
+    }
+    if (rule.type === 'same-parity-line' && rule.cells.includes(cell) && rule.cells.includes(other)) {
+      excluded |= fullMask & ~parityMask(digitIsOdd(digit))
+    }
+    if (rule.type === 'parity-line' && rule.cells.includes(cell) && rule.cells.includes(other)) {
+      const distance = Math.abs(rule.cells.indexOf(cell) - rule.cells.indexOf(other))
+      const sameParity = distance % 2 === 0
+      excluded |= fullMask & ~parityMask(sameParity ? digitIsOdd(digit) : !digitIsOdd(digit))
     }
     if (rule.type === 'row-column-sum' && rule.pairs.some(([a, b]) => a === cell && b === other || a === other && b === cell)) {
       const partner = rowColumnSumTotal([cell, other], size) + 2 * valueOffset - digit
@@ -420,6 +432,113 @@ export function sizedArrowState(rules: readonly (SizedConstraintRule | VariantRu
     }
     restrict(ends, lineLow - (endHigh - maxValue), lineHigh - (endLow - minValue))
     restrict(rule.cells, endLow - (lineHigh - maxValue), endHigh - (lineLow - minValue))
+  }
+  return { allowed, conflicts }
+}
+
+export function sizedSplitPeaState(rules: readonly (SizedConstraintRule | VariantRule)[] | undefined, values: string, size: number, valueOffset = 0) {
+  const splitPeas = rules?.filter(rule => rule.type === 'split-pea')
+  if (!splitPeas?.length) return
+  const allowed = Array<number>(values.length).fill((1 << size) - 1)
+  const conflicts = new Set<number>()
+  const choices = (cell: number) => values[cell] !== '0'
+    ? [positionDigit(values[cell]) - valueOffset]
+    : Array.from({ length: size }, (_, index) => index + 1 - valueOffset)
+  const add = (left: ReadonlySet<number>, right: readonly number[]) =>
+    new Set([...left].flatMap(total => right.map(digit => total + digit)))
+  const sums = (domains: readonly (readonly number[])[]) => domains.reduce<ReadonlySet<number>>(
+    (totals, domain) => add(totals, domain), new Set([0]),
+  )
+  const mask = (digits: ReadonlySet<number>) => [...digits].reduce((value, digit) => value | 1 << (digit + valueOffset - 1), 0)
+  for (const rule of splitPeas) {
+    const involved = [...rule.ends, ...rule.cells]
+    const endpointDomains = rule.ends.map(choices)
+    const lineDomains = rule.cells.map(choices)
+    const reachable = sums(lineDomains)
+    const totals = new Set<number>()
+    const endpointSupport = [new Set<number>(), new Set<number>()]
+    for (const first of endpointDomains[0]) for (const second of endpointDomains[1]) {
+      for (const total of [10 * first + second, 10 * second + first]) if (reachable.has(total)) {
+        totals.add(total)
+        endpointSupport[0].add(first)
+        endpointSupport[1].add(second)
+      }
+    }
+    if (!totals.size) {
+      for (const cell of involved) if (values[cell] !== '0') conflicts.add(cell)
+      continue
+    }
+    rule.ends.forEach((cell, index) => { if (values[cell] === '0') allowed[cell] &= mask(endpointSupport[index]) })
+    const prefix = [new Set<number>([0])]
+    for (const domain of lineDomains) prefix.push(add(prefix.at(-1)!, domain))
+    const suffix = Array<Set<number>>(lineDomains.length + 1)
+    suffix[lineDomains.length] = new Set([0])
+    for (let index = lineDomains.length - 1; index >= 0; index--) {
+      suffix[index] = add(suffix[index + 1], lineDomains[index])
+    }
+    rule.cells.forEach((cell, index) => {
+      if (values[cell] !== '0') return
+      const supported = new Set<number>()
+      for (const digit of lineDomains[index]) {
+        const fits = [...prefix[index]].some(before => [...suffix[index + 1]].some(after => totals.has(before + digit + after)))
+        if (fits) supported.add(digit)
+      }
+      allowed[cell] &= mask(supported)
+    })
+  }
+  return { allowed, conflicts }
+}
+
+export function sizedProductSumState(rules: readonly (SizedConstraintRule | VariantRule)[] | undefined, values: string, size: number, valueOffset = 0) {
+  const productSums = rules?.filter(rule => rule.type === 'product-sum')
+  if (!productSums?.length) return
+  const allowed = Array<number>(values.length).fill((1 << size) - 1)
+  const conflicts = new Set<number>()
+  const choices = (cell: number) => values[cell] !== '0'
+    ? [positionDigit(values[cell]) - valueOffset]
+    : Array.from({ length: size }, (_, index) => index + 1 - valueOffset)
+  const add = (left: ReadonlySet<number>, right: readonly number[]) =>
+    new Set([...left].flatMap(total => right.map(digit => total + digit)))
+  const sums = (domains: readonly (readonly number[])[]) => domains.reduce<ReadonlySet<number>>(
+    (totals, domain) => add(totals, domain), new Set([0]),
+  )
+  const mask = (digits: ReadonlySet<number>) => [...digits].reduce((value, digit) => value | 1 << (digit + valueOffset - 1), 0)
+  for (const rule of productSums) {
+    const involved = [...rule.ends, ...rule.cells]
+    const endpointDomains = rule.ends.map(choices)
+    const lineDomains = rule.cells.map(choices)
+    const reachable = sums(lineDomains)
+    const totals = new Set<number>()
+    const endpointSupport = [new Set<number>(), new Set<number>()]
+    for (const first of endpointDomains[0]) for (const second of endpointDomains[1]) {
+      const total = first * second
+      if (reachable.has(total)) {
+        totals.add(total)
+        endpointSupport[0].add(first)
+        endpointSupport[1].add(second)
+      }
+    }
+    if (!totals.size) {
+      for (const cell of involved) if (values[cell] !== '0') conflicts.add(cell)
+      continue
+    }
+    rule.ends.forEach((cell, index) => { if (values[cell] === '0') allowed[cell] &= mask(endpointSupport[index]) })
+    const prefix = [new Set<number>([0])]
+    for (const domain of lineDomains) prefix.push(add(prefix.at(-1)!, domain))
+    const suffix = Array<Set<number>>(lineDomains.length + 1)
+    suffix[lineDomains.length] = new Set([0])
+    for (let index = lineDomains.length - 1; index >= 0; index--) {
+      suffix[index] = add(suffix[index + 1], lineDomains[index])
+    }
+    rule.cells.forEach((cell, index) => {
+      if (values[cell] !== '0') return
+      const supported = new Set<number>()
+      for (const digit of lineDomains[index]) {
+        const fits = [...prefix[index]].some(before => [...suffix[index + 1]].some(after => totals.has(before + digit + after)))
+        if (fits) supported.add(digit)
+      }
+      allowed[cell] &= mask(supported)
+    })
   }
   return { allowed, conflicts }
 }
