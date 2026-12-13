@@ -2014,7 +2014,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   const isKropki = (clause: string) => hasKropkiRule(clause) || notAllDotsGiven.test(clause) &&
     (zipperZipper || clauses.some(hasKropkiRule))
   const isCombinedKropki = (clause: string) => kropki.test(clause) || compactKropki.test(clause)
-  const hasKropkiRule = (clause: string) => sourceBlackKropki.test(clause) || sourceWhiteKropki.test(clause) || kropki.test(clause) || compactKropki.test(clause) || whiteKropki.test(clause) || blackKropki.test(clause) ||
+  const hasWhiteKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceWhiteKropki.test(clause) || whiteKropki.test(clause) ||
     separateWhiteKropki.test(clause) || zipperZipperWhiteKropki.test(clause) || separateWhiteCircleKropki.test(clause))
   const hasBlackKropkiRule = clauses.some(clause => isCombinedKropki(clause) || sourceBlackKropki.test(clause) ||
     blackKropki.test(clause) || separateBlackKropki.test(clause))
@@ -2422,6 +2422,7 @@ export function readSizedRuleSudokuPad(data: Record<string, unknown>): ImportRes
   } else if (authoredNoRepeatCages) {
     rules.push(...readNoRepeatCages(sourceCages, grid))
   } else if (!authoredAlgebraicKiller && sourceCages !== undefined && !productRule && !authoredShadedRegions &&
+    (!Array.isArray(sourceCages) || sourceCages.length > 0)) {
     throw new Error('This SudokuPad puzzle contains unsupported rules or markings.')
   }
   if (lines !== undefined && (!Array.isArray(lines) || lines.length > 128)) {
