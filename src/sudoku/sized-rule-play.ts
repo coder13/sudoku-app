@@ -6,8 +6,9 @@ import { MINI_TECHNIQUES, miniHintChoice, type MiniSolutionTrace } from './mini-
 import { gridDiagonalCells, gridValueOffset, rowColumnSumTotal, type SizedGrid } from './grid.ts'
 import { expandSizedRuleAlternativeBranches, expandSizedRuleAlternatives, runSizedRuleAlternatives, sizedRulePosition, sizedRuleSourceIndex, type SizedRuleGame } from './sized-rule-game.ts'
 import { positionDigit, positionText } from './digit-symbols.ts'
+import { TEN_LINE_RULE } from './ten-line.ts'
 
-export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-region-sum', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
+export const SIZED_RULE_TECHNIQUES = [...MINI_TECHNIQUES, 'sized-diagonal', 'sized-parity', 'sized-thermometer', 'sized-slow-thermometer', 'sized-whispers', 'sized-xv', 'sized-sandwich', 'sized-extra-house', 'sized-killer-cages', 'sized-quadruple', 'sized-renban', 'sized-kropki', 'sized-labeled-dots', 'sized-difference', 'sized-anti-sum', 'sized-row-column-sum', 'sized-arrow', 'sized-double-arrow', 'sized-split-pea', 'sized-product-sum', 'sized-region-sum', 'sized-ten-line', 'sized-minimum', 'sized-maximum', 'sized-clue-interpretation', 'sized-contradiction'] as const
 
 function kropkiPairRule({ relation, negative, value }: SizedKropkiPair) {
   const white = relation === 'consecutive'
@@ -91,6 +92,7 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
     : rule.type === 'quadruple' ? [...quadrupleCells(rule.topLeft, size)]
     : rule.type === 'arrow' ? [rule.circle, ...rule.cells]
       : rule.type === 'double-arrow' ? [rule.ends[0], ...rule.cells, rule.ends[1]]
+        : rule.type === 'split-pea' || rule.type === 'product-sum' ? [rule.ends[0], ...rule.cells, rule.ends[1]]
         : rule.type === 'linked-double-arrow' ? linkedDoubleArrowCells(rule, size)
           : rule.type === 'x-sum-dot' ? [...new Set(rule.ends.flatMap(end => sizedSumEndCells(end, size)))]
           : rule.type === 'xv' ? [...(rule.five?.pairs ?? []), ...(rule.ten?.pairs ?? [])].flat()
@@ -145,6 +147,9 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
       ? `The cells on this line have the same total in each ${irregular ? 'region' : 'box'}.`
       : `${irregular ? 'Region' : 'Box'} borders split this line into segments with the same total.`
     reason = 'Remove the candidates that cannot contribute to a total shared by every part of the line.'
+  } else if (rule.type === 'ten-line') {
+    description = TEN_LINE_RULE
+    reason = 'Check each way to split the line into consecutive segments. Every segment totals 10. Remove candidates that fit no valid split while respecting shared rows, columns, and regions.'
   } else if (rule.type === 'arrow') {
     description = 'The digits along this arrow add up to the digit in its bulb.'
     reason = 'Remove the candidates that cannot appear in an arrow sum that fits the bulb.'
@@ -159,6 +164,12 @@ export function sizedRuleHintChoice({ rules }: SizedRuleGame, step: SizedConstra
   } else if (rule.type === 'double-arrow') {
     description = 'The digits along this Double Arrow add up to the sum of the digits in its two end circles.'
     reason = 'Remove candidates that cannot contribute to a shared total while keeping different digits in cells that share a house.'
+  } else if (rule.type === 'split-pea') {
+    description = 'The digits between these circles add to a two-digit number formed by the digits in the circles, in either order.'
+    reason = 'Add only the interior digits. Keep an endpoint order only when the interior cells can reach its two-digit total.'
+  } else if (rule.type === 'product-sum') {
+    description = 'The interior digits on this Product-Sum line add to the product of its endpoint digits.'
+    reason = 'Add only the interior digits. Remove candidates that cannot reach the endpoint product.'
   } else if (step.type === 'row-column-sum') {
     const [a, b] = step.cells
     const unit = b - a === 1 ? 'row' : 'column'
@@ -232,6 +243,12 @@ function contradictionHint(rules: SizedRuleGame['rules'], { assumption, placemen
     } else if (rule.type === 'double-arrow') {
       locations.push(rule.ends[0], ...rule.cells, rule.ends[1])
       conflict = 'No total fits the Double Arrow line and its two end circles with different digits in each shared house.'
+    } else if (rule.type === 'split-pea') {
+      locations.push(rule.ends[0], ...rule.cells, rule.ends[1])
+      conflict = 'The interior digits cannot add to either number formed by the two circle digits.'
+    } else if (rule.type === 'product-sum') {
+      locations.push(rule.ends[0], ...rule.cells, rule.ends[1])
+      conflict = 'The interior digits do not add to the product of the two endpoint digits.'
     } else if (rule.type === 'quadruple') {
       locations.push(...quadrupleCells(rule.topLeft, size))
       conflict = 'There is no way to place all the digits in the circle in separate surrounding cells.'
@@ -245,6 +262,7 @@ function contradictionHint(rules: SizedRuleGame['rules'], { assumption, placemen
       conflict = rule.type === 'parity' ? 'A marked cell has no digit of the required parity.'
         : rule.type === 'extra-house' ? 'The extra region cannot contain each digit once.'
         : rule.type === 'renban' ? 'No set of different consecutive digits fits the Renban line.'
+          : rule.type === 'ten-line' ? 'The whole line cannot split into segments that each total 10.'
           : rule.type === 'difference' ? `No pair of digits differs by exactly ${rule.difference} across the marker.`
             : rule.type === 'region-sum' ? 'No total fits every part of this Region Sum line.'
               : rule.type === 'whispers' ? 'No neighboring digits meet the minimum difference on this Whispers line.'
@@ -355,17 +373,29 @@ export async function sizedRuleHintChoices(game: SizedRuleGame, grid: SizedGrid,
         continue
       }
       if (rule.family === 'counting-circles') {
-        const digits = rule.choices[selected].flatMap(choice => choice.type === 'digit-count' ? [choice.digit] : [])
-        forcedInterpretations.push(`The digits in the circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
-          'Each digit appears in as many circles as the digit says.')
+        const dynamicDigits = rule.choices[selected].flatMap(choice => choice.type === 'digit-count' ? [choice.digit] : [])
+        const digits = rule.circleDigits?.length
+          ? [...new Set([...rule.circleDigits, ...dynamicDigits])].sort((a, b) => a - b)
+          : dynamicDigits
+        forcedInterpretations.push(rule.circleDigits?.length
+          ? `The digits in all circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
+            `Each digit appears as many times as its value. The printed circle digits are ` +
+            `${new Intl.ListFormat('en').format(rule.circleDigits.map(String))}. The circled cells complete those counts.`
+          : `The digits in the circles are ${new Intl.ListFormat('en').format(digits.map(String))}. ` +
+            'Each digit appears in as many circles as the digit says.')
         alternativeIndex++
         continue
       }
       const label = (index: number) => rule.choiceLabels?.[index] ?? `${rule.family} clue ${index + 1}`
+      if (rule.family === 'knightly-parity') {
+        forcedInterpretations.push(`The Knightly Parity clues force this pattern: ${label(selected)}.`)
+        alternativeIndex++
+        continue
+      }
       const clueName = (index: number) => label(index).replace(/^Double the /, '').replace(/^Double /, '')
       if (rule.family === 'shared-algebraic-killer-total') {
         const choiceLabel = rule.choiceLabels?.[selected]
-        const match = choiceLabel && /^([A-Za-z][A-Za-z0-9_]*) = (\d+)$/.exec(choiceLabel)
+        const match = choiceLabel && /^([A-Za-z][A-Za-z0-9_]*) = (\\d+)$/.exec(choiceLabel)
         forcedInterpretations.push(match ? 'The shared value ' + match[1] + ' must be ' + match[2] + '.' :
           'The placed digits determine the shared Killer cage value.')
         alternativeIndex++
